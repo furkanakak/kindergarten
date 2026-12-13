@@ -1,0 +1,59 @@
+# Canlıya geçiş
+
+Uygulama yerelde ve canlıda **aynı kodla** çalışır. Aradaki tüm farklar ortam değişkenlerindedir
+(`server/.env.example`). `APP_ENV=production` iken sunucu açılışta ayarları denetler: gömülü
+veritabanı, yerel disk, demo verisi ya da zayıf `JWT_SECRET` ile canlıya çıkılamaz. Bir ayar
+eksikse sunucu açılmaz ve neyin eksik olduğunu listeler.
+
+## Yerel ile canlı arasındaki farklar
+
+| Konu | Yerel (varsayılan) | Canlı | Değişken |
+| --- | --- | --- | --- |
+| Veritabanı | Gömülü PostgreSQL 16, veri `server/.data/postgres` | Yönetilen ya da kendi PostgreSQL'in | `DATABASE_MODE`, `DATABASE_URL` |
+| Medya | Disk (`server/.data/storage`), imzalı süreli linkler | Cloudflare R2 (S3 uyumlu), süreli linkler | `STORAGE_DRIVER=s3`, `S3_*` |
+| Anlık bildirim | Günlüğe yazılır; uygulama içi kutu çalışır | Firebase Cloud Messaging | `PUSH_DRIVER=fcm`, `FCM_CREDENTIALS_FILE` |
+| Demo verisi | Boş veritabanına bir kez yüklenir | Kapalı (açılamaz) | `SEED_DEMO_DATA` |
+| Şema | Flyway, açılışta | Flyway, açılışta (aynı dosyalar) | — |
+
+Demo verisi göç dosyalarında değil, `server/.../seed/` altındadır; canlı veritabanına hiçbir koşulda yazılmaz.
+
+## Adımlar
+
+### 1. Veritabanı
+1. PostgreSQL 14 ya da üstü bir veritabanı aç (ör. Neon, Supabase Postgres, Hetzner'de kendi sunucun).
+2. `DATABASE_URL=jdbc:postgresql://<sunucu>:5432/<veritabanı>`, kullanıcı ve şifreyi ver.
+3. Sunucu ilk açılışta tabloları kendisi kurar (Flyway).
+4. Günlük otomatik yedeği ilk günden aç.
+
+### 2. Cloudflare R2
+1. Cloudflare panelinde **R2 → Create bucket**: ad ör. `kres-medya`. Herkese açık erişimi **açma**.
+2. **R2 → Manage R2 API Tokens → Create API token**: izin *Object Read & Write*, yalnızca bu kova.
+   Çıkan *Access Key ID* ve *Secret Access Key* değerlerini `S3_ACCESS_KEY_ID` ve `S3_SECRET_ACCESS_KEY` olarak ver.
+3. `S3_ENDPOINT=https://<hesap-id>.r2.cloudflarestorage.com`, `S3_REGION=auto`, `S3_BUCKET=kres-medya`.
+4. Kovanın **CORS** ayarına web sitesinin adresini ekle (web paneli tarayıcıdan doğrudan yükler):
+   ```json
+   [{ "AllowedOrigins": ["https://ornek-kres.com.tr"], "AllowedMethods": ["GET", "PUT"], "AllowedHeaders": ["Content-Type"], "MaxAgeSeconds": 3600 }]
+   ```
+5. Yereldeki demo görsellerini taşımana gerek yok: canlıda demo verisi yoktur.
+
+### 3. Firebase Cloud Messaging
+1. Firebase'de proje aç, Android ve iOS uygulamalarını ekle.
+2. **Project settings → Service accounts → Generate new private key** ile JSON indir.
+   Dosyayı sunucuda gizli bir yere koy ve yolunu `FCM_CREDENTIALS_FILE` ile ver. Dosyayı repoya koyma.
+3. iOS için Apple Developer hesabında APNs anahtarı oluşturup Firebase'e yükle.
+
+### 4. Sunucuyu çalıştır
+```bash
+./gradlew :server:buildFatJar          # server/build/libs/kres-server.jar
+java -jar kres-server.jar              # ortam değişkenleriyle
+```
+Önüne HTTPS sağlayan bir ters vekil (Caddy, Nginx ya da Cloudflare Tunnel) koy. `PUBLIC_BASE_URL` bu adres olmalı.
+
+### 5. İstemciler
+- **Web:** `web/.env.production` içinde `NEXT_PUBLIC_API_BASE_URL` sunucu adresi olur.
+- **Mobil ve masaüstü:** `client` derlemesindeki API adresi derleme ayarından gelir (bkz. `client/README.md`).
+
+### 6. Kurum açılışı
+Canlıda demo kurum yoktur. İlk kurum, yönetici hesabı, modüller ve KVKK metinleri kurum açılış
+komutuyla oluşturulur. KVKK metinleri yayınlanmadan veliler fotoğraf rızası veremez, fotoğraf
+etiketlenemez (bkz. `docs/kvkk.md`).

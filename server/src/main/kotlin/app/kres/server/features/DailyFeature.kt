@@ -1,0 +1,444 @@
+package app.kres.server.features
+
+import app.kres.server.auth.UserPrincipal
+import app.kres.server.core.*
+import app.kres.server.db.*
+import app.kres.shared.api.Api
+import app.kres.shared.model.*
+import kotlinx.datetime.LocalDate
+import org.jetbrains.exposed.sql.*
+import java.util.UUID
+
+private val TIME_OF_DAY = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+
+fun ApiRegistry.dailyFeature(s: Services) {
+
+    fun ApiCall<*>.dayOrToday(): LocalDate = queryDate("date") ?: s.clock.today(orgTimezone(user))
+
+    // ---------- Yoklama ----------
+
+    handle(Api.groupAttendance) {
+        val groupId = pathId("groupId")
+        dbQuery {
+            Access.requireStaffGroup(user, groupId)
+            attendanceFor(activeParticipantsOf(groupId), dayOrToday())
+        }
+    }
+
+    handle(Api.saveAttendance) {
+        val groupId = pathId("groupId")
+        val req = body
+        dbQuery {
+            Access.requireStaffGroup(user, groupId)
+            val children = activeParticipantsOf(groupId)
+            val inGroup = children.map { it[Participants.id] }.toSet()
+            val previous = Attendance.selectAll()
+                .where { (Attendance.participantId inList inGroup) and (Attendance.day eq req.date) }
+                .associate { it[Attendance.participantId] to it }
+            req.marks.forEach { mark ->
+                val pid = parseUuid(mark.participantId, "participantId")
+                ensure(pid in inGroup) { "Çocuk bu sınıfta değil" }
+                val before = previous[pid]
+                Attendance.upsert(
+                    onUpdateExclude = listOf(Attendance.guardianNote),
+                ) {
+                    it[participantId] = pid
+                    it[day] = req.date
+                    it[status] = mark.status.name
+                    it[checkInAt] = if (mark.status == AttendanceStatus.PRESENT) (before?.get(Attendance.checkInAt) ?: s.clock.now()) else null
+                    it[note] = mark.note
+                    it[recordedBy] = user.userId
+                    it[updatedAt] = s.clock.now()
+                }
+            }
+            // "Okula ulaştı" bildirimini teslim zinciri gönderir; yoklama yalnızca kaydeder.
+            attendanceFor(children, req.date)
+        }
+    }
+
+    handle(Api.reportAbsence) {
+        val participantId = pathId("participantId")
+        val req = body
+        val (entry, groupId, name) = dbQuery {
+            val row = Access.requireParticipant(user, participantId)
+            ensure(req.date >= s.clock.today(orgTimezone(user))) { "Geçmiş bir gün için bildirim yapılamaz" }
+            Attendance.upsert {
+                it[Attendance.participantId] = participantId
+                it[day] = req.date
+                it[status] = AttendanceStatus.REPORTED_ABSENT.name
+                it[guardianNote] = req.reason?.trim()?.ifBlank { null }
+                it[checkInAt] = null
+                it[recordedBy] = user.userId
+                it[updatedAt] = s.clock.now()
+            }
+            Triple(attendanceFor(listOf(row), req.date).single(), row[Participants.groupId], row.participantName)
+        }
+        val teachers = dbQuery { Access.teacherIdsOf(groupId) }
+        s.notifier.notify(
+            teachers, "absence", "$name gelmeyecek",
+            "${req.date} için devamsızlık bildirildi" + (req.reason?.let { ": $it" } ?: ""),
+            mapOf("participantId" to participantId.toString(), "date" to req.date.toString()),
+        )
+        entry
+    }
+
+    // ---------- Günlük rapor ----------
+
+    handle(Api.groupReports) {
+        val groupId = pathId("groupId")
+        dbQuery {
+            Access.requireStaffGroup(user, groupId)
+            reportsFor(activeParticipantsOf(groupId), dayOrToday())
+        }
+    }
+
+    handle(Api.saveGroupReports) {
+        val groupId = pathId("groupId")
+        val req = body
+        req.overrides.forEach { validateFields(it.fields) }
+        validateFields(req.defaults)
+        dbQuery {
+            Access.requireStaffGroup(user, groupId)
+            val children = activeParticipantsOf(groupId)
+            val ids = children.map { it[Participants.id] }.toSet()
+            val present = Attendance.select(Attendance.participantId)
+                .where { (Attendance.participantId inList ids) and (Attendance.day eq req.date) and (Attendance.status eq AttendanceStatus.PRESENT.name) }
+                .map { it[Attendance.participantId] }.toSet()
+            val targets = if (req.onlyPresent) ids intersect present else ids
+            val overrides = req.overrides.associate { parseUuid(it.participantId, "participantId") to it.fields }
+            ensure(overrides.keys.all { it in ids }) { "Çocuk bu sınıfta değil" }
+
+            val existing = DailyReports.selectAll()
+                .where { (DailyReports.participantId inList ids) and (DailyReports.day eq req.date) }
+                .associate { it[DailyReports.participantId] to it.toFields() }
+
+            (targets + overrides.keys).forEach { pid ->
+                val merged = (existing[pid] ?: DailyReportFields())
+                    .mergedWith(req.defaults)
+                    .mergedWith(overrides[pid] ?: DailyReportFields())
+                DailyReports.upsert {
+                    it[participantId] = pid
+                    it[day] = req.date
+                    it[breakfast] = merged.breakfast?.name
+                    it[lunch] = merged.lunch?.name
+                    it[snack] = merged.snack?.name
+                    it[napMinutes] = merged.napMinutes
+                    it[mood] = merged.mood?.name
+                    it[note] = merged.note
+                    it[updatedBy] = user.userId
+                    it[updatedAt] = s.clock.now()
+                }
+            }
+            reportsFor(children, req.date)
+        }
+    }
+
+    handle(Api.participantReports) {
+        val participantId = pathId("participantId")
+        dbQuery {
+            val row = Access.requireParticipant(user, participantId)
+            val today = s.clock.today(orgTimezone(user))
+            val to = queryDate("to") ?: today
+            val from = queryDate("from") ?: LocalDate.fromEpochDays(to.toEpochDays() - 30)
+            ensure(from <= to) { "Başlangıç tarihi bitişten sonra olamaz" }
+            val names = mutableMapOf<UUID, String>()
+            DailyReports.selectAll()
+                .where { (DailyReports.participantId eq participantId) and (DailyReports.day greaterEq from) and (DailyReports.day lessEq to) }
+                .orderBy(DailyReports.day, SortOrder.DESC)
+                .toList()
+                .also { rows -> names += userNames(rows.map { it[DailyReports.updatedBy] }) }
+                .map { it.toReportDto(row.participantName, names) }
+        }
+    }
+
+    // ---------- İlaç ----------
+
+    handle(Api.participantMedications) {
+        val participantId = pathId("participantId")
+        dbQuery {
+            val row = Access.requireParticipant(user, participantId)
+            medicationsQuery { Medications.participantId eq participantId }.map { it.toMedicationDto(row.participantName) }
+        }
+    }
+
+    handle(Api.createMedication) {
+        val participantId = pathId("participantId")
+        val req = body
+        ensure(req.name.isNotBlank() && req.dosage.isNotBlank()) { "İlaç adı ve dozu gerekli" }
+        ensure(TIME_OF_DAY.matches(req.timeOfDay)) { "Saat SS:DD biçiminde olmalı (ör. 12:30)" }
+        ensure(req.startDate <= req.endDate) { "Bitiş tarihi başlangıçtan önce olamaz" }
+        val (dto, groupId) = dbQuery {
+            val row = Access.requireParticipant(user, participantId)
+            val id = UUID.randomUUID()
+            Medications.insert {
+                it[Medications.id] = id
+                it[Medications.participantId] = participantId
+                it[name] = req.name.trim()
+                it[dosage] = req.dosage.trim()
+                it[instructions] = req.instructions?.trim()?.ifBlank { null }
+                it[timeOfDay] = req.timeOfDay
+                it[startDate] = req.startDate
+                it[endDate] = req.endDate
+                it[createdBy] = user.userId
+                it[createdAt] = s.clock.now()
+            }
+            medicationsQuery { Medications.id eq id }.single().toMedicationDto(row.participantName) to row[Participants.groupId]
+        }
+        val teachers = dbQuery { Access.teacherIdsOf(groupId) }
+        s.notifier.notify(
+            teachers, "medication_added", "Yeni ilaç talimatı: ${dto.participantName}",
+            "${dto.name} ${dto.dosage}, her gün ${dto.timeOfDay}",
+            mapOf("participantId" to dto.participantId),
+        )
+        dto
+    }
+
+    handle(Api.groupDoses) {
+        val groupId = pathId("groupId")
+        dbQuery {
+            Access.requireStaffGroup(user, groupId)
+            val day = dayOrToday()
+            val children = activeParticipantsOf(groupId)
+            dosesFor(children, day)
+        }
+    }
+
+    handle(Api.recordDose) {
+        val medicationId = pathId("medicationId")
+        val req = body
+        val dose = dbQuery {
+            val med = Medications.selectAll().where { Medications.id eq medicationId }.singleOrNull() ?: notFound("İlaç talimatı bulunamadı")
+            val child = Access.requireParticipant(user, med[Medications.participantId])
+            Access.requireStaffGroup(user, child[Participants.groupId])
+            ensure(req.date >= med[Medications.startDate] && req.date <= med[Medications.endDate]) { "Bu tarih ilacın kullanım aralığında değil" }
+            MedicationDoses.upsert {
+                it[MedicationDoses.medicationId] = medicationId
+                it[day] = req.date
+                it[givenAt] = s.clock.now()
+                it[givenBy] = user.userId
+                it[note] = req.note?.trim()?.ifBlank { null }
+            }
+            dosesFor(listOf(child), req.date).single { it.medication.id == medicationId.toString() }
+        }
+        val guardians = dbQuery { Access.guardianIdsOf(listOf(UUID.fromString(dose.medication.participantId))) }
+        s.notifier.notify(
+            guardians, "medication_given", "İlaç verildi",
+            "${dose.medication.participantName}: ${dose.medication.name} ${dose.medication.dosage}, ${dose.givenByName} tarafından verildi",
+            mapOf("participantId" to dose.medication.participantId, "date" to req.date.toString()),
+        )
+        dose
+    }
+
+    // ---------- Teslim zinciri ----------
+
+    handle(Api.groupHandovers) {
+        val groupId = pathId("groupId")
+        dbQuery {
+            Access.requireStaffGroup(user, groupId)
+            handoversFor(activeParticipantsOf(groupId).map { it[Participants.id] }, dayOrToday())
+        }
+    }
+
+    handle(Api.participantHandovers) {
+        val participantId = pathId("participantId")
+        dbQuery {
+            Access.requireParticipant(user, participantId)
+            handoversFor(listOf(participantId), dayOrToday())
+        }
+    }
+
+    handle(Api.recordHandover) {
+        val participantId = pathId("participantId")
+        val req = body
+        if (req.type == HandoverType.PICKED_UP) {
+            ensure(!req.personName.isNullOrBlank()) { "Teslim alan kişinin adı gerekli" }
+        }
+        val dto = dbQuery {
+            val child = Access.requireParticipant(user, participantId)
+            Access.requireStaffGroup(user, child[Participants.groupId])
+            val today = s.clock.today(orgTimezone(user))
+            val id = UUID.randomUUID()
+            Handovers.insert {
+                it[Handovers.id] = id
+                it[Handovers.participantId] = participantId
+                it[day] = today
+                it[type] = req.type.name
+                it[at] = s.clock.now()
+                it[personName] = req.personName?.trim()?.ifBlank { null }
+                it[relation] = req.relation?.trim()?.ifBlank { null }
+                it[note] = req.note?.trim()?.ifBlank { null }
+                it[recordedBy] = user.userId
+            }
+            // Okula ulaşan çocuk yoklamada da "geldi" görünür; öğretmen ikinci kez işaretlemez.
+            if (req.type == HandoverType.ARRIVED) {
+                val current = Attendance.selectAll().where { (Attendance.participantId eq participantId) and (Attendance.day eq today) }.singleOrNull()
+                if (current?.get(Attendance.status) != AttendanceStatus.PRESENT.name) {
+                    Attendance.upsert(onUpdateExclude = listOf(Attendance.guardianNote)) {
+                        it[Attendance.participantId] = participantId
+                        it[day] = today
+                        it[status] = AttendanceStatus.PRESENT.name
+                        it[checkInAt] = s.clock.now()
+                        it[recordedBy] = user.userId
+                        it[updatedAt] = s.clock.now()
+                    }
+                }
+            }
+            handoversFor(listOf(participantId), today).single { it.id == id.toString() }
+        }
+        val guardians = dbQuery { Access.guardianIdsOf(listOf(participantId)) }
+        val (title, text) = when (req.type) {
+            HandoverType.ARRIVED -> "${dto.participantName} okula ulaştı" to "Teslim alan: ${dto.recordedByName}"
+            HandoverType.PICKED_UP -> "${dto.participantName} teslim edildi" to
+                "Teslim alan: ${dto.personName}${dto.relation?.let { " ($it)" } ?: ""}"
+        }
+        s.notifier.notify(guardians, "handover", title, text, mapOf("participantId" to dto.participantId))
+        dto
+    }
+
+    // ---------- Veli ana ekranı ----------
+
+    handle(Api.childToday) {
+        val participantId = pathId("participantId")
+        dbQuery {
+            val row = Access.requireParticipant(user, participantId)
+            val day = dayOrToday()
+            val menu = MenuDays.selectAll().where { (MenuDays.orgId eq user.orgId) and (MenuDays.day eq day) }.singleOrNull()
+            // Kapalı modüllerin verisi gönderilmez; uygulama o bölümleri hiç göstermez.
+            fun on(feature: Feature) = context.has(feature)
+            ChildTodayDto(
+                participant = participantDtos(listOf(row), s.storage).single(),
+                date = day,
+                attendance = attendanceFor(listOf(row), day).single(),
+                report = if (on(Feature.DAILY_REPORT)) reportsFor(listOf(row), day).single().takeIf { it.updatedAt != null } else null,
+                handovers = if (on(Feature.HANDOVER)) handoversFor(listOf(participantId), day) else emptyList(),
+                medications = if (on(Feature.MEDICATION)) dosesFor(listOf(row), day) else emptyList(),
+                menu = if (on(Feature.MENU)) menu?.toMenuDto() else null,
+                latestMedia = if (on(Feature.MEDIA)) mediaPage(s, user, groupId = null, participantId = participantId, cursor = null, limit = 6).items else emptyList(),
+            )
+        }
+    }
+}
+
+// ---------- Ortak sorgular ----------
+
+fun orgTimezone(user: UserPrincipal): String = Access.organizationTimezone(user.orgId)
+
+fun attendanceFor(children: List<ResultRow>, day: LocalDate): List<AttendanceEntryDto> {
+    val ids = children.map { it[Participants.id] }
+    val rows = Attendance.selectAll().where { (Attendance.participantId inList ids) and (Attendance.day eq day) }
+        .associateBy { it[Attendance.participantId] }
+    return children.map { child ->
+        val a = rows[child[Participants.id]]
+        AttendanceEntryDto(
+            participantId = child[Participants.id].toString(),
+            participantName = child.participantName,
+            date = day,
+            status = a?.let { AttendanceStatus.valueOf(it[Attendance.status]) } ?: AttendanceStatus.UNKNOWN,
+            checkInAt = a?.get(Attendance.checkInAt),
+            note = a?.get(Attendance.note),
+            guardianNote = a?.get(Attendance.guardianNote),
+        )
+    }
+}
+
+private fun ResultRow.toFields() = DailyReportFields(
+    breakfast = this[DailyReports.breakfast]?.let { MealAmount.valueOf(it) },
+    lunch = this[DailyReports.lunch]?.let { MealAmount.valueOf(it) },
+    snack = this[DailyReports.snack]?.let { MealAmount.valueOf(it) },
+    napMinutes = this[DailyReports.napMinutes],
+    mood = this[DailyReports.mood]?.let { Mood.valueOf(it) },
+    note = this[DailyReports.note],
+)
+
+/** Yalnızca dolu alanları üzerine yazar: toplu girişte boş bırakılan alan önceki değeri silmez. */
+private fun DailyReportFields.mergedWith(other: DailyReportFields) = DailyReportFields(
+    breakfast = other.breakfast ?: breakfast,
+    lunch = other.lunch ?: lunch,
+    snack = other.snack ?: snack,
+    napMinutes = other.napMinutes ?: napMinutes,
+    mood = other.mood ?: mood,
+    note = other.note?.trim()?.ifBlank { null } ?: note,
+)
+
+private fun validateFields(f: DailyReportFields) {
+    f.napMinutes?.let { ensure(it in 0..300) { "Uyku süresi 0-300 dakika arasında olmalı" } }
+    f.note?.let { ensure(it.length <= 1000) { "Not en fazla 1000 karakter olabilir" } }
+}
+
+private fun ResultRow.toReportDto(name: String, users: Map<UUID, String>) = DailyReportDto(
+    participantId = this[DailyReports.participantId].toString(),
+    participantName = name,
+    date = this[DailyReports.day],
+    fields = toFields(),
+    updatedAt = this[DailyReports.updatedAt],
+    updatedBy = this[DailyReports.updatedBy]?.let { users[it] },
+)
+
+fun reportsFor(children: List<ResultRow>, day: LocalDate): List<DailyReportDto> {
+    val ids = children.map { it[Participants.id] }
+    val rows = DailyReports.selectAll().where { (DailyReports.participantId inList ids) and (DailyReports.day eq day) }
+        .associateBy { it[DailyReports.participantId] }
+    val users = userNames(rows.values.map { it[DailyReports.updatedBy] })
+    return children.map { child ->
+        rows[child[Participants.id]]?.toReportDto(child.participantName, users)
+            ?: DailyReportDto(child[Participants.id].toString(), child.participantName, day, DailyReportFields())
+    }
+}
+
+private fun medicationsQuery(where: SqlExpressionBuilder.() -> Op<Boolean>) =
+    Medications.join(Users, JoinType.INNER, Medications.createdBy, Users.id)
+        .selectAll().where(where).orderBy(Medications.timeOfDay)
+
+private fun ResultRow.toMedicationDto(participantName: String) = MedicationDto(
+    id = this[Medications.id].toString(),
+    participantId = this[Medications.participantId].toString(),
+    participantName = participantName,
+    name = this[Medications.name],
+    dosage = this[Medications.dosage],
+    instructions = this[Medications.instructions],
+    timeOfDay = this[Medications.timeOfDay],
+    startDate = this[Medications.startDate],
+    endDate = this[Medications.endDate],
+    createdByName = this[Users.displayName],
+)
+
+fun dosesFor(children: List<ResultRow>, day: LocalDate): List<MedicationDoseDto> {
+    val names = children.associate { it[Participants.id] to it.participantName }
+    if (names.isEmpty()) return emptyList()
+    val meds = medicationsQuery {
+        (Medications.participantId inList names.keys) and (Medications.startDate lessEq day) and (Medications.endDate greaterEq day)
+    }.map { it.toMedicationDto(names.getValue(it[Medications.participantId])) }
+    if (meds.isEmpty()) return emptyList()
+    val doses = MedicationDoses.selectAll()
+        .where { (MedicationDoses.medicationId inList meds.map { UUID.fromString(it.id) }) and (MedicationDoses.day eq day) }
+        .associateBy { it[MedicationDoses.medicationId].toString() }
+    val givers = userNames(doses.values.map { it[MedicationDoses.givenBy] })
+    return meds.map { m ->
+        val d = doses[m.id]
+        MedicationDoseDto(m, day, d?.get(MedicationDoses.givenAt), d?.let { givers[it[MedicationDoses.givenBy]] }, d?.get(MedicationDoses.note))
+    }
+}
+
+fun handoversFor(participantIds: List<UUID>, day: LocalDate): List<HandoverDto> {
+    if (participantIds.isEmpty()) return emptyList()
+    val rows = Handovers.selectAll()
+        .where { (Handovers.participantId inList participantIds) and (Handovers.day eq day) }
+        .orderBy(Handovers.at).toList()
+    val children = participantNames(rows.map { it[Handovers.participantId] })
+    val users = userNames(rows.map { it[Handovers.recordedBy] })
+    return rows.map {
+        HandoverDto(
+            id = it[Handovers.id].toString(),
+            participantId = it[Handovers.participantId].toString(),
+            participantName = children[it[Handovers.participantId]].orEmpty(),
+            type = HandoverType.valueOf(it[Handovers.type]),
+            at = it[Handovers.at],
+            personName = it[Handovers.personName],
+            relation = it[Handovers.relation],
+            recordedByName = users[it[Handovers.recordedBy]].orEmpty(),
+            note = it[Handovers.note],
+        )
+    }
+}
+
+fun ResultRow.toMenuDto() = MenuDayDto(this[MenuDays.day], this[MenuDays.breakfast], this[MenuDays.lunch], this[MenuDays.snack])

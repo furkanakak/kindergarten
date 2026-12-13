@@ -1,0 +1,124 @@
+package app.kres.shared.model
+
+import kotlinx.datetime.Instant
+import kotlinx.serialization.Serializable
+
+/*
+ * Uygulamayı kurumdan kuruma uyarlayan üç kavram:
+ *
+ *  1. Feature    → Kurumun satın aldığı / açtığı modüller. Kapalı modülün ekranı gizlenir, API'si 403 döner.
+ *  2. Permission → Personelin yapabildikleri. Tek uygulama var; veli ile personeli ayıran rol + izinlerdir.
+ *  3. Branding   → Kurumun adı, rengi ve logosu. Bugün ortak uygulama bu bilgiyle renklenir;
+ *                  yarın aynı bilgi kuruma özel markalı uygulama derlemesinin girdisi olur.
+ */
+
+/** Kurum bazında açılıp kapatılabilen modüller. */
+@Serializable
+enum class Feature(val title: String) {
+    ATTENDANCE("Yoklama"),
+    DAILY_REPORT("Günlük rapor"),
+    MEDICATION("İlaç takibi"),
+    MEDIA("Fotoğraf ve video"),
+    ANNOUNCEMENTS("Duyurular"),
+    EVENTS("Etkinlik ve izin formu"),
+    MENU("Yemek listesi"),
+    HANDOVER("Teslim zinciri"),
+    POLLS("Anket"),
+    MESSAGES("Mesajlaşma"),
+    FEES("Aidat takibi"),
+}
+
+/**
+ * Personel izinleri. Yönetici (ADMIN) hepsine sahiptir; diğer personele tek tek verilir.
+ * Veli izin taşımaz: velinin erişimi "kendi çocuğu" kuralıyla belirlenir.
+ */
+@Serializable
+enum class Permission(val title: String) {
+    /** Aidat ekranı, ödeme işaretleme, hatırlatma gönderme (müdür, muhasebe). */
+    FEES("Aidat yönetimi"),
+    /** Çocuk kaydı ve veli daveti. */
+    ENROLLMENT("Kayıt ve davet"),
+    /** Tüm kuruma duyuru, etkinlik ve anket. */
+    ORG_BROADCAST("Kurum geneli paylaşım"),
+    /** Yemek listesi. */
+    MENU("Yemek listesi düzenleme"),
+    /** Modülleri, KVKK metinlerini ve kurum ayarlarını yönetme. */
+    SETTINGS("Kurum ayarları"),
+}
+
+/**
+ * Bir kullanıcının etkin izinleri. Sunucu yetki denetiminde, uygulama ekranları gösterirken
+ * aynı fonksiyonu kullanır; kural tek yerde durur.
+ */
+fun effectivePermissions(role: Role, granted: Collection<Permission>): Set<Permission> = when (role) {
+    Role.ADMIN -> Permission.entries.toSet()
+    Role.GUARDIAN -> emptySet()
+    Role.TEACHER, Role.STAFF, Role.DRIVER -> granted.toSet()
+}
+
+@Serializable
+data class BrandingDto(
+    /** Uygulamada görünen ad (ör. "Papatya Kreş"). Ortak uygulamada kurum adıdır. */
+    val displayName: String,
+    /** Ana renk, #RRGGBB. */
+    val primaryColor: String,
+    val logoUrl: String? = null,
+)
+
+@Serializable
+data class UpdateFeaturesRequest(val enabled: List<Feature>)
+
+@Serializable
+data class OrganizationSettingsDto(
+    val organization: OrganizationDto,
+    val enabledFeatures: List<Feature>,
+)
+
+// ---------- KVKK ----------
+
+@Serializable
+enum class LegalDocumentKind {
+    /** Aydınlatma metni: bilgilendirme. "Okudum, anladım" ile onaylanır; reddedilemez. */
+    PRIVACY_NOTICE,
+    /** Açık rıza: kullanıcı verebilir ya da vermeyebilir; vermezse ilgili işlem yapılmaz. */
+    EXPLICIT_CONSENT,
+}
+
+/**
+ * Açık rızanın neyi kapsadığı. Sunucu rızayı bu amaçla denetler:
+ * ör. MEDIA rızası olmayan çocuk fotoğrafa etiketlenemez.
+ */
+@Serializable
+enum class ConsentPurpose(val title: String) {
+    GENERAL("Genel"),
+    MEDIA("Fotoğraf ve video paylaşımı"),
+    HEALTH("Sağlık verisi (ilaç, alerji)"),
+}
+
+@Serializable
+data class LegalDocumentDto(
+    val id: String,
+    val kind: LegalDocumentKind,
+    val purpose: ConsentPurpose,
+    val version: Int,
+    val title: String,
+    /** Düz metin; paragraflar boş satırla ayrılır. */
+    val body: String,
+    val publishedAt: Instant,
+    /** Bu kullanıcının son kararı (yoksa henüz karar vermemiş). */
+    val myDecision: ConsentDecisionDto? = null,
+)
+
+@Serializable
+data class ConsentDecisionDto(val accepted: Boolean, val decidedAt: Instant)
+
+@Serializable
+data class DecideConsentRequest(val documentId: String, val accepted: Boolean)
+
+@Serializable
+data class PublishLegalDocumentRequest(
+    val kind: LegalDocumentKind,
+    val purpose: ConsentPurpose,
+    val title: String,
+    val body: String,
+)

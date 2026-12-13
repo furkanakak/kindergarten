@@ -1,0 +1,246 @@
+package app.kres.server.features
+
+import app.kres.server.auth.Codes
+import app.kres.server.auth.Passwords
+import app.kres.server.auth.UserPrincipal
+import app.kres.server.core.*
+import app.kres.server.db.*
+import app.kres.shared.api.Api
+import app.kres.shared.model.*
+import org.jetbrains.exposed.sql.*
+import java.util.UUID
+import kotlin.time.Duration.Companion.days
+
+private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+fun ApiRegistry.authFeature(s: Services) {
+
+    fun issue(row: ResultRow): AuthResponse {
+        val principal = UserPrincipal(row[Users.id], row[Users.orgId], Role.valueOf(row[Users.role]))
+        val (token, expiresAt) = s.jwt.issue(principal, s.clock.now())
+        return AuthResponse(token, expiresAt, row.toUserDto())
+    }
+
+    handle(Api.login) {
+        val email = body.email.trim().lowercase()
+        dbQuery {
+            val row = Users.selectAll().where { (Users.email.lowerCase() eq email) and (Users.active eq true) }.singleOrNull()
+            if (row == null || !Passwords.verify(body.password, row[Users.passwordHash])) {
+                unauthorized("E-posta ya da şifre hatalı")
+            }
+            issue(row)
+        }
+    }
+
+    handle(Api.invitePreview) {
+        val code = pathString("code").uppercase()
+        dbQuery {
+            val invite = Invites.selectAll().where { Invites.code eq code }.singleOrNull() ?: notFound("Davet kodu bulunamadı")
+            if (invite[Invites.usedAt] != null) conflict("Bu davet kodu daha önce kullanılmış", "invite_used")
+            if (invite[Invites.expiresAt] < s.clock.now()) conflict("Davet kodunun süresi dolmuş", "invite_expired")
+            val org = Organizations.selectAll().where { Organizations.id eq invite[Invites.orgId] }.single()
+            val child = Participants.selectAll().where { Participants.id eq invite[Invites.participantId] }.single()
+            InvitePreviewResponse(org[Organizations.name], child[Participants.firstName], invite[Invites.relation], invite[Invites.expiresAt])
+        }
+    }
+
+    handle(Api.redeemInvite) {
+        val req = body
+        val email = req.email.trim().lowercase()
+        ensure(req.displayName.isNotBlank()) { "Adınızı yazın" }
+        ensure(EMAIL.matches(email)) { "Geçerli bir e-posta adresi yazın" }
+        ensure(req.password.length >= 8) { "Şifre en az 8 karakter olmalı" }
+        dbQuery {
+            // Aynı kodu iki kez kullanmayı önlemek için satırı kilitle.
+            val invite = Invites.selectAll().where { Invites.code eq req.code.trim().uppercase() }.forUpdate().singleOrNull()
+                ?: notFound("Davet kodu bulunamadı")
+            if (invite[Invites.usedAt] != null) conflict("Bu davet kodu daha önce kullanılmış", "invite_used")
+            if (invite[Invites.expiresAt] < s.clock.now()) conflict("Davet kodunun süresi dolmuş", "invite_expired")
+
+            val existing = Users.selectAll().where { Users.email.lowerCase() eq email }.singleOrNull()
+            val userId = if (existing != null) {
+                // İkinci çocuğun daveti: aynı veli hesabına bağla, şifresini doğrula.
+                if (existing[Users.role] != Role.GUARDIAN.name || existing[Users.orgId] != invite[Invites.orgId])
+                    conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
+                if (!Passwords.verify(req.password, existing[Users.passwordHash]))
+                    unauthorized("Bu e-posta ile hesabınız var; mevcut şifrenizi yazın")
+                existing[Users.id]
+            } else {
+                UUID.randomUUID().also { id ->
+                    Users.insert {
+                        it[Users.id] = id
+                        it[orgId] = invite[Invites.orgId]
+                        it[role] = Role.GUARDIAN.name
+                        it[displayName] = req.displayName.trim()
+                        it[Users.email] = email
+                        it[passwordHash] = Passwords.hash(req.password)
+                        it[active] = true
+                        it[createdAt] = s.clock.now()
+                    }
+                }
+            }
+            Guardianships.upsert {
+                it[Guardianships.userId] = userId
+                it[participantId] = invite[Invites.participantId]
+                it[relation] = invite[Invites.relation]
+            }
+            Invites.update({ Invites.code eq invite[Invites.code] }) {
+                it[usedAt] = s.clock.now()
+                it[usedBy] = userId
+            }
+            issue(Users.selectAll().where { Users.id eq userId }.single())
+        }
+    }
+
+    handle(Api.branding) {
+        val orgId = pathId("organizationId")
+        dbQuery {
+            Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull()?.toBrandingDto(s.storage)
+                ?: notFound("Kurum bulunamadı")
+        }
+    }
+
+    handle(Api.me) {
+        val u = user
+        dbQuery {
+            val userRow = Users.selectAll().where { Users.id eq u.userId }.singleOrNull() ?: unauthorized()
+            val org = Organizations.selectAll().where { Organizations.id eq u.orgId }.single()
+            val children = if (u.isGuardian) {
+                val ids = Access.childIds(u)
+                if (ids.isEmpty()) emptyList()
+                else participantDtos(Participants.selectAll().where { Participants.id inList ids }.orderBy(Participants.firstName).toList(), s.storage)
+            } else emptyList()
+            val unread = Notifications.selectAll()
+                .where { (Notifications.userId eq u.userId) and Notifications.readAt.isNull() }.count().toInt()
+            MeResponse(
+                user = userRow.toUserDto(),
+                organization = org.toOrganizationDto(s.storage),
+                groups = groupsFor(u),
+                children = children,
+                unreadNotifications = unread,
+                enabledFeatures = context.features.sorted(),
+                consentRequired = context.consentRequired,
+            )
+        }
+    }
+
+    handle(Api.registerDevice) {
+        val req = body
+        ensure(req.token.isNotBlank()) { "Cihaz token'ı boş" }
+        ensure(req.platform in setOf("android", "ios", "desktop", "web")) { "Bilinmeyen platform" }
+        dbQuery {
+            DeviceTokens.upsert {
+                it[token] = req.token
+                it[userId] = user.userId
+                it[platform] = req.platform
+                it[updatedAt] = s.clock.now()
+            }
+        }
+        OkResponse()
+    }
+
+    // ---------- Kurum ----------
+
+    handle(Api.groups) { dbQuery { groupsFor(user) } }
+
+    handle(Api.groupParticipants) {
+        val groupId = pathId("groupId")
+        dbQuery {
+            Access.requireStaffGroup(user, groupId)
+            participantDtos(activeParticipantsOf(groupId), s.storage)
+        }
+    }
+
+    handle(Api.participant) {
+        val id = pathId("participantId")
+        dbQuery {
+            val row = Access.requireParticipant(user, id)
+            val guardians = Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id)
+                .selectAll().where { Guardianships.participantId eq id }
+                .map {
+                    GuardianLinkDto(
+                        userId = it[Users.id].toString(),
+                        displayName = it[Users.displayName],
+                        relation = it[Guardianships.relation],
+                        // Velinin telefonu yalnızca personele gösterilir.
+                        phone = if (user.isGuardian) null else it[Users.phone],
+                    )
+                }
+            ParticipantDetailDto(participantDtos(listOf(row), s.storage).single(), groupNames(listOf(row[Participants.groupId])).values.first(), guardians)
+        }
+    }
+
+    handle(Api.createParticipant) {
+        val req = body
+        ensure(req.firstName.isNotBlank() && req.lastName.isNotBlank()) { "Ad ve soyad gerekli" }
+        dbQuery {
+            Access.requireStaffGroup(user, parseUuid(req.groupId, "groupId"))
+            val id = UUID.randomUUID()
+            Participants.insert {
+                it[Participants.id] = id
+                it[orgId] = user.orgId
+                it[groupId] = UUID.fromString(req.groupId)
+                it[firstName] = req.firstName.trim()
+                it[lastName] = req.lastName.trim()
+                it[birthDate] = req.birthDate
+                it[allergies] = req.allergies?.trim()?.ifBlank { null }
+                it[notes] = req.notes?.trim()?.ifBlank { null }
+                it[active] = true
+                it[createdAt] = s.clock.now()
+            }
+            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage).single()
+        }
+    }
+
+    handle(Api.createInvite) {
+        val req = body
+        ensure(req.relation.isNotBlank()) { "Yakınlık gerekli (ör. Anne, Baba)" }
+        dbQuery {
+            val participantId = parseUuid(req.participantId, "participantId")
+            Access.requireParticipant(user, participantId)
+            val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
+            val expiresAt = s.clock.now() + 14.days
+            Invites.insert {
+                it[Invites.code] = code
+                it[orgId] = user.orgId
+                it[Invites.participantId] = participantId
+                it[relation] = req.relation.trim()
+                it[createdBy] = user.userId
+                it[createdAt] = s.clock.now()
+                it[Invites.expiresAt] = expiresAt
+            }
+            InviteDto(code, req.participantId, req.relation.trim(), expiresAt, null, inviteLink(s, code))
+        }
+    }
+
+    handle(Api.invites) {
+        val participantId = pathId("participantId")
+        dbQuery {
+            Access.requireParticipant(user, participantId)
+            Invites.selectAll().where { Invites.participantId eq participantId }.orderBy(Invites.createdAt, SortOrder.DESC)
+                .map {
+                    InviteDto(it[Invites.code], participantId.toString(), it[Invites.relation], it[Invites.expiresAt], it[Invites.usedAt], inviteLink(s, it[Invites.code]))
+                }
+        }
+    }
+}
+
+fun inviteLink(s: Services, code: String) = "${s.config.webBaseUrl}/davet/$code"
+
+/** Rolüne göre kullanıcının görebildiği gruplar, öğretmen adları ve çocuk sayılarıyla. */
+fun groupsFor(user: UserPrincipal): List<GroupDto> {
+    val ids = Access.groupIds(user)
+    if (ids.isEmpty()) return emptyList()
+    val counts = Participants.select(Participants.groupId, Participants.id.count())
+        .where { (Participants.groupId inList ids) and (Participants.active eq true) }
+        .groupBy(Participants.groupId)
+        .associate { it[Participants.groupId] to it[Participants.id.count()].toInt() }
+    val teachers = StaffGroups.join(Users, JoinType.INNER, StaffGroups.userId, Users.id)
+        .select(StaffGroups.groupId, Users.displayName)
+        .where { (StaffGroups.groupId inList ids) and (Users.role eq Role.TEACHER.name) }
+        .groupBy({ it[StaffGroups.groupId] }, { it[Users.displayName] })
+    return Groups.selectAll().where { Groups.id inList ids }.orderBy(Groups.name).map {
+        val id = it[Groups.id]
+        GroupDto(id.toString(), it[Groups.name], it[Groups.ageRange], it[Groups.color], counts[id] ?: 0, teachers[id].orEmpty().sorted())
+    }
+}

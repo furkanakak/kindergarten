@@ -1,0 +1,68 @@
+package app.kres.server.notify
+
+import app.kres.server.core.AppClock
+import app.kres.server.db.DeviceTokens
+import app.kres.server.db.Notifications
+import app.kres.server.db.dbQuery
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.json.Json
+import org.jetbrains.exposed.sql.batchInsert
+import org.jetbrains.exposed.sql.deleteWhere
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.slf4j.LoggerFactory
+import java.util.UUID
+
+data class PushMessage(val token: String, val title: String, val body: String, val data: Map<String, String>)
+
+/** Anlık bildirim sağlayıcısı. Dönüş: artık geçersiz olan cihaz token'ları (silinir). */
+interface PushSender {
+    suspend fun send(messages: List<PushMessage>): Set<String>
+}
+
+/** Yerel geliştirme: bildirimi günlüğe yazar. Uygulama içi bildirim kutusu yine dolar. */
+class LogPushSender : PushSender {
+    private val log = LoggerFactory.getLogger("push")
+    override suspend fun send(messages: List<PushMessage>): Set<String> {
+        messages.forEach { log.info("[push → {}] {}: {}", it.token.take(12), it.title, it.body) }
+        return emptySet()
+    }
+}
+
+/**
+ * Bildirimlerin tek çıkış noktası: önce uygulama içi bildirim kutusuna yazar (her zaman görünür),
+ * sonra kayıtlı cihazlara anlık bildirim gönderir. Asıl işlem tamamlandıktan SONRA çağrılmalıdır.
+ */
+class Notifier(private val push: PushSender, private val clock: AppClock) {
+    private val log = LoggerFactory.getLogger(Notifier::class.java)
+    private val dataSerializer = MapSerializer(String.serializer(), String.serializer())
+
+    suspend fun notify(userIds: Collection<UUID>, type: String, title: String, body: String, data: Map<String, String> = emptyMap()) {
+        val recipients = userIds.toSet()
+        if (recipients.isEmpty()) return
+        val now = clock.now()
+        val tokens = dbQuery {
+            Notifications.batchInsert(recipients) { userId ->
+                this[Notifications.id] = UUID.randomUUID()
+                this[Notifications.userId] = userId
+                this[Notifications.type] = type
+                this[Notifications.title] = title
+                this[Notifications.body] = body
+                this[Notifications.data] = Json.encodeToString(dataSerializer, data)
+                this[Notifications.createdAt] = now
+            }
+            DeviceTokens.select(DeviceTokens.token).where { DeviceTokens.userId inList recipients }.map { it[DeviceTokens.token] }
+        }
+        if (tokens.isEmpty()) return
+        try {
+            val invalid = push.send(tokens.map { PushMessage(it, title, body, data + ("type" to type)) })
+            if (invalid.isNotEmpty()) dbQuery { DeviceTokens.deleteWhere { token inList invalid } }
+        } catch (e: Exception) {
+            // Anlık bildirim düşse bile uygulama içi bildirim kaydedildi; işlemi bozmayalım.
+            log.warn("Anlık bildirim gönderilemedi: {}", e.message)
+        }
+    }
+
+    fun decodeData(raw: String): Map<String, String> =
+        runCatching { Json.decodeFromString(dataSerializer, raw) }.getOrDefault(emptyMap())
+}

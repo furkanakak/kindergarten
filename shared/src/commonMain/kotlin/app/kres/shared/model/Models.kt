@@ -1,0 +1,564 @@
+package app.kres.shared.model
+
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+
+/*
+ * Veri modeli kreşe kilitlenmez: Kurum (organization) → Grup (group) → Katılımcı (participant).
+ * Kreşte grup = sınıf, katılımcı = çocuk; etüt merkezinde grup = kurs, katılımcı = öğrenci.
+ * Tüm kimlikler UUID metnidir.
+ */
+
+/**
+ * Tek uygulama, beş rol. Ekranlar rol + izin + açık modüllere göre gösterilir.
+ * - ADMIN: müdür; tüm izinler.
+ * - TEACHER: öğretmen; atandığı sınıflar.
+ * - STAFF: diğer personel (muhasebe, sekreter); yalnızca verilen izinler.
+ * - DRIVER: servis görevlisi; atandığı sınıfların teslim zinciri.
+ * - GUARDIAN: veli; yalnızca kendi çocukları.
+ */
+@Serializable
+enum class Role(val title: String) {
+    ADMIN("Yönetici"),
+    TEACHER("Öğretmen"),
+    STAFF("Personel"),
+    DRIVER("Servis görevlisi"),
+    GUARDIAN("Veli"),
+}
+
+@Serializable
+data class UserDto(
+    val id: String,
+    val displayName: String,
+    val role: Role,
+    val email: String? = null,
+    val phone: String? = null,
+    /** Kullanıcının etkin izinleri (yönetici için hepsi). Ekranlar bunlara göre açılır. */
+    val permissions: List<Permission> = emptyList(),
+)
+
+@Serializable
+data class OrganizationDto(
+    val id: String,
+    val name: String,
+    val kind: String,
+    val timezone: String,
+    val city: String? = null,
+    val branding: BrandingDto,
+)
+
+@Serializable
+data class GroupDto(
+    val id: String,
+    val name: String,
+    val ageRange: String? = null,
+    val color: String? = null,
+    val participantCount: Int = 0,
+    val teacherNames: List<String> = emptyList(),
+)
+
+@Serializable
+data class GuardianLinkDto(
+    val userId: String,
+    val displayName: String,
+    val relation: String,
+    val phone: String? = null,
+)
+
+@Serializable
+data class ParticipantDto(
+    val id: String,
+    val groupId: String,
+    val firstName: String,
+    val lastName: String,
+    val birthDate: LocalDate? = null,
+    val allergies: String? = null,
+    val notes: String? = null,
+    val photoUrl: String? = null,
+    val active: Boolean = true,
+    /** Velilerden fotoğraf/video açık rızası alındı mı? Alınmadıysa çocuk medyaya etiketlenemez. */
+    val mediaConsent: Boolean = false,
+)
+
+@Serializable
+data class ParticipantDetailDto(
+    val participant: ParticipantDto,
+    val groupName: String,
+    val guardians: List<GuardianLinkDto>,
+)
+
+@Serializable
+data class MeResponse(
+    val user: UserDto,
+    val organization: OrganizationDto,
+    /** Öğretmen ve yönetici için erişilebilen gruplar; veli için çocuklarının grupları. */
+    val groups: List<GroupDto>,
+    /** Veli için kendi çocukları; diğer roller için boş. */
+    val children: List<ParticipantDto>,
+    val unreadNotifications: Int,
+    /** Kurumda açık modüller. İstemci kapalı modüllerin ekranlarını göstermez. */
+    val enabledFeatures: List<Feature>,
+    /** Kullanıcının henüz onaylamadığı zorunlu KVKK metni varsa true; istemci önce onay ekranını açar. */
+    val consentRequired: Boolean,
+)
+
+// ---------- Kimlik doğrulama ----------
+
+@Serializable
+data class LoginRequest(val email: String, val password: String)
+
+@Serializable
+data class RedeemInviteRequest(
+    val code: String,
+    val displayName: String,
+    val email: String,
+    val password: String,
+)
+
+@Serializable
+data class InvitePreviewResponse(
+    val organizationName: String,
+    val participantFirstName: String,
+    val relation: String,
+    val expiresAt: Instant,
+)
+
+@Serializable
+data class AuthResponse(val token: String, val expiresAt: Instant, val user: UserDto)
+
+@Serializable
+data class CreateInviteRequest(val participantId: String, val relation: String)
+
+@Serializable
+data class InviteDto(
+    val code: String,
+    val participantId: String,
+    val relation: String,
+    val expiresAt: Instant,
+    val usedAt: Instant? = null,
+    /** Veliye gönderilecek link; uygulama ve web bu linki açınca kod hazır gelir. */
+    val link: String,
+)
+
+@Serializable
+data class CreateParticipantRequest(
+    val groupId: String,
+    val firstName: String,
+    val lastName: String,
+    val birthDate: LocalDate? = null,
+    val allergies: String? = null,
+    val notes: String? = null,
+)
+
+// ---------- Yoklama ----------
+
+@Serializable
+enum class AttendanceStatus { PRESENT, ABSENT, REPORTED_ABSENT, UNKNOWN }
+
+@Serializable
+data class AttendanceEntryDto(
+    val participantId: String,
+    val participantName: String,
+    val date: LocalDate,
+    val status: AttendanceStatus,
+    val checkInAt: Instant? = null,
+    val note: String? = null,
+    /** Veli "bugün gelmiyor" bildirdiyse onun notu. */
+    val guardianNote: String? = null,
+)
+
+@Serializable
+data class AttendanceMark(val participantId: String, val status: AttendanceStatus, val note: String? = null)
+
+@Serializable
+data class BulkAttendanceRequest(val date: LocalDate, val marks: List<AttendanceMark>)
+
+@Serializable
+data class ReportAbsenceRequest(val date: LocalDate, val reason: String? = null)
+
+// ---------- Günlük rapor ----------
+
+@Serializable
+enum class MealAmount { ALL, MOST, HALF, LITTLE, NONE }
+
+@Serializable
+enum class Mood { HAPPY, CALM, TIRED, UPSET, SICK }
+
+/** Tüm alanlar isteğe bağlı: toplu girişte yalnızca dolu olanlar uygulanır. */
+@Serializable
+data class DailyReportFields(
+    val breakfast: MealAmount? = null,
+    val lunch: MealAmount? = null,
+    val snack: MealAmount? = null,
+    val napMinutes: Int? = null,
+    val mood: Mood? = null,
+    val note: String? = null,
+)
+
+@Serializable
+data class DailyReportDto(
+    val participantId: String,
+    val participantName: String,
+    val date: LocalDate,
+    val fields: DailyReportFields,
+    val updatedAt: Instant? = null,
+    val updatedBy: String? = null,
+)
+
+@Serializable
+data class ParticipantFieldsOverride(val participantId: String, val fields: DailyReportFields)
+
+/**
+ * Toplu giriş: önce [defaults] gruptaki tüm (bugün gelen) çocuklara uygulanır,
+ * sonra [overrides] yalnızca farklı olan çocukları düzeltir.
+ */
+@Serializable
+data class BulkDailyReportRequest(
+    val date: LocalDate,
+    val defaults: DailyReportFields = DailyReportFields(),
+    val overrides: List<ParticipantFieldsOverride> = emptyList(),
+    /** true ise varsayılanlar yalnızca o gün "geldi" işaretli çocuklara uygulanır. */
+    val onlyPresent: Boolean = true,
+)
+
+// ---------- İlaç ----------
+
+@Serializable
+data class CreateMedicationRequest(
+    val name: String,
+    val dosage: String,
+    val instructions: String? = null,
+    /** "12:30" gibi saat; birden çok doz için birden çok kayıt açılır. */
+    val timeOfDay: String,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+)
+
+@Serializable
+data class MedicationDto(
+    val id: String,
+    val participantId: String,
+    val participantName: String,
+    val name: String,
+    val dosage: String,
+    val instructions: String? = null,
+    val timeOfDay: String,
+    val startDate: LocalDate,
+    val endDate: LocalDate,
+    val createdByName: String,
+)
+
+@Serializable
+data class MedicationDoseDto(
+    val medication: MedicationDto,
+    val date: LocalDate,
+    val givenAt: Instant? = null,
+    val givenByName: String? = null,
+    val note: String? = null,
+)
+
+@Serializable
+data class RecordDoseRequest(val date: LocalDate, val note: String? = null)
+
+// ---------- Medya ----------
+
+@Serializable
+enum class MediaKind { PHOTO, VIDEO }
+
+@Serializable
+data class CreateUploadRequest(
+    val groupId: String,
+    val kind: MediaKind,
+    val contentType: String,
+    val sizeBytes: Long,
+    val caption: String? = null,
+    /** Fotoğraftaki çocuklar. Veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür. */
+    val participantIds: List<String>,
+)
+
+@Serializable
+data class UploadTicket(
+    val mediaId: String,
+    val uploadUrl: String,
+    val method: String,
+    val headers: Map<String, String>,
+    val expiresAt: Instant,
+)
+
+@Serializable
+data class MediaDto(
+    val id: String,
+    val groupId: String,
+    val kind: MediaKind,
+    val caption: String? = null,
+    val url: String,
+    val contentType: String,
+    val createdAt: Instant,
+    val uploadedByName: String,
+    val taggedParticipantIds: List<String>,
+    val taggedNames: List<String>,
+)
+
+@Serializable
+data class MediaPage(val items: List<MediaDto>, val nextCursor: String? = null)
+
+// ---------- Duyuru ve etkinlik ----------
+
+@Serializable
+data class AnnouncementDto(
+    val id: String,
+    val groupId: String? = null,
+    val groupName: String? = null,
+    val title: String,
+    val body: String,
+    val createdAt: Instant,
+    val createdByName: String,
+)
+
+@Serializable
+data class CreateAnnouncementRequest(val title: String, val body: String, val groupId: String? = null)
+
+@Serializable
+enum class ConsentDecision { APPROVED, DECLINED }
+
+@Serializable
+data class EventDto(
+    val id: String,
+    val groupId: String? = null,
+    val groupName: String? = null,
+    val title: String,
+    val description: String,
+    val startsAt: Instant,
+    val endsAt: Instant? = null,
+    val location: String? = null,
+    val requiresConsent: Boolean,
+    /** Veli için: kendi çocuklarının onay durumu. */
+    val myConsents: List<ConsentDto> = emptyList(),
+    /** Öğretmen ve yönetici için özet. */
+    val approvedCount: Int = 0,
+    val declinedCount: Int = 0,
+    val pendingCount: Int = 0,
+)
+
+@Serializable
+data class CreateEventRequest(
+    val title: String,
+    val description: String,
+    val startsAt: Instant,
+    val endsAt: Instant? = null,
+    val location: String? = null,
+    val groupId: String? = null,
+    val requiresConsent: Boolean = false,
+)
+
+@Serializable
+data class ConsentDto(
+    val participantId: String,
+    val participantName: String,
+    val decision: ConsentDecision? = null,
+    val decidedByName: String? = null,
+    val decidedAt: Instant? = null,
+)
+
+@Serializable
+data class ConsentRequest(val participantId: String, val decision: ConsentDecision)
+
+// ---------- Yemek listesi ----------
+
+@Serializable
+data class MenuDayDto(
+    val date: LocalDate,
+    val breakfast: String,
+    val lunch: String,
+    val snack: String,
+)
+
+@Serializable
+data class UpsertMenuRequest(val days: List<MenuDayDto>)
+
+// ---------- Teslim zinciri ----------
+
+@Serializable
+enum class HandoverType { ARRIVED, PICKED_UP }
+
+@Serializable
+data class HandoverDto(
+    val id: String,
+    val participantId: String,
+    val participantName: String,
+    val type: HandoverType,
+    val at: Instant,
+    /** Teslim alan kişinin adı ve yakınlığı (PICKED_UP için zorunlu). */
+    val personName: String? = null,
+    val relation: String? = null,
+    val recordedByName: String,
+    val note: String? = null,
+)
+
+@Serializable
+data class RecordHandoverRequest(
+    val type: HandoverType,
+    val personName: String? = null,
+    val relation: String? = null,
+    val note: String? = null,
+)
+
+// ---------- Anket ----------
+
+@Serializable
+data class PollOptionDto(val id: String, val text: String, val votes: Int)
+
+@Serializable
+data class PollDto(
+    val id: String,
+    val groupId: String? = null,
+    val question: String,
+    val multipleChoice: Boolean,
+    val closesAt: Instant? = null,
+    val options: List<PollOptionDto>,
+    val myOptionIds: List<String>,
+    val totalVoters: Int,
+    val createdByName: String,
+    val createdAt: Instant,
+)
+
+@Serializable
+data class CreatePollRequest(
+    val question: String,
+    val options: List<String>,
+    val multipleChoice: Boolean = false,
+    val groupId: String? = null,
+    val closesAt: Instant? = null,
+)
+
+@Serializable
+data class VoteRequest(val optionIds: List<String>)
+
+// ---------- Mesajlaşma (öğretmen ↔ veli, çocuk bazında) ----------
+
+@Serializable
+data class ThreadDto(
+    val id: String,
+    val participantId: String,
+    val participantName: String,
+    val guardianId: String,
+    val guardianName: String,
+    val lastMessage: String? = null,
+    val lastMessageAt: Instant? = null,
+    val unreadCount: Int,
+)
+
+@Serializable
+data class OpenThreadRequest(val participantId: String, val guardianId: String? = null)
+
+@Serializable
+data class MessageDto(
+    val id: String,
+    val threadId: String,
+    val senderId: String,
+    val senderName: String,
+    val senderRole: Role,
+    val body: String,
+    val createdAt: Instant,
+)
+
+@Serializable
+data class SendMessageRequest(val body: String)
+
+// ---------- Aidat ----------
+
+@Serializable
+enum class FeeStatus { PAID, UNPAID, OVERDUE }
+
+@Serializable
+data class FeePeriodDto(
+    val id: String,
+    val name: String,
+    /** Kuruş cinsinden tutar (ör. 1250000 = ₺12.500,00). */
+    val amountKurus: Long,
+    val dueDate: LocalDate,
+    val paidCount: Int,
+    val unpaidCount: Int,
+    val overdueCount: Int,
+)
+
+@Serializable
+data class CreateFeePeriodRequest(val name: String, val amountKurus: Long, val dueDate: LocalDate)
+
+@Serializable
+data class FeeChargeDto(
+    val id: String,
+    val periodId: String,
+    val periodName: String,
+    val participantId: String,
+    val participantName: String,
+    val groupName: String,
+    val amountKurus: Long,
+    val dueDate: LocalDate,
+    val status: FeeStatus,
+    val paidAt: Instant? = null,
+    val paymentNote: String? = null,
+    val lastReminderAt: Instant? = null,
+)
+
+@Serializable
+data class SetPaymentRequest(val paid: Boolean, val note: String? = null)
+
+@Serializable
+data class MessageTemplateDto(val id: String, val title: String, val body: String)
+
+/**
+ * [chargeIds] boşsa tüm gecikmiş borçlara gönderilir.
+ * Metindeki {veli}, {cocuk}, {donem}, {tutar}, {sonOdeme} yer tutucuları doldurulur.
+ */
+@Serializable
+data class SendFeeReminderRequest(
+    val chargeIds: List<String> = emptyList(),
+    val body: String,
+    val title: String = "Aidat hatırlatması",
+)
+
+@Serializable
+data class SendFeeReminderResponse(val notifiedGuardians: Int, val charges: Int)
+
+// ---------- Bildirim ----------
+
+@Serializable
+data class NotificationDto(
+    val id: String,
+    val type: String,
+    val title: String,
+    val body: String,
+    val createdAt: Instant,
+    val readAt: Instant? = null,
+    /** İstemcinin ilgili ekrana gitmesi için: ör. {"participantId": "...", "date": "2026-12-13"} */
+    val data: Map<String, String> = emptyMap(),
+)
+
+@Serializable
+data class MarkNotificationsReadRequest(val ids: List<String> = emptyList(), val all: Boolean = false)
+
+@Serializable
+data class RegisterDeviceRequest(val token: String, val platform: String)
+
+// ---------- Genel ----------
+
+@Serializable
+data class OkResponse(val ok: Boolean = true)
+
+@Serializable
+data class ErrorResponse(val code: String, val message: String)
+
+/** Veli ana ekranı: bir çocuğun o günkü tüm özeti tek istekte. */
+@Serializable
+data class ChildTodayDto(
+    val participant: ParticipantDto,
+    val date: LocalDate,
+    val attendance: AttendanceEntryDto,
+    val report: DailyReportDto? = null,
+    val handovers: List<HandoverDto>,
+    val medications: List<MedicationDoseDto>,
+    val menu: MenuDayDto? = null,
+    val latestMedia: List<MediaDto>,
+)

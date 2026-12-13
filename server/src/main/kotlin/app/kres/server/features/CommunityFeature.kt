@@ -1,0 +1,345 @@
+package app.kres.server.features
+
+import app.kres.server.auth.UserPrincipal
+import app.kres.server.core.*
+import app.kres.server.db.*
+import app.kres.shared.api.Api
+import app.kres.shared.model.*
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.plus
+import kotlinx.datetime.DatePeriod
+import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
+import java.util.UUID
+
+fun ApiRegistry.communityFeature(s: Services) {
+
+    // ---------- Duyuru ----------
+
+    handle(Api.announcements) {
+        dbQuery {
+            val groups = Access.groupIds(user)
+            val rows = Announcements.selectAll()
+                .where { (Announcements.orgId eq user.orgId) and audience(Announcements.groupId, groups) }
+                .orderBy(Announcements.createdAt, SortOrder.DESC).limit(100).toList()
+            val users = userNames(rows.map { it[Announcements.createdBy] })
+            val groupNames = groupNames(rows.map { it[Announcements.groupId] })
+            rows.map {
+                AnnouncementDto(
+                    it[Announcements.id].toString(), it[Announcements.groupId]?.toString(), it[Announcements.groupId]?.let(groupNames::get),
+                    it[Announcements.title], it[Announcements.body], it[Announcements.createdAt], users[it[Announcements.createdBy]].orEmpty(),
+                )
+            }
+        }
+    }
+
+    handle(Api.createAnnouncement) {
+        val req = body
+        ensure(req.title.isNotBlank() && req.body.isNotBlank()) { "Başlık ve metin gerekli" }
+        val (dto, recipients) = dbQuery {
+            val groupId = req.groupId?.let { parseUuid(it, "groupId") }
+            requireAudience(context, groupId)
+            val id = UUID.randomUUID()
+            Announcements.insert {
+                it[Announcements.id] = id
+                it[orgId] = user.orgId
+                it[Announcements.groupId] = groupId
+                it[title] = req.title.trim()
+                it[Announcements.body] = req.body.trim()
+                it[createdBy] = user.userId
+                it[createdAt] = s.clock.now()
+            }
+            val dto = AnnouncementDto(
+                id.toString(), groupId?.toString(), groupId?.let { groupNames(listOf(it))[it] },
+                req.title.trim(), req.body.trim(), s.clock.now(), userNames(listOf(user.userId))[user.userId].orEmpty(),
+            )
+            dto to guardiansOfAudience(user, groupId)
+        }
+        s.notifier.notify(recipients, "announcement", dto.title, dto.body.take(140), mapOf("announcementId" to dto.id))
+        dto
+    }
+
+    // ---------- Etkinlik ----------
+
+    handle(Api.events) {
+        dbQuery {
+            val tz = TimeZone.of(orgTimezone(user))
+            val today = s.clock.today(tz.id)
+            val from = (queryDate("from") ?: today.plus(DatePeriod(days = -30))).atStartOfDayIn(tz)
+            val to = (queryDate("to") ?: today.plus(DatePeriod(days = 90))).plus(DatePeriod(days = 1)).atStartOfDayIn(tz)
+            val groups = Access.groupIds(user)
+            val rows = Events.selectAll()
+                .where { (Events.orgId eq user.orgId) and audience(Events.groupId, groups) and (Events.startsAt greaterEq from) and (Events.startsAt less to) }
+                .orderBy(Events.startsAt).toList()
+            eventDtos(user, rows)
+        }
+    }
+
+    handle(Api.createEvent) {
+        val req = body
+        ensure(req.title.isNotBlank()) { "Etkinlik adı gerekli" }
+        ensure(req.endsAt == null || req.endsAt!! >= req.startsAt) { "Bitiş başlangıçtan önce olamaz" }
+        val (dto, recipients) = dbQuery {
+            val groupId = req.groupId?.let { parseUuid(it, "groupId") }
+            requireAudience(context, groupId)
+            val id = UUID.randomUUID()
+            Events.insert {
+                it[Events.id] = id
+                it[orgId] = user.orgId
+                it[Events.groupId] = groupId
+                it[title] = req.title.trim()
+                it[description] = req.description.trim()
+                it[startsAt] = req.startsAt
+                it[endsAt] = req.endsAt
+                it[location] = req.location?.trim()?.ifBlank { null }
+                it[requiresConsent] = req.requiresConsent
+                it[createdBy] = user.userId
+                it[createdAt] = s.clock.now()
+            }
+            eventDtos(user, Events.selectAll().where { Events.id eq id }.toList()).single() to guardiansOfAudience(user, groupId)
+        }
+        val suffix = if (dto.requiresConsent) " İzin formunu onaylamayı unutmayın." else ""
+        s.notifier.notify(recipients, "event", "Yeni etkinlik: ${dto.title}", dto.description.take(120) + suffix, mapOf("eventId" to dto.id))
+        dto
+    }
+
+    handle(Api.eventConsents) {
+        val eventId = pathId("eventId")
+        dbQuery {
+            val event = Events.selectAll().where { (Events.id eq eventId) and (Events.orgId eq user.orgId) }.singleOrNull() ?: notFound("Etkinlik bulunamadı")
+            // Kurum geneli etkinlikte öğretmen yalnızca kendi sınıflarının durumunu görür (eventChildren süzer).
+            event[Events.groupId]?.let { Access.requireStaffGroup(user, it) }
+            val children = eventChildren(user, event)
+            consentsFor(eventId, children)
+        }
+    }
+
+    handle(Api.giveConsent) {
+        val eventId = pathId("eventId")
+        val req = body
+        dbQuery {
+            val event = Events.selectAll().where { (Events.id eq eventId) and (Events.orgId eq user.orgId) }.singleOrNull() ?: notFound("Etkinlik bulunamadı")
+            ensure(event[Events.requiresConsent]) { "Bu etkinlik izin formu gerektirmiyor" }
+            val pid = parseUuid(req.participantId, "participantId")
+            val child = Access.requireParticipant(user, pid)
+            ensure(event[Events.groupId] == null || event[Events.groupId] == child[Participants.groupId]) { "Bu etkinlik çocuğunuzun sınıfı için değil" }
+            EventConsents.upsert {
+                it[EventConsents.eventId] = eventId
+                it[participantId] = pid
+                it[decision] = req.decision.name
+                it[decidedBy] = user.userId
+                it[decidedAt] = s.clock.now()
+            }
+            consentsFor(eventId, listOf(child)).single()
+        }
+    }
+
+    // ---------- Yemek listesi ----------
+
+    handle(Api.menus) {
+        val month = query("month") ?: badRequest("month parametresi gerekli (YYYY-AA)")
+        val first = runCatching { LocalDate.parse("$month-01") }.getOrElse { badRequest("month YYYY-AA biçiminde olmalı") }
+        val next = first.plus(DatePeriod(months = 1))
+        dbQuery {
+            MenuDays.selectAll()
+                .where { (MenuDays.orgId eq user.orgId) and (MenuDays.day greaterEq first) and (MenuDays.day less next) }
+                .orderBy(MenuDays.day).map { it.toMenuDto() }
+        }
+    }
+
+    handle(Api.upsertMenus) {
+        val req = body
+        ensure(req.days.isNotEmpty()) { "En az bir gün gerekli" }
+        ensure(req.days.map { it.date }.toSet().size == req.days.size) { "Aynı gün iki kez yazılmış" }
+        dbQuery {
+            req.days.forEach { d ->
+                MenuDays.upsert {
+                    it[orgId] = user.orgId
+                    it[day] = d.date
+                    it[breakfast] = d.breakfast.trim()
+                    it[lunch] = d.lunch.trim()
+                    it[snack] = d.snack.trim()
+                }
+            }
+            MenuDays.selectAll().where { (MenuDays.orgId eq user.orgId) and (MenuDays.day inList req.days.map { it.date }) }
+                .orderBy(MenuDays.day).map { it.toMenuDto() }
+        }
+    }
+
+    // ---------- Anket ----------
+
+    handle(Api.polls) {
+        dbQuery {
+            val groups = Access.groupIds(user)
+            val ids = Polls.select(Polls.id)
+                .where { (Polls.orgId eq user.orgId) and audience(Polls.groupId, groups) }
+                .orderBy(Polls.createdAt, SortOrder.DESC).limit(50).map { it[Polls.id] }
+            pollDtos(user, ids)
+        }
+    }
+
+    handle(Api.createPoll) {
+        val req = body
+        val options = req.options.map { it.trim() }.filter { it.isNotEmpty() }
+        ensure(req.question.isNotBlank()) { "Soru gerekli" }
+        ensure(options.size in 2..10) { "2 ile 10 arasında seçenek olmalı" }
+        val (dto, recipients) = dbQuery {
+            val groupId = req.groupId?.let { parseUuid(it, "groupId") }
+            requireAudience(context, groupId)
+            val id = UUID.randomUUID()
+            Polls.insert {
+                it[Polls.id] = id
+                it[orgId] = user.orgId
+                it[Polls.groupId] = groupId
+                it[question] = req.question.trim()
+                it[multipleChoice] = req.multipleChoice
+                it[closesAt] = req.closesAt
+                it[createdBy] = user.userId
+                it[createdAt] = s.clock.now()
+            }
+            PollOptions.batchInsert(options.withIndex()) { (i, text) ->
+                this[PollOptions.id] = UUID.randomUUID()
+                this[PollOptions.pollId] = id
+                this[PollOptions.text] = text
+                this[PollOptions.position] = i
+            }
+            pollDtos(user, listOf(id)).single() to guardiansOfAudience(user, groupId)
+        }
+        s.notifier.notify(recipients, "poll", "Yeni anket", dto.question, mapOf("pollId" to dto.id))
+        dto
+    }
+
+    handle(Api.vote) {
+        val pollId = pathId("pollId")
+        val req = body
+        dbQuery {
+            val poll = Polls.selectAll().where { (Polls.id eq pollId) and (Polls.orgId eq user.orgId) }.singleOrNull() ?: notFound("Anket bulunamadı")
+            val groupId = poll[Polls.groupId]
+            if (groupId != null && groupId !in Access.groupIds(user)) notFound("Anket bulunamadı")
+            poll[Polls.closesAt]?.let { if (it < s.clock.now()) conflict("Anket kapandı", "poll_closed") }
+            val chosen = req.optionIds.map { parseUuid(it, "optionId") }.toSet()
+            ensure(chosen.isNotEmpty()) { "En az bir seçenek seçin" }
+            ensure(poll[Polls.multipleChoice] || chosen.size == 1) { "Bu ankette tek seçenek seçilebilir" }
+            val valid = PollOptions.select(PollOptions.id).where { PollOptions.pollId eq pollId }.map { it[PollOptions.id] }.toSet()
+            ensure(valid.containsAll(chosen)) { "Geçersiz seçenek" }
+            PollVotes.deleteWhere { (PollVotes.pollId eq pollId) and (PollVotes.userId eq user.userId) }
+            PollVotes.batchInsert(chosen) { optionId ->
+                this[PollVotes.pollId] = pollId
+                this[PollVotes.optionId] = optionId
+                this[PollVotes.userId] = user.userId
+                this[PollVotes.votedAt] = s.clock.now()
+            }
+            pollDtos(user, listOf(pollId)).single()
+        }
+    }
+}
+
+// ---------- Hedef kitle ----------
+
+/** Kuruma açık (grup yok) ya da kullanıcının erişebildiği gruplardan birine ait kayıtlar. */
+private fun SqlExpressionBuilder.audience(column: Column<UUID?>, groups: Set<UUID>): Op<Boolean> =
+    if (groups.isEmpty()) column.isNull() else (column.isNull() or (column inList groups))
+
+/**
+ * Personelin bir hedef kitleye paylaşım yapma yetkisi.
+ * Tüm kuruma (grup yok) paylaşım ORG_BROADCAST izni ister; öğretmen kendi sınıfına paylaşır.
+ */
+private fun requireAudience(context: UserContext, groupId: UUID?) {
+    if (groupId == null) {
+        if (!context.has(Permission.ORG_BROADCAST)) forbidden("Tüm kuruma paylaşım için izniniz yok; bir sınıf seçin")
+    } else {
+        Access.requireStaffGroup(context.principal, groupId)
+    }
+}
+
+private fun guardiansOfAudience(user: UserPrincipal, groupId: UUID?): Set<UUID> {
+    val children = Participants.select(Participants.id).where {
+        val base = (Participants.orgId eq user.orgId) and (Participants.active eq true)
+        if (groupId != null) base and (Participants.groupId eq groupId) else base
+    }.map { it[Participants.id] }
+    return Access.guardianIdsOf(children)
+}
+
+// ---------- Etkinlik yardımcıları ----------
+
+private fun eventChildren(user: UserPrincipal, event: ResultRow): List<ResultRow> {
+    val groupId = event[Events.groupId]
+    return if (user.isGuardian) {
+        val mine = Access.childIds(user)
+        Participants.selectAll().where { Participants.id inList mine }
+            .filter { groupId == null || it[Participants.groupId] == groupId }
+    } else {
+        val groups = if (groupId != null) setOf(groupId) else Access.groupIds(user)
+        Participants.selectAll().where { (Participants.groupId inList groups) and (Participants.active eq true) }
+            .orderBy(Participants.firstName).toList()
+    }
+}
+
+private fun consentsFor(eventId: UUID, children: List<ResultRow>): List<ConsentDto> {
+    val ids = children.map { it[Participants.id] }
+    val rows = EventConsents.selectAll().where { (EventConsents.eventId eq eventId) and (EventConsents.participantId inList ids) }
+        .associateBy { it[EventConsents.participantId] }
+    val names = userNames(rows.values.map { it[EventConsents.decidedBy] })
+    return children.map { c ->
+        val r = rows[c[Participants.id]]
+        ConsentDto(
+            c[Participants.id].toString(), c.participantName,
+            r?.let { ConsentDecision.valueOf(it[EventConsents.decision]) }, r?.let { names[it[EventConsents.decidedBy]] }, r?.get(EventConsents.decidedAt),
+        )
+    }
+}
+
+private fun eventDtos(user: UserPrincipal, rows: List<ResultRow>): List<EventDto> {
+    val groupNames = groupNames(rows.map { it[Events.groupId] })
+    return rows.map { e ->
+        val consents = if (e[Events.requiresConsent]) consentsFor(e[Events.id], eventChildren(user, e)) else emptyList()
+        EventDto(
+            id = e[Events.id].toString(),
+            groupId = e[Events.groupId]?.toString(),
+            groupName = e[Events.groupId]?.let(groupNames::get),
+            title = e[Events.title],
+            description = e[Events.description],
+            startsAt = e[Events.startsAt],
+            endsAt = e[Events.endsAt],
+            location = e[Events.location],
+            requiresConsent = e[Events.requiresConsent],
+            myConsents = if (user.isGuardian) consents else emptyList(),
+            approvedCount = consents.count { it.decision == ConsentDecision.APPROVED },
+            declinedCount = consents.count { it.decision == ConsentDecision.DECLINED },
+            pendingCount = consents.count { it.decision == null },
+        )
+    }
+}
+
+// ---------- Anket yardımcıları ----------
+
+private fun pollDtos(user: UserPrincipal, ids: List<UUID>): List<PollDto> {
+    if (ids.isEmpty()) return emptyList()
+    val polls = Polls.selectAll().where { Polls.id inList ids }.associateBy { it[Polls.id] }
+    val options = PollOptions.selectAll().where { PollOptions.pollId inList ids }.orderBy(PollOptions.position)
+        .groupBy { it[PollOptions.pollId] }
+    val votes = PollVotes.selectAll().where { PollVotes.pollId inList ids }.toList()
+    val creators = userNames(polls.values.map { it[Polls.createdBy] })
+    return ids.mapNotNull { id ->
+        val p = polls[id] ?: return@mapNotNull null
+        val pollVotes = votes.filter { it[PollVotes.pollId] == id }
+        PollDto(
+            id = id.toString(),
+            groupId = p[Polls.groupId]?.toString(),
+            question = p[Polls.question],
+            multipleChoice = p[Polls.multipleChoice],
+            closesAt = p[Polls.closesAt],
+            options = options[id].orEmpty().map { o ->
+                PollOptionDto(o[PollOptions.id].toString(), o[PollOptions.text], pollVotes.count { it[PollVotes.optionId] == o[PollOptions.id] })
+            },
+            myOptionIds = pollVotes.filter { it[PollVotes.userId] == user.userId }.map { it[PollVotes.optionId].toString() },
+            totalVoters = pollVotes.map { it[PollVotes.userId] }.toSet().size,
+            createdByName = creators[p[Polls.createdBy]].orEmpty(),
+            createdAt = p[Polls.createdAt],
+        )
+    }
+}

@@ -1,0 +1,439 @@
+package app.kres.server.seed
+
+import app.kres.server.auth.Passwords
+import app.kres.server.core.Services
+import app.kres.server.db.*
+import app.kres.server.storage.StorageKeys
+import app.kres.shared.model.*
+import kotlinx.datetime.*
+import org.jetbrains.exposed.sql.batchInsert
+import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.selectAll
+import org.slf4j.LoggerFactory
+import java.util.UUID
+import kotlin.random.Random
+
+/**
+ * Yerel geliştirme için gerçekçi bir kreş kurar. Yalnızca SEED_DEMO_DATA=true iken ve veritabanı
+ * boşken çalışır; canlıda AppConfig bu ayarın açılmasına izin vermez.
+ *
+ * Tarihler "bugüne" göre üretilir: uygulamayı hangi gün açarsan aç son iki haftanın yoklaması,
+ * raporları, fotoğrafları ve bu ayın aidatı hazırdır. Sıfırdan kurmak için `.data` klasörünü sil.
+ *
+ * Giriş bilgileri (şifre hepsinde [DemoData.PASSWORD]):
+ *  - mudur@papatya.test     Yönetici
+ *  - elif@papatya.test      Öğretmen (Papatyalar)
+ *  - muhasebe@papatya.test  Personel, aidat izni
+ *  - servis@papatya.test    Servis görevlisi
+ *  - veli@papatya.test      Veli: iki çocuğu var, KVKK onaylı
+ *  - veli2@papatya.test     Veli: KVKK onayı bekliyor (onay ekranını görmek için)
+ */
+class DemoSeeder(private val s: Services) {
+    private val log = LoggerFactory.getLogger(DemoSeeder::class.java)
+    private val r = Random(2026)
+    private val tz = TimeZone.of("Europe/Istanbul")
+
+    private class Child(val id: UUID, val groupIndex: Int, val first: String, val last: String, var guardians: List<Guardian> = emptyList()) {
+        val name get() = "$first $last"
+    }
+    private class Guardian(val id: UUID, val name: String, val relation: String, val email: String)
+
+    suspend fun seedIfEmpty() {
+        if (dbQuery { !Organizations.selectAll().empty() }) return
+        log.info("Veritabanı boş: demo verisi yükleniyor (yalnızca yerel geliştirme)")
+        seed()
+        log.info("Demo verisi hazır. Giriş: veli@papatya.test / mudur@papatya.test / elif@papatya.test, şifre: {}", DemoData.PASSWORD)
+    }
+
+    /** O günün yerel saatinde bir an. Dakika 59'u aşarsa sonraki saate taşar (rastgele saatler için). */
+    private fun at(day: LocalDate, hour: Int, minute: Int): Instant =
+        LocalDateTime(day, LocalTime(hour, 0)).toInstant(tz).plus(minute, DateTimeUnit.MINUTE)
+
+    private suspend fun seed() {
+        val now = s.clock.now()
+        val today = now.toLocalDateTime(tz).date
+        val schoolDays = generateSequence(today.minus(DatePeriod(days = 1))) { it.minus(DatePeriod(days = 1)) }
+            .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }
+            .take(10).toList().reversed()
+        val todayIsSchoolDay = today.dayOfWeek != DayOfWeek.SATURDAY && today.dayOfWeek != DayOfWeek.SUNDAY
+        val demoPasswordHash = Passwords.hash(DemoData.PASSWORD) // Her kullanıcı için bcrypt çalıştırmamak için bir kez.
+
+        val orgId = UUID.randomUUID()
+        val adminId = UUID.randomUUID()
+        val accountantId = UUID.randomUUID()
+        val driverId = UUID.randomUUID()
+        val groupIds = DemoData.groups.map { UUID.randomUUID() }
+        val teacherIds = DemoData.groups.map { UUID.randomUUID() }
+
+        // ---------- Çocuklar ve veliler (önce bellekte planla) ----------
+        val children = buildChildren()
+        val ayse = Guardian(UUID.randomUUID(), "Ayşe Çelik", "Anne", "veli@papatya.test")
+        val tolga = Guardian(UUID.randomUUID(), "Tolga Çelik", "Baba", "tolga.celik@ornek.test")
+        val murat = Guardian(UUID.randomUUID(), "Murat Arslan", "Baba", "veli2@papatya.test")
+        val usedEmails = mutableSetOf(ayse.email, tolga.email, murat.email)
+        children.forEach { c ->
+            c.guardians = when {
+                c.last == "Çelik" -> listOf(ayse, tolga)
+                c.last == "Arslan" -> listOf(murat, newGuardian(DemoData.motherNames.random(r), c.last, "Anne", usedEmails))
+                else -> buildList {
+                    add(newGuardian(DemoData.motherNames.random(r), c.last, "Anne", usedEmails))
+                    if (r.nextInt(100) < 60) add(newGuardian(DemoData.fatherNames.random(r), c.last, "Baba", usedEmails))
+                }
+            }
+        }
+        // Kardeşler aynı veli nesnesini paylaşır; tekilleştir.
+        val guardians = children.flatMap { it.guardians }.distinctBy { it.id }
+        // İki aile fotoğraf rızası vermedi: uygulamada "fotoğraf izni yok" rozeti ve etiketleme engeli görünür.
+        val mediaDeclined = children.filter { it.last != "Çelik" && it.last != "Arslan" }.shuffled(r).take(2).flatMap { it.guardians }.map { it.id }.toSet()
+
+        // ---------- Görseller (veritabanı işleminden önce) ----------
+        val avatarKeys = children.associate { c ->
+            val key = StorageKeys.participantPhoto(orgId.toString(), c.id.toString())
+            s.storage.put(key, DemoImages.avatar("${c.first.first()}${c.last.first()}", DemoData.groups[c.groupIndex].color), "image/png")
+            c.id to key
+        }
+        data class PhotoPlan(val id: UUID, val key: String, val groupIndex: Int, val caption: String, val day: LocalDate, val tagged: List<Child>)
+        val photoDays = schoolDays.takeLast(8) + listOfNotNull(today.takeIf { todayIsSchoolDay })
+        val photos = DemoData.photoCaptions.mapIndexed { i, caption ->
+            val groupIndex = i % DemoData.groups.size
+            val day = photoDays[(i * photoDays.size) / DemoData.photoCaptions.size]
+            val eligible = children.filter { it.groupIndex == groupIndex && it.guardians.none { g -> g.id in mediaDeclined } }
+            val id = UUID.randomUUID()
+            val key = StorageKeys.media(orgId.toString(), id.toString(), "image/jpeg", day.year, day.monthNumber)
+            val bytes = DemoImages.activityPhoto(caption, seed = i * 7 + 3)
+            s.storage.put(key, bytes, "image/jpeg")
+            PhotoPlan(id, key, groupIndex, caption, day, eligible.shuffled(r).take(2 + r.nextInt(4)))
+        }
+
+        dbQuery {
+            // ---------- Kurum ----------
+            Organizations.insert {
+                it[id] = orgId; it[name] = DemoData.ORG_NAME; it[kind] = "kindergarten"; it[timezone] = tz.id
+                it[city] = DemoData.ORG_CITY; it[brandColor] = DemoData.BRAND_COLOR; it[createdAt] = now
+            }
+            OrganizationFeatures.batchInsert(Feature.entries) { f -> this[OrganizationFeatures.orgId] = orgId; this[OrganizationFeatures.feature] = f.name }
+            DemoData.groups.forEachIndexed { i, g ->
+                Groups.insert { it[id] = groupIds[i]; it[Groups.orgId] = orgId; it[name] = g.name; it[ageRange] = g.ageRange; it[color] = g.color; it[createdAt] = now }
+            }
+
+            // ---------- Kullanıcılar ----------
+            fun user(id: UUID, role: Role, name: String, email: String, phone: String?) = Users.insert {
+                it[Users.id] = id; it[Users.orgId] = orgId; it[Users.role] = role.name; it[displayName] = name
+                it[Users.email] = email; it[Users.phone] = phone; it[passwordHash] = demoPasswordHash; it[active] = true; it[createdAt] = now
+            }
+            user(adminId, Role.ADMIN, DemoData.admin.name, DemoData.admin.email, DemoData.admin.phone)
+            user(accountantId, Role.STAFF, DemoData.accountant.name, DemoData.accountant.email, DemoData.accountant.phone)
+            user(driverId, Role.DRIVER, DemoData.driver.name, DemoData.driver.email, DemoData.driver.phone)
+            DemoData.groups.forEachIndexed { i, g -> user(teacherIds[i], Role.TEACHER, g.teacher.name, g.teacher.email, g.teacher.phone) }
+            guardians.forEach { g -> user(g.id, Role.GUARDIAN, g.name, g.email, "05${30 + r.nextInt(20)} ${100 + r.nextInt(900)} ${10 + r.nextInt(90)} ${10 + r.nextInt(90)}") }
+
+            UserPermissions.insert { it[userId] = accountantId; it[permission] = Permission.FEES.name }
+            groupIds.forEachIndexed { i, gid ->
+                StaffGroups.insert { it[userId] = teacherIds[i]; it[groupId] = gid }
+                StaffGroups.insert { it[userId] = driverId; it[groupId] = gid }
+            }
+
+            // ---------- Çocuklar ----------
+            Participants.batchInsert(children) { c ->
+                this[Participants.id] = c.id
+                this[Participants.orgId] = orgId
+                this[Participants.groupId] = groupIds[c.groupIndex]
+                this[Participants.firstName] = c.first
+                this[Participants.lastName] = c.last
+                this[Participants.birthDate] = LocalDate(DemoData.groups[c.groupIndex].birthYear, 1 + r.nextInt(12), 1 + r.nextInt(28))
+                this[Participants.allergies] = if (r.nextInt(100) < 15) DemoData.allergies.random(r) else null
+                this[Participants.notes] = if (r.nextInt(100) < 12) DemoData.childNotes.random(r) else null
+                this[Participants.photoKey] = avatarKeys[c.id]
+                this[Participants.active] = true
+                this[Participants.createdAt] = now
+            }
+            Guardianships.batchInsert(children.flatMap { c -> c.guardians.map { c to it } }) { (c, g) ->
+                this[Guardianships.userId] = g.id; this[Guardianships.participantId] = c.id; this[Guardianships.relation] = g.relation
+            }
+
+            // ---------- KVKK ----------
+            val privacyId = UUID.randomUUID(); val mediaDocId = UUID.randomUUID(); val healthDocId = UUID.randomUUID()
+            val published = at(schoolDays.first(), 9, 0)
+            listOf(
+                Triple(privacyId, LegalDocumentKind.PRIVACY_NOTICE to ConsentPurpose.GENERAL, "KVKK Aydınlatma Metni" to DemoData.privacyNotice(DemoData.ORG_NAME)),
+                Triple(mediaDocId, LegalDocumentKind.EXPLICIT_CONSENT to ConsentPurpose.MEDIA, "Fotoğraf ve Video Açık Rıza Metni" to DemoData.mediaConsent(DemoData.ORG_NAME)),
+                Triple(healthDocId, LegalDocumentKind.EXPLICIT_CONSENT to ConsentPurpose.HEALTH, "Sağlık Verisi Açık Rıza Metni" to DemoData.healthConsent(DemoData.ORG_NAME)),
+            ).forEach { (id, kp, text) ->
+                LegalDocuments.insert {
+                    it[LegalDocuments.id] = id; it[LegalDocuments.orgId] = orgId; it[kind] = kp.first.name; it[purpose] = kp.second.name
+                    it[version] = 1; it[title] = text.first; it[body] = text.second; it[publishedBy] = adminId; it[publishedAt] = published
+                }
+            }
+            data class Decision(val doc: UUID, val user: UUID, val accepted: Boolean)
+            val decisions = buildList {
+                (listOf(adminId, accountantId, driverId) + teacherIds).forEach { add(Decision(privacyId, it, true)) }
+                guardians.filter { it.id != murat.id }.forEach { g ->
+                    add(Decision(privacyId, g.id, true))
+                    add(Decision(healthDocId, g.id, true))
+                    add(Decision(mediaDocId, g.id, g.id !in mediaDeclined))
+                }
+            }
+            ConsentDecisions.batchInsert(decisions) { d ->
+                this[ConsentDecisions.id] = UUID.randomUUID(); this[ConsentDecisions.documentId] = d.doc; this[ConsentDecisions.userId] = d.user
+                this[ConsentDecisions.accepted] = d.accepted; this[ConsentDecisions.decidedAt] = published.plus(r.nextInt(1, 72), DateTimeUnit.HOUR)
+                this[ConsentDecisions.userAgent] = "demo"
+            }
+
+            // ---------- Yoklama, rapor, teslim ----------
+            val absenceReasons = listOf("Ateşi var, evde dinlenecek", "Doktor randevusu", "Aile ziyaretindeyiz", "Hafif soğuk algınlığı")
+            val presentDays = mutableMapOf<UUID, MutableSet<LocalDate>>()
+            val meals = listOf(MealAmount.ALL, MealAmount.ALL, MealAmount.ALL, MealAmount.MOST, MealAmount.MOST, MealAmount.HALF, MealAmount.LITTLE)
+            val moods = listOf(Mood.HAPPY, Mood.HAPPY, Mood.HAPPY, Mood.CALM, Mood.CALM, Mood.TIRED, Mood.UPSET)
+
+            for (day in schoolDays + listOfNotNull(today.takeIf { todayIsSchoolDay })) {
+                val isToday = day == today
+                for (c in children) {
+                    val roll = r.nextInt(100)
+                    val teacher = teacherIds[c.groupIndex]
+                    val status = when {
+                        roll < 5 -> AttendanceStatus.REPORTED_ABSENT
+                        roll < 9 -> AttendanceStatus.ABSENT
+                        isToday && roll < 22 -> AttendanceStatus.UNKNOWN // Bugün henüz gelmeyenler
+                        else -> AttendanceStatus.PRESENT
+                    }
+                    if (status == AttendanceStatus.UNKNOWN) continue
+                    val arrival = at(day, 8, 10 + r.nextInt(55))
+                    Attendance.insert {
+                        it[participantId] = c.id; it[Attendance.day] = day; it[Attendance.status] = status.name
+                        it[checkInAt] = if (status == AttendanceStatus.PRESENT) arrival else null
+                        it[guardianNote] = if (status == AttendanceStatus.REPORTED_ABSENT) absenceReasons.random(r) else null
+                        it[recordedBy] = if (status == AttendanceStatus.REPORTED_ABSENT) c.guardians.first().id else teacher
+                        it[updatedAt] = arrival
+                    }
+                    if (status != AttendanceStatus.PRESENT) continue
+                    presentDays.getOrPut(c.id) { mutableSetOf() } += day
+
+                    val byBus = r.nextInt(100) < 35
+                    Handovers.insert {
+                        it[id] = UUID.randomUUID(); it[participantId] = c.id; it[Handovers.day] = day; it[type] = HandoverType.ARRIVED.name
+                        it[at] = arrival; it[recordedBy] = if (byBus) driverId else teacher
+                        it[note] = if (byBus) "Servisle geldi" else null
+                    }
+                    DailyReports.insert {
+                        it[participantId] = c.id; it[DailyReports.day] = day
+                        it[breakfast] = meals.random(r).name
+                        if (!isToday) {
+                            it[lunch] = meals.random(r).name
+                            it[snack] = meals.random(r).name
+                            it[napMinutes] = listOf(45, 60, 75, 90, 90, 105, 0).random(r)
+                            it[mood] = moods.random(r).name
+                            it[note] = if (r.nextInt(100) < 45) DemoData.teacherNotes.random(r) else null
+                        }
+                        it[updatedBy] = teacher
+                        it[updatedAt] = if (isToday) arrival.plus(70, DateTimeUnit.MINUTE) else at(day, 16, 0)
+                    }
+                    if (!isToday) {
+                        val pickup = c.guardians.random(r)
+                        Handovers.insert {
+                            it[id] = UUID.randomUUID(); it[participantId] = c.id; it[Handovers.day] = day; it[type] = HandoverType.PICKED_UP.name
+                            it[at] = at(day, 16, 30 + r.nextInt(29)); it[personName] = pickup.name; it[relation] = pickup.relation; it[recordedBy] = teacher
+                        }
+                    }
+                }
+            }
+
+            // ---------- İlaç ----------
+            val medPlans = listOf(
+                Triple(children.first { it.last == "Çelik" }, "Augmentin şurup", "5 ml") to ("12:30" to "Yemekten sonra verilsin."),
+                Triple(children.filter { it.groupIndex == 1 }[3], "Calpol şurup", "5 ml") to ("14:00" to "Ateşi 38°C üzerindeyse."),
+                Triple(children.filter { it.groupIndex == 2 }[5], "Ventolin inhaler", "2 puf") to ("10:00" to "Aparatla birlikte uygulanır."),
+                Triple(children.filter { it.groupIndex == 0 }[6], "D vitamini damla", "3 damla") to ("09:30" to null),
+            )
+            medPlans.forEach { (who, when_) ->
+                val (child, medName, dosage) = who
+                val medId = UUID.randomUUID()
+                val start = schoolDays[schoolDays.size - 5]
+                Medications.insert {
+                    it[id] = medId; it[participantId] = child.id; it[name] = medName; it[Medications.dosage] = dosage
+                    it[timeOfDay] = when_.first; it[instructions] = when_.second
+                    it[startDate] = start; it[endDate] = today.plus(DatePeriod(days = 5))
+                    it[createdBy] = child.guardians.first().id; it[createdAt] = at(start, 7, 45)
+                }
+                schoolDays.filter { it >= start && it in presentDays[child.id].orEmpty() }.forEach { day ->
+                    val (h, m) = when_.first.split(":").map(String::toInt)
+                    MedicationDoses.insert {
+                        it[medicationId] = medId; it[MedicationDoses.day] = day; it[givenAt] = at(day, h, m + r.nextInt(10))
+                        it[givenBy] = teacherIds[child.groupIndex]
+                    }
+                }
+            }
+
+            // ---------- Fotoğraflar ----------
+            photos.forEach { p ->
+                Media.insert {
+                    it[id] = p.id; it[Media.orgId] = orgId; it[groupId] = groupIds[p.groupIndex]; it[kind] = MediaKind.PHOTO.name
+                    it[storageKey] = p.key; it[contentType] = "image/jpeg"; it[sizeBytes] = 250_000; it[caption] = p.caption
+                    it[status] = "READY"; it[uploadedBy] = teacherIds[p.groupIndex]
+                    it[createdAt] = at(p.day, 10 + r.nextInt(6), r.nextInt(60))
+                }
+                MediaTags.batchInsert(p.tagged) { c -> this[MediaTags.mediaId] = p.id; this[MediaTags.participantId] = c.id }
+            }
+
+            // ---------- Duyuru, etkinlik, yemek, anket ----------
+            DemoData.announcements.forEachIndexed { i, a ->
+                Announcements.insert {
+                    it[id] = UUID.randomUUID(); it[Announcements.orgId] = orgId
+                    it[groupId] = if (a.orgWide) null else groupIds[i % groupIds.size]
+                    it[title] = a.title; it[body] = a.body
+                    it[createdBy] = if (a.orgWide) adminId else teacherIds[i % groupIds.size]
+                    it[createdAt] = now.minus(a.daysAgo * 24L, DateTimeUnit.HOUR)
+                }
+            }
+            DemoData.events.forEachIndexed { i, e ->
+                val eventId = UUID.randomUUID()
+                val groupIndex = i % groupIds.size
+                val day = today.plus(DatePeriod(days = e.inDays))
+                Events.insert {
+                    it[id] = eventId; it[Events.orgId] = orgId; it[groupId] = if (e.orgWide) null else groupIds[groupIndex]
+                    it[title] = e.title; it[description] = e.description
+                    it[startsAt] = at(day, e.hour, 0); it[endsAt] = at(day, e.hour + e.durationHours, 0)
+                    it[location] = e.location; it[requiresConsent] = e.consent
+                    it[createdBy] = if (e.orgWide) adminId else teacherIds[groupIndex]; it[createdAt] = now.minus(48, DateTimeUnit.HOUR)
+                }
+                if (e.consent) {
+                    children.filter { e.orgWide || it.groupIndex == groupIndex }.filter { r.nextInt(100) < 65 }.forEach { c ->
+                        EventConsents.insert {
+                            it[EventConsents.eventId] = eventId; it[participantId] = c.id
+                            it[decision] = (if (r.nextInt(100) < 90) ConsentDecision.APPROVED else ConsentDecision.DECLINED).name
+                            it[decidedBy] = c.guardians.first().id; it[decidedAt] = now.minus(r.nextLong(1, 40), DateTimeUnit.HOUR)
+                        }
+                    }
+                }
+            }
+            val monthStart = LocalDate(today.year, today.month, 1)
+            val menuDays = generateSequence(monthStart) { it.plus(DatePeriod(days = 1)) }
+                .takeWhile { it < monthStart.plus(DatePeriod(months = 2)) }
+                .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }.toList()
+            MenuDays.batchInsert(menuDays.withIndex()) { (i, day) ->
+                val m = DemoData.menus[i % DemoData.menus.size]
+                this[MenuDays.orgId] = orgId; this[MenuDays.day] = day
+                this[MenuDays.breakfast] = m.breakfast; this[MenuDays.lunch] = m.lunch; this[MenuDays.snack] = m.snack
+            }
+            DemoData.polls.forEachIndexed { i, p ->
+                val pollId = UUID.randomUUID()
+                Polls.insert {
+                    it[id] = pollId; it[Polls.orgId] = orgId; it[groupId] = if (p.orgWide) null else groupIds[0]
+                    it[question] = p.question; it[multipleChoice] = p.multiple
+                    it[closesAt] = now.plus((7 + i * 3) * 24L, DateTimeUnit.HOUR)
+                    it[createdBy] = if (p.orgWide) adminId else teacherIds[0]; it[createdAt] = now.minus((i + 1) * 30L, DateTimeUnit.HOUR)
+                }
+                val optionIds = p.options.map { UUID.randomUUID() }
+                PollOptions.batchInsert(p.options.indices.toList()) { j ->
+                    this[PollOptions.id] = optionIds[j]; this[PollOptions.pollId] = pollId; this[PollOptions.text] = p.options[j]; this[PollOptions.position] = j
+                }
+                val voters = guardians.filter { g -> p.orgWide || children.any { it.groupIndex == 0 && g in it.guardians } }
+                    .filter { it.id != ayse.id && r.nextInt(100) < 60 }
+                PollVotes.batchInsert(voters.flatMap { v ->
+                    val picks = if (p.multiple) optionIds.shuffled(r).take(1 + r.nextInt(2)) else listOf(optionIds[(r.nextInt(100) / 40).coerceAtMost(optionIds.size - 1)])
+                    picks.map { v.id to it }
+                }) { (voter, option) ->
+                    this[PollVotes.pollId] = pollId; this[PollVotes.optionId] = option; this[PollVotes.userId] = voter
+                    this[PollVotes.votedAt] = now.minus(r.nextLong(1, 30), DateTimeUnit.HOUR)
+                }
+            }
+
+            // ---------- Mesajlar ----------
+            val threadChildren = listOf(
+                children.first { it.last == "Çelik" && it.groupIndex == 0 },
+                children.first { it.groupIndex == 1 && it.last != "Arslan" },
+                children.first { it.groupIndex == 2 && it.last != "Çelik" },
+                children.first { it.last == "Çelik" && it.groupIndex == 2 },
+            )
+            DemoData.conversations.forEachIndexed { i, lines ->
+                val child = threadChildren[i]
+                val guardian = child.guardians.first()
+                val teacher = teacherIds[child.groupIndex]
+                val threadId = UUID.randomUUID()
+                var t = now.minus((i * 20L + 30), DateTimeUnit.HOUR)
+                Threads.insert { it[id] = threadId; it[Threads.orgId] = orgId; it[participantId] = child.id; it[guardianId] = guardian.id; it[createdAt] = t }
+                lines.forEach { (who, text) ->
+                    t = t.plus(r.nextLong(8, 95), DateTimeUnit.MINUTE)
+                    val at = t
+                    Messages.insert {
+                        it[id] = UUID.randomUUID(); it[Messages.threadId] = threadId; it[senderId] = if (who == "G") guardian.id else teacher
+                        it[body] = text; it[createdAt] = at
+                    }
+                }
+                // Öğretmen hepsini okudu; velinin son mesajı (varsa) okunmamış görünsün diye veli bir önceki mesaja kadar okudu.
+                ThreadReads.insert { it[ThreadReads.threadId] = threadId; it[userId] = teacher; it[lastReadAt] = t }
+                ThreadReads.insert { it[ThreadReads.threadId] = threadId; it[userId] = guardian.id; it[lastReadAt] = t.minus(1, DateTimeUnit.MINUTE) }
+            }
+
+            // ---------- Aidat ----------
+            val monthNames = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+            for (back in 3 downTo 0) {
+                val first = monthStart.minus(DatePeriod(months = back))
+                val due = LocalDate(first.year, first.month, if (back == 0) 20 else 5)
+                val periodId = UUID.randomUUID()
+                val amount = 1_450_000L
+                FeePeriods.insert {
+                    it[id] = periodId; it[FeePeriods.orgId] = orgId; it[name] = "${monthNames[first.monthNumber - 1]} ${first.year}"
+                    it[amountKurus] = amount; it[dueDate] = due; it[createdAt] = at(first, 9, 0)
+                }
+                val paidRatio = when (back) { 0 -> 55; 1 -> 82; else -> 97 }
+                FeeCharges.batchInsert(children) { c ->
+                    val forcedUnpaid = back == 1 && c.last == "Çelik" && c.groupIndex == 2 // Veli ekranında gecikmiş aidat görünsün
+                    val paid = !forcedUnpaid && r.nextInt(100) < paidRatio
+                    this[FeeCharges.id] = UUID.randomUUID(); this[FeeCharges.periodId] = periodId; this[FeeCharges.participantId] = c.id
+                    this[FeeCharges.amountKurus] = amount
+                    this[FeeCharges.paidAt] = if (paid) at(due.minus(DatePeriod(days = r.nextInt(0, 6))), 11, r.nextInt(60)).coerceAtMost(now) else null
+                    this[FeeCharges.paymentNote] = if (paid) listOf("Havale", "Kredi kartı", "Nakit", "EFT").random(r) else null
+                    this[FeeCharges.recordedBy] = if (paid) accountantId else null
+                }
+            }
+            MessageTemplates.batchInsert(DemoData.feeTemplates) { t ->
+                this[MessageTemplates.id] = UUID.randomUUID(); this[MessageTemplates.orgId] = orgId
+                this[MessageTemplates.title] = t.title; this[MessageTemplates.body] = t.body
+            }
+
+            // ---------- Velinin bildirim kutusu ----------
+            val defne = children.first { it.last == "Çelik" && it.groupIndex == 0 }
+            listOf(
+                Triple("handover", "${defne.first} okula ulaştı", "Teslim alan: ${DemoData.groups[0].teacher.name}") to 2L,
+                Triple("media", "Yeni fotoğraf", "${defne.first} için yeni bir fotoğraf paylaşıldı") to 5L,
+                Triple("medication_given", "İlaç verildi", "${defne.name}: Augmentin şurup 5 ml, ${DemoData.groups[0].teacher.name} tarafından verildi") to 26L,
+                Triple("announcement", DemoData.announcements[0].title, DemoData.announcements[0].body.take(140)) to 24L,
+                Triple("event", "Yeni etkinlik: ${DemoData.events[0].title}", "İzin formunu onaylamayı unutmayın.") to 48L,
+            ).forEachIndexed { i, (n, hoursAgo) ->
+                Notifications.insert {
+                    it[id] = UUID.randomUUID(); it[userId] = ayse.id; it[type] = n.first; it[title] = n.second; it[body] = n.third
+                    it[data] = """{"participantId":"${defne.id}"}"""; it[createdAt] = now.minus(hoursAgo, DateTimeUnit.HOUR)
+                    it[readAt] = if (i >= 3) now.minus(hoursAgo - 1, DateTimeUnit.HOUR) else null
+                }
+            }
+        }
+    }
+
+    /** Her sınıfa 14 çocuk. Çelik kardeşler Papatyalar ve Laleler'de, Arslan ailesi Gelincikler'de. */
+    private fun buildChildren(): List<Child> {
+        val surnames = ArrayDeque(DemoData.surnames.filter { it != "Çelik" && it != "Arslan" }.shuffled(r))
+        return DemoData.groups.indices.flatMap { gi ->
+            val girls = DemoData.girlNames.shuffled(r).iterator()
+            val boys = DemoData.boyNames.shuffled(r).iterator()
+            (0 until 14).map { i ->
+                val (first, last) = when {
+                    gi == 0 && i == 0 -> "Defne" to "Çelik"
+                    gi == 2 && i == 0 -> "Can" to "Çelik"
+                    gi == 1 && i == 0 -> "Kerem" to "Arslan"
+                    else -> (if (i % 2 == 0) girls.next() else boys.next()) to surnames.removeFirst()
+                }
+                Child(UUID.randomUUID(), gi, first, last)
+            }.distinctBy { it.first }
+        }
+    }
+
+    private fun newGuardian(first: String, last: String, relation: String, used: MutableSet<String>): Guardian {
+        val base = "${slug(first)}.${slug(last)}"
+        val email = generateSequence(1) { it + 1 }.map { n -> if (n == 1) "$base@ornek.test" else "$base$n@ornek.test" }.first { it !in used }
+        used += email
+        return Guardian(UUID.randomUUID(), "$first $last", relation, email)
+    }
+
+    private fun slug(text: String) = text.lowercase()
+        .replace('ç', 'c').replace('ğ', 'g').replace('ı', 'i').replace('ö', 'o').replace('ş', 's').replace('ü', 'u').replace("i̇", "i")
+}

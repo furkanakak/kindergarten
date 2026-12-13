@@ -1,0 +1,90 @@
+package app.kres.server.features
+
+import app.kres.server.core.Policy
+import app.kres.server.db.*
+import app.kres.server.storage.ObjectStorage
+import app.kres.shared.model.*
+import org.jetbrains.exposed.sql.ResultRow
+import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.selectAll
+import java.util.UUID
+
+// Satır → DTO dönüşümleri ve sık kullanılan küçük sorgular. Hepsi bir dbQuery içinde çağrılır.
+
+/** Kullanıcı satırı → DTO. İzinler ayrı tablodan okunur (bkz. [Policy.permissionsOf]). */
+fun ResultRow.toUserDto(): UserDto {
+    val role = Role.valueOf(this[Users.role])
+    return UserDto(
+        id = this[Users.id].toString(),
+        displayName = this[Users.displayName],
+        role = role,
+        email = this[Users.email],
+        phone = this[Users.phone],
+        permissions = Policy.permissionsOf(this[Users.id], role).sorted(),
+    )
+}
+
+fun ResultRow.toBrandingDto(storage: ObjectStorage) = BrandingDto(
+    displayName = this[Organizations.name],
+    primaryColor = this[Organizations.brandColor],
+    logoUrl = this[Organizations.logoKey]?.let { storage.presignDownload(it) },
+)
+
+fun ResultRow.toOrganizationDto(storage: ObjectStorage) = OrganizationDto(
+    id = this[Organizations.id].toString(),
+    name = this[Organizations.name],
+    kind = this[Organizations.kind],
+    timezone = this[Organizations.timezone],
+    city = this[Organizations.city],
+    branding = toBrandingDto(storage),
+)
+
+/** Birden çok çocuk satırını, fotoğraf rızalarıyla birlikte tek seferde dönüştürür. */
+fun participantDtos(rows: List<ResultRow>, storage: ObjectStorage): List<ParticipantDto> {
+    if (rows.isEmpty()) return emptyList()
+    val consent = Policy.mediaConsent(rows.first()[Participants.orgId], rows.map { it[Participants.id] })
+    return rows.map { it.toParticipantDto(storage, consent[it[Participants.id]] ?: false) }
+}
+
+fun ResultRow.toParticipantDto(storage: ObjectStorage, mediaConsent: Boolean) = ParticipantDto(
+    id = this[Participants.id].toString(),
+    groupId = this[Participants.groupId].toString(),
+    firstName = this[Participants.firstName],
+    lastName = this[Participants.lastName],
+    birthDate = this[Participants.birthDate],
+    allergies = this[Participants.allergies],
+    notes = this[Participants.notes],
+    photoUrl = this[Participants.photoKey]?.let { storage.presignDownload(it) },
+    active = this[Participants.active],
+    mediaConsent = mediaConsent,
+)
+
+val ResultRow.participantName: String get() = "${this[Participants.firstName]} ${this[Participants.lastName]}"
+
+/** Kimlik → görünen ad; bir yanıtta çok sayıda ad gerektiğinde tek sorguda. */
+fun userNames(ids: Collection<UUID?>): Map<UUID, String> {
+    val set = ids.filterNotNull().toSet()
+    if (set.isEmpty()) return emptyMap()
+    return Users.select(Users.id, Users.displayName).where { Users.id inList set }
+        .associate { it[Users.id] to it[Users.displayName] }
+}
+
+fun participantNames(ids: Collection<UUID>): Map<UUID, String> {
+    val set = ids.toSet()
+    if (set.isEmpty()) return emptyMap()
+    return Participants.select(Participants.id, Participants.firstName, Participants.lastName)
+        .where { Participants.id inList set }
+        .associate { it[Participants.id] to it.participantName }
+}
+
+fun groupNames(ids: Collection<UUID?>): Map<UUID, String> {
+    val set = ids.filterNotNull().toSet()
+    if (set.isEmpty()) return emptyMap()
+    return Groups.select(Groups.id, Groups.name).where { Groups.id inList set }.associate { it[Groups.id] to it[Groups.name] }
+}
+
+fun activeParticipantsOf(groupId: UUID): List<ResultRow> =
+    Participants.selectAll()
+        .where { (Participants.groupId eq groupId) and (Participants.active eq true) }
+        .orderBy(Participants.firstName)
+        .toList()
