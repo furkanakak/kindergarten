@@ -1,0 +1,59 @@
+package app.kres.app
+
+import app.kres.app.config.AppConfig
+import app.kres.app.data.network.ApiClient
+import app.kres.app.data.repository.AuthRepository
+import app.kres.app.data.repository.ChildRepository
+import app.kres.app.data.repository.ClassroomRepository
+import app.kres.app.data.repository.CommunityRepository
+import app.kres.app.data.repository.FeesRepository
+import app.kres.app.data.repository.LegalRepository
+import app.kres.app.data.repository.MediaRepository
+import app.kres.app.data.repository.NotificationsRepository
+import app.kres.app.data.repository.RemoteAuthRepository
+import app.kres.app.data.repository.RemoteChildRepository
+import app.kres.app.data.repository.RemoteClassroomRepository
+import app.kres.app.data.repository.RemoteCommunityRepository
+import app.kres.app.data.repository.RemoteFeesRepository
+import app.kres.app.data.repository.RemoteLegalRepository
+import app.kres.app.data.repository.RemoteMediaRepository
+import app.kres.app.data.repository.RemoteNotificationsRepository
+import app.kres.app.data.storage.TokenStore
+import app.kres.app.session.SessionManager
+import io.ktor.client.engine.HttpClientEngine
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.MainScope
+
+/**
+ * Uygulamanın bağımlılıklarını bir kez kuran yer (elle bağımlılık enjeksiyonu).
+ *
+ * Platformlar yalnızca kendilerine özgü parçaları verir ([PlatformDependencies]); geri kalan her şey burada,
+ * ortak kodda bağlanır. Bir katmanı değiştirmek (ör. sunucu yerine önbellekli bir kaynak) için
+ * yalnızca buradaki ilgili satır değişir; ekranlar arayüzleri kullandığı için etkilenmez.
+ */
+class AppContainer(
+    val config: AppConfig,
+    platform: PlatformDependencies,
+    scope: CoroutineScope = MainScope(),
+) {
+    private val api = ApiClient(platform.httpEngine, config.apiBaseUrl, platform.tokenStore)
+
+    val authRepository: AuthRepository = RemoteAuthRepository(api)
+    val legalRepository: LegalRepository = RemoteLegalRepository(api)
+    val childRepository: ChildRepository = RemoteChildRepository(api)
+    val classroomRepository: ClassroomRepository = RemoteClassroomRepository(api)
+    val communityRepository: CommunityRepository = RemoteCommunityRepository(api)
+    val mediaRepository: MediaRepository = RemoteMediaRepository(api)
+    val feesRepository: FeesRepository = RemoteFeesRepository(api)
+    val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
+
+    val session = SessionManager(authRepository, platform.tokenStore, api.sessionExpired, scope)
+}
+
+/** Her platformun kendi giriş noktasında (MainActivity, main.kt, MainViewController) verdiği parçalar. */
+class PlatformDependencies(
+    /** Ktor HTTP motoru: Android'de OkHttp, masaüstünde Java, iOS'ta Darwin. */
+    val httpEngine: HttpClientEngine,
+    /** Oturum anahtarının güvenli deposu. */
+    val tokenStore: TokenStore,
+)

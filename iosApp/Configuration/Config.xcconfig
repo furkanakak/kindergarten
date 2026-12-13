@@ -1,0 +1,8 @@
+// iOS uygulamasının kimliği. White label derlemede bu dosya kurum bazında değiştirilir.
+// PRODUCT_NAME dosya adı olduğu için ASCII; ana ekranda görünen ad APP_DISPLAY_NAME.
+PRODUCT_NAME=Kres
+APP_DISPLAY_NAME=Kreş
+PRODUCT_BUNDLE_IDENTIFIER=app.kres.app
+MARKETING_VERSION=1.0
+CURRENT_PROJECT_VERSION=1
+TEAM_ID=

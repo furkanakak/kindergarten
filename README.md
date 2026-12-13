@@ -8,7 +8,7 @@ kimin neyi göreceğini rol, izin ve kurumun açtığı modüller belirler.
 | `shared/` | Ortak modeller, API sözleşmesi (`Api.kt`), izin kuralları. Kotlin Multiplatform | ilk sürüm |
 | `server/` | Ktor sunucusu: PostgreSQL + Flyway, S3 uyumlu medya, FCM bildirim, demo verisi | ilk sürüm |
 | `api/` | Üretilmiş OpenAPI şeması (`openapi.json`) ve istemci kuralları | ilk sürüm |
-| `composeApp/` | Compose Multiplatform uygulaması (Android, iOS, masaüstü) | ayrı branch |
+| `composeApp/`, `iosApp/` | Compose Multiplatform uygulaması (Android, iOS, masaüstü). Bkz. [composeApp/README.md](composeApp/README.md) | ilk sürüm (iOS denenmedi) |
 | `web/` | Next.js + TypeScript + Tailwind yönetim ve veli paneli | ayrı branch |
 | `docs/` | KVKK, canlıya geçiş | |
 
@@ -50,6 +50,8 @@ Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (b
 .\gradlew.bat :server:test             # testler
 .\gradlew.bat :server:exportOpenApi    # api/openapi.json dosyasını yeniden üret
 .\gradlew.bat :server:buildFatJar      # canlı için tek jar
+.\gradlew.bat :composeApp:run          # masaüstü uygulaması
+.\gradlew.bat :composeApp:desktopTest  # uygulama testleri
 ```
 
 ## Belgeler
