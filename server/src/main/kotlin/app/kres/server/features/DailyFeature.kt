@@ -7,6 +7,7 @@ import app.kres.shared.api.Api
 import app.kres.shared.model.*
 import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import java.util.UUID
 
 private val TIME_OF_DAY = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
@@ -75,7 +76,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         }
         val teachers = dbQuery { Access.teacherIdsOf(groupId) }
         s.notifier.notify(
-            teachers, "absence", "$name gelmeyecek",
+            teachers, NotificationType.ABSENCE, "$name gelmeyecek",
             "${req.date} için devamsızlık bildirildi" + (req.reason?.let { ": $it" } ?: ""),
             mapOf("participantId" to participantId.toString(), "date" to req.date.toString()),
         )
@@ -169,6 +170,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         ensure(req.startDate <= req.endDate) { "Bitiş tarihi başlangıçtan önce olamaz" }
         val (dto, groupId) = dbQuery {
             val row = Access.requireParticipant(user, participantId)
+            Access.requireHealthConsent(user.orgId, participantId, row.participantName)
             val id = UUID.randomUUID()
             Medications.insert {
                 it[Medications.id] = id
@@ -186,11 +188,41 @@ fun ApiRegistry.dailyFeature(s: Services) {
         }
         val teachers = dbQuery { Access.teacherIdsOf(groupId) }
         s.notifier.notify(
-            teachers, "medication_added", "Yeni ilaç talimatı: ${dto.participantName}",
+            teachers, NotificationType.MEDICATION_ADDED, "Yeni ilaç talimatı: ${dto.participantName}",
             "${dto.name} ${dto.dosage}, her gün ${dto.timeOfDay}",
             mapOf("participantId" to dto.participantId),
         )
         dto
+    }
+
+    handle(Api.updateMedication) {
+        val medicationId = pathId("medicationId")
+        val req = body
+        ensure(req.dosage.isNotBlank()) { "Doz gerekli" }
+        ensure(TIME_OF_DAY.matches(req.timeOfDay)) { "Saat SS:DD biçiminde olmalı (ör. 12:30)" }
+        dbQuery {
+            val (med, child) = requireOwnMedication(user, medicationId)
+            ensure(req.endDate >= med[Medications.startDate]) { "Bitiş tarihi başlangıçtan önce olamaz" }
+            Medications.update({ Medications.id eq medicationId }) {
+                it[dosage] = req.dosage.trim()
+                it[instructions] = req.instructions?.trim()?.ifBlank { null }
+                it[timeOfDay] = req.timeOfDay
+                it[endDate] = req.endDate
+            }
+            medicationsQuery { Medications.id eq medicationId }.single().toMedicationDto(child.participantName)
+        }
+    }
+
+    handle(Api.deleteMedication) {
+        val medicationId = pathId("medicationId")
+        dbQuery {
+            requireOwnMedication(user, medicationId)
+            // Verilmiş doz kaydı olan talimat silinmez (kim, ne zaman ilaç verdi bilgisi korunur); erken bitirilir.
+            val given = !MedicationDoses.selectAll().where { MedicationDoses.medicationId eq medicationId }.empty()
+            if (given) conflict("Bu ilaçtan doz verilmiş; silmek yerine bitiş tarihini öne çekin", "medication_has_doses")
+            Medications.deleteWhere { Medications.id eq medicationId }
+        }
+        OkResponse()
     }
 
     handle(Api.groupDoses) {
@@ -222,7 +254,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         }
         val guardians = dbQuery { Access.guardianIdsOf(listOf(UUID.fromString(dose.medication.participantId))) }
         s.notifier.notify(
-            guardians, "medication_given", "İlaç verildi",
+            guardians, NotificationType.MEDICATION_GIVEN, "İlaç verildi",
             "${dose.medication.participantName}: ${dose.medication.name} ${dose.medication.dosage}, ${dose.givenByName} tarafından verildi",
             mapOf("participantId" to dose.medication.participantId, "date" to req.date.toString()),
         )
@@ -291,8 +323,21 @@ fun ApiRegistry.dailyFeature(s: Services) {
             HandoverType.PICKED_UP -> "${dto.participantName} teslim edildi" to
                 "Teslim alan: ${dto.personName}${dto.relation?.let { " ($it)" } ?: ""}"
         }
-        s.notifier.notify(guardians, "handover", title, text, mapOf("participantId" to dto.participantId))
+        s.notifier.notify(guardians, NotificationType.HANDOVER, title, text, mapOf("participantId" to dto.participantId))
         dto
+    }
+
+    handle(Api.deleteHandover) {
+        val handoverId = pathId("handoverId")
+        dbQuery {
+            val row = Handovers.selectAll().where { Handovers.id eq handoverId }.singleOrNull() ?: notFound("Teslim kaydı bulunamadı")
+            val child = Access.requireParticipant(user, row[Handovers.participantId])
+            Access.requireStaffGroup(user, child[Participants.groupId])
+            Access.requireAuthorOrAdmin(user, row[Handovers.recordedBy])
+            ensure(row[Handovers.day] == s.clock.today(orgTimezone(user))) { "Yalnızca bugünkü kayıt geri alınabilir" }
+            Handovers.deleteWhere { Handovers.id eq handoverId }
+        }
+        OkResponse()
     }
 
     // ---------- Veli ana ekranı ----------
@@ -306,7 +351,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
             // Kapalı modüllerin verisi gönderilmez; uygulama o bölümleri hiç göstermez.
             fun on(feature: Feature) = context.has(feature)
             ChildTodayDto(
-                participant = participantDtos(listOf(row), s.storage).single(),
+                participant = participantDtos(listOf(row), s.storage, user.role).single(),
                 date = day,
                 attendance = attendanceFor(listOf(row), day).single(),
                 report = if (on(Feature.DAILY_REPORT)) reportsFor(listOf(row), day).single().takeIf { it.updatedAt != null } else null,
@@ -320,6 +365,14 @@ fun ApiRegistry.dailyFeature(s: Services) {
 }
 
 // ---------- Ortak sorgular ----------
+
+/** İlaç talimatı + çocuğu; yalnızca talimatı giren kişi ya da yönetici. */
+private fun requireOwnMedication(user: UserPrincipal, medicationId: UUID): Pair<ResultRow, ResultRow> {
+    val med = Medications.selectAll().where { Medications.id eq medicationId }.singleOrNull() ?: notFound("İlaç talimatı bulunamadı")
+    val child = Access.requireParticipant(user, med[Medications.participantId])
+    Access.requireAuthorOrAdmin(user, med[Medications.createdBy])
+    return med to child
+}
 
 fun orgTimezone(user: UserPrincipal): String = Access.organizationTimezone(user.orgId)
 

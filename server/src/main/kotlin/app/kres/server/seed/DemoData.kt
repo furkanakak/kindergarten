@@ -7,6 +7,7 @@ package app.kres.server.seed
 object DemoData {
     /** Tüm demo hesaplarının şifresi. README'de de yazılı. */
     const val PASSWORD = "Kres2026!"
+    val monthNames = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 
     const val ORG_NAME = "Papatya Çocuk Evi"
     const val ORG_CITY = "İstanbul, Kadıköy"

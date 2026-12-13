@@ -7,28 +7,37 @@ import app.kres.server.core.*
 import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
+import io.ktor.server.request.userAgent
 import org.jetbrains.exposed.sql.*
 import java.util.UUID
 import kotlin.time.Duration.Companion.days
 
-private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
+
+/**
+ * Kurum kullanıcısı için oturum açar ve son giriş zamanını yazar. Bir `dbQuery` içinden çağrılır.
+ * Kurum askıdaysa oturum açılmaz.
+ */
+fun openUserSession(s: Services, row: ResultRow, userAgent: String?): AuthResponse {
+    val orgStatus = Organizations.select(Organizations.status).where { Organizations.id eq row[Users.orgId] }.single()[Organizations.status]
+    Policy.requireOrganizationOpen(orgStatus)
+    val role = Role.valueOf(row[Users.role])
+    val issued = Sessions.open(s, { sid -> UserPrincipal(row[Users.id], row[Users.orgId], role, sid) }, userAgent)
+    Users.update({ Users.id eq row[Users.id] }) { it[lastLoginAt] = s.clock.now() }
+    return AuthResponse(issued.token, issued.expiresAt, row.toUserDto())
+}
 
 fun ApiRegistry.authFeature(s: Services) {
 
-    fun issue(row: ResultRow): AuthResponse {
-        val principal = UserPrincipal(row[Users.id], row[Users.orgId], Role.valueOf(row[Users.role]))
-        val (token, expiresAt) = s.jwt.issue(principal, s.clock.now())
-        return AuthResponse(token, expiresAt, row.toUserDto())
-    }
-
     handle(Api.login) {
         val email = body.email.trim().lowercase()
+        val agent = call.request.userAgent()
         dbQuery {
             val row = Users.selectAll().where { (Users.email.lowerCase() eq email) and (Users.active eq true) }.singleOrNull()
-            if (row == null || !Passwords.verify(body.password, row[Users.passwordHash])) {
+            if (!Passwords.verifyOrBurn(body.password, row?.get(Users.passwordHash))) {
                 unauthorized("E-posta ya da şifre hatalı")
             }
-            issue(row)
+            openUserSession(s, row!!, agent)
         }
     }
 
@@ -49,7 +58,8 @@ fun ApiRegistry.authFeature(s: Services) {
         val email = req.email.trim().lowercase()
         ensure(req.displayName.isNotBlank()) { "Adınızı yazın" }
         ensure(EMAIL.matches(email)) { "Geçerli bir e-posta adresi yazın" }
-        ensure(req.password.length >= 8) { "Şifre en az 8 karakter olmalı" }
+        ensure(req.password.length >= PASSWORD_MIN_LENGTH) { "Şifre en az $PASSWORD_MIN_LENGTH karakter olmalı" }
+        val agent = call.request.userAgent()
         dbQuery {
             // Aynı kodu iki kez kullanmayı önlemek için satırı kilitle.
             val invite = Invites.selectAll().where { Invites.code eq req.code.trim().uppercase() }.forUpdate().singleOrNull()
@@ -88,7 +98,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[usedAt] = s.clock.now()
                 it[usedBy] = userId
             }
-            issue(Users.selectAll().where { Users.id eq userId }.single())
+            openUserSession(s, Users.selectAll().where { Users.id eq userId }.single(), agent)
         }
     }
 
@@ -108,7 +118,7 @@ fun ApiRegistry.authFeature(s: Services) {
             val children = if (u.isGuardian) {
                 val ids = Access.childIds(u)
                 if (ids.isEmpty()) emptyList()
-                else participantDtos(Participants.selectAll().where { Participants.id inList ids }.orderBy(Participants.firstName).toList(), s.storage)
+                else participantDtos(Participants.selectAll().where { Participants.id inList ids }.orderBy(Participants.firstName).toList(), s.storage, u.role)
             } else emptyList()
             val unread = Notifications.selectAll()
                 .where { (Notifications.userId eq u.userId) and Notifications.readAt.isNull() }.count().toInt()
@@ -145,14 +155,20 @@ fun ApiRegistry.authFeature(s: Services) {
 
     handle(Api.groupParticipants) {
         val groupId = pathId("groupId")
+        val includeInactive = query("includeInactive") == "true"
+        if (includeInactive && !context.has(Permission.ENROLLMENT)) forbidden("Arşivdeki kayıtlar için \"${Permission.ENROLLMENT.title}\" izni gerekiyor")
         dbQuery {
             Access.requireStaffGroup(user, groupId)
-            participantDtos(activeParticipantsOf(groupId), s.storage)
+            val rows = if (includeInactive) Participants.selectAll().where { Participants.groupId eq groupId }.orderBy(Participants.firstName).toList()
+            else activeParticipantsOf(groupId)
+            participantDtos(rows, s.storage, user.role)
         }
     }
 
     handle(Api.participant) {
         val id = pathId("participantId")
+        if (!AccessRules.canOpenParticipant(user.role, context.permissions)) forbidden()
+        val showPhone = AccessRules.canSeeGuardianContact(user.role, context.permissions)
         dbQuery {
             val row = Access.requireParticipant(user, id)
             val guardians = Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id)
@@ -162,11 +178,10 @@ fun ApiRegistry.authFeature(s: Services) {
                         userId = it[Users.id].toString(),
                         displayName = it[Users.displayName],
                         relation = it[Guardianships.relation],
-                        // Velinin telefonu yalnızca personele gösterilir.
-                        phone = if (user.isGuardian) null else it[Users.phone],
+                        phone = if (showPhone) it[Users.phone] else null,
                     )
                 }
-            ParticipantDetailDto(participantDtos(listOf(row), s.storage).single(), groupNames(listOf(row[Participants.groupId])).values.first(), guardians)
+            ParticipantDetailDto(participantDtos(listOf(row), s.storage, user.role).single(), groupNames(listOf(row[Participants.groupId])).values.first(), guardians)
         }
     }
 
@@ -188,7 +203,30 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[active] = true
                 it[createdAt] = s.clock.now()
             }
-            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage).single()
+            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, user.role).single()
+        }
+    }
+
+    handle(Api.updateParticipant) {
+        val id = pathId("participantId")
+        val req = body
+        ensure(req.firstName.isNotBlank() && req.lastName.isNotBlank()) { "Ad ve soyad gerekli" }
+        dbQuery {
+            Access.requireParticipant(user, id)
+            val groupId = parseUuid(req.groupId, "groupId")
+            Access.requireStaffGroup(user, groupId)
+            // Sağlık alanlarını göremeyen personel (ör. sekreter) onları istemeden silmesin: gönderilmezse eski değer kalır.
+            val health = AccessRules.canSeeHealth(user.role)
+            Participants.update({ Participants.id eq id }) {
+                it[Participants.groupId] = groupId
+                it[firstName] = req.firstName.trim()
+                it[lastName] = req.lastName.trim()
+                it[birthDate] = req.birthDate
+                if (health || req.allergies != null) it[allergies] = req.allergies?.trim()?.ifBlank { null }
+                if (health || req.notes != null) it[notes] = req.notes?.trim()?.ifBlank { null }
+                it[active] = req.active
+            }
+            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, user.role).single()
         }
     }
 

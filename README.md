@@ -1,7 +1,12 @@
 # Kreş uygulaması
 
-Kreş ve anaokulları için veli, öğretmen ve yönetici uygulaması. Veli ve personel aynı uygulamayı kullanır;
-kimin neyi göreceğini rol, izin ve kurumun açtığı modüller belirler.
+Kreş ve anaokulları için üç yüzlü ürün:
+
+- **Veli Uygulaması** (parent): velinin çocuğunun gününü, fotoğraflarını, aşı ve ilaçlarını, aidatını gördüğü uygulama.
+- **Kurum Paneli** (institution): yönetici, öğretmen, personel ve servisin kullandığı panel. Veliyle aynı uygulamadır;
+  kimin neyi göreceğini rol, izin ve kurumun açtığı modüller belirler.
+- **Platform Yönetimi** (platform): bizim ekibin kurumları, paketleri, kullanımı, destek işlerini ve faturaları yönettiği panel.
+  Çocuk verisine erişemez.
 
 | Klasör | İçerik | Durum |
 | --- | --- | --- |
@@ -39,7 +44,11 @@ Sıfırdan başlamak için sunucuyu durdurup `server/.data` klasörünü sil.
 | `elif@papatya.test` | Öğretmen | Papatyalar sınıfı: yoklama, toplu rapor, fotoğraf izni olmayan çocuk |
 | `mudur@papatya.test` | Yönetici | Her şey: modüller, KVKK metinleri, aidat |
 | `muhasebe@papatya.test` | Personel + aidat izni | Yalnızca aidat ekranları |
-| `servis@papatya.test` | Servis | Teslim zinciri |
+| `servis@papatya.test` | Servis | Teslim zinciri (sağlık, rapor, fotoğraf ve veli telefonu görünmez) |
+| `mudur@lale.test` | Yönetici, ikinci kurum | Denemedeki kurum (Başlangıç paketi) |
+| `platform@kres.test` | Platform yöneticisi | Platform Yönetimi: kurumlar, paketler, faturalar, değişiklik kaydı |
+| `destek@kres.test` | Platform destek | Kurum açma, yönetici hesabı, şifre sıfırlama linki |
+| `finans@kres.test` | Platform finans | Faturalar, abonelik tarihleri |
 
 Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (bkz. `docs/canliya-gecis.md`).
 
@@ -50,6 +59,7 @@ Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (b
 .\gradlew.bat :server:test             # testler
 .\gradlew.bat :server:exportOpenApi    # api/openapi.json dosyasını yeniden üret
 .\gradlew.bat :server:buildFatJar      # canlı için tek jar
+.\gradlew.bat :server:createPlatformUser --args="ad@firma.com 'Ad Soyad' ADMIN"  # canlıda ilk platform hesabı (şifre: PLATFORM_USER_PASSWORD)
 .\gradlew.bat :composeApp:run          # masaüstü uygulaması
 .\gradlew.bat :composeApp:desktopTest  # uygulama testleri
 ```

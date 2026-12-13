@@ -19,11 +19,11 @@ fun ApiRegistry.mediaFeature(s: Services) {
 
     handle(Api.createUpload) {
         val req = body
-        ensure(req.contentType in StorageKeys.allowedContentTypes) { "Desteklenmeyen dosya türü: ${req.contentType}" }
-        ensure(req.contentType.startsWith(if (req.kind == MediaKind.PHOTO) "image/" else "video/")) { "Dosya türü ile medya türü uyuşmuyor" }
+        ensure(UploadRules.kindOf(req.contentType) != null) { "Desteklenmeyen dosya türü: ${req.contentType}" }
+        ensure(UploadRules.kindOf(req.contentType) == req.kind) { "Dosya türü ile medya türü uyuşmuyor" }
         ensure(req.sizeBytes in 1..s.config.storage.maxUploadBytes) { "Dosya en fazla ${s.config.storage.maxUploadBytes / 1024 / 1024} MB olabilir" }
         ensure(req.participantIds.isNotEmpty()) { "Fotoğraftaki en az bir çocuğu etiketleyin" }
-        ensure((req.caption?.length ?: 0) <= 500) { "Açıklama en fazla 500 karakter olabilir" }
+        ensure((req.caption?.length ?: 0) <= UploadRules.CAPTION_MAX_LENGTH) { "Açıklama en fazla ${UploadRules.CAPTION_MAX_LENGTH} karakter olabilir" }
 
         dbQuery {
             val groupId = parseUuid(req.groupId, "groupId")
@@ -91,10 +91,24 @@ fun ApiRegistry.mediaFeature(s: Services) {
             byGuardian.forEach { (guardian, children) ->
                 val who = children.joinToString { names[it]?.substringBefore(' ').orEmpty() }
                 val what = if (dto.kind == MediaKind.VIDEO) "video" else "fotoğraf"
-                s.notifier.notify(listOf(guardian), "media", "Yeni $what", "$who için yeni bir $what paylaşıldı", mapOf("mediaId" to dto.id, "groupId" to groupId.toString()))
+                s.notifier.notify(listOf(guardian), NotificationType.MEDIA, "Yeni $what", "$who için yeni bir $what paylaşıldı", mapOf("mediaId" to dto.id, "groupId" to groupId.toString()))
             }
         }
         dto
+    }
+
+    handle(Api.deleteMedia) {
+        val mediaId = pathId("mediaId")
+        val key = dbQuery {
+            val row = Media.selectAll().where { (Media.id eq mediaId) and (Media.orgId eq user.orgId) }.singleOrNull() ?: notFound("Medya bulunamadı")
+            Access.requireStaffGroup(user, row[Media.groupId])
+            Access.requireAuthorOrAdmin(user, row[Media.uploadedBy])
+            Media.deleteWhere { Media.id eq mediaId } // Etiketler ON DELETE CASCADE ile silinir.
+            row[Media.storageKey]
+        }
+        // Kayıt silindikten sonra dosya: dosya silinemezse bile kimse ona link alamaz.
+        runCatching { s.storage.delete(key) }
+        OkResponse()
     }
 
     handle(Api.media) {

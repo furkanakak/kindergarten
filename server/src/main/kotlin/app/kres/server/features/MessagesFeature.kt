@@ -85,7 +85,7 @@ fun ApiRegistry.messagesFeature(s: Services) {
             Triple(messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single(), recipients - user.userId, child.participantName)
         }
         s.notifier.notify(
-            recipients, "message", "${dto.senderName} ($childName)", dto.body.take(140),
+            recipients, NotificationType.MESSAGE, "${dto.senderName} ($childName)", dto.body.take(140),
             mapOf("threadId" to threadId.toString()),
         )
         dto
