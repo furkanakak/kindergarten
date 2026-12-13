@@ -1,0 +1,68 @@
+# ---- Gizli bilgiler (asla commit edilmez) ----
+.env
+.env.*
+!.env.example
+*.env
+secrets/
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+keystore.properties
+signing.properties
+google-services.json
+GoogleService-Info.plist
+service-account*.json
+firebase-adminsdk*.json
+
+# ---- Yerel çalışma verisi (gömülü PostgreSQL, yerel medya deposu) ----
+.data/
+server/.data/
+*.log
+logs/
+
+# ---- Gradle / Kotlin ----
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+.kotlin/
+kotlin-js-store/
+local.properties
+
+# ---- Android ----
+*.apk
+*.aab
+captures/
+.externalNativeBuild/
+.cxx/
+
+# ---- iOS / Xcode ----
+iosApp/Pods/
+iosApp/build/
+xcuserdata/
+DerivedData/
+*.xcuserstate
+*.xcworkspace/xcuserdata/
+
+# ---- Node / Next.js ----
+node_modules/
+.next/
+out/
+.turbo/
+.vercel/
+*.tsbuildinfo
+next-env.d.ts
+npm-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ---- IDE / işletim sistemi ----
+.idea/
+*.iml
+.vscode/
+.fleet/
+.DS_Store
+Thumbs.db
+desktop.ini
