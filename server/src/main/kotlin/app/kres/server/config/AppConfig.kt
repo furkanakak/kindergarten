@@ -83,7 +83,8 @@ data class AppConfig(
             val embeddedPort = req("EMBEDDED_DB_PORT", "54329").toInt()
             val database = DatabaseConfig(
                 mode = dbMode,
-                url = req("DATABASE_URL", "jdbc:postgresql://localhost:$embeddedPort/postgres"),
+                // Gömülü modda adres bellidir; dış veritabanında adres verilmezse boş kalır ve validate() uyarır.
+                url = if (dbMode == DatabaseMode.EMBEDDED) "jdbc:postgresql://localhost:$embeddedPort/postgres" else req("DATABASE_URL", ""),
                 user = req("DATABASE_USER", "postgres"),
                 password = req("DATABASE_PASSWORD", if (dbMode == DatabaseMode.EMBEDDED) "postgres" else ""),
                 embeddedPort = embeddedPort,
@@ -134,6 +135,8 @@ data class AppConfig(
     fun validate() {
         val problems = buildList {
             if (auth.jwtSecret.length < 32) add("JWT_SECRET en az 32 karakter olmalı")
+            if (database.mode == DatabaseMode.EXTERNAL && database.url.isBlank())
+                add("DATABASE_MODE=external için DATABASE_URL gerekli (ör. jdbc:postgresql://sunucu:5432/kres)")
             if (storage.driver == StorageDriver.S3) {
                 val s = storage.s3
                 if (s == null || s.endpoint.isBlank() || s.bucket.isBlank() || s.accessKeyId.isBlank() || s.secretAccessKey.isBlank())
