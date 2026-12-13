@@ -4,6 +4,7 @@ import app.kres.server.core.AppClock
 import app.kres.server.db.DeviceTokens
 import app.kres.server.db.Notifications
 import app.kres.server.db.dbQuery
+import app.kres.shared.model.NotificationType
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
@@ -37,7 +38,10 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
     private val log = LoggerFactory.getLogger(Notifier::class.java)
     private val dataSerializer = MapSerializer(String.serializer(), String.serializer())
 
-    suspend fun notify(userIds: Collection<UUID>, type: String, title: String, body: String, data: Map<String, String> = emptyMap()) {
+    /** Bildirim türleri ve taşıdıkları veri anahtarları sözleşmededir (bkz. [NotificationType]). */
+    suspend fun notify(userIds: Collection<UUID>, type: NotificationType, title: String, body: String, data: Map<String, String> = emptyMap()) {
+        val missing = type.dataKeys - data.keys
+        check(missing.isEmpty()) { "${type.wire} bildirimi şu anahtarları taşımalı: $missing" }
         val recipients = userIds.toSet()
         if (recipients.isEmpty()) return
         val now = clock.now()
@@ -45,7 +49,7 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
             Notifications.batchInsert(recipients) { userId ->
                 this[Notifications.id] = UUID.randomUUID()
                 this[Notifications.userId] = userId
-                this[Notifications.type] = type
+                this[Notifications.type] = type.wire
                 this[Notifications.title] = title
                 this[Notifications.body] = body
                 this[Notifications.data] = Json.encodeToString(dataSerializer, data)
@@ -55,7 +59,7 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
         }
         if (tokens.isEmpty()) return
         try {
-            val invalid = push.send(tokens.map { PushMessage(it, title, body, data + ("type" to type)) })
+            val invalid = push.send(tokens.map { PushMessage(it, title, body, data + ("type" to type.wire)) })
             if (invalid.isNotEmpty()) dbQuery { DeviceTokens.deleteWhere { token inList invalid } }
         } catch (e: Exception) {
             // Anlık bildirim düşse bile uygulama içi bildirim kaydedildi; işlemi bozmayalım.

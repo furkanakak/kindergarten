@@ -27,11 +27,11 @@ interface ObjectStorage {
 }
 
 object StorageKeys {
+    // İzinli türlerin listesi sözleşmededir (UploadRules); burada yalnızca dosya uzantısı eşlenir.
     private val extensions = mapOf(
         "image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "image/heic" to "heic",
         "video/mp4" to "mp4", "video/quicktime" to "mov", "video/webm" to "webm",
     )
-    val allowedContentTypes: Set<String> get() = extensions.keys
 
     fun extensionFor(contentType: String): String = extensions[contentType] ?: "bin"
 

@@ -69,3 +69,11 @@ tasks.register<JavaExec>("exportOpenApi") {
     mainClass.set("app.kres.server.openapi.OpenApiKt")
     args(rootProject.file("api/openapi.json").absolutePath)
 }
+
+/** Platform Yönetimi'ne hesap açar (canlıda ilk yönetici için). Bkz. tools/CreatePlatformUser.kt */
+tasks.register<JavaExec>("createPlatformUser") {
+    group = "kres"
+    description = "Platform Yönetimi hesabı açar: --args=\"e-posta 'Ad Soyad' ADMIN\""
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("app.kres.server.tools.CreatePlatformUserKt")
+}

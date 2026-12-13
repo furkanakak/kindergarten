@@ -7,7 +7,6 @@ import app.kres.server.db.DatabaseFactory
 import app.kres.server.seed.DemoData
 import app.kres.server.seed.DemoSeeder
 import app.kres.shared.model.LoginRequest
-import app.kres.shared.model.AuthResponse
 import io.ktor.client.HttpClient
 import io.ktor.client.request.*
 import io.ktor.client.statement.HttpResponse
@@ -18,6 +17,8 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.nio.file.Files
 
 /**
@@ -49,20 +50,27 @@ object TestServer {
 
 /** Testlerde kısa ve okunur istek yazmak için ince bir yardımcı. */
 class ApiClient(private val http: HttpClient) {
-    suspend fun login(email: String): String {
-        val response = http.post("/api/auth/login") {
+    /** Demo kurum kullanıcısı olarak girer; token döner. */
+    suspend fun login(email: String): String = loginWith(email, DemoData.PASSWORD)
+
+    suspend fun loginWith(email: String, password: String, path: String = "/api/auth/login"): String {
+        val response = http.post(path) {
             contentType(ContentType.Application.Json)
-            setBody(ApiJson.encodeToString(LoginRequest.serializer(), LoginRequest(email, DemoData.PASSWORD)))
+            setBody(ApiJson.encodeToString(LoginRequest.serializer(), LoginRequest(email, password)))
         }
         check(response.status.value == 200) { "Giriş başarısız: $email → ${response.bodyAsText()}" }
-        return ApiJson.decodeFromString(AuthResponse.serializer(), response.bodyAsText()).token
+        return ApiJson.parseToJsonElement(response.bodyAsText()).jsonObject.getValue("token").jsonPrimitive.content
     }
 
-    suspend fun get(path: String, token: String): HttpResponse = http.get(path) { bearerAuth(token) }
+    /** Platform Yönetimi hesabıyla girer. */
+    suspend fun platformLogin(email: String): String = loginWith(email, DemoData.PASSWORD, "/api/platform/auth/login")
+
+    /** [token] boşsa oturumsuz istek. */
+    suspend fun get(path: String, token: String): HttpResponse = http.get(path) { if (token.isNotEmpty()) bearerAuth(token) }
 
     suspend fun send(method: String, path: String, token: String, json: String): HttpResponse = http.request(path) {
         this.method = io.ktor.http.HttpMethod.parse(method)
-        bearerAuth(token)
+        if (token.isNotEmpty()) bearerAuth(token)
         contentType(ContentType.Application.Json)
         setBody(json)
     }

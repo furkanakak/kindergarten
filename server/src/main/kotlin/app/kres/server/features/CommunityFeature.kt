@@ -59,8 +59,35 @@ fun ApiRegistry.communityFeature(s: Services) {
             )
             dto to guardiansOfAudience(user, groupId)
         }
-        s.notifier.notify(recipients, "announcement", dto.title, dto.body.take(140), mapOf("announcementId" to dto.id))
+        s.notifier.notify(recipients, NotificationType.ANNOUNCEMENT, dto.title, dto.body.take(140), mapOf("announcementId" to dto.id))
         dto
+    }
+
+    handle(Api.updateAnnouncement) {
+        val id = pathId("announcementId")
+        val req = body
+        ensure(req.title.isNotBlank() && req.body.isNotBlank()) { "Başlık ve metin gerekli" }
+        dbQuery {
+            val row = requireEditable(context, Announcements, id, Announcements.orgId, Announcements.groupId, Announcements.createdBy)
+            Announcements.update({ Announcements.id eq id }) {
+                it[title] = req.title.trim()
+                it[Announcements.body] = req.body.trim()
+            }
+            val groupId = row[Announcements.groupId]
+            AnnouncementDto(
+                id.toString(), groupId?.toString(), groupId?.let { groupNames(listOf(it))[it] },
+                req.title.trim(), req.body.trim(), row[Announcements.createdAt], userNames(listOf(row[Announcements.createdBy]))[row[Announcements.createdBy]].orEmpty(),
+            )
+        }
+    }
+
+    handle(Api.deleteAnnouncement) {
+        val id = pathId("announcementId")
+        dbQuery {
+            requireEditable(context, Announcements, id, Announcements.orgId, Announcements.groupId, Announcements.createdBy)
+            Announcements.deleteWhere { Announcements.id eq id }
+        }
+        OkResponse()
     }
 
     // ---------- Etkinlik ----------
@@ -103,8 +130,35 @@ fun ApiRegistry.communityFeature(s: Services) {
             eventDtos(user, Events.selectAll().where { Events.id eq id }.toList()).single() to guardiansOfAudience(user, groupId)
         }
         val suffix = if (dto.requiresConsent) " İzin formunu onaylamayı unutmayın." else ""
-        s.notifier.notify(recipients, "event", "Yeni etkinlik: ${dto.title}", dto.description.take(120) + suffix, mapOf("eventId" to dto.id))
+        s.notifier.notify(recipients, NotificationType.EVENT, "Yeni etkinlik: ${dto.title}", dto.description.take(120) + suffix, mapOf("eventId" to dto.id))
         dto
+    }
+
+    handle(Api.updateEvent) {
+        val id = pathId("eventId")
+        val req = body
+        ensure(req.title.isNotBlank()) { "Etkinlik adı gerekli" }
+        ensure(req.endsAt == null || req.endsAt!! >= req.startsAt) { "Bitiş başlangıçtan önce olamaz" }
+        dbQuery {
+            requireEditable(context, Events, id, Events.orgId, Events.groupId, Events.createdBy)
+            Events.update({ Events.id eq id }) {
+                it[title] = req.title.trim()
+                it[description] = req.description.trim()
+                it[startsAt] = req.startsAt
+                it[endsAt] = req.endsAt
+                it[location] = req.location?.trim()?.ifBlank { null }
+            }
+            eventDtos(user, Events.selectAll().where { Events.id eq id }.toList()).single()
+        }
+    }
+
+    handle(Api.deleteEvent) {
+        val id = pathId("eventId")
+        dbQuery {
+            requireEditable(context, Events, id, Events.orgId, Events.groupId, Events.createdBy)
+            Events.deleteWhere { Events.id eq id } // İzin formları ON DELETE CASCADE ile silinir.
+        }
+        OkResponse()
     }
 
     handle(Api.eventConsents) {
@@ -209,8 +263,17 @@ fun ApiRegistry.communityFeature(s: Services) {
             }
             pollDtos(user, listOf(id)).single() to guardiansOfAudience(user, groupId)
         }
-        s.notifier.notify(recipients, "poll", "Yeni anket", dto.question, mapOf("pollId" to dto.id))
+        s.notifier.notify(recipients, NotificationType.POLL, "Yeni anket", dto.question, mapOf("pollId" to dto.id))
         dto
+    }
+
+    handle(Api.deletePoll) {
+        val id = pathId("pollId")
+        dbQuery {
+            requireEditable(context, Polls, id, Polls.orgId, Polls.groupId, Polls.createdBy)
+            Polls.deleteWhere { Polls.id eq id }
+        }
+        OkResponse()
     }
 
     handle(Api.vote) {
@@ -248,6 +311,21 @@ private fun SqlExpressionBuilder.audience(column: Column<UUID?>, groups: Set<UUI
  * Personelin bir hedef kitleye paylaşım yapma yetkisi.
  * Tüm kuruma (grup yok) paylaşım ORG_BROADCAST izni ister; öğretmen kendi sınıfına paylaşır.
  */
+/**
+ * Duyuru, etkinlik ve anketin düzeltilip silinebilmesi: kurumdaki kayıt, kişinin kitlesine erişimi var
+ * (sınıf ya da kurum geneli izni) ve kaydı kendisi oluşturmuş ya da yönetici.
+ */
+private fun requireEditable(
+    context: UserContext, table: Table, id: UUID,
+    orgColumn: Column<UUID>, groupColumn: Column<UUID?>, authorColumn: Column<UUID>,
+): ResultRow {
+    val idColumn = table.primaryKey!!.columns.single() as Column<UUID>
+    val row = table.selectAll().where { (idColumn eq id) and (orgColumn eq context.principal.orgId) }.singleOrNull() ?: notFound()
+    requireAudience(context, row[groupColumn])
+    Access.requireAuthorOrAdmin(context.principal, row[authorColumn])
+    return row
+}
+
 private fun requireAudience(context: UserContext, groupId: UUID?) {
     if (groupId == null) {
         if (!context.has(Permission.ORG_BROADCAST)) forbidden("Tüm kuruma paylaşım için izniniz yok; bir sınıf seçin")

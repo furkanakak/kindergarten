@@ -4,6 +4,9 @@ import kotlinx.datetime.Instant
 import kotlinx.serialization.Serializable
 
 /*
+ * Bu dosya kurum yapılandırmasını (modül, izin, marka, KVKK) tanımlar. Platform Yönetimi (bizim panel)
+ * modelleri PlatformAdmin.kt dosyasındadır.
+ *
  * Uygulamayı kurumdan kuruma uyarlayan üç kavram:
  *
  *  1. Feature    → Kurumun satın aldığı / açtığı modüller. Kapalı modülün ekranı gizlenir, API'si 403 döner.
@@ -26,6 +29,7 @@ enum class Feature(val title: String) {
     POLLS("Anket"),
     MESSAGES("Mesajlaşma"),
     FEES("Aidat takibi"),
+    VACCINATION("Aşı takibi"),
 }
 
 /**
@@ -72,16 +76,18 @@ data class UpdateFeaturesRequest(val enabled: List<Feature>)
 data class OrganizationSettingsDto(
     val organization: OrganizationDto,
     val enabledFeatures: List<Feature>,
+    /** Kurumun paketine dahil modüller; yönetici yalnızca bunları açabilir. */
+    val availableFeatures: List<Feature> = emptyList(),
 )
 
 // ---------- KVKK ----------
 
 @Serializable
-enum class LegalDocumentKind {
+enum class LegalDocumentKind(val title: String) {
     /** Aydınlatma metni: bilgilendirme. "Okudum, anladım" ile onaylanır; reddedilemez. */
-    PRIVACY_NOTICE,
+    PRIVACY_NOTICE("Aydınlatma metni"),
     /** Açık rıza: kullanıcı verebilir ya da vermeyebilir; vermezse ilgili işlem yapılmaz. */
-    EXPLICIT_CONSENT,
+    EXPLICIT_CONSENT("Açık rıza"),
 }
 
 /**

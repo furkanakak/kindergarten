@@ -4,7 +4,7 @@ import org.jetbrains.exposed.sql.Table
 import org.jetbrains.exposed.sql.kotlin.datetime.date
 import org.jetbrains.exposed.sql.kotlin.datetime.timestamp
 
-// Exposed tanımları V1__init.sql ile birebir aynıdır. Şema Flyway ile yönetilir; Exposed şema OLUŞTURMAZ.
+// Exposed tanımları db/migration altındaki SQL dosyalarıyla birebir aynıdır. Şema Flyway ile yönetilir; Exposed şema OLUŞTURMAZ.
 // Zaman damgaları UTC saklanır (JVM varsayılan saat dilimi açılışta UTC yapılır).
 
 object Organizations : Table("organizations") {
@@ -16,6 +16,10 @@ object Organizations : Table("organizations") {
     val brandColor = text("brand_color")
     val logoKey = text("logo_key").nullable()
     val createdAt = timestamp("created_at")
+    val status = text("status")
+    val planId = uuid("plan_id").nullable()
+    val trialEndsAt = date("trial_ends_at").nullable()
+    val paidUntil = date("paid_until").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -45,6 +49,7 @@ object Users : Table("users") {
     val passwordHash = text("password_hash").nullable()
     val active = bool("active")
     val createdAt = timestamp("created_at")
+    val lastLoginAt = timestamp("last_login_at").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -345,5 +350,125 @@ object ConsentDecisions : Table("consent_decisions") {
     val accepted = bool("accepted")
     val decidedAt = timestamp("decided_at")
     val userAgent = text("user_agent").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+// ---------- V2: oturum, şifre linki, aşı ----------
+
+object AuthSessions : Table("auth_sessions") {
+    val id = uuid("id")
+    val userId = uuid("user_id").nullable()
+    val platformUserId = uuid("platform_user_id").nullable()
+    val createdAt = timestamp("created_at")
+    val expiresAt = timestamp("expires_at")
+    val revokedAt = timestamp("revoked_at").nullable()
+    val userAgent = text("user_agent").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PasswordTokens : Table("password_tokens") {
+    val tokenHash = text("token_hash")
+    val userId = uuid("user_id")
+    val purpose = text("purpose")
+    val createdAt = timestamp("created_at")
+    val expiresAt = timestamp("expires_at")
+    val usedAt = timestamp("used_at").nullable()
+    val createdByUser = uuid("created_by_user").nullable()
+    val createdByPlatform = uuid("created_by_platform").nullable()
+    override val primaryKey = PrimaryKey(tokenHash)
+}
+
+object Vaccinations : Table("vaccinations") {
+    val id = uuid("id")
+    val participantId = uuid("participant_id")
+    val vaccine = text("vaccine")
+    val doseLabel = text("dose_label").nullable()
+    val administeredOn = date("administered_on").nullable()
+    val dueOn = date("due_on").nullable()
+    val note = text("note").nullable()
+    val createdBy = uuid("created_by")
+    val createdAt = timestamp("created_at")
+    val updatedAt = timestamp("updated_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+// ---------- V2: Platform Yönetimi ----------
+
+object PlatformUsers : Table("platform_users") {
+    val id = uuid("id")
+    val email = text("email")
+    val displayName = text("display_name")
+    val role = text("role")
+    val passwordHash = text("password_hash")
+    val active = bool("active")
+    val createdAt = timestamp("created_at")
+    val lastLoginAt = timestamp("last_login_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object Plans : Table("plans") {
+    val id = uuid("id")
+    val code = text("code")
+    val name = text("name")
+    val monthlyPriceKurus = long("monthly_price_kurus")
+    val maxParticipants = integer("max_participants").nullable()
+    val active = bool("active")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PlanFeatures : Table("plan_features") {
+    val planId = uuid("plan_id")
+    val feature = text("feature")
+    override val primaryKey = PrimaryKey(planId, feature)
+}
+
+object OrganizationFeatureOverrides : Table("organization_feature_overrides") {
+    val orgId = uuid("org_id")
+    val feature = text("feature")
+    val enabled = bool("enabled")
+    override val primaryKey = PrimaryKey(orgId, feature)
+}
+
+object OrganizationNotes : Table("organization_notes") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val body = text("body")
+    val authorId = uuid("author_id")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PlatformAnnouncements : Table("platform_announcements") {
+    val id = uuid("id")
+    val title = text("title")
+    val body = text("body")
+    val orgId = uuid("org_id").nullable()
+    val authorId = uuid("author_id")
+    val publishedAt = timestamp("published_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PlatformInvoices : Table("platform_invoices") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val number = text("number")
+    val periodLabel = text("period_label")
+    val amountKurus = long("amount_kurus")
+    val issuedOn = date("issued_on")
+    val dueOn = date("due_on")
+    val paidAt = timestamp("paid_at").nullable()
+    val note = text("note").nullable()
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PlatformAuditLog : Table("platform_audit_log") {
+    val id = uuid("id")
+    val actorId = uuid("actor_id")
+    val action = text("action")
+    val orgId = uuid("org_id").nullable()
+    val summary = text("summary")
+    val at = timestamp("at")
     override val primaryKey = PrimaryKey(id)
 }

@@ -53,7 +53,13 @@ java -jar kres-server.jar              # ortam değişkenleriyle
 - **Web:** `web/.env.production` içinde `NEXT_PUBLIC_API_BASE_URL` sunucu adresi olur.
 - **Mobil ve masaüstü:** `client` derlemesindeki API adresi derleme ayarından gelir (bkz. `client/README.md`).
 
-### 6. Kurum açılışı
-Canlıda demo kurum yoktur. İlk kurum, yönetici hesabı, modüller ve KVKK metinleri kurum açılış
-komutuyla oluşturulur. KVKK metinleri yayınlanmadan veliler fotoğraf rızası veremez, fotoğraf
-etiketlenemez (bkz. `docs/kvkk.md`).
+### 6. Platform Yönetimi ve kurum açılışı
+Canlıda demo kurum ve demo platform hesabı yoktur.
+
+1. İlk platform yöneticisi sunucunun veritabanı ayarlarıyla komut satırından açılır (uygulamadan açılamaz):
+   `PLATFORM_USER_PASSWORD='...' ./gradlew :server:createPlatformUser --args="ad@firma.com 'Ad Soyad' ADMIN"`
+2. Platform Yönetimi'nde (web, `/platform`) önce paketler, sonra kurum açılır. Kurum açılınca kurum yöneticisi için
+   tek kullanımlık şifre linki döner. **E-posta altyapısı yoktur**: link destek ekibi tarafından güvenli bir kanalla iletilir.
+3. Kurum yöneticisi şifresini belirler, Kurum Paneli'nden sınıfları, personeli ve KVKK metinlerini ekler.
+   KVKK metinleri yayınlanmadan veliler fotoğraf ve sağlık rızası veremez; fotoğraf etiketlenemez, ilaç ve aşı girilemez
+   (bkz. `docs/kvkk.md`).

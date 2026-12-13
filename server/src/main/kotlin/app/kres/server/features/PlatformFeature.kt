@@ -1,0 +1,602 @@
+package app.kres.server.features
+
+import app.kres.server.auth.Passwords
+import app.kres.server.auth.PlatformPrincipal
+import app.kres.server.core.*
+import app.kres.server.db.*
+import app.kres.shared.api.PlatformApi
+import app.kres.shared.model.*
+import io.ktor.server.request.userAgent
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.greaterEq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
+import java.util.UUID
+import kotlin.time.Duration.Companion.days
+
+/** Platform ekibinin "bugün"ü (fatura vadesi, deneme süresi). */
+private val PLATFORM_TIMEZONE = TimeZone.of("Europe/Istanbul")
+private val PLAN_CODE = Regex("^[a-z0-9-]{2,32}$")
+
+/**
+ * Platform Yönetimi. Buradaki hiçbir işleyici çocuk, veli, fotoğraf, rapor, sağlık ya da mesaj verisi okumaz;
+ * kurum hakkında yalnızca ticari durum, sayılar ve kurum personelinin hesap bilgisi kullanılır.
+ * Her değişiklik [audit] ile değişiklik kaydına yazılır.
+ */
+fun ApiRegistry.platformFeature(s: Services) {
+
+    fun today(): LocalDate = s.clock.now().toLocalDateTime(PLATFORM_TIMEZONE).date
+
+    // ---------- Oturum ----------
+
+    handle(PlatformApi.login) {
+        val email = body.email.trim().lowercase()
+        val agent = call.request.userAgent()
+        dbQuery {
+            val row = PlatformUsers.selectAll().where { (PlatformUsers.email.lowerCase() eq email) and (PlatformUsers.active eq true) }.singleOrNull()
+            if (!Passwords.verifyOrBurn(body.password, row?.get(PlatformUsers.passwordHash))) unauthorized("E-posta ya da şifre hatalı")
+            row!!
+            val role = PlatformRole.valueOf(row[PlatformUsers.role])
+            val issued = Sessions.open(s, { sid -> PlatformPrincipal(row[PlatformUsers.id], role, sid) }, agent)
+            PlatformUsers.update({ PlatformUsers.id eq row[PlatformUsers.id] }) { it[lastLoginAt] = s.clock.now() }
+            PlatformAuthResponse(issued.token, issued.expiresAt, row.toPlatformUserDto())
+        }
+    }
+
+    handle(PlatformApi.logout) {
+        dbQuery { Sessions.revoke(platform.principal.sessionId, s.clock.now()) }
+        OkResponse()
+    }
+
+    handle(PlatformApi.me) {
+        dbQuery { PlatformUsers.selectAll().where { PlatformUsers.id eq platform.principal.userId }.single().toPlatformUserDto() }
+    }
+
+    // ---------- Kurumlar ----------
+
+    handle(PlatformApi.organizations) {
+        val status = query("status")?.let { v -> OrganizationStatus.entries.firstOrNull { it.name == v } ?: badRequest("Bilinmeyen durum: $v") }
+        dbQuery {
+            val rows = Organizations.selectAll()
+                .where { if (status != null) Organizations.status eq status.name else Op.TRUE }
+                .orderBy(Organizations.name).toList()
+            platformOrganizationDtos(rows, s.clock.now(), today())
+        }
+    }
+
+    handle(PlatformApi.organization) {
+        val orgId = pathId("organizationId")
+        dbQuery { organizationDetail(orgId, s.clock.now(), today()) }
+    }
+
+    handle(PlatformApi.createOrganization) {
+        val req = body
+        val email = req.adminEmail.trim().lowercase()
+        ensure(req.name.isNotBlank()) { "Kurum adı gerekli" }
+        ensure(req.adminName.isNotBlank()) { "Yöneticinin adı gerekli" }
+        ensure(EMAIL.matches(email)) { "Yönetici için geçerli bir e-posta yazın" }
+        ensure(req.trialDays in 0..90) { "Deneme süresi 0-90 gün olmalı" }
+        ensure(runCatching { TimeZone.of(req.timezone) }.isSuccess) { "Geçersiz saat dilimi" }
+        dbQuery {
+            val planId = req.planId?.let { requirePlan(parseUuid(it, "planId")) }
+            if (!Users.selectAll().where { Users.email.lowerCase() eq email }.empty()) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
+            val orgId = UUID.randomUUID()
+            val now = s.clock.now()
+            Organizations.insert {
+                it[id] = orgId
+                it[name] = req.name.trim()
+                it[kind] = "kindergarten"
+                it[timezone] = req.timezone
+                it[city] = req.city?.trim()?.ifBlank { null }
+                it[brandColor] = "#2F7D6D"
+                it[createdAt] = now
+                it[status] = if (req.trialDays > 0) OrganizationStatus.TRIAL.name else OrganizationStatus.ACTIVE.name
+                it[Organizations.planId] = planId
+                it[trialEndsAt] = if (req.trialDays > 0) today().plus(DatePeriod(days = req.trialDays)) else null
+            }
+            // Varsayılan modüller: paketin modülleri (paket yoksa hepsi).
+            val defaults = planId?.let { Policy.planFeatures(it) } ?: Feature.entries.toSet()
+            OrganizationFeatures.batchInsert(defaults) { f ->
+                this[OrganizationFeatures.orgId] = orgId
+                this[OrganizationFeatures.feature] = f.name
+            }
+            val adminId = insertInstitutionAdmin(s, orgId, req.adminName, email)
+            val link = PasswordLinks.create(s, adminId, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
+            audit(s, platform, "organization.create", orgId, "Kurum açıldı: ${req.name.trim()}")
+            val org = platformOrganizationDtos(Organizations.selectAll().where { Organizations.id eq orgId }.toList(), now, today()).single()
+            CreateOrganizationResponse(org, link)
+        }
+    }
+
+    handle(PlatformApi.updateOrganization) {
+        val orgId = pathId("organizationId")
+        val req = body
+        ensure(req.name.isNotBlank()) { "Kurum adı gerekli" }
+        val role = platform.principal.role
+        dbQuery {
+            val before = Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull() ?: notFound("Kurum bulunamadı")
+            val planId = req.planId?.let { requirePlan(parseUuid(it, "planId")) }
+            val changes = buildList {
+                if (before[Organizations.name] != req.name.trim()) add("ad")
+                if (before[Organizations.city] != req.city?.trim()?.ifBlank { null }) add("şehir")
+                if (before[Organizations.status] != req.status.name) add("durum: ${OrganizationStatus.valueOf(before[Organizations.status]).title} → ${req.status.title}")
+                if (before[Organizations.planId] != planId) add("paket")
+                if (before[Organizations.trialEndsAt] != req.trialEndsAt) add("deneme bitişi: ${req.trialEndsAt ?: "-"}")
+                if (before[Organizations.paidUntil] != req.paidUntil) add("abonelik bitişi: ${req.paidUntil ?: "-"}")
+            }
+            // Görev ayrımı: kurum bilgisi ve durumunu destek, ticari tarihleri ve paketi finans değiştirir.
+            val touchesAccount = changes.any { it == "ad" || it == "şehir" || it.startsWith("durum") }
+            val touchesBilling = changes.any { it == "paket" || it.startsWith("deneme") || it.startsWith("abonelik") }
+            if (touchesAccount && role == PlatformRole.FINANCE) forbidden("Kurum bilgisi ve durumu destek ekibindedir")
+            if (touchesBilling && role == PlatformRole.SUPPORT) forbidden("Paket ve abonelik tarihleri finans ekibindedir")
+
+            Organizations.update({ Organizations.id eq orgId }) {
+                it[name] = req.name.trim()
+                it[city] = req.city?.trim()?.ifBlank { null }
+                it[status] = req.status.name
+                it[Organizations.planId] = planId
+                it[trialEndsAt] = req.trialEndsAt
+                it[paidUntil] = req.paidUntil
+            }
+            val closing = req.status == OrganizationStatus.SUSPENDED || req.status == OrganizationStatus.CANCELLED
+            if (closing && before[Organizations.status] != req.status.name) Sessions.revokeAllForOrganization(orgId, s.clock.now())
+            if (changes.isNotEmpty()) {
+                val action = when (req.status.name) {
+                    before[Organizations.status] -> "organization.update"
+                    OrganizationStatus.SUSPENDED.name -> "organization.suspend"
+                    else -> "organization.status"
+                }
+                audit(s, platform, action, orgId, "Kurum güncellendi (${changes.joinToString()})")
+            }
+            platformOrganizationDtos(Organizations.selectAll().where { Organizations.id eq orgId }.toList(), s.clock.now(), today()).single()
+        }
+    }
+
+    handle(PlatformApi.updateFeatureOverrides) {
+        val orgId = pathId("organizationId")
+        val overrides = body.overrides.associate { it.feature to it.enabled }
+        dbQuery {
+            requireOrganization(orgId)
+            OrganizationFeatureOverrides.deleteWhere { OrganizationFeatureOverrides.orgId eq orgId }
+            val explicit = overrides.filterValues { it != null }.mapValues { it.value!! }
+            OrganizationFeatureOverrides.batchInsert(explicit.entries) { (feature, enabled) ->
+                this[OrganizationFeatureOverrides.orgId] = orgId
+                this[OrganizationFeatureOverrides.feature] = feature.name
+                this[OrganizationFeatureOverrides.enabled] = enabled
+            }
+            // Kuruma özel açılan modül hemen çalışsın; kurum yöneticisi isterse kendi ayarından kapatır.
+            val opened = explicit.filterValues { it }.keys
+            OrganizationFeatures.batchInsert(opened, ignore = true) { f ->
+                this[OrganizationFeatures.orgId] = orgId
+                this[OrganizationFeatures.feature] = f.name
+            }
+            val summary = explicit.entries.joinToString { (f, on) -> "${f.title}: ${if (on) "açık" else "kapalı"}" }.ifBlank { "paket varsayılanına dönüldü" }
+            audit(s, platform, "organization.features", orgId, "Kuruma özel modüller: $summary")
+            organizationDetail(orgId, s.clock.now(), today())
+        }
+    }
+
+    handle(PlatformApi.addNote) {
+        val orgId = pathId("organizationId")
+        val text = body.body.trim()
+        ensure(text.isNotBlank() && text.length <= 2000) { "Not 1-2000 karakter olmalı" }
+        dbQuery {
+            requireOrganization(orgId)
+            val id = UUID.randomUUID()
+            OrganizationNotes.insert {
+                it[OrganizationNotes.id] = id
+                it[OrganizationNotes.orgId] = orgId
+                it[OrganizationNotes.body] = text
+                it[authorId] = platform.principal.userId
+                it[createdAt] = s.clock.now()
+            }
+            audit(s, platform, "organization.note", orgId, "Not eklendi")
+            OrganizationNoteDto(id.toString(), text, platform.displayName, s.clock.now())
+        }
+    }
+
+    // ---------- Destek ----------
+
+    handle(PlatformApi.createInstitutionAdmin) {
+        val orgId = pathId("organizationId")
+        val req = body
+        val email = req.email.trim().lowercase()
+        ensure(req.displayName.isNotBlank()) { "Ad gerekli" }
+        ensure(EMAIL.matches(email)) { "Geçerli bir e-posta yazın" }
+        dbQuery {
+            requireOrganization(orgId)
+            if (!Users.selectAll().where { Users.email.lowerCase() eq email }.empty()) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
+            val id = insertInstitutionAdmin(s, orgId, req.displayName, email)
+            val link = PasswordLinks.create(s, id, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
+            audit(s, platform, "support.admin_create", orgId, "Kurum yöneticisi hesabı açıldı")
+            InstitutionAdminResponse(institutionAdmins(orgId).single { it.id == id.toString() }, link)
+        }
+    }
+
+    handle(PlatformApi.startPasswordReset) {
+        val orgId = pathId("organizationId")
+        val email = body.email.trim().lowercase()
+        dbQuery {
+            requireOrganization(orgId)
+            // Veli hesapları kapsam dışı: platform ekibi velilerin hesabına dokunmaz.
+            val user = Users.selectAll().where {
+                (Users.orgId eq orgId) and (Users.email.lowerCase() eq email) and (Users.role neq Role.GUARDIAN.name) and (Users.active eq true)
+            }.singleOrNull() ?: notFound("Bu kurumda bu e-postayla aktif bir personel hesabı yok")
+            val link = PasswordLinks.create(s, user[Users.id], PasswordTokenPurpose.RESET, createdByPlatform = platform.principal.userId)
+            audit(s, platform, "support.password_reset", orgId, "Personel için şifre sıfırlama linki üretildi (${Role.valueOf(user[Users.role]).title})")
+            link
+        }
+    }
+
+    // ---------- Paketler ----------
+
+    handle(PlatformApi.plans) { dbQuery { planDtos(Plans.selectAll().orderBy(Plans.monthlyPriceKurus).toList()) } }
+
+    handle(PlatformApi.createPlan) {
+        val req = body.validated()
+        dbQuery {
+            if (!Plans.selectAll().where { Plans.code eq req.code }.empty()) conflict("Bu kodla bir paket var", "plan_code_taken")
+            val id = UUID.randomUUID()
+            Plans.insert {
+                it[Plans.id] = id
+                it[code] = req.code
+                it[name] = req.name
+                it[monthlyPriceKurus] = req.monthlyPriceKurus
+                it[maxParticipants] = req.maxParticipants
+                it[active] = req.active
+                it[createdAt] = s.clock.now()
+            }
+            writePlanFeatures(id, req.features)
+            audit(s, platform, "plan.create", null, "Paket oluşturuldu: ${req.name}")
+            planDtos(Plans.selectAll().where { Plans.id eq id }.toList()).single()
+        }
+    }
+
+    handle(PlatformApi.updatePlan) {
+        val id = pathId("planId")
+        val req = body.validated()
+        dbQuery {
+            requirePlan(id)
+            if (!Plans.selectAll().where { (Plans.code eq req.code) and (Plans.id neq id) }.empty()) conflict("Bu kodla başka bir paket var", "plan_code_taken")
+            Plans.update({ Plans.id eq id }) {
+                it[code] = req.code
+                it[name] = req.name
+                it[monthlyPriceKurus] = req.monthlyPriceKurus
+                it[maxParticipants] = req.maxParticipants
+                it[active] = req.active
+            }
+            writePlanFeatures(id, req.features)
+            audit(s, platform, "plan.update", null, "Paket güncellendi: ${req.name}")
+            planDtos(Plans.selectAll().where { Plans.id eq id }.toList()).single()
+        }
+    }
+
+    // ---------- Duyurular ----------
+
+    handle(PlatformApi.announcements) {
+        dbQuery {
+            val rows = PlatformAnnouncements.selectAll().orderBy(PlatformAnnouncements.publishedAt, SortOrder.DESC).limit(200).toList()
+            val orgs = organizationNames(rows.mapNotNull { it[PlatformAnnouncements.orgId] })
+            val authors = platformUserNames(rows.map { it[PlatformAnnouncements.authorId] })
+            rows.map { it.toAnnouncementDto(orgs, authors) }
+        }
+    }
+
+    handle(PlatformApi.createAnnouncement) {
+        val req = body
+        ensure(req.title.isNotBlank() && req.body.isNotBlank()) { "Başlık ve metin gerekli" }
+        val (dto, recipients) = dbQuery {
+            val orgId = req.organizationId?.let { requireOrganization(parseUuid(it, "organizationId")) }
+            val id = UUID.randomUUID()
+            PlatformAnnouncements.insert {
+                it[PlatformAnnouncements.id] = id
+                it[title] = req.title.trim()
+                it[body] = req.body.trim()
+                it[PlatformAnnouncements.orgId] = orgId
+                it[authorId] = platform.principal.userId
+                it[publishedAt] = s.clock.now()
+            }
+            audit(s, platform, "announcement.create", orgId, "Duyuru: ${req.title.trim()}")
+            // Yalnızca kurum yöneticilerine gider; veli ve öğretmen platform duyurusu almaz.
+            val admins = Users.select(Users.id).where {
+                val base = (Users.role eq Role.ADMIN.name) and (Users.active eq true)
+                if (orgId != null) base and (Users.orgId eq orgId) else base
+            }.map { it[Users.id] }
+            val row = PlatformAnnouncements.selectAll().where { PlatformAnnouncements.id eq id }.single()
+            row.toAnnouncementDto(organizationNames(listOfNotNull(orgId)), mapOf(platform.principal.userId to platform.displayName)) to admins
+        }
+        s.notifier.notify(recipients, NotificationType.INSTITUTION_NOTICE, dto.title, dto.body.take(140), mapOf("noticeId" to dto.id))
+        dto
+    }
+
+    // ---------- Faturalar ----------
+
+    handle(PlatformApi.invoices) {
+        val orgId = queryId("organizationId")
+        val status = query("status")?.let { v -> InvoiceStatus.entries.firstOrNull { it.name == v } ?: badRequest("Bilinmeyen durum: $v") }
+        dbQuery {
+            val rows = PlatformInvoices.selectAll()
+                .where { if (orgId != null) PlatformInvoices.orgId eq orgId else Op.TRUE }
+                .orderBy(PlatformInvoices.issuedOn, SortOrder.DESC).toList()
+            invoiceDtos(rows, today()).filter { status == null || it.status == status }
+        }
+    }
+
+    handle(PlatformApi.createInvoice) {
+        val req = body
+        ensure(req.number.isNotBlank() && req.periodLabel.isNotBlank()) { "Fatura numarası ve dönem gerekli" }
+        ensure(req.amountKurus >= 0) { "Tutar negatif olamaz" }
+        ensure(req.dueOn >= req.issuedOn) { "Vade, fatura tarihinden önce olamaz" }
+        dbQuery {
+            val orgId = requireOrganization(parseUuid(req.organizationId, "organizationId"))
+            if (!PlatformInvoices.selectAll().where { PlatformInvoices.number eq req.number.trim() }.empty()) conflict("Bu numarayla bir fatura var", "invoice_number_taken")
+            val id = UUID.randomUUID()
+            PlatformInvoices.insert {
+                it[PlatformInvoices.id] = id
+                it[PlatformInvoices.orgId] = orgId
+                it[number] = req.number.trim()
+                it[periodLabel] = req.periodLabel.trim()
+                it[amountKurus] = req.amountKurus
+                it[issuedOn] = req.issuedOn
+                it[dueOn] = req.dueOn
+                it[note] = req.note?.trim()?.ifBlank { null }
+                it[createdAt] = s.clock.now()
+            }
+            audit(s, platform, "invoice.create", orgId, "Fatura eklendi: ${req.number.trim()}")
+            invoiceDtos(PlatformInvoices.selectAll().where { PlatformInvoices.id eq id }.toList(), today()).single()
+        }
+    }
+
+    handle(PlatformApi.setInvoicePayment) {
+        val id = pathId("invoiceId")
+        val req = body
+        dbQuery {
+            val row = PlatformInvoices.selectAll().where { PlatformInvoices.id eq id }.singleOrNull() ?: notFound("Fatura bulunamadı")
+            PlatformInvoices.update({ PlatformInvoices.id eq id }) {
+                it[paidAt] = if (req.paid) (row[PlatformInvoices.paidAt] ?: s.clock.now()) else null
+                if (req.note != null) it[note] = req.note!!.trim().ifBlank { null }
+            }
+            audit(s, platform, "invoice.payment", row[PlatformInvoices.orgId], "Fatura ${row[PlatformInvoices.number]}: ${if (req.paid) "ödendi" else "ödenmedi"} işaretlendi")
+            invoiceDtos(PlatformInvoices.selectAll().where { PlatformInvoices.id eq id }.toList(), today()).single()
+        }
+    }
+
+    // ---------- Değişiklik kaydı ----------
+
+    handle(PlatformApi.audit) {
+        val orgId = queryId("organizationId")
+        val limit = (queryInt("limit") ?: 200).coerceIn(1, 1000)
+        dbQuery {
+            val rows = PlatformAuditLog.selectAll()
+                .where { if (orgId != null) PlatformAuditLog.orgId eq orgId else Op.TRUE }
+                .orderBy(PlatformAuditLog.at, SortOrder.DESC).limit(limit).toList()
+            val orgs = organizationNames(rows.mapNotNull { it[PlatformAuditLog.orgId] })
+            val actors = platformUserNames(rows.map { it[PlatformAuditLog.actorId] })
+            rows.map {
+                AuditEntryDto(
+                    id = it[PlatformAuditLog.id].toString(),
+                    at = it[PlatformAuditLog.at],
+                    actorName = actors[it[PlatformAuditLog.actorId]].orEmpty(),
+                    action = it[PlatformAuditLog.action],
+                    organizationId = it[PlatformAuditLog.orgId]?.toString(),
+                    organizationName = it[PlatformAuditLog.orgId]?.let(orgs::get),
+                    summary = it[PlatformAuditLog.summary],
+                )
+            }
+        }
+    }
+}
+
+// ---------- Yardımcılar (hepsi dbQuery içinde) ----------
+
+private fun audit(s: Services, platform: PlatformContext, action: String, orgId: UUID?, summary: String) {
+    PlatformAuditLog.insert {
+        it[id] = UUID.randomUUID()
+        it[actorId] = platform.principal.userId
+        it[PlatformAuditLog.action] = action
+        it[PlatformAuditLog.orgId] = orgId
+        it[PlatformAuditLog.summary] = summary
+        it[at] = s.clock.now()
+    }
+}
+
+private fun requireOrganization(id: UUID): UUID {
+    if (Organizations.select(Organizations.id).where { Organizations.id eq id }.empty()) notFound("Kurum bulunamadı")
+    return id
+}
+
+private fun requirePlan(id: UUID): UUID {
+    if (Plans.select(Plans.id).where { Plans.id eq id }.empty()) notFound("Paket bulunamadı")
+    return id
+}
+
+private fun insertInstitutionAdmin(s: Services, orgId: UUID, name: String, email: String): UUID {
+    val id = UUID.randomUUID()
+    Users.insert {
+        it[Users.id] = id
+        it[Users.orgId] = orgId
+        it[role] = Role.ADMIN.name
+        it[displayName] = name.trim()
+        it[Users.email] = email
+        it[passwordHash] = null // Şifreyi kendisi belirler; platform ekibi bilmez.
+        it[active] = true
+        it[createdAt] = s.clock.now()
+    }
+    return id
+}
+
+private fun SavePlanRequest.validated(): SavePlanRequest {
+    val clean = copy(code = code.trim().lowercase(), name = name.trim())
+    ensure(PLAN_CODE.matches(clean.code)) { "Paket kodu 2-32 karakter; küçük harf, rakam ve tire" }
+    ensure(clean.name.isNotBlank()) { "Paket adı gerekli" }
+    ensure(monthlyPriceKurus >= 0) { "Fiyat negatif olamaz" }
+    ensure((maxParticipants ?: 1) > 0) { "Çocuk sınırı pozitif olmalı" }
+    return clean
+}
+
+private fun writePlanFeatures(planId: UUID, features: List<Feature>) {
+    PlanFeatures.deleteWhere { PlanFeatures.planId eq planId }
+    PlanFeatures.batchInsert(features.toSet()) { f ->
+        this[PlanFeatures.planId] = planId
+        this[PlanFeatures.feature] = f.name
+    }
+}
+
+private fun planDtos(rows: List<ResultRow>): List<PlanDto> {
+    if (rows.isEmpty()) return emptyList()
+    val ids = rows.map { it[Plans.id] }
+    val counts = Organizations.select(Organizations.planId, Organizations.id.count())
+        .where { Organizations.planId inList ids }.groupBy(Organizations.planId)
+        .associate { it[Organizations.planId] to it[Organizations.id.count()].toInt() }
+    return rows.map {
+        val id = it[Plans.id]
+        PlanDto(
+            id = id.toString(), code = it[Plans.code], name = it[Plans.name],
+            monthlyPriceKurus = it[Plans.monthlyPriceKurus], features = Policy.planFeatures(id).sorted(),
+            maxParticipants = it[Plans.maxParticipants], active = it[Plans.active], organizationCount = counts[id] ?: 0,
+        )
+    }
+}
+
+private fun ResultRow.toPlatformUserDto() = PlatformUserDto(
+    this[PlatformUsers.id].toString(), this[PlatformUsers.displayName], this[PlatformUsers.email], PlatformRole.valueOf(this[PlatformUsers.role]),
+)
+
+private fun organizationNames(ids: Collection<UUID>): Map<UUID, String> =
+    if (ids.isEmpty()) emptyMap()
+    else Organizations.select(Organizations.id, Organizations.name).where { Organizations.id inList ids.toSet() }
+        .associate { it[Organizations.id] to it[Organizations.name] }
+
+private fun platformUserNames(ids: Collection<UUID>): Map<UUID, String> =
+    if (ids.isEmpty()) emptyMap()
+    else PlatformUsers.select(PlatformUsers.id, PlatformUsers.displayName).where { PlatformUsers.id inList ids.toSet() }
+        .associate { it[PlatformUsers.id] to it[PlatformUsers.displayName] }
+
+private fun ResultRow.toAnnouncementDto(orgs: Map<UUID, String>, authors: Map<UUID, String>) = PlatformAnnouncementDto(
+    id = this[PlatformAnnouncements.id].toString(),
+    title = this[PlatformAnnouncements.title],
+    body = this[PlatformAnnouncements.body],
+    organizationId = this[PlatformAnnouncements.orgId]?.toString(),
+    organizationName = this[PlatformAnnouncements.orgId]?.let(orgs::get),
+    publishedAt = this[PlatformAnnouncements.publishedAt],
+    authorName = authors[this[PlatformAnnouncements.authorId]].orEmpty(),
+)
+
+private fun invoiceDtos(rows: List<ResultRow>, today: LocalDate): List<InvoiceDto> {
+    val orgs = organizationNames(rows.map { it[PlatformInvoices.orgId] })
+    return rows.map {
+        val paidAt = it[PlatformInvoices.paidAt]
+        InvoiceDto(
+            id = it[PlatformInvoices.id].toString(),
+            organizationId = it[PlatformInvoices.orgId].toString(),
+            organizationName = orgs[it[PlatformInvoices.orgId]].orEmpty(),
+            number = it[PlatformInvoices.number],
+            periodLabel = it[PlatformInvoices.periodLabel],
+            amountKurus = it[PlatformInvoices.amountKurus],
+            issuedOn = it[PlatformInvoices.issuedOn],
+            dueOn = it[PlatformInvoices.dueOn],
+            status = when {
+                paidAt != null -> InvoiceStatus.PAID
+                it[PlatformInvoices.dueOn] < today -> InvoiceStatus.OVERDUE
+                else -> InvoiceStatus.OPEN
+            },
+            paidAt = paidAt,
+            note = it[PlatformInvoices.note],
+        )
+    }
+}
+
+/**
+ * Kurum listesi, kullanım sayılarıyla. Sorgular kurum başına değil, toplu yapılır (kurum sayısı artsa da
+ * istek sayısı sabit kalır). Kişi listesi değil, yalnızca sayı döner.
+ */
+private fun platformOrganizationDtos(rows: List<ResultRow>, now: kotlinx.datetime.Instant, today: LocalDate): List<PlatformOrganizationDto> {
+    if (rows.isEmpty()) return emptyList()
+    val ids = rows.map { it[Organizations.id] }
+
+    val participants = Participants.select(Participants.orgId, Participants.id.count())
+        .where { (Participants.orgId inList ids) and (Participants.active eq true) }.groupBy(Participants.orgId)
+        .associate { it[Participants.orgId] to it[Participants.id.count()].toInt() }
+
+    val isGuardian = Users.role eq Role.GUARDIAN.name
+    val userCount = Users.id.count()
+    fun countUsers(where: Op<Boolean>) = Users.select(Users.orgId, userCount).where { (Users.orgId inList ids) and where }
+        .groupBy(Users.orgId).associate { it[Users.orgId] to it[userCount].toInt() }
+    val guardians = countUsers(isGuardian)
+    val activeGuardians = countUsers(isGuardian and (Users.lastLoginAt greaterEq (now - 30.days)))
+    val staff = countUsers(Users.role neq Role.GUARDIAN.name)
+
+    val lastLoginMax = Users.lastLoginAt.max()
+    val lastLogin = Users.select(Users.orgId, lastLoginMax).where { Users.orgId inList ids }.groupBy(Users.orgId)
+        .associate { it[Users.orgId] to it[lastLoginMax] }
+
+    val sizeSum = Media.sizeBytes.sum()
+    val storage = Media.select(Media.orgId, sizeSum).where { (Media.orgId inList ids) and (Media.status eq "READY") }.groupBy(Media.orgId)
+        .associate { it[Media.orgId] to (it[sizeSum] ?: 0L) }
+
+    val overdueCount = PlatformInvoices.id.count()
+    val overdue = PlatformInvoices.select(PlatformInvoices.orgId, overdueCount)
+        .where { (PlatformInvoices.orgId inList ids) and PlatformInvoices.paidAt.isNull() and (PlatformInvoices.dueOn less today) }
+        .groupBy(PlatformInvoices.orgId).associate { it[PlatformInvoices.orgId] to it[overdueCount].toInt() }
+
+    val planNames = Plans.select(Plans.id, Plans.name).where { Plans.id inList rows.mapNotNull { it[Organizations.planId] } }
+        .associate { it[Plans.id] to it[Plans.name] }
+
+    return rows.map {
+        val id = it[Organizations.id]
+        PlatformOrganizationDto(
+            id = id.toString(),
+            name = it[Organizations.name],
+            city = it[Organizations.city],
+            status = OrganizationStatus.valueOf(it[Organizations.status]),
+            planId = it[Organizations.planId]?.toString(),
+            planName = it[Organizations.planId]?.let(planNames::get),
+            trialEndsAt = it[Organizations.trialEndsAt],
+            paidUntil = it[Organizations.paidUntil],
+            createdAt = it[Organizations.createdAt],
+            usage = OrganizationUsageDto(
+                participants = participants[id] ?: 0,
+                activeGuardians30d = activeGuardians[id] ?: 0,
+                guardians = guardians[id] ?: 0,
+                staff = staff[id] ?: 0,
+                storageBytes = storage[id] ?: 0L,
+                lastLoginAt = lastLogin[id],
+            ),
+            overdueInvoices = overdue[id] ?: 0,
+        )
+    }
+}
+
+private fun institutionAdmins(orgId: UUID): List<InstitutionAdminDto> =
+    Users.selectAll().where { (Users.orgId eq orgId) and (Users.role eq Role.ADMIN.name) }.orderBy(Users.displayName).map {
+        InstitutionAdminDto(
+            id = it[Users.id].toString(),
+            displayName = it[Users.displayName],
+            email = it[Users.email],
+            active = it[Users.active],
+            passwordSet = it[Users.passwordHash] != null,
+            lastLoginAt = it[Users.lastLoginAt],
+        )
+    }
+
+private fun organizationDetail(orgId: UUID, now: kotlinx.datetime.Instant, today: LocalDate): PlatformOrganizationDetailDto {
+    val row = Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull() ?: notFound("Kurum bulunamadı")
+    val overrides = OrganizationFeatureOverrides.selectAll().where { OrganizationFeatureOverrides.orgId eq orgId }
+        .associate { r -> r[OrganizationFeatureOverrides.feature] to r[OrganizationFeatureOverrides.enabled] }
+    val notes = OrganizationNotes.selectAll().where { OrganizationNotes.orgId eq orgId }
+        .orderBy(OrganizationNotes.createdAt, SortOrder.DESC).limit(100).toList()
+    val authors = platformUserNames(notes.map { it[OrganizationNotes.authorId] })
+    return PlatformOrganizationDetailDto(
+        organization = platformOrganizationDtos(listOf(row), now, today).single(),
+        entitledFeatures = Policy.entitledFeatures(orgId).sorted(),
+        enabledFeatures = Policy.enabledFeatures(orgId).sorted(),
+        overrides = Feature.entries.map { f -> FeatureOverrideDto(f, overrides[f.name]) },
+        notes = notes.map { OrganizationNoteDto(it[OrganizationNotes.id].toString(), it[OrganizationNotes.body], authors[it[OrganizationNotes.authorId]].orEmpty(), it[OrganizationNotes.createdAt]) },
+        admins = institutionAdmins(orgId),
+    )
+}

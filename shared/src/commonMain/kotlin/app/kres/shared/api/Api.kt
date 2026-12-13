@@ -1,6 +1,13 @@
 package app.kres.shared.api
 
 import app.kres.shared.model.*
+import app.kres.shared.model.AccessRules.ADMIN_ONLY
+import app.kres.shared.model.AccessRules.ALL_STAFF
+import app.kres.shared.model.AccessRules.CHILD_CARE_READERS
+import app.kres.shared.model.AccessRules.CLASSROOM
+import app.kres.shared.model.AccessRules.CLASSROOM_AND_DRIVER
+import app.kres.shared.model.AccessRules.HANDOVER_READERS
+import app.kres.shared.model.AccessRules.MESSAGING
 import app.kres.shared.model.Feature.*
 import app.kres.shared.model.Role.*
 import kotlinx.serialization.serializer
@@ -13,16 +20,10 @@ import kotlinx.serialization.serializer
  *   2. Sunucuda `handle(Api.yeniUcNokta) { ... }` ile işleyicisini yaz.
  * Sunucu, işleyicisi olmayan bir uç nokta görürse açılmaz; web tipleri ve OpenAPI şeması
  * buradan otomatik üretilir.
+ *
+ * Rol kümeleri (CLASSROOM, CHILD_CARE_READERS ...) ve gerekçeleri AccessRules.kt dosyasındadır.
+ * Platform Yönetimi uç noktaları [PlatformApi] nesnesindedir.
  */
-
-/** Sınıfla doğrudan çalışan personel. */
-private val CLASSROOM = setOf(ADMIN, TEACHER)
-
-/** Teslim zincirini kaydedebilenler. */
-private val CLASSROOM_AND_DRIVER = setOf(ADMIN, TEACHER, DRIVER)
-
-/** Veli dışındaki herkes. */
-private val ALL_STAFF = setOf(ADMIN, TEACHER, STAFF, DRIVER)
 
 private inline fun <reified Res : Any> get(
     path: String, tag: String, summary: String,
@@ -31,6 +32,15 @@ private inline fun <reified Res : Any> get(
 ) = Endpoint<Nothing, Res>(
     HttpVerb.GET, path, null, serializer<Res>(), tag, summary,
     authenticated, roles, permission, feature, allowWithoutConsent, query,
+)
+
+/** Gövdesiz silme. */
+private fun delete(
+    path: String, tag: String, summary: String,
+    roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null,
+) = Endpoint<Nothing, OkResponse>(
+    HttpVerb.DELETE, path, null, serializer<OkResponse>(), tag, summary,
+    true, roles, permission, feature, false,
 )
 
 private inline fun <reified Req : Any, reified Res : Any> send(
@@ -52,6 +62,10 @@ object Api {
     val branding = get<BrandingDto>("/api/organizations/{organizationId}/branding", "Oturum", "Giriş ekranı için kurum markası (kuruma özel uygulama derlemesi kullanır)", authenticated = false)
     val me = get<MeResponse>("/api/me", "Oturum", "Kullanıcı, kurum, izinler, açık modüller, gruplar ve çocuklar", allowWithoutConsent = true)
     val registerDevice = send<RegisterDeviceRequest, OkResponse>(HttpVerb.POST, "/api/me/devices", "Oturum", "Anlık bildirim için cihaz kaydı", allowWithoutConsent = true)
+    val logout = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/auth/logout", "Oturum", "Bu oturumu kapatır; token sunucuda iptal edilir", allowWithoutConsent = true)
+    val passwordTokenPreview = get<PasswordTokenPreview>("/api/auth/password-tokens/{token}", "Oturum", "Şifre belirleme linkinin kime ait olduğunu gösterir", authenticated = false)
+    val completePassword = send<CompletePasswordRequest, AuthResponse>(HttpVerb.POST, "/api/auth/password-tokens/complete", "Oturum", "Linkle yeni şifre belirler; eski oturumlar kapanır", authenticated = false)
+    val meta = get<MetaDto>("/api/meta", "Oturum", "Enum etiketleri, yükleme kuralları, bildirim türleri", authenticated = false)
 
     // ---- KVKK ----
     val legalDocuments = get<List<LegalDocumentDto>>("/api/legal/documents", "KVKK", "Yürürlükteki aydınlatma metni ve açık rıza metinleri, kullanıcının kararıyla", allowWithoutConsent = true)
@@ -60,18 +74,29 @@ object Api {
 
     // ---- Kurum ayarları ----
     val settings = get<OrganizationSettingsDto>("/api/organization/settings", "Kurum", "Kurum bilgisi ve modüller", permission = Permission.SETTINGS)
-    val updateFeatures = send<UpdateFeaturesRequest, OrganizationSettingsDto>(HttpVerb.PUT, "/api/organization/features", "Kurum", "Modülleri aç / kapat", permission = Permission.SETTINGS)
+    val updateFeatures = send<UpdateFeaturesRequest, OrganizationSettingsDto>(HttpVerb.PUT, "/api/organization/features", "Kurum", "Paketteki modülleri aç / kapat", permission = Permission.SETTINGS)
+    val institutionNotices = get<List<InstitutionNoticeDto>>("/api/organization/notices", "Kurum", "Platform ekibinin kuruma duyuruları", ADMIN_ONLY)
+
+    // ---- Personel ve izin yönetimi (yalnızca yönetici rolü; izinle devredilemez) ----
+    val staff = get<List<StaffMemberDto>>("/api/staff", "Personel", "Personel hesapları, izinleri ve sınıfları", ADMIN_ONLY)
+    val createStaff = send<CreateStaffRequest, StaffAccountResponse>(HttpVerb.POST, "/api/staff", "Personel", "Personel hesabı açar; şifre belirleme linki döner", ADMIN_ONLY)
+    val updateStaff = send<UpdateStaffRequest, StaffMemberDto>(HttpVerb.PUT, "/api/staff/{userId}", "Personel", "Rol, izin, sınıf; hesabı kapatma", ADMIN_ONLY)
+    val staffPasswordReset = send<OkResponse, PasswordLinkDto>(HttpVerb.POST, "/api/staff/{userId}/password-reset", "Personel", "Personel için şifre sıfırlama linki üretir", ADMIN_ONLY)
 
     // ---- Kurum, grup, çocuk ----
     val groups = get<List<GroupDto>>("/api/groups", "Kurum", "Erişilebilen gruplar (sınıflar)")
-    val groupParticipants = get<List<ParticipantDto>>("/api/groups/{groupId}/participants", "Kurum", "Gruptaki çocuklar", ALL_STAFF)
-    val participant = get<ParticipantDetailDto>("/api/participants/{participantId}", "Kurum", "Çocuk ayrıntısı ve velileri")
+    val groupParticipants = get<List<ParticipantDto>>(
+        "/api/groups/{groupId}/participants", "Kurum", "Gruptaki çocuklar (alerji ve not yalnızca sınıf personeline)", ALL_STAFF,
+        query = listOf(QueryParam("includeInactive", ParamType.BOOLEAN, description = "Arşivlenmiş kayıtlar da gelsin (yalnızca ENROLLMENT)")),
+    )
+    val participant = get<ParticipantDetailDto>("/api/participants/{participantId}", "Kurum", "Çocuk ayrıntısı ve velileri (telefon yalnızca sınıf ve kayıt personeline)")
     val createParticipant = send<CreateParticipantRequest, ParticipantDto>(HttpVerb.POST, "/api/participants", "Kurum", "Yeni çocuk kaydı", permission = Permission.ENROLLMENT)
+    val updateParticipant = send<UpdateParticipantRequest, ParticipantDto>(HttpVerb.PUT, "/api/participants/{participantId}", "Kurum", "Çocuk kaydını güncelle ya da arşivle", permission = Permission.ENROLLMENT)
     val createInvite = send<CreateInviteRequest, InviteDto>(HttpVerb.POST, "/api/invites", "Kurum", "Veli için davet kodu üretir", permission = Permission.ENROLLMENT)
     val invites = get<List<InviteDto>>("/api/participants/{participantId}/invites", "Kurum", "Çocuğun davet kodları", permission = Permission.ENROLLMENT)
 
     // ---- Veli ana ekranı ----
-    val childToday = get<ChildTodayDto>("/api/participants/{participantId}/today", "Veli", "Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir)", query = listOf(date()))
+    val childToday = get<ChildTodayDto>("/api/participants/{participantId}/today", "Veli", "Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir)", CHILD_CARE_READERS, query = listOf(date()))
 
     // ---- Yoklama ----
     val groupAttendance = get<List<AttendanceEntryDto>>("/api/groups/{groupId}/attendance", "Yoklama", "Grubun günlük yoklaması", CLASSROOM_AND_DRIVER, feature = ATTENDANCE, query = listOf(date()))
@@ -82,21 +107,30 @@ object Api {
     val groupReports = get<List<DailyReportDto>>("/api/groups/{groupId}/daily-reports", "Günlük rapor", "Grubun günlük raporları", CLASSROOM, feature = DAILY_REPORT, query = listOf(date()))
     val saveGroupReports = send<BulkDailyReportRequest, List<DailyReportDto>>(HttpVerb.PUT, "/api/groups/{groupId}/daily-reports", "Günlük rapor", "Toplu giriş: varsayılan + istisnalar", CLASSROOM, feature = DAILY_REPORT)
     val participantReports = get<List<DailyReportDto>>(
-        "/api/participants/{participantId}/daily-reports", "Günlük rapor", "Çocuğun rapor geçmişi", feature = DAILY_REPORT,
+        "/api/participants/{participantId}/daily-reports", "Günlük rapor", "Çocuğun rapor geçmişi", CHILD_CARE_READERS, feature = DAILY_REPORT,
         query = listOf(QueryParam("from", ParamType.DATE), QueryParam("to", ParamType.DATE)),
     )
 
     // ---- İlaç ----
-    val participantMedications = get<List<MedicationDto>>("/api/participants/{participantId}/medications", "İlaç", "Çocuğun ilaç talimatları", feature = MEDICATION)
-    val createMedication = send<CreateMedicationRequest, MedicationDto>(HttpVerb.POST, "/api/participants/{participantId}/medications", "İlaç", "Veli ilaç talimatı girer", setOf(GUARDIAN, ADMIN), feature = MEDICATION)
+    val participantMedications = get<List<MedicationDto>>("/api/participants/{participantId}/medications", "İlaç", "Çocuğun ilaç talimatları", CHILD_CARE_READERS, feature = MEDICATION)
+    val createMedication = send<CreateMedicationRequest, MedicationDto>(HttpVerb.POST, "/api/participants/{participantId}/medications", "İlaç", "Veli ilaç talimatı girer (sağlık rızası gerekir)", setOf(GUARDIAN, ADMIN), feature = MEDICATION)
+    val updateMedication = send<UpdateMedicationRequest, MedicationDto>(HttpVerb.PUT, "/api/medications/{medicationId}", "İlaç", "Talimatı düzelt ya da erken bitir (giren veli veya yönetici)", setOf(GUARDIAN, ADMIN), feature = MEDICATION)
+    val deleteMedication = delete("/api/medications/{medicationId}", "İlaç", "Henüz doz verilmemiş talimatı sil (giren veli veya yönetici)", setOf(GUARDIAN, ADMIN), feature = MEDICATION)
     val groupDoses = get<List<MedicationDoseDto>>("/api/groups/{groupId}/medication-doses", "İlaç", "Grubun o günkü verilecek ilaçları", CLASSROOM, feature = MEDICATION, query = listOf(date()))
     val recordDose = send<RecordDoseRequest, MedicationDoseDto>(HttpVerb.POST, "/api/medications/{medicationId}/doses", "İlaç", "Öğretmen 'verildi' işaretler, veliye bildirim gider", CLASSROOM, feature = MEDICATION)
+
+    // ---- Aşı ----
+    val participantVaccinations = get<List<VaccinationDto>>("/api/participants/{participantId}/vaccinations", "Aşı", "Çocuğun aşı kayıtları ve planı", CHILD_CARE_READERS, feature = VACCINATION)
+    val createVaccination = send<SaveVaccinationRequest, VaccinationDto>(HttpVerb.POST, "/api/participants/{participantId}/vaccinations", "Aşı", "Aşı kaydı ekle (sağlık rızası gerekir)", setOf(GUARDIAN, ADMIN), feature = VACCINATION)
+    val updateVaccination = send<SaveVaccinationRequest, VaccinationDto>(HttpVerb.PUT, "/api/vaccinations/{vaccinationId}", "Aşı", "Aşı kaydını düzelt", setOf(GUARDIAN, ADMIN), feature = VACCINATION)
+    val deleteVaccination = delete("/api/vaccinations/{vaccinationId}", "Aşı", "Aşı kaydını sil", setOf(GUARDIAN, ADMIN), feature = VACCINATION)
 
     // ---- Medya ----
     val createUpload = send<CreateUploadRequest, UploadTicket>(HttpVerb.POST, "/api/media/uploads", "Medya", "Yükleme için süreli link alır", CLASSROOM, feature = MEDIA)
     val completeUpload = send<OkResponse, MediaDto>(HttpVerb.POST, "/api/media/{mediaId}/complete", "Medya", "Yükleme bitti; etiketli çocukların velilerine bildirim", CLASSROOM, feature = MEDIA)
+    val deleteMedia = delete("/api/media/{mediaId}", "Medya", "Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir", CLASSROOM, feature = MEDIA)
     val media = get<MediaPage>(
-        "/api/media", "Medya", "Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)", feature = MEDIA,
+        "/api/media", "Medya", "Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)", CHILD_CARE_READERS, feature = MEDIA,
         query = listOf(
             QueryParam("groupId"), QueryParam("participantId"),
             QueryParam("cursor", description = "Önceki sayfanın nextCursor değeri"),
@@ -107,8 +141,12 @@ object Api {
     // ---- Duyuru ve etkinlik ----
     val announcements = get<List<AnnouncementDto>>("/api/announcements", "Duyuru", "Duyurular, yeniden eskiye", feature = ANNOUNCEMENTS)
     val createAnnouncement = send<CreateAnnouncementRequest, AnnouncementDto>(HttpVerb.POST, "/api/announcements", "Duyuru", "Duyuru yayınla (kurum geneli için ORG_BROADCAST izni)", CLASSROOM, feature = ANNOUNCEMENTS)
+    val updateAnnouncement = send<UpdateAnnouncementRequest, AnnouncementDto>(HttpVerb.PUT, "/api/announcements/{announcementId}", "Duyuru", "Duyuruyu düzelt (yazan ya da yönetici)", CLASSROOM, feature = ANNOUNCEMENTS)
+    val deleteAnnouncement = delete("/api/announcements/{announcementId}", "Duyuru", "Duyuruyu sil (yazan ya da yönetici)", CLASSROOM, feature = ANNOUNCEMENTS)
     val events = get<List<EventDto>>("/api/events", "Etkinlik", "Etkinlik takvimi", feature = EVENTS, query = listOf(QueryParam("from", ParamType.DATE), QueryParam("to", ParamType.DATE)))
     val createEvent = send<CreateEventRequest, EventDto>(HttpVerb.POST, "/api/events", "Etkinlik", "Etkinlik oluştur (kurum geneli için ORG_BROADCAST izni)", CLASSROOM, feature = EVENTS)
+    val updateEvent = send<UpdateEventRequest, EventDto>(HttpVerb.PUT, "/api/events/{eventId}", "Etkinlik", "Etkinliği düzelt (oluşturan ya da yönetici)", CLASSROOM, feature = EVENTS)
+    val deleteEvent = delete("/api/events/{eventId}", "Etkinlik", "Etkinliği sil; izin formları da silinir", CLASSROOM, feature = EVENTS)
     val eventConsents = get<List<ConsentDto>>("/api/events/{eventId}/consents", "Etkinlik", "İzin formu durumu", CLASSROOM, feature = EVENTS)
     val giveConsent = send<ConsentRequest, ConsentDto>(HttpVerb.POST, "/api/events/{eventId}/consents", "Etkinlik", "Veli izin verir ya da vermez", setOf(GUARDIAN), feature = EVENTS)
 
@@ -118,19 +156,21 @@ object Api {
 
     // ---- Teslim zinciri ----
     val groupHandovers = get<List<HandoverDto>>("/api/groups/{groupId}/handovers", "Teslim", "Grubun teslim kayıtları", CLASSROOM_AND_DRIVER, feature = HANDOVER, query = listOf(date()))
-    val participantHandovers = get<List<HandoverDto>>("/api/participants/{participantId}/handovers", "Teslim", "Çocuğun teslim zinciri", feature = HANDOVER, query = listOf(date()))
+    val participantHandovers = get<List<HandoverDto>>("/api/participants/{participantId}/handovers", "Teslim", "Çocuğun teslim zinciri", HANDOVER_READERS, feature = HANDOVER, query = listOf(date()))
     val recordHandover = send<RecordHandoverRequest, HandoverDto>(HttpVerb.POST, "/api/participants/{participantId}/handovers", "Teslim", "Okula ulaştı / veliye teslim edildi", CLASSROOM_AND_DRIVER, feature = HANDOVER)
+    val deleteHandover = delete("/api/handovers/{handoverId}", "Teslim", "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)", CLASSROOM_AND_DRIVER, feature = HANDOVER)
 
     // ---- Anket ----
     val polls = get<List<PollDto>>("/api/polls", "Anket", "Anketler", feature = POLLS)
     val createPoll = send<CreatePollRequest, PollDto>(HttpVerb.POST, "/api/polls", "Anket", "Anket oluştur (kurum geneli için ORG_BROADCAST izni)", CLASSROOM, feature = POLLS)
+    val deletePoll = delete("/api/polls/{pollId}", "Anket", "Anketi sil (oluşturan ya da yönetici)", CLASSROOM, feature = POLLS)
     val vote = send<VoteRequest, PollDto>(HttpVerb.POST, "/api/polls/{pollId}/votes", "Anket", "Oy ver (önceki oy değiştirilir)", setOf(GUARDIAN), feature = POLLS)
 
     // ---- Mesajlaşma ----
-    val threads = get<List<ThreadDto>>("/api/threads", "Mesaj", "Konuşmalar", setOf(ADMIN, TEACHER, GUARDIAN), feature = MESSAGES)
-    val openThread = send<OpenThreadRequest, ThreadDto>(HttpVerb.POST, "/api/threads", "Mesaj", "Konuşmayı aç ya da var olanı getir", setOf(ADMIN, TEACHER, GUARDIAN), feature = MESSAGES)
-    val threadMessages = get<List<MessageDto>>("/api/threads/{threadId}/messages", "Mesaj", "Mesajlar, eskiden yeniye; okundu işaretlenir", setOf(ADMIN, TEACHER, GUARDIAN), feature = MESSAGES)
-    val sendMessage = send<SendMessageRequest, MessageDto>(HttpVerb.POST, "/api/threads/{threadId}/messages", "Mesaj", "Mesaj gönder", setOf(ADMIN, TEACHER, GUARDIAN), feature = MESSAGES)
+    val threads = get<List<ThreadDto>>("/api/threads", "Mesaj", "Konuşmalar", MESSAGING, feature = MESSAGES)
+    val openThread = send<OpenThreadRequest, ThreadDto>(HttpVerb.POST, "/api/threads", "Mesaj", "Konuşmayı aç ya da var olanı getir", MESSAGING, feature = MESSAGES)
+    val threadMessages = get<List<MessageDto>>("/api/threads/{threadId}/messages", "Mesaj", "Mesajlar, eskiden yeniye; okundu işaretlenir", MESSAGING, feature = MESSAGES)
+    val sendMessage = send<SendMessageRequest, MessageDto>(HttpVerb.POST, "/api/threads/{threadId}/messages", "Mesaj", "Mesaj gönder", MESSAGING, feature = MESSAGES)
 
     // ---- Aidat (FEES izni: müdür, muhasebe) ----
     val feePeriods = get<List<FeePeriodDto>>("/api/fees/periods", "Aidat", "Aidat dönemleri", permission = Permission.FEES, feature = FEES)
@@ -148,22 +188,29 @@ object Api {
     val notifications = get<List<NotificationDto>>("/api/notifications", "Bildirim", "Uygulama içi bildirimler", allowWithoutConsent = true)
     val markNotificationsRead = send<MarkNotificationsReadRequest, OkResponse>(HttpVerb.POST, "/api/notifications/read", "Bildirim", "Okundu işaretle", allowWithoutConsent = true)
 
-    val all: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, me, registerDevice,
+    /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
+    val organization: List<Endpoint<*, *>> = listOf(
+        login, invitePreview, redeemInvite, branding, me, registerDevice, logout, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
-        settings, updateFeatures,
-        groups, groupParticipants, participant, createParticipant, createInvite, invites,
+        settings, updateFeatures, institutionNotices,
+        staff, createStaff, updateStaff, staffPasswordReset,
+        groups, groupParticipants, participant, createParticipant, updateParticipant, createInvite, invites,
         childToday,
         groupAttendance, saveAttendance, reportAbsence,
         groupReports, saveGroupReports, participantReports,
-        participantMedications, createMedication, groupDoses, recordDose,
-        createUpload, completeUpload, media,
-        announcements, createAnnouncement, events, createEvent, eventConsents, giveConsent,
+        participantMedications, createMedication, updateMedication, deleteMedication, groupDoses, recordDose,
+        participantVaccinations, createVaccination, updateVaccination, deleteVaccination,
+        createUpload, completeUpload, deleteMedia, media,
+        announcements, createAnnouncement, updateAnnouncement, deleteAnnouncement,
+        events, createEvent, updateEvent, deleteEvent, eventConsents, giveConsent,
         menus, upsertMenus,
-        groupHandovers, participantHandovers, recordHandover,
-        polls, createPoll, vote,
+        groupHandovers, participantHandovers, recordHandover, deleteHandover,
+        polls, createPoll, deletePoll, vote,
         threads, openThread, threadMessages, sendMessage,
         feePeriods, createFeePeriod, feeCharges, setPayment, feeTemplates, sendFeeReminder, participantFees,
         notifications, markNotificationsRead,
     )
+
+    /** Sözleşmedeki bütün uç noktalar: kurum + Platform Yönetimi. */
+    val all: List<Endpoint<*, *>> by lazy { organization + PlatformApi.all }
 }

@@ -80,6 +80,10 @@ fun ApiRegistry.settingsFeature(s: Services) {
     handle(Api.updateFeatures) {
         val enabled = body.enabled.toSet()
         dbQuery {
+            val notInPlan = enabled - Policy.entitledFeatures(user.orgId)
+            if (notInPlan.isNotEmpty()) {
+                forbidden("Paketinizde olmayan modül açılamaz: ${notInPlan.joinToString { it.title }}")
+            }
             OrganizationFeatures.deleteWhere { orgId eq user.orgId }
             OrganizationFeatures.batchInsert(enabled) { feature ->
                 this[OrganizationFeatures.orgId] = user.orgId
@@ -93,6 +97,7 @@ fun ApiRegistry.settingsFeature(s: Services) {
 private fun settingsOf(s: Services, orgId: UUID) = OrganizationSettingsDto(
     organization = Organizations.selectAll().where { Organizations.id eq orgId }.single().toOrganizationDto(s.storage),
     enabledFeatures = Policy.enabledFeatures(orgId).sorted(),
+    availableFeatures = Policy.entitledFeatures(orgId).sorted(),
 )
 
 private fun ResultRow.toLegalDto(decision: ResultRow?) = LegalDocumentDto(
