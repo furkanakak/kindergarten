@@ -83,7 +83,7 @@ fun KSheet(
                 Modifier
                     .fillMaxSize()
                     .graphicsLayer { alpha = progress.value.coerceIn(0f, 1f) }
-                    .background(Color(0x40141028))
+                    .background(ScrimColor)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             )
             // Klavye açılınca sayfa onun üstüne çıkar; yoksa sayfadaki alanlar klavyenin altında kalır.

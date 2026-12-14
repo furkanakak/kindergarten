@@ -398,6 +398,8 @@ object EmbeddedTexts {
             "fees.gecmis" to "History",
             "fees.odemeler_okulda_yapilir" to "Payments are made at school. Once the school records a payment, you will see it here as “Paid”.",
             "design.gecersiz_deger" to "This value is not valid",
+            "design.tamam" to "OK",
+            "design.temizle" to "Clear",
         )
     }
 }

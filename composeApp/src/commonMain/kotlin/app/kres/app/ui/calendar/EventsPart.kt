@@ -61,7 +61,9 @@ import app.kres.app.ui.design.BadgeKind
 import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KDateField
 import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KTimeField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KSheet
@@ -465,31 +467,26 @@ private fun GuardianConsentRow(
     }
 }
 
-/** Yeni etkinlik formu (`eventnew`). Tarih "GG.AA.YYYY", saat "SS:DD" biçiminde girilir; saat kurumun saat dilimindedir. */
+/** Yeni etkinlik formu (`eventnew`). Tarih ve saat seçicilerle girilir; saat kurumun saat dilimindedir. */
 @Composable
 private fun EventForm(access: Access, busy: Boolean, onCreate: (CreateEventRequest) -> Unit) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var dateText by remember { mutableStateOf(Format.dateInput(access.today())) }
-    var startText by remember { mutableStateOf("10:00") }
-    var endText by remember { mutableStateOf("") }
+    var date by remember { mutableStateOf<LocalDate?>(access.today()) }
+    var start by remember { mutableStateOf<LocalTime?>(LocalTime(10, 0)) }
+    var end by remember { mutableStateOf<LocalTime?>(null) }
     var location by remember { mutableStateOf("") }
     var groupId by remember { mutableStateOf(access.defaultAudience()) }
     var requiresConsent by remember { mutableStateOf(false) }
 
-    val date = Format.parseDate(dateText)
-    val startValid = Format.isValidTime(startText)
-    val endValid = endText.isBlank() || Format.isValidTime(endText)
-    val valid = title.isNotBlank() && description.isNotBlank() && date != null && startValid && endValid
+    val endValid = end == null || start == null || end!! > start!!
+    val valid = title.isNotBlank() && description.isNotBlank() && date != null && start != null && endValid
 
     KField(title, { title = it }, label = AppText.commonBaslik())
-    KField(
-        dateText, { dateText = it }, label = AppText.calendarTarihGgAaYyyy(), icon = KI.Cal,
-        error = if (date == null) AppText.designGecersizDeger() else null,
-    )
+    KDateField(date, { date = it }, label = AppText.calendarTarih(), min = access.today())
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        KField(startText, { startText = it }, label = AppText.commonBaslangic(), icon = KI.Clock, error = if (!startValid) AppText.designGecersizDeger() else null, modifier = Modifier.weight(1f))
-        KField(endText, { endText = it }, label = AppText.commonBitis(), icon = KI.Clock, error = if (!endValid) AppText.designGecersizDeger() else null, modifier = Modifier.weight(1f))
+        KTimeField(start, { start = it }, label = AppText.commonBaslangic(), modifier = Modifier.weight(1f))
+        KTimeField(end, { end = it }, label = AppText.commonBitis(), optional = true, error = if (!endValid) AppText.designGecersizDeger() else null, modifier = Modifier.weight(1f))
     }
     KField(location, { location = it }, label = AppText.calendarYerIstegeBagli())
     KField(description, { description = it }, label = AppText.commonAciklama(), lines = 3)
@@ -503,8 +500,8 @@ private fun EventForm(access: Access, busy: Boolean, onCreate: (CreateEventReque
                 CreateEventRequest(
                     title = title.trim(),
                     description = description.trim(),
-                    startsAt = day.at(startText, access.timeZone),
-                    endsAt = endText.takeIf { it.isNotBlank() }?.let { day.at(it, access.timeZone) },
+                    startsAt = day.at(start ?: return@KButton, access.timeZone),
+                    endsAt = end?.let { day.at(it, access.timeZone) },
                     location = location.trim().ifBlank { null },
                     groupId = groupId,
                     requiresConsent = requiresConsent,
@@ -519,5 +516,5 @@ private fun EventForm(access: Access, busy: Boolean, onCreate: (CreateEventReque
 }
 
 /** "09:30" saatini kurumun saat diliminde o günün anına çevirir. */
-private fun LocalDate.at(time: String, zone: TimeZone) =
-    LocalDateTime(this, LocalTime.parse(time)).toInstant(zone)
+private fun LocalDate.at(time: LocalTime, zone: TimeZone) =
+    LocalDateTime(this, time).toInstant(zone)

@@ -393,6 +393,8 @@ object AppText {
 
     /** Bütün anahtarlar: sunucu ve Platform Yönetimi düzenleyicisi bu listeyi kullanır. */
     // ---- design ----
+    val designTamam = TextKey("design.tamam", "Tamam")
+    val designTemizle = TextKey("design.temizle", "Temizle")
     val authGiris = TextKey("auth.giris", "Giriş")
     val authVeliGirisi = TextKey("auth.veli_girisi", "Veli girişi")
     val authPersonelGirisi = TextKey("auth.personel_girisi", "Personel girişi")
@@ -432,6 +434,8 @@ object AppText {
 
     val all: List<TextKey> by lazy {
         listOf(
+            designTamam,
+            designTemizle,
             authGiris,
             authVeliGirisi,
             authPersonelGirisi,
