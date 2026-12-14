@@ -7,6 +7,7 @@ import app.kres.shared.model.*
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.like
 import java.util.UUID
 
 /*
@@ -40,6 +41,7 @@ fun ApiRegistry.guardiansFeature(s: Services) {
                 it[endedBy] = user.userId
                 it[EndedGuardianships.reason] = reason
             }
+            removeChildNotifications(guardianId, participantId)
             RecordAuditLog.write(
                 context, AuditEntity.GUARDIANSHIP, guardianId, AuditAction.UNLINKED, now, participantId,
                 detail(guardianName(guardianId), link[Guardianships.relation], child.participantName, reason),
@@ -123,3 +125,15 @@ private fun guardianName(userId: UUID): String =
 
 private fun detail(guardian: String, relation: String, child: String, reason: String?) =
     "$guardian ($relation) · $child" + (reason?.let { ": $it" } ?: "")
+
+/**
+ * Ayrılan velinin bildirim kutusundan o çocukla ilgili bildirimler kalkar (ad, sağlık ya da mesaj özeti
+ * taşıyabilirler). Bildirimin verisi çocuğun ya da çocuğun konuşmalarından birinin kimliğini içerir.
+ */
+private fun removeChildNotifications(guardianId: UUID, participantId: UUID) {
+    val keys = listOf(participantId) + Threads.select(Threads.id)
+        .where { (Threads.participantId eq participantId) and (Threads.guardianId eq guardianId) }
+        .map { it[Threads.id] }
+    val mentions: Op<Boolean> = keys.map { key: UUID -> Notifications.data.like("%\"$key\"%") }.reduce { a: Op<Boolean>, b: Op<Boolean> -> a or b }
+    Notifications.deleteWhere { (Notifications.userId eq guardianId) and mentions }
+}

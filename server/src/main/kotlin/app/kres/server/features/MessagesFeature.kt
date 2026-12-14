@@ -31,8 +31,10 @@ fun ApiRegistry.messagesFeature(s: Services) {
             Access.requireParticipant(context, participantId)
             val staffId = channelStaffId(context, req.staffId, participantId)
             val guardianId = if (user.isGuardian) user.userId else {
-                val guardians = Guardianships.select(Guardianships.userId).where { Guardianships.participantId eq participantId }
-                    .map { it[Guardianships.userId] }
+                // Varsayılan olarak hesabı açık bir veli seçilir.
+                val guardians = Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id)
+                    .select(Guardianships.userId, Users.active).where { Guardianships.participantId eq participantId }
+                    .sortedByDescending { it[Users.active] }.map { it[Guardianships.userId] }
                 ensure(guardians.isNotEmpty()) { "Bu çocuğun kayıtlı velisi yok" }
                 req.guardianId?.let { parseUuid(it, "guardianId") }?.also { ensure(it in guardians) { "Bu kişi çocuğun velisi değil" } }
                     ?: guardians.first()
@@ -88,7 +90,8 @@ fun ApiRegistry.messagesFeature(s: Services) {
             val child = Participants.selectAll().where { Participants.id eq thread[Threads.participantId] }.single()
             // Veli yazarsa sınıfın öğretmenlerine (birebir konuşmada o personele), personel yazarsa veliye bildirim gider.
             val recipients = when {
-                !user.isGuardian -> setOf(thread[Threads.guardianId])
+                // Veli çocuktan ayrıldıysa ya da hesabı kapandıysa konuşma geçmişi kalır ama bildirim gitmez.
+                !user.isGuardian -> setOf(thread[Threads.guardianId]) intersect Access.guardianIdsOf(listOf(child[Participants.id]))
                 // Birebir konuşmada personel o çocuğu artık göremiyorsa (rota değişti, hesap kapandı) bildirim gitmez.
                 thread[Threads.staffUserId] != null -> setOfNotNull(
                     thread[Threads.staffUserId]!!.takeIf { staffReaches(user.orgId, it, child[Participants.id]) },

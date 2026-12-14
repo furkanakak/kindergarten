@@ -85,6 +85,12 @@ fun ApiRegistry.authFeature(s: Services) {
                     conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
                 if (!Passwords.verify(req.password, existing[Users.passwordHash]))
                     unauthorized("Bu e-posta ile hesabınız var; mevcut şifrenizi yazın")
+                if (!existing[Users.active]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
+                val ended = !EndedGuardianships.selectAll()
+                    .where { (EndedGuardianships.userId eq existing[Users.id]) and (EndedGuardianships.participantId eq invite[Invites.participantId]) }
+                    .empty()
+                // Müdürün ayırdığı bağlantıyı yalnızca müdür yeniden kurar (davet kodu bunu aşamaz).
+                if (ended) conflict("Bu çocukla bağlantınız kurum tarafından kaldırıldı; kurumla görüşün", "guardian_unlinked")
                 existing[Users.id]
             } else {
                 UUID.randomUUID().also { id ->
@@ -200,7 +206,8 @@ fun ApiRegistry.authFeature(s: Services) {
                         displayName = it[Users.displayName],
                         relation = it[Guardianships.relation],
                         phone = if (showPhone) it[Users.phone] else null,
-                        active = it[Users.active],
+                        // Hesabın kapalı olduğu yalnızca personele görünür (diğer veliye değil).
+                        active = if (showPhone) it[Users.active] else true,
                     )
                 }
             // Ayrılmış veliler yalnızca müdüre görünür (yeniden bağlayabilir).

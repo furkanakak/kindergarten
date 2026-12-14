@@ -26,7 +26,7 @@ fun ApiRegistry.sharingFeature(s: Services) {
         dbQuery {
             val rows = Bulletins.selectAll()
                 .where {
-                    var op = (Bulletins.orgId eq user.orgId) and audience(Bulletins.groupId, Access.groupIds(context))
+                    var op = (Bulletins.orgId eq user.orgId) and audience(Bulletins.groupId, Access.audienceGroups(context))
                     if (user.isGuardian) op = op and (Bulletins.status eq BulletinStatus.PUBLISHED.name)
                     op
                 }
@@ -208,7 +208,7 @@ fun ApiRegistry.sharingFeature(s: Services) {
     handle(Api.approvals) {
         dbQuery {
             val rows = ApprovalRequests.selectAll()
-                .where { (ApprovalRequests.orgId eq user.orgId) and audience(ApprovalRequests.groupId, Access.groupIds(context)) }
+                .where { (ApprovalRequests.orgId eq user.orgId) and audience(ApprovalRequests.groupId, Access.audienceGroups(context)) }
                 .orderBy(ApprovalRequests.createdAt, SortOrder.DESC).limit(100).toList()
             rows.map { SharingDtos.approval(context, it) }
         }
@@ -316,7 +316,7 @@ private object SharingAccess {
     /** Veli yayındaki, personel taslak dahil kendi kitlesindeki bülteni görür. */
     fun visibleBulletin(context: UserContext, id: UUID): ResultRow {
         val row = Bulletins.selectAll()
-            .where { (Bulletins.id eq id) and (Bulletins.orgId eq context.principal.orgId) and audience(Bulletins.groupId, Access.groupIds(context)) }
+            .where { (Bulletins.id eq id) and (Bulletins.orgId eq context.principal.orgId) and audience(Bulletins.groupId, Access.audienceGroups(context)) }
             .singleOrNull() ?: notFound("Bülten bulunamadı")
         if (context.principal.isGuardian && row[Bulletins.status] != BulletinStatus.PUBLISHED.name) notFound("Bülten bulunamadı")
         return row
@@ -329,9 +329,7 @@ private object SharingAccess {
      */
     fun documentAudience(context: UserContext): Op<Boolean> {
         val user = context.principal
-        val groups = Access.groupIds(context)
-        val shared = (Documents.participantId.isNull()) and
-            (if (groups.isEmpty()) Documents.groupId.isNull() else (Documents.groupId.isNull() or (Documents.groupId inList groups)))
+        val shared = (Documents.participantId.isNull()) and SqlExpressionBuilder.audience(Documents.groupId, Access.audienceGroups(context))
         val personal: Op<Boolean> = when {
             user.isGuardian -> Access.childIds(user).let { if (it.isEmpty()) Op.FALSE else Documents.participantId inList it }
             user.role in AccessRules.CLASSROOM -> Access.staffChildScope(context)

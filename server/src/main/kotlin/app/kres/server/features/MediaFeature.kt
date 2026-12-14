@@ -90,7 +90,8 @@ fun ApiRegistry.mediaFeature(s: Services) {
         if (wasPending) {
             // Her veli yalnızca kendi çocuğunun adını görür.
             val byGuardian = dbQuery {
-                Guardianships.selectAll().where { Guardianships.participantId inList tagged }
+                Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id)
+                    .selectAll().where { (Guardianships.participantId inList tagged) and (Users.active eq true) }
                     .groupBy({ it[Guardianships.userId] }, { it[Guardianships.participantId] })
             }
             val names = dbQuery { participantNames(tagged) }
