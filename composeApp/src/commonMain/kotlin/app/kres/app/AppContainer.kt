@@ -63,7 +63,7 @@ class AppContainer(
     val brandingCache = BrandingCache(platform.cacheStore)
 
     /** Dil ve metinler: açılışta cihazdaki paket hemen uygulanır, sunucudan sonra tazelenir. */
-    val texts = TextRepository(RemoteTextSource(api), platform.cacheStore, deviceLanguage = { Locale.current.toLanguageTag() })
+    val texts = TextRepository(RemoteTextSource(api), platform.cacheStore, deviceLanguage = platform.deviceLanguage)
         .also { it.start() }
 
     val navigator = AppNavigator()
@@ -79,4 +79,6 @@ class PlatformDependencies(
     val tokenStore: TokenStore,
     /** Marka ve dil paketi gibi gizli olmayan önbellek. */
     val cacheStore: CacheStore = InMemoryCacheStore(),
+    /** Cihazın dili ("tr-TR", "en-US"); kullanıcı dil seçmediyse bununla başlanır. */
+    val deviceLanguage: () -> String = { Locale.current.toLanguageTag() },
 )
