@@ -10,8 +10,10 @@ import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime, zonedLocalToInstant } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
-import { Checkbox, Field, Input } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Field, Input, Switch } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
+import { Badge, BarButton, PageHeader } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 
 const key = ["polls"] as const;
 
@@ -19,16 +21,20 @@ export function PollsScreen() {
   const { viewer } = useSession();
   const [composing, setComposing] = useState(false);
   const query = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET("/api/polls")) });
+  const canCreate = can(viewer, "POST /api/polls");
   return (
     <>
-      <PageHeader title="Anketler" actions={can(viewer, "POST /api/polls") && !composing && <Button onClick={() => setComposing(true)}>Yeni anket</Button>} />
-      {composing && <PollForm onDone={() => setComposing(false)} />}
+      <PageHeader
+        title="Anketler"
+        color={moduleColor("poll")}
+        actions={canCreate && <BarButton icon="plus" label="Yeni anket" onClick={() => setComposing(true)} />}
+      />
       <QueryView query={query}>
         {(polls) =>
           polls.length === 0 ? (
             <Empty>Henüz anket yok.</Empty>
           ) : (
-            <ul className="space-y-3">
+            <ul className="list" style={{ gap: 16 }}>
               {polls.map((p) => (
                 <li key={p.id}>
                   <PollCard poll={p} />
@@ -38,10 +44,16 @@ export function PollsScreen() {
           )
         }
       </QueryView>
+      {canCreate && (
+        <Sheet open={composing} onClose={() => setComposing(false)} title="Yeni anket">
+          <PollForm onDone={() => setComposing(false)} />
+        </Sheet>
+      )}
     </>
   );
 }
 
+/** Prototipteki soru kartı (`.card.q`): üstte tür satırı, soru, `.opt` seçenekleri ya da `.bars` sonuçları. */
 function PollCard({ poll }: { poll: PollDto }) {
   const { viewer, timeZone } = useSession();
   const queryClient = useQueryClient();
@@ -64,66 +76,69 @@ function PollCard({ poll }: { poll: PollDto }) {
   const showResults = !canVote || voted;
 
   return (
-    <Card
-      title={poll.question}
-      actions={
-        <span className="flex gap-1">
-          {poll.multipleChoice && <Badge>Çok seçimli</Badge>}
-          {closed ? <Badge>Kapandı</Badge> : poll.closesAt && <Badge tone="warning">Son: {formatDateTime(poll.closesAt, timeZone)}</Badge>}
-        </span>
-      }
-    >
-      <ul className="space-y-2">
-        {poll.options.map((o) => {
-          const share = poll.totalVoters > 0 ? Math.round((o.votes / poll.totalVoters) * 100) : 0;
-          const isMine = selected.includes(o.id);
-          return (
-            <li key={o.id}>
-              {canVote ? (
-                <label className={`flex cursor-pointer items-center gap-3 rounded-lg border p-2 text-sm ${isMine ? "border-brand bg-brand-soft" : "border-stone-200"}`}>
+    <section className="card q">
+      <div className="row between">
+        <span className="qn">{poll.multipleChoice ? "Birden çok seçim" : "Tek seçim"}</span>
+        {closed ? <Badge>Kapandı</Badge> : poll.closesAt && <Badge tone="warning">Son: {formatDateTime(poll.closesAt, timeZone)}</Badge>}
+      </div>
+      <h3>{poll.question}</h3>
+      {canVote ? (
+        <ul className="list">
+          {poll.options.map((o) => {
+            const share = poll.totalVoters > 0 ? Math.round((o.votes / poll.totalVoters) * 100) : 0;
+            return (
+              <li key={o.id} className="opt">
+                <label className={poll.multipleChoice ? "ck" : "rd"}>
                   <input
                     type={poll.multipleChoice ? "checkbox" : "radio"}
                     name={`poll-${poll.id}`}
-                    checked={isMine}
+                    checked={selected.includes(o.id)}
                     onChange={() => toggle(o.id)}
-                    className="accent-[var(--brand)]"
                   />
+                  <span className="bx" aria-hidden>
+                    {poll.multipleChoice && (
+                      <svg viewBox="0 0 24 24">
+                        <path d="M5 12.5l4.5 4.5L19 7" />
+                      </svg>
+                    )}
+                  </span>
                   <span className="flex-1">{o.text}</span>
-                  {showResults && <span className="text-stone-500">%{share}</span>}
+                  {showResults && <span className="muted">%{share}</span>}
                 </label>
-              ) : (
-                <div className="text-sm">
-                  <div className="flex justify-between">
-                    <span>{o.text}</span>
-                    <span className="text-stone-500">
-                      {o.votes} oy · %{share}
-                    </span>
-                  </div>
-                  <div className="mt-1 h-2 rounded-full bg-stone-100" role="presentation">
-                    <div className="h-2 rounded-full bg-brand" style={{ width: `${share}%` }} />
-                  </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <div className="bars">
+          {poll.options.map((o) => {
+            const share = poll.totalVoters > 0 ? Math.round((o.votes / poll.totalVoters) * 100) : 0;
+            return (
+              <div key={o.id} className="br">
+                <div>
+                  <span>{o.text}</span>
+                  <span>
+                    {o.votes} oy · %{share}
+                  </span>
                 </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-stone-500">
-        <span>
-          {poll.totalVoters} kişi oy verdi · {poll.createdByName}
-        </span>
-        {canVote && (
-          <Button size="sm" busy={vote.isPending} disabled={selected.length === 0 || !changed} onClick={() => vote.mutate()}>
-            {voted ? "Oyumu değiştir" : "Oy ver"}
-          </Button>
-        )}
-      </div>
-      {vote.isError && (
-        <div className="mt-2">
-          <ErrorNotice error={vote.error} />
+                <div className="prog" role="presentation">
+                  <i style={{ width: `${share}%` }} />
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
-    </Card>
+      <p className="note">
+        {poll.totalVoters} kişi oy verdi · {poll.createdByName}
+      </p>
+      {canVote && (
+        <Button fill busy={vote.isPending} disabled={selected.length === 0 || !changed} onClick={() => vote.mutate()}>
+          {voted ? "Oyumu değiştir" : "Oy ver"}
+        </Button>
+      )}
+      {vote.isError && <ErrorNotice error={vote.error} />}
+    </section>
   );
 }
 
@@ -155,44 +170,38 @@ function PollForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Card title="Yeni anket" className="mb-4">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Soru">{(id) => <Input id={id} required value={question} onChange={(e) => setQuestion(e.target.value)} />}</Field>
-          <AudienceSelect value={groupId} onChange={setGroupId} />
-        </div>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium text-stone-700">Seçenekler</legend>
-          {options.map((o, i) => (
-            <div key={i} className="flex gap-2">
-              <Input aria-label={`Seçenek ${i + 1}`} value={o} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} />
-              {options.length > 2 && (
-                <Button variant="ghost" size="sm" aria-label={`Seçenek ${i + 1} sil`} onClick={() => setOptions(options.filter((_, j) => j !== i))}>
-                  Sil
-                </Button>
-              )}
+    <form onSubmit={submit} className="grid gap-3.5">
+      <Field label="Soru">{(id) => <Input id={id} required value={question} onChange={(e) => setQuestion(e.target.value)} />}</Field>
+      <AudienceSelect value={groupId} onChange={setGroupId} />
+      <Field label="Kapanış (isteğe bağlı)">{(id) => <Input id={id} type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />}</Field>
+      <fieldset className="grid gap-2.5">
+        <legend className="lbl mb-2">Seçenekler</legend>
+        {options.map((o, i) => (
+          <div key={i} className="flex items-center gap-2">
+            <div className="flex-1">
+              <Field label={`Seçenek ${i + 1}`}>
+                {(id) => <Input id={id} value={o} onChange={(e) => setOptions(options.map((x, j) => (j === i ? e.target.value : x)))} />}
+              </Field>
             </div>
-          ))}
-          <Button variant="secondary" size="sm" onClick={() => setOptions([...options, ""])}>
+            {options.length > 2 && (
+              <Button variant="ghost" size="sm" icon="trash" aria-label={`Seçenek ${i + 1} sil`} onClick={() => setOptions(options.filter((_, j) => j !== i))} />
+            )}
+          </div>
+        ))}
+        <div>
+          <Button variant="ghost" size="sm" icon="plus" onClick={() => setOptions([...options, ""])}>
             Seçenek ekle
           </Button>
-        </fieldset>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Kapanış (isteğe bağlı)">{(id) => <Input id={id} type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />}</Field>
-          <div className="flex items-end">
-            <Checkbox label="Birden çok seçenek işaretlenebilsin" checked={multipleChoice} onChange={(e) => setMultipleChoice(e.target.checked)} />
-          </div>
         </div>
-        {create.isError && <ErrorNotice error={create.error} />}
-        <div className="flex gap-2">
-          <Button type="submit" busy={create.isPending} disabled={filled.length < 2}>
-            Yayınla
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Vazgeç
-          </Button>
-        </div>
-      </form>
-    </Card>
+      </fieldset>
+      <Switch label="Birden çok seçenek işaretlenebilsin" checked={multipleChoice} onChange={(e) => setMultipleChoice(e.target.checked)} />
+      {create.isError && <ErrorNotice error={create.error} />}
+      <Button type="submit" fill icon="check" busy={create.isPending} disabled={filled.length < 2}>
+        Yayınla
+      </Button>
+      <Button variant="ghost" fill onClick={onDone}>
+        Vazgeç
+      </Button>
+    </form>
   );
 }

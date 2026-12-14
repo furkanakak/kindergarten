@@ -24,19 +24,19 @@ describe("sayfa düzeni bileşenleri", () => {
   });
 
   it.each([
-    ["neutral", "bg-stone-100"],
-    ["success", "bg-emerald-100"],
-    ["warning", "bg-amber-100"],
-    ["danger", "bg-red-100"],
-    ["brand", "bg-brand-soft"],
-  ] as const)("Badge %s tonu kendi rengini alır", (tone, cls) => {
+    ["success", "ok"],
+    ["warning", "warn"],
+    ["danger", "bad"],
+    ["brand", "info"],
+  ] as const)("Badge %s tonu prototipin rozet sınıfını alır", (tone, cls) => {
     render(<Badge tone={tone}>Etiket</Badge>);
     expect(screen.getByText("Etiket")).toHaveClass(cls);
   });
 
   it("Badge varsayılan tonu nötrdür", () => {
     render(<Badge>Taslak</Badge>);
-    expect(screen.getByText("Taslak")).toHaveClass("bg-stone-100");
+    expect(screen.getByText("Taslak")).toHaveClass("badge");
+    expect(screen.getByText("Taslak")).not.toHaveClass("ok", "warn", "bad", "info");
   });
 
   it("Detail etiket ve değeri tanım listesi olarak verir", () => {

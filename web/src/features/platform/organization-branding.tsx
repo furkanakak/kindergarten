@@ -7,7 +7,7 @@ import { api, unwrap } from "@/lib/api/client";
 import { brandingStyle, contrastProblems, isHex, paletteKeyLabel, paletteKeys, type PaletteKey } from "@/lib/brand";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
-import { Field, Input } from "@/components/ui/form";
+import { bareControl, Field, Input } from "@/components/ui/form";
 import { Card } from "@/components/ui/layout";
 import { RemoteImage } from "@/components/ui/remote-image";
 import { detailKey, organizationsKey } from "./organizations";
@@ -103,9 +103,9 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
   const loginUrl = slug.trim() ? `/giris?kurum=${slug.trim().toLowerCase()}` : null;
 
   return (
-    <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[1fr_280px]">
-      <div className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} className="grid gap-[18px] lg:grid-cols-[1fr_280px]">
+      <div className="grid gap-[18px]">
+        <div className="grid gap-[14px] sm:grid-cols-2">
           <Field label="Uygulamada görünen ad">{(id) => <Input id={id} value={displayName} maxLength={80} disabled={!editable} onChange={(e) => setDisplayName(e.target.value)} />}</Field>
           <Field label="Kısa ad (giriş adresi)" hint={loginUrl ? <span className="font-mono">{loginUrl}</span> : "Ör. papatya; küçük harf, rakam ve tire"}>
             {(id) => <Input id={id} value={slug} maxLength={40} disabled={!editable} onChange={(e) => setSlug(e.target.value.toLowerCase())} />}
@@ -113,8 +113,8 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-medium">Hazır paletler</p>
-          <div className="flex flex-wrap gap-2">
+          <p className="lbl mb-2">Hazır paletler</p>
+          <div className="chips" style={{ flexWrap: "wrap" }}>
             {templates.map((t) => (
               <button
                 key={t.id}
@@ -122,45 +122,45 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
                 disabled={!editable}
                 onClick={() => pickTemplate(t)}
                 aria-pressed={paletteId === t.id}
-                className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-sm ${paletteId === t.id ? "border-stone-900 ring-1 ring-stone-900" : "border-stone-200 hover:border-stone-400"}`}
+                className="chip"
               >
                 <span className="flex">
                   {[t.palette.primary, t.palette.secondary, t.palette.background].map((c, i) => (
-                    <span key={i} className="-ml-1 size-4 rounded-full border border-white first:ml-0" style={{ background: c }} />
+                    <span key={i} className="-ml-1 size-4 rounded-full first:ml-0" style={{ background: c, boxShadow: "0 0 0 2px var(--surface)" }} />
                   ))}
                 </span>
                 {t.name}
               </button>
             ))}
-            <span className={`rounded-lg border px-2 py-1.5 text-sm ${paletteId === null ? "border-stone-900 ring-1 ring-stone-900" : "border-dashed border-stone-300 text-stone-500"}`}>
+            <span className={`chip${paletteId === null ? " on" : ""}`} style={{ cursor: "default" }}>
               Özel palet
             </span>
           </div>
         </div>
 
         <div>
-          <p className="mb-2 text-sm font-medium">Renkler</p>
-          <div className="grid gap-2 sm:grid-cols-2">
+          <p className="lbl mb-2">Renkler</p>
+          <div className="grid gap-[10px] sm:grid-cols-2">
             {paletteKeys.map((key) => (
-              <label key={key} className="flex items-center gap-2 text-sm">
+              <label key={key} className="flex items-center gap-2">
                 <input
                   type="color"
                   aria-label={`${paletteKeyLabel[key]} seç`}
                   disabled={!editable}
                   value={isHex(palette[key]) ? palette[key] : "#000000"}
                   onChange={(e) => setColor(key, e.target.value)}
-                  className="h-8 w-10 shrink-0 cursor-pointer rounded border border-stone-300 bg-white"
+                  className="h-10 w-12 shrink-0 cursor-pointer rounded-[12px] border-0 bg-[var(--surface2)] p-1"
                 />
-                <Input inline value={palette[key]} maxLength={7} disabled={!editable} onChange={(e) => setColor(key, e.target.value)} className="w-24 font-mono" aria-label={paletteKeyLabel[key]} />
-                <span className="text-stone-600">{paletteKeyLabel[key]}</span>
+                <Input inline value={palette[key]} maxLength={7} disabled={!editable} onChange={(e) => setColor(key, e.target.value)} className={`${bareControl} w-28 font-mono`} aria-label={paletteKeyLabel[key]} />
+                <span className="muted" style={{ fontWeight: 700 }}>{paletteKeyLabel[key]}</span>
               </label>
             ))}
           </div>
         </div>
 
         {problems.length > 0 ? (
-          <div role="alert" className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-            <p className="font-medium">Okunurluk sorunu, palet kaydedilemez:</p>
+          <div role="alert" className="card flat" style={{ background: "color-mix(in srgb,var(--c2) 22%,var(--surface))", gap: 4 }}>
+            <b>Okunurluk sorunu, palet kaydedilemez:</b>
             <ul className="mt-1 list-disc pl-5">
               {problems.map((p) => (
                 <li key={p}>{p}</li>
@@ -168,7 +168,7 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
             </ul>
           </div>
         ) : (
-          <p className="text-sm text-emerald-700">Kontrast yeterli (yazılar en az 4.5:1, düğmeler en az 3:1).</p>
+          <p className="sb-ok">Kontrast yeterli (yazılar en az 4.5:1, düğmeler en az 3:1).</p>
         )}
 
         {save.error && <ErrorNotice error={save.error} />}
@@ -180,18 +180,18 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
         )}
       </div>
 
-      <div className="space-y-4">
+      <div className="grid content-start gap-[18px]">
         <div>
-          <p className="mb-2 text-sm font-medium">Önizleme</p>
+          <p className="lbl mb-2">Önizleme</p>
           <BrandPreview name={displayName || branding.displayName} logoUrl={branding.logoUrl} palette={palette} />
         </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Logo</p>
-          <p className="text-xs text-stone-500">PNG, JPEG ya da WebP; en çok 512 KB. Kare ve şeffaf zeminli logo en iyi görünür.</p>
+        <div className="grid gap-[10px]">
+          <p className="lbl">Logo</p>
+          <p className="note">PNG, JPEG ya da WebP; en çok 512 KB. Kare ve şeffaf zeminli logo en iyi görünür.</p>
           {editable && (
-            <div className="flex flex-wrap gap-2">
-              <label className="inline-flex cursor-pointer items-center rounded-lg border border-stone-300 bg-white px-3 py-1.5 text-sm hover:bg-stone-50">
-                {branding.logoUrl ? "Logoyu değiştir" : "Logo yükle"}
+            <div className="btns">
+              <label className="btn s sm" style={{ cursor: "pointer" }}>
+                <span>{branding.logoUrl ? "Logoyu değiştir" : "Logo yükle"}</span>
                 <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={onLogo} disabled={logo.isPending} />
               </label>
               {branding.logoUrl && (
@@ -201,7 +201,7 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
               )}
             </div>
           )}
-          {logoError && <p className="text-sm text-red-700">{logoError}</p>}
+          {logoError && <p className="text-[var(--danger)]" style={{ fontWeight: 700 }}>{logoError}</p>}
           {logo.error && <ErrorNotice error={logo.error} />}
         </div>
       </div>
@@ -212,9 +212,9 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
 /** Uygulama ve web'in kurumun paletiyle nasıl görüneceğinin küçük örneği. */
 function BrandPreview({ name, logoUrl, palette }: { name: string; logoUrl?: string | null; palette: BrandPalette }) {
   const style = brandingStyle({ palette });
-  if (!style) return <p className="text-sm text-stone-500">Geçersiz renk var; önizleme için düzeltin.</p>;
+  if (!style) return <p className="muted">Geçersiz renk var; önizleme için düzeltin.</p>;
   return (
-    <div style={style} className="overflow-hidden rounded-xl border border-stone-200 bg-brand-bg text-brand-ink">
+    <div style={{ ...style, borderRadius: 20, boxShadow: "0 0 0 1px var(--line)" }} className="overflow-hidden bg-brand-bg text-brand-ink">
       <div className="flex items-center gap-2 bg-brand px-3 py-2 text-brand-contrast">
         {logoUrl && <RemoteImage src={logoUrl} alt="" className="size-6 rounded bg-white object-contain" />}
         <span className="truncate text-sm font-semibold">{name}</span>

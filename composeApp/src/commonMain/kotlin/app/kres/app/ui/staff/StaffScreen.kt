@@ -1,12 +1,13 @@
 package app.kres.app.ui.staff
 
 import app.kres.shared.i18n.AppText
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,13 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -38,19 +34,28 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.StaffRepository
 import app.kres.app.session.Access
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.ConfirmDialog
-import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
-import app.kres.app.ui.common.SectionCard
-import app.kres.app.ui.common.StatusPill
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
-import app.kres.app.ui.theme.StatusColors
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.Section
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.AccessRules
 import app.kres.shared.model.Role
 import app.kres.shared.model.StaffAccessEventDto
@@ -114,6 +119,10 @@ class StaffViewModel(private val repository: StaffRepository) : ViewModel() {
     fun messageShown() = _state.update { it.copy(message = null) }
 }
 
+/**
+ * Şeker Bulut `staff`: her personel bir kart (baş harf avatarı, ad, rol ve izin rozetleri, son giriş); altında
+ * değişiklik kaydı. Sistemden çıkarma gerekçesi alt sayfada sorulur.
+ */
 @Composable
 fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     val vm = viewModel { StaffViewModel(container.staffRepository) }
@@ -122,13 +131,19 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     var deactivating by remember { mutableStateOf<StaffMemberDto?>(null) }
     var reactivating by remember { mutableStateOf<StaffMemberDto?>(null) }
 
-    Page(title = AppText.commonPersonel(), onBack = onBack, message = state.message, onMessageShown = vm::messageShown) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            LoadStateView(state.content, onRetry = vm::load) { content ->
+    Page(
+        title = AppText.commonPersonel(),
+        onBack = onBack,
+        message = state.message,
+        onMessageShown = vm::messageShown,
+        headerColor = moduleColor(KI.Users),
+    ) { padding ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LoadStateView(state.content, onRetry = vm::load, modifier = Modifier.padding(padding)) { content ->
                 LazyColumn(
                     Modifier.widthIn(max = 720.dp).fillMaxSize(),
-                    contentPadding = ContentPadding,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = padding.calculateTopPadding() + 18.dp, bottom = padding.calculateBottomPadding() + 40.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     if (content.staff.isEmpty()) item { EmptyState(AppText.staffHenuzPersonelYok()) }
                     items(content.staff, key = { it.id }) { member ->
@@ -140,21 +155,26 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                             onReactivate = { reactivating = member },
                         )
                     }
-                    item { AccessLogCard(content.log, access) }
+                    item { AccessLog(content.log, access, Modifier.padding(top = 8.dp)) }
                 }
             }
         }
     }
 
-    deactivating?.let { member ->
-        DeactivateDialog(
-            name = member.displayName,
-            onConfirm = { reason ->
-                deactivating = null
-                vm.deactivate(member, reason)
-            },
-            onDismiss = { deactivating = null },
-        )
+    // Alt sayfa kapanırken ad kaybolmasın diye son kişi tutulur.
+    var sheetFor by remember { mutableStateOf<StaffMemberDto?>(null) }
+    deactivating?.let { sheetFor = it }
+    KSheet(visible = deactivating != null, onDismiss = { deactivating = null }, title = AppText.staffSistemdenCikarilsinMi()) {
+        sheetFor?.let { member ->
+            DeactivateForm(
+                name = member.displayName,
+                onConfirm = { reason ->
+                    deactivating = null
+                    vm.deactivate(member, reason)
+                },
+                onDismiss = { deactivating = null },
+            )
+        }
     }
     reactivating?.let { member ->
         ConfirmDialog(
@@ -172,89 +192,81 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
 
 @Composable
 private fun StaffCard(member: StaffMemberDto, access: Access, busy: Boolean, onDeactivate: () -> Unit, onReactivate: () -> Unit) {
+    val t = LocalSekerBulut.current
     val isSelf = member.id == access.me.user.id
     val manageable = AccessRules.canManageStaff(access.role, member.role)
-    SectionCard {
-        Text(member.displayName + if (isSelf) " (siz)" else "", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            StatusPill(member.role.title, MaterialTheme.colorScheme.primary)
-            if (!member.active) StatusPill(AppText.staffSistemdenCikarildi2(), StatusColors.negative)
-            if (member.active && !member.passwordSet) StatusPill(AppText.staffSifreBelirlemedi(), StatusColors.warning)
-            if (member.role != Role.ADMIN) member.grantedPermissions.forEach { StatusPill(it.title, StatusColors.neutral) }
+    Card(padding = PaddingValues(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(member.displayName, null, size = 48)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(member.displayName + if (isSelf) " (siz)" else "", style = MaterialTheme.typography.titleSmall, color = t.ink)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Badge(
+                        member.role.title,
+                        when (member.role) {
+                            Role.ADMIN -> BadgeKind.Ok
+                            Role.TEACHER -> BadgeKind.Info
+                            else -> BadgeKind.Warn
+                        },
+                    )
+                    if (!member.active) Badge(AppText.staffSistemdenCikarildi2(), BadgeKind.Bad)
+                    if (member.active && !member.passwordSet) Badge(AppText.staffSifreBelirlemedi(), BadgeKind.Warn)
+                    if (member.role != Role.ADMIN) member.grantedPermissions.forEach { Badge(it.title, BadgeKind.Neutral) }
+                }
+            }
         }
-        Spacer(Modifier.height(6.dp))
-        Text(
-            AppText.staffSonGiris() + (member.lastLoginAt?.let { Format.dateTime(it, access.timeZone) } ?: AppText.staffHicGirmedi()),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Note(AppText.staffSonGiris() + (member.lastLoginAt?.let { Format.dateTime(it, access.timeZone) } ?: AppText.staffHicGirmedi()))
         member.lastStatusChange?.let { change ->
-            Text(
+            Note(
                 (if (change.active) AppText.staffGeriAcildi() else AppText.staffSistemdenCikarildi3()) + "${change.by} · ${Format.dateTime(change.at, access.timeZone)}" +
                     (change.reason?.let { " — $it" } ?: ""),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
         if (manageable && !isSelf) {
-            Spacer(Modifier.height(10.dp))
-            Row {
-                if (member.active) {
-                    OutlinedButton(onClick = onDeactivate, enabled = !busy) {
-                        Text(AppText.staffSistemdenCikar(), color = MaterialTheme.colorScheme.error)
-                    }
-                } else {
-                    OutlinedButton(onClick = onReactivate, enabled = !busy) { Text(AppText.staffGeriAc()) }
-                }
+            if (member.active) {
+                KButton(AppText.staffSistemdenCikar(), onDeactivate, kind = ButtonKind.Danger, icon = KI.Out, small = true, enabled = !busy)
+            } else {
+                KButton(AppText.staffGeriAc(), onReactivate, kind = ButtonKind.Secondary, icon = KI.Lock, small = true, enabled = !busy)
             }
         } else if (!manageable) {
-            Spacer(Modifier.height(6.dp))
-            Text(AppText.staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Note(AppText.staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir())
         }
     }
 }
 
 @Composable
-private fun DeactivateDialog(name: String, onConfirm: (String?) -> Unit, onDismiss: () -> Unit) {
+private fun DeactivateForm(name: String, onConfirm: (String?) -> Unit, onDismiss: () -> Unit) {
     var reason by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(AppText.staffSistemdenCikarilsinMi()) },
-        text = {
-            Column {
-                Text(AppText.staffHemenOturumdanDuserVeBir(name))
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = reason,
-                    onValueChange = { if (it.length <= StaffStatusRequest.MAX_REASON_LENGTH) reason = it },
-                    label = { Text(AppText.staffGerekceIstegeBagli()) },
-                    placeholder = { Text(AppText.staffOrIstenAyrildi()) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(reason.trim().ifBlank { null }) }) {
-                Text(AppText.staffSistemdenCikar(), color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+    Text(AppText.staffHemenOturumdanDuserVeBir(name), style = MaterialTheme.typography.bodyMedium, color = LocalSekerBulut.current.ink)
+    KField(
+        value = reason,
+        onValueChange = { reason = it },
+        label = AppText.staffGerekceIstegeBagli(),
+        lines = 3,
+        maxLength = StaffStatusRequest.MAX_REASON_LENGTH,
     )
+    Note(AppText.staffOrIstenAyrildi())
+    KButton(AppText.staffSistemdenCikar(), onClick = { onConfirm(reason.trim().ifBlank { null }) }, kind = ButtonKind.Danger, icon = KI.Out, fill = true)
+    KButton(AppText.commonVazgec(), onClick = onDismiss, kind = ButtonKind.Text, fill = true)
 }
 
 @Composable
-private fun AccessLogCard(events: List<StaffAccessEventDto>, access: Access) {
-    SectionCard(title = AppText.staffDegisiklikKaydi()) {
-        if (events.isEmpty()) Text(AppText.commonHenuzKayitYok(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        events.take(50).forEachIndexed { index, e ->
-            if (index > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            Text("${e.userName} · ${e.action.title}" + (e.detail?.let { ": $it" } ?: ""), style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "${e.by} · ${Format.dateTime(e.at, access.timeZone)}" + (e.reason?.let { " — $it" } ?: ""),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+private fun AccessLog(events: List<StaffAccessEventDto>, access: Access, modifier: Modifier = Modifier) {
+    val t = LocalSekerBulut.current
+    Section(AppText.staffDegisiklikKaydi(), modifier) {
+        Card {
+            if (events.isEmpty()) Text(AppText.commonHenuzKayitYok(), style = MaterialTheme.typography.bodyMedium, color = t.muted)
+            events.take(50).forEachIndexed { index, e ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(1.5.dp).background(t.line))
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "${e.userName} · ${e.action.title}" + (e.detail?.let { ": $it" } ?: ""),
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                        color = t.ink,
+                    )
+                    Note("${e.by} · ${Format.dateTime(e.at, access.timeZone)}" + (e.reason?.let { " — $it" } ?: ""))
+                }
+            }
         }
     }
 }

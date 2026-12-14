@@ -10,8 +10,10 @@ import { formatDate, formatDateTime, formatKurus, parseLiraToKurus } from "@/lib
 import { feeStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
+import { Badge, BarButton, Detail, PageHeader, Section, Stat } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 import { feeTone } from "./fee-status";
 
 /**
@@ -22,17 +24,38 @@ export function FeeManagement() {
   const [periodId, setPeriodId] = useState<string>("");
   const [creating, setCreating] = useState(false);
   const periods = useQuery({ queryKey: ["fee-periods"], queryFn: () => unwrap(api.GET("/api/fees/periods")) });
+  const list = periods.data ?? [];
+  const selected = list.find((p) => p.id === periodId);
+  // Başlıktaki sayılar: seçili dönemin ya da bütün dönemlerin toplamı.
+  const counted = selected ? [selected] : list;
+  const sum = (key: "paidCount" | "unpaidCount" | "overdueCount") => counted.reduce((n, p) => n + p[key], 0);
 
   return (
     <>
-      <PageHeader title="Aidat" actions={!creating && <Button onClick={() => setCreating(true)}>Yeni dönem</Button>} />
-      {creating && <PeriodForm onDone={() => setCreating(false)} />}
+      <PageHeader
+        title="Aidat"
+        description={selected?.name ?? "Aidat takibi"}
+        color={moduleColor("fee")}
+        actions={<BarButton icon="plus" label="Yeni dönem" onClick={() => setCreating(true)} />}
+        extra={
+          list.length > 0 && (
+            <div className="row" style={{ gap: 8 }}>
+              <Badge tone="success">Ödendi {sum("paidCount")}</Badge>
+              <Badge tone="warning">Bekliyor {sum("unpaidCount")}</Badge>
+              <Badge tone="danger">Gecikti {sum("overdueCount")}</Badge>
+            </div>
+          )
+        }
+      />
+      <Sheet open={creating} onClose={() => setCreating(false)} title="Yeni aidat dönemi">
+        <PeriodForm onDone={() => setCreating(false)} />
+      </Sheet>
       <QueryView query={periods}>
         {(list) => (
-          <div className="space-y-6">
+          <>
             <PeriodList periods={list} selected={periodId} onSelect={setPeriodId} />
             <Charges periodId={periodId} />
-          </div>
+          </>
         )}
       </QueryView>
     </>
@@ -41,29 +64,28 @@ export function FeeManagement() {
 
 function PeriodList({ periods, selected, onSelect }: { periods: FeePeriodDto[]; selected: string; onSelect: (id: string) => void }) {
   if (periods.length === 0) return <Empty>Henüz aidat dönemi açılmamış.</Empty>;
+  const current = periods.find((p) => p.id === selected);
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {periods.map((p) => (
-        <li key={p.id}>
-          <button
-            type="button"
-            aria-pressed={selected === p.id}
-            onClick={() => onSelect(selected === p.id ? "" : p.id)}
-            className={`w-full rounded-xl border bg-white p-4 text-left shadow-sm ${selected === p.id ? "border-brand ring-2 ring-brand" : "border-stone-200 hover:border-stone-400"}`}
-          >
-            <p className="font-medium">{p.name}</p>
-            <p className="text-sm text-stone-600">
-              {formatKurus(p.amountKurus)} · son ödeme {formatDate(p.dueDate)}
-            </p>
-            <p className="mt-2 flex flex-wrap gap-1">
-              <Badge tone="success">{p.paidCount} ödendi</Badge>
-              <Badge tone="warning">{p.unpaidCount} bekliyor</Badge>
-              <Badge tone="danger">{p.overdueCount} gecikmiş</Badge>
-            </p>
+    <Section title="Dönemler">
+      <div className="chips" role="group" aria-label="Dönem">
+        <button type="button" className="chip" aria-pressed={selected === ""} onClick={() => onSelect("")}>
+          Tümü
+        </button>
+        {periods.map((p) => (
+          <button key={p.id} type="button" className="chip" aria-pressed={selected === p.id} onClick={() => onSelect(selected === p.id ? "" : p.id)}>
+            {p.name}
           </button>
-        </li>
-      ))}
-    </ul>
+        ))}
+      </div>
+      {current && (
+        <div className="grid2">
+          <Stat value={formatKurus(current.amountKurus)} label={`Tutar · son ödeme ${formatDate(current.dueDate)}`} color="var(--c4)" />
+          <Stat value={current.paidCount} label="Ödendi" color="var(--c1)" />
+          <Stat value={current.unpaidCount} label="Bekliyor" color="var(--c2)" />
+          <Stat value={current.overdueCount} label="Gecikmiş" color="var(--c5)" />
+        </div>
+      )}
+    </Section>
   );
 }
 
@@ -71,6 +93,7 @@ function Charges({ periodId }: { periodId: string }) {
   const { timeZone } = useSession();
   const [status, setStatus] = useState<FeeStatus | "">("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [paying, setPaying] = useState<FeeChargeDto | null>(null);
   const queryKey = ["fee-charges", periodId, status];
   const charges = useQuery({
     queryKey,
@@ -86,116 +109,94 @@ function Charges({ periodId }: { periodId: string }) {
     });
 
   return (
-    <Card
-      title="Borçlar"
-      actions={
-        <Select aria-label="Duruma göre süz" value={status} onChange={(e) => setStatus(e.target.value as FeeStatus | "")} inline>
-          <option value="">Tüm durumlar</option>
-          {feeStatusValues.map((s) => (
-            <option key={s} value={s}>
-              {feeStatusLabel[s]}
-            </option>
-          ))}
-        </Select>
-      }
-    >
+    <Section title="Borçlar">
+      <div className="chips" role="group" aria-label="Duruma göre süz">
+        <button type="button" className="chip" aria-pressed={status === ""} onClick={() => setStatus("")}>
+          Tüm durumlar
+        </button>
+        {feeStatusValues.map((s) => (
+          <button key={s} type="button" className="chip" aria-pressed={status === s} onClick={() => setStatus(s)}>
+            {feeStatusLabel[s]}
+          </button>
+        ))}
+      </div>
       <QueryView query={charges}>
         {(list) =>
           list.length === 0 ? (
             <Empty>Bu seçimde borç yok.</Empty>
           ) : (
-            <div className="space-y-4">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[720px] text-sm">
-                  <thead className="text-left text-stone-500">
-                    <tr>
-                      <th className="w-8 py-2">
-                        <span className="sr-only">Seç</span>
-                      </th>
-                      <th className="py-2 font-medium">Çocuk</th>
-                      <th className="py-2 font-medium">Dönem</th>
-                      <th className="py-2 font-medium">Tutar</th>
-                      <th className="py-2 font-medium">Durum</th>
-                      <th className="py-2 font-medium">Son hatırlatma</th>
-                      <th className="py-2" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-stone-100">
-                    {list.map((c) => (
-                      <tr key={c.id}>
-                        <td className="py-2">
-                          <input
-                            type="checkbox"
-                            aria-label={`${c.participantName} seç`}
-                            disabled={c.status === "PAID"}
-                            checked={selected.has(c.id)}
-                            onChange={() => toggle(c.id)}
-                            className="accent-[var(--brand)]"
-                          />
-                        </td>
-                        <td className="py-2">
-                          {c.participantName}
-                          <span className="block text-xs text-stone-500">{c.groupName}</span>
-                        </td>
-                        <td className="py-2">{c.periodName}</td>
-                        <td className="py-2">{formatKurus(c.amountKurus)}</td>
-                        <td className="py-2">
-                          <Badge tone={feeTone[c.status]}>{feeStatusLabel[c.status]}</Badge>
-                          {c.paymentNote && <span className="block text-xs text-stone-500">{c.paymentNote}</span>}
-                        </td>
-                        <td className="py-2 text-xs text-stone-500">{c.lastReminderAt ? formatDateTime(c.lastReminderAt, timeZone) : "—"}</td>
-                        <td className="py-2 text-right">
-                          <PaymentToggle charge={c} />
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+            <>
+              <ul className="list">
+                {list.map((c) => (
+                  <li key={c.id} className="card kid">
+                    <Checkbox
+                      label={<span className="sr-only">{c.participantName} seç</span>}
+                      disabled={c.status === "PAID"}
+                      checked={selected.has(c.id)}
+                      onChange={() => toggle(c.id)}
+                    />
+                    <span className="kid-m">
+                      <span>
+                        <b>{c.participantName}</b>
+                        <small>
+                          {c.groupName} · {c.periodName} · {formatKurus(c.amountKurus)}
+                          {c.paymentNote && ` · ${c.paymentNote}`}
+                          <br />
+                          Son hatırlatma: {c.lastReminderAt ? formatDateTime(c.lastReminderAt, timeZone) : "—"}
+                        </small>
+                      </span>
+                    </span>
+                    <Badge tone={feeTone[c.status]}>{feeStatusLabel[c.status]}</Badge>
+                    <Button size="sm" variant={c.status === "PAID" ? "ghost" : "secondary"} icon={c.status === "PAID" ? undefined : "check"} onClick={() => setPaying(c)}>
+                      {c.status === "PAID" ? "Ödenmedi yap" : "Ödendi"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
               <ReminderForm chargeIds={[...selected]} onSent={() => setSelected(new Set())} />
-            </div>
+            </>
           )
         }
       </QueryView>
-    </Card>
+      <p className="note">Uygulamada ödeme alınmaz. Okulda alınan ödemeler buraya kaydedilir.</p>
+      <Sheet open={paying !== null} onClose={() => setPaying(null)} title={paying?.participantName}>
+        {paying && <PaymentForm charge={paying} onDone={() => setPaying(null)} />}
+      </Sheet>
+    </Section>
   );
 }
 
-function PaymentToggle({ charge }: { charge: FeeChargeDto }) {
+/** Ödemeyi elle işaretleme (ya da geri alma); isteğe bağlı not. */
+function PaymentForm({ charge, onDone }: { charge: FeeChargeDto; onDone: () => void }) {
   const queryClient = useQueryClient();
   const [note, setNote] = useState("");
-  const [asking, setAsking] = useState(false);
   const paid = charge.status === "PAID";
   const update = useMutation({
     mutationFn: () => unwrap(api.POST("/api/fees/charges/{chargeId}/payment", { params: { path: { chargeId: charge.id } }, body: { paid: !paid, note: note.trim() || null } })),
     onSuccess: () => {
-      setAsking(false);
-      setNote("");
+      onDone();
       void queryClient.invalidateQueries({ queryKey: ["fee-charges"] });
       void queryClient.invalidateQueries({ queryKey: ["fee-periods"] });
     },
   });
 
-  if (!asking) {
-    return (
-      <Button size="sm" variant={paid ? "ghost" : "secondary"} onClick={() => setAsking(true)}>
-        {paid ? "Ödenmedi yap" : "Ödendi"}
-      </Button>
-    );
-  }
   return (
-    <div className="flex items-center justify-end gap-1">
-      <div className="w-36">
-        <Input aria-label="Ödeme notu" placeholder="Not (ör. havale)" value={note} onChange={(e) => setNote(e.target.value)} />
-      </div>
-      <Button size="sm" busy={update.isPending} onClick={() => update.mutate()}>
-        Onayla
+    <>
+      <dl>
+        <Detail label="Dönem">{charge.periodName}</Detail>
+        <Detail label="Tutar">{formatKurus(charge.amountKurus)}</Detail>
+        <Detail label="Durum">{feeStatusLabel[charge.status]}</Detail>
+      </dl>
+      <Field label="Ödeme notu">{(id) => <Input id={id} placeholder="Not (ör. havale)" value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
+      {update.isError && <ErrorNotice error={update.error} />}
+      <Button fill icon="check" busy={update.isPending} onClick={() => update.mutate()}>
+        {paid ? "Ödenmedi yap" : "Ödendi olarak kaydet"}
       </Button>
-      <Button size="sm" variant="ghost" onClick={() => setAsking(false)}>
+      <Button fill variant="ghost" onClick={onDone}>
         Vazgeç
       </Button>
-      {update.isError && <ErrorNotice error={update.error} />}
-    </div>
+      <p className="note">Veli yalnızca durumu ve geçmişi görür.</p>
+    </>
   );
 }
 
@@ -227,11 +228,9 @@ function ReminderForm({ chargeIds, onSent }: { chargeIds: string[]; onSent: () =
   };
 
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg bg-stone-50 p-3">
-      <p className="text-sm font-medium">
-        Hatırlatma gönder: {chargeIds.length > 0 ? `${chargeIds.length} seçili borç` : "tüm gecikmiş borçlar"}
-      </p>
-      <div className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} className="card grid gap-[14px]">
+      <h3>Hatırlatma gönder: {chargeIds.length > 0 ? `${chargeIds.length} seçili borç` : "tüm gecikmiş borçlar"}</h3>
+      <div className="grid gap-[14px] sm:grid-cols-2">
         <Field label="Hazır şablon">
           {(id) => (
             <Select id={id} defaultValue="" onChange={(e) => applyTemplate(e.target.value)}>
@@ -255,7 +254,7 @@ function ReminderForm({ chargeIds, onSent }: { chargeIds: string[]; onSent: () =
           {send.data.charges} borç için {send.data.notifiedGuardians} veliye bildirim gönderildi.
         </SuccessNotice>
       )}
-      <Button type="submit" busy={send.isPending} disabled={!body.trim()}>
+      <Button type="submit" icon="bell" fill busy={send.isPending} disabled={!body.trim()}>
         Gönder
       </Button>
     </form>
@@ -283,26 +282,20 @@ function PeriodForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Card title="Yeni aidat dönemi" className="mb-4">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Dönem adı">{(id) => <Input id={id} required placeholder="ör. Ocak 2027" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
-          <Field label="Tutar (₺)" hint={amount && amountKurus === null ? "Geçerli bir tutar girin (ör. 7.500 ya da 7500,50)." : undefined}>
-            {(id) => <Input id={id} required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}
-          </Field>
-          <Field label="Son ödeme günü">{(id) => <Input id={id} type="date" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} />}</Field>
-        </div>
-        <p className="text-sm text-stone-600">Dönem açılınca kurumdaki tüm aktif çocuklara bu tutarda borç yazılır.</p>
-        {create.isError && <ErrorNotice error={create.error} />}
-        <div className="flex gap-2">
-          <Button type="submit" busy={create.isPending} disabled={amountKurus === null || amountKurus <= 0}>
-            Dönemi aç
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Vazgeç
-          </Button>
-        </div>
-      </form>
-    </Card>
+    <form onSubmit={submit} className="grid gap-[14px]">
+      <Field label="Dönem adı">{(id) => <Input id={id} required placeholder="ör. Ocak 2027" value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+      <Field label="Tutar (₺)" hint={amount && amountKurus === null ? "Geçerli bir tutar girin (ör. 7.500 ya da 7500,50)." : undefined}>
+        {(id) => <Input id={id} required inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} />}
+      </Field>
+      <Field label="Son ödeme günü">{(id) => <Input id={id} type="date" required value={dueDate} onChange={(e) => setDueDate(e.target.value)} />}</Field>
+      <p className="note">Dönem açılınca kurumdaki tüm aktif çocuklara bu tutarda borç yazılır.</p>
+      {create.isError && <ErrorNotice error={create.error} />}
+      <Button type="submit" icon="check" fill busy={create.isPending} disabled={amountKurus === null || amountKurus <= 0}>
+        Dönemi aç
+      </Button>
+      <Button variant="ghost" fill onClick={onDone}>
+        Vazgeç
+      </Button>
+    </form>
   );
 }

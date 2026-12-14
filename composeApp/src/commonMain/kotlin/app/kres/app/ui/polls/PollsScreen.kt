@@ -1,42 +1,33 @@
 package app.kres.app.ui.polls
 
 import app.kres.shared.i18n.AppText
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import app.kres.app.ui.design.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -45,20 +36,34 @@ import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
 import app.kres.app.ui.common.AudiencePicker
-import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
-import app.kres.app.ui.common.SectionCard
-import app.kres.app.ui.common.StatusPill
+import app.kres.app.ui.common.PageFab
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.defaultAudience
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
-import app.kres.app.ui.theme.StatusColors
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KCheckbox
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KRadio
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.KresDims
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.OptionBox
+import app.kres.app.ui.design.Progress
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.LocalBrand
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.CreatePollRequest
 import app.kres.shared.model.PollDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -124,19 +129,23 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
+        headerColor = moduleColor(KI.Poll),
         floatingActionButton = {
-            if (access.canCreatePoll) {
-                ExtendedFloatingActionButton(
-                    onClick = { creating = true },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(AppText.pollsAnket()) },
-                )
-            }
+            if (access.canCreatePoll) PageFab(AppText.pollsAnket(), { creating = true })
         },
     ) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
-            LoadStateView(state.polls, onRetry = vm::load) { polls ->
-                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LoadStateView(state.polls, onRetry = vm::load, modifier = Modifier.padding(padding)) { polls ->
+                LazyColumn(
+                    Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = KresDims.screen,
+                        end = KresDims.screen,
+                        top = padding.calculateTopPadding() + KresDims.screen,
+                        bottom = padding.calculateBottomPadding() + 40.dp,
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(KresDims.gap),
+                ) {
                     if (polls.isEmpty()) item { EmptyState(AppText.pollsHenuzAnketYok()) }
                     items(polls, key = { it.id }) { poll ->
                         PollCard(poll, access, busy = state.busy, onVote = { vm.vote(poll, it) })
@@ -146,107 +155,130 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
         }
     }
 
-    if (creating) {
-        PollDialog(access, busy = state.busy, onDismiss = { creating = false }, onCreate = { vm.create(it, onDone = { creating = false }) })
+    if (access.canCreatePoll) {
+        PollSheet(access, visible = creating, busy = state.busy, onDismiss = { creating = false }, onCreate = { vm.create(it, onDone = { creating = false }) })
     }
 }
 
+/**
+ * Soru kartı (`.card.q`): üstte küçük tür satırı (`.qn`), soru (17 başlık), seçenekler `.opt` kutularında
+ * (tek seçimde yuvarlak, çok seçimde kare işaret). Sonuçlar görünürken her seçeneğin altında oy çubuğu.
+ */
 @Composable
 private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List<String>) -> Unit) {
+    val t = LocalSekerBulut.current
+    val b = LocalBrand.current
     val closed = poll.closesAt?.let { it < Clock.System.now() } == true
     val canVote = access.canVote && !closed
     var selection by remember(poll.myOptionIds) { mutableStateOf(poll.myOptionIds.toSet()) }
     val showResults = !access.isGuardian || poll.myOptionIds.isNotEmpty() || closed
     val totalVotes = poll.options.sumOf { it.votes }.coerceAtLeast(1)
 
-    SectionCard(
-        title = poll.question,
-        trailing = { if (closed) StatusPill(AppText.pollsKapandi(), StatusColors.neutral) },
-    ) {
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                listOfNotNull(poll.createdByName, if (poll.multipleChoice) AppText.pollsBirdenCokSecilebilir() else null).joinToString(" · "),
+                style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold),
+                color = b.ink,
+                modifier = Modifier.weight(1f),
+            )
+            if (closed) Badge(AppText.pollsKapandi(), BadgeKind.Neutral)
+        }
         Text(
+            poll.question,
+            style = MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp),
+            color = t.ink,
+            modifier = Modifier.semantics { heading() },
+        )
+        Note(
             listOfNotNull(
-                poll.createdByName,
-                if (poll.multipleChoice) AppText.pollsBirdenCokSecilebilir() else null,
                 poll.closesAt?.let { AppText.pollsSon(Format.dateTime(it, access.timeZone)) },
                 AppText.pollsKisiOyVerdi(poll.totalVoters),
             ).joinToString(" · "),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Spacer(Modifier.height(8.dp))
-        poll.options.forEach { option ->
-            val checked = option.id in selection
-            val toggle = {
-                selection = when {
-                    !poll.multipleChoice -> setOf(option.id)
-                    checked -> selection - option.id
-                    else -> selection + option.id
-                }
-            }
-            Column(Modifier.fillMaxWidth().clickable(enabled = canVote, onClick = toggle).padding(vertical = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (canVote) {
-                        if (poll.multipleChoice) Checkbox(checked, onCheckedChange = { toggle() })
-                        else RadioButton(checked, onClick = toggle)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            poll.options.forEach { option ->
+                val checked = option.id in selection
+                val toggle = {
+                    selection = when {
+                        !poll.multipleChoice -> setOf(option.id)
+                        checked -> selection - option.id
+                        else -> selection + option.id
                     }
-                    Text(option.text, modifier = Modifier.weight(1f))
-                    if (showResults) Text("${option.votes}", style = MaterialTheme.typography.labelLarge)
                 }
-                if (showResults) {
-                    LinearProgressIndicator(
-                        progress = { option.votes.toFloat() / totalVotes },
-                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                    )
+                OptionBox(selected = checked) {
+                    Column(Modifier.padding(vertical = if (showResults) 6.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.weight(1f)) {
+                                when {
+                                    !canVote -> Text(
+                                        option.text,
+                                        style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold),
+                                        color = t.ink,
+                                        modifier = Modifier.heightIn(min = 40.dp).padding(vertical = 9.dp),
+                                    )
+                                    poll.multipleChoice -> KCheckbox(option.text, checked, onCheckedChange = { toggle() }, modifier = Modifier.fillMaxWidth())
+                                    else -> KRadio(option.text, checked, onClick = toggle, modifier = Modifier.fillMaxWidth())
+                                }
+                            }
+                            if (showResults) Text("${option.votes}", style = MaterialTheme.typography.labelLarge, color = t.ink)
+                        }
+                        if (showResults) {
+                            Progress(option.votes.toFloat() / totalVotes, Modifier.padding(bottom = 6.dp))
+                        }
+                    }
                 }
             }
         }
         if (canVote) {
-            Spacer(Modifier.height(8.dp))
-            Button(
+            KButton(
+                if (poll.myOptionIds.isEmpty()) AppText.pollsOyVer() else AppText.pollsOyumuDegistir(),
                 onClick = { onVote(selection.toList()) },
                 enabled = !busy && selection.isNotEmpty() && selection != poll.myOptionIds.toSet(),
-            ) { Text(if (poll.myOptionIds.isEmpty()) AppText.pollsOyVer() else AppText.pollsOyumuDegistir()) }
+                fill = true,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
 
+/** Yeni anket: alt sayfada hedef, soru, seçenekler ve "birden çok seçilebilsin". */
 @Composable
-private fun PollDialog(access: Access, busy: Boolean, onDismiss: () -> Unit, onCreate: (CreatePollRequest) -> Unit) {
+private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss: () -> Unit, onCreate: (CreatePollRequest) -> Unit) {
     var question by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(listOf("", "")) }
     var multiple by remember { mutableStateOf(false) }
     var groupId by remember { mutableStateOf(access.defaultAudience()) }
+    // Her açılışta boş formla başlar.
+    LaunchedEffect(visible) {
+        if (visible) {
+            question = ""
+            options = listOf("", "")
+            multiple = false
+            groupId = access.defaultAudience()
+        }
+    }
     val filled = options.map { it.trim() }.filter { it.isNotEmpty() }
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(AppText.pollsYeniAnket()) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AudiencePicker(access, groupId, onChange = { groupId = it })
-                OutlinedTextField(question, { question = it }, label = { Text(AppText.pollsSoru()) }, modifier = Modifier.fillMaxWidth())
-                options.forEachIndexed { index, text ->
-                    OutlinedTextField(
-                        value = text,
-                        onValueChange = { value -> options = options.toMutableList().also { it[index] = value } },
-                        label = { Text(AppText.pollsSecenek(index + 1)) },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-                TextButton(onClick = { options = options + "" }) { Text(AppText.pollsSecenekEkle()) }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(multiple, onCheckedChange = { multiple = it })
-                    Text(AppText.pollsBirdenCokSecilebilsin())
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId)) },
-                enabled = !busy && question.isNotBlank() && filled.size >= 2,
-            ) { Text(AppText.commonYayinla()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
-    )
+    KSheet(visible = visible, onDismiss = onDismiss, title = AppText.pollsYeniAnket()) {
+        AudiencePicker(access, groupId, onChange = { groupId = it })
+        KField(question, { question = it }, label = AppText.pollsSoru())
+        options.forEachIndexed { index, text ->
+            KField(
+                value = text,
+                onValueChange = { value -> options = options.toMutableList().also { it[index] = value } },
+                label = AppText.pollsSecenek(index + 1),
+            )
+        }
+        KButton(AppText.pollsSecenekEkle(), onClick = { options = options + "" }, kind = ButtonKind.Secondary, icon = KI.Plus, fill = true)
+        KCheckbox(AppText.pollsBirdenCokSecilebilsin(), multiple, onCheckedChange = { multiple = it })
+        KButton(
+            AppText.commonYayinla(),
+            onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId)) },
+            enabled = question.isNotBlank() && filled.size >= 2,
+            loading = busy,
+            fill = true,
+        )
+        KButton(AppText.commonVazgec(), onClick = onDismiss, kind = ButtonKind.Text, fill = true)
+    }
 }

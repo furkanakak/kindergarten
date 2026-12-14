@@ -35,7 +35,7 @@ export function OrganizationStaffCard({ organizationId }: { organizationId: stri
 
   return (
     <Card title="Öğretmen ve personel" className="lg:col-span-2">
-      <p className="mb-3 text-sm text-stone-600">
+      <p className="muted">
         Kurumda en az bir yönetici kalmalı: müdür ayrıldıysa önce başka birini yönetici yapın, sonra eskisini çıkarın.
         Çıkarılan kişinin oturumları hemen kapanır; hesap silinmez, geri açılabilir.
       </p>
@@ -44,9 +44,9 @@ export function OrganizationStaffCard({ organizationId }: { organizationId: stri
           staff.length === 0 ? (
             <Empty>Personel yok.</Empty>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <ul className="list">
               {staff.map((member) => (
-                <li key={member.id} className="py-3">
+                <li key={member.id} className="card flat" style={{ background: "var(--surface2)" }}>
                   {editing === member.id ? (
                     <AccessEditor organizationId={organizationId} member={member} onDone={() => setEditing(null)} />
                   ) : (
@@ -86,23 +86,23 @@ function StaffLine(props: { organizationId: string; member: PlatformStaffMemberD
   });
 
   return (
-    <div className="space-y-2">
+    <div className="grid gap-[10px]">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0 space-y-1">
-          <p className="font-semibold">{member.displayName}</p>
-          <div className="flex flex-wrap gap-1">
+        <div className="grid min-w-0 gap-1">
+          <b style={{ fontFamily: "var(--fh)", fontSize: 16 }}>{member.displayName}</b>
+          <div className="role-r">
             <Badge tone="brand">{roleLabel[member.role]}</Badge>
             {!member.active && <Badge tone="danger">Sistemden çıkarıldı</Badge>}
             {member.active && !member.passwordSet && <Badge tone="warning">Şifre belirlemedi</Badge>}
             {member.role === "ADMIN" ? <Badge>Bütün izinler</Badge> : member.grantedPermissions.map((p) => <Badge key={p}>{permissionLabel[p]}</Badge>)}
           </div>
-          <p className="text-xs text-stone-500">
+          <p className="note">
             Son giriş: {member.lastLoginAt ? formatDateTime(member.lastLoginAt, PLATFORM_TIME_ZONE) : "hiç girmedi"}
           </p>
           {member.lastStatusChange && <StaffStatusNote change={member.lastStatusChange} timeZone={PLATFORM_TIME_ZONE} />}
         </div>
         {props.editable && member.active && (
-          <Button size="sm" variant="secondary" onClick={props.onEdit}>
+          <Button size="sm" variant="secondary" icon="edit" onClick={props.onEdit}>
             Yetkileri düzenle
           </Button>
         )}
@@ -147,8 +147,8 @@ function AccessEditor({ organizationId, member, onDone }: { organizationId: stri
     save.mutate();
   };
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-lg border border-stone-200 p-3">
-      <p className="font-semibold">{member.displayName} · yetkiler</p>
+    <form onSubmit={submit} className="grid gap-[14px]">
+      <h3>{member.displayName} · yetkiler</h3>
       <Field label="Rol" hint="Rol değişince kişinin açık oturumları kapanır; yeniden girer.">
         {(id) => (
           <Select id={id} value={role} onChange={(e) => setRole(e.target.value as Role)}>
@@ -162,10 +162,12 @@ function AccessEditor({ organizationId, member, onDone }: { organizationId: stri
       </Field>
       {role !== "ADMIN" && (
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-stone-700">İzinler</legend>
-          <div className="grid gap-1 sm:grid-cols-3">
+          <legend className="lbl mb-2">İzinler</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
             {permissionValues.map((p) => (
-              <Checkbox key={p} label={permissionLabel[p]} checked={permissions.includes(p)} onChange={() => toggle(p)} />
+              <div key={p} className="opt">
+                <Checkbox label={permissionLabel[p]} checked={permissions.includes(p)} onChange={() => toggle(p)} />
+              </div>
             ))}
           </div>
         </fieldset>
@@ -174,7 +176,7 @@ function AccessEditor({ organizationId, member, onDone }: { organizationId: stri
         {(id) => <Input id={id} maxLength={300} placeholder="Ör. müdür ayrıldı, kurumun yazılı talebi" value={reason} onChange={(e) => setReason(e.target.value)} />}
       </Field>
       {save.isError && <ErrorNotice error={save.error} />}
-      <div className="flex gap-2">
+      <div className="btns">
         <Button type="submit" size="sm" busy={save.isPending}>
           Kaydet
         </Button>

@@ -11,8 +11,9 @@ import { formatDateTime } from "@/lib/format";
 import { consentPurposeLabel, featureLabel, legalKindLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
-import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
-import { Card, PageHeader } from "@/components/ui/layout";
+import { Checkbox, Field, Input, Select, Switch, Textarea } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
+import { Card, PageHeader, Section } from "@/components/ui/layout";
 import { BrandingCard } from "./branding-card";
 
 export function SettingsScreen() {
@@ -20,15 +21,15 @@ export function SettingsScreen() {
   const query = useQuery({ queryKey: ["organization-settings"], queryFn: () => unwrap(api.GET("/api/organization/settings")) });
   return (
     <>
-      <PageHeader title="Kurum ayarları" />
+      <PageHeader title="Kurum ayarları" description={me.organization.branding.displayName} color={moduleColor("gear")} />
       <QueryView query={query}>
         {(settings) => (
-          <div className="grid gap-4 lg:grid-cols-2">
+          <>
             {can(viewer, "PUT /api/organization/branding/palette") && <BrandingCard branding={me.organization.branding} />}
             <FeaturesCard key={settings.enabledFeatures.join()} settings={settings} />
             {can(viewer, "GET /api/organization/notices") && <InstitutionNotices />}
             {can(viewer, "POST /api/legal/documents") && <PublishLegalDocument />}
-          </div>
+          </>
         )}
       </QueryView>
     </>
@@ -59,26 +60,24 @@ function FeaturesCard({ settings }: { settings: OrganizationSettingsDto }) {
   const changed = available.some((f) => enabled.has(f) !== settings.enabledFeatures.includes(f));
 
   return (
-    <Card title="Modüller">
-      <p className="mb-3 text-sm text-stone-600">Kapattığınız modül veli ve personel ekranlarından kalkar; kayıtlı veriler silinmez.</p>
-      <div className="grid gap-2 sm:grid-cols-2">
+    <Section title="Modüller">
+      <p className="muted">Kapattığınız modül veli ve personel ekranlarından kalkar; kayıtlı veriler silinmez.</p>
+      <Card className="gap-0">
         {available.map((f) => (
-          <Checkbox key={f} label={featureLabel[f]} checked={enabled.has(f)} onChange={() => toggle(f)} />
+          <Switch key={f} label={featureLabel[f]} checked={enabled.has(f)} onChange={() => toggle(f)} />
         ))}
-      </div>
+      </Card>
       {available.length < featureValues.length && (
-        <p className="mt-3 text-xs text-stone-500">
+        <p className="note">
           Paketinizde olmayan modüller: {featureValues.filter((f) => !available.includes(f)).map((f) => featureLabel[f]).join(", ")}.
         </p>
       )}
-      <div className="mt-4 space-y-2">
-        {save.isError && <ErrorNotice error={save.error} />}
-        {save.isSuccess && !changed && <SuccessNotice>Modüller güncellendi.</SuccessNotice>}
-        <Button busy={save.isPending} disabled={!changed} onClick={() => save.mutate()}>
-          Kaydet
-        </Button>
-      </div>
-    </Card>
+      {save.isError && <ErrorNotice error={save.error} />}
+      {save.isSuccess && !changed && <SuccessNotice>Modüller güncellendi.</SuccessNotice>}
+      <Button fill icon="check" busy={save.isPending} disabled={!changed} onClick={() => save.mutate()}>
+        Kaydet
+      </Button>
+    </Section>
   );
 }
 
@@ -111,8 +110,8 @@ function PublishLegalDocument() {
 
   return (
     <Card title="KVKK metni yayınla">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid gap-[14px]">
+        <div className="grid gap-[14px] sm:grid-cols-2">
           <Field label="Tür">
             {(id) => (
               <Select id={id} value={kind} onChange={(e) => setKind(e.target.value as LegalDocumentKind)}>
@@ -151,7 +150,7 @@ function PublishLegalDocument() {
             “{publish.data.title}” sürüm {publish.data.version} yayınlandı.
           </SuccessNotice>
         )}
-        <Button type="submit" busy={publish.isPending} disabled={!confirmed}>
+        <Button type="submit" icon="lock" fill busy={publish.isPending} disabled={!confirmed}>
           Yeni sürümü yayınla
         </Button>
       </form>
@@ -168,14 +167,14 @@ function InstitutionNotices() {
       <QueryView query={query}>
         {(notices) =>
           notices.length === 0 ? (
-            <p className="text-sm text-stone-500">Duyuru yok.</p>
+            <p className="muted">Duyuru yok.</p>
           ) : (
-            <ul className="divide-y divide-stone-100">
+            <ul className="list">
               {notices.map((n) => (
-                <li key={n.id} className="py-2 text-sm">
-                  <p className="font-medium">{n.title}</p>
-                  <p className="text-xs text-stone-500">{formatDateTime(n.publishedAt, timeZone)}</p>
-                  <p className="mt-1 whitespace-pre-line text-stone-700">{n.body}</p>
+                <li key={n.id} className="card flat" style={{ background: "var(--surface2)", gap: 4 }}>
+                  <b style={{ fontFamily: "var(--fh)" }}>{n.title}</b>
+                  <small className="note">{formatDateTime(n.publishedAt, timeZone)}</small>
+                  <p className="whitespace-pre-line">{n.body}</p>
                 </li>
               ))}
             </ul>

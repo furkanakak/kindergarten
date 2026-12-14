@@ -12,64 +12,82 @@ import { vaccinationStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 
 const tone: Record<VaccinationStatus, "success" | "warning" | "danger"> = { DONE: "success", PLANNED: "warning", OVERDUE: "danger" };
 const vaccinationsKey = (participantId: string) => ["vaccinations", participantId] as const;
 
-/** Velinin aşı kartı sayfası (/asilar). Öğretmen ve yönetici aynı listeyi çocuk ayrıntısında görür. */
+/** Velinin aşı kartı sayfası (/asilar, prototip `vac`). Öğretmen ve yönetici aynı listeyi çocuk ayrıntısında görür. */
 export function VaccinationScreen() {
   const { viewer } = useSession();
   const { children, child, setChildId } = useSelectedChild();
+  const [adding, setAdding] = useState(false);
   const canEdit = can(viewer, "POST /api/participants/{participantId}/vaccinations");
   return (
     <>
-      <PageHeader title="Aşı kartı" description="Yapılan ve yaklaşan aşılar. Çocuğunuzun öğretmeni de görür." />
-      <ChildTabs items={children} value={child?.id} onChange={setChildId} />
+      <PageHeader
+        title="Aşı kartı"
+        color={moduleColor("vac")}
+        description="Yapılan ve yaklaşan aşılar. Çocuğunuzun öğretmeni de görür."
+        extra={children.length > 1 && <ChildTabs items={children} value={child?.id} onChange={setChildId} />}
+      />
       {child && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Kayıtlar">
+        <>
+          <Card
+            title="Aşılar"
+            actions={
+              canEdit && (
+                <Button size="sm" variant="secondary" icon="plus" onClick={() => setAdding(true)}>
+                  Aşı ekle
+                </Button>
+              )
+            }
+          >
             <VaccinationList participantId={child.id} />
           </Card>
           {canEdit && (
-            <Card title="Yeni kayıt">
-              <VaccinationForm participantId={child.id} />
-            </Card>
+            <Sheet open={adding} onClose={() => setAdding(false)} title="Yeni kayıt">
+              <VaccinationForm participantId={child.id} onDone={() => setAdding(false)} />
+            </Sheet>
           )}
-        </div>
+        </>
       )}
     </>
   );
 }
 
+/** Aşı satırları (prototip `health` › Aşılar): ad ve tarih solda, durum rozeti sağda; düzeltme alt sayfada açılır. */
 export function VaccinationList({ participantId }: { participantId: string }) {
   const { viewer } = useSession();
-  const [editing, setEditing] = useState<string | null>(null);
+  const [editing, setEditing] = useState<VaccinationDto | null>(null);
   const query = useQuery({
     queryKey: vaccinationsKey(participantId),
     queryFn: () => unwrap(api.GET("/api/participants/{participantId}/vaccinations", { params: { path: { participantId } } })),
   });
   const canEdit = can(viewer, "PUT /api/vaccinations/{vaccinationId}");
   return (
-    <QueryView query={query}>
-      {(items) =>
-        items.length === 0 ? (
-          <Empty>Aşı kaydı yok.</Empty>
-        ) : (
-          <ul className="divide-y divide-stone-100">
-            {items.map((v) =>
-              editing === v.id ? (
-                <li key={v.id} className="py-3">
-                  <VaccinationForm participantId={participantId} existing={v} onDone={() => setEditing(null)} />
-                </li>
-              ) : (
-                <VaccinationItem key={v.id} vaccination={v} canEdit={canEdit} onEdit={() => setEditing(v.id)} />
-              ),
-            )}
-          </ul>
-        )
-      }
-    </QueryView>
+    <>
+      <QueryView query={query}>
+        {(items) =>
+          items.length === 0 ? (
+            <Empty>Aşı kaydı yok.</Empty>
+          ) : (
+            <ul>
+              {items.map((v) => (
+                <VaccinationItem key={v.id} vaccination={v} canEdit={canEdit} onEdit={() => setEditing(v)} />
+              ))}
+            </ul>
+          )
+        }
+      </QueryView>
+      {canEdit && (
+        <Sheet open={!!editing} onClose={() => setEditing(null)} title={editing?.vaccine}>
+          {editing && <VaccinationForm key={editing.id} participantId={participantId} existing={editing} onDone={() => setEditing(null)} />}
+        </Sheet>
+      )}
+    </>
   );
 }
 
@@ -83,24 +101,27 @@ function VaccinationItem({ vaccination: v, canEdit, onEdit }: { vaccination: Vac
     if (window.confirm(`${v.vaccine} kaydı silinsin mi?`)) remove.mutate();
   };
   return (
-    <li className="py-2 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <strong>
-          {v.vaccine}
-          {v.doseLabel && <span className="font-normal text-stone-600"> · {v.doseLabel}</span>}
-        </strong>
+    <li className="grid gap-1" style={{ padding: "8px 0", borderTop: "1.5px solid var(--line)" }}>
+      <div className="row between" style={{ flexWrap: "nowrap" }}>
+        <span className="min-w-0">
+          <b style={{ fontFamily: "var(--fh)" }}>
+            {v.vaccine}
+            {v.doseLabel && <span className="muted"> · {v.doseLabel}</span>}
+          </b>
+          <br />
+          <small className="muted">
+            {v.administeredOn ? `Yapıldı: ${formatDate(v.administeredOn)}` : v.dueOn ? `Son tarih: ${formatDate(v.dueOn)}` : null} · giren {v.recordedByName}
+          </small>
+        </span>
         <Badge tone={tone[v.status]}>{vaccinationStatusLabel[v.status]}</Badge>
       </div>
-      <p className="text-stone-600">
-        {v.administeredOn ? `Yapıldı: ${formatDate(v.administeredOn)}` : v.dueOn ? `Son tarih: ${formatDate(v.dueOn)}` : null} · giren {v.recordedByName}
-      </p>
-      {v.note && <p className="mt-1 text-stone-700">{v.note}</p>}
+      {v.note && <p className="note">{v.note}</p>}
       {canEdit && (
-        <div className="mt-1 flex gap-2">
-          <Button size="sm" variant="ghost" onClick={onEdit}>
+        <div className="row" style={{ gap: 4 }}>
+          <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>
             Düzelt
           </Button>
-          <Button size="sm" variant="ghost" busy={remove.isPending} onClick={confirmDelete}>
+          <Button size="sm" variant="ghost" icon="trash" busy={remove.isPending} onClick={confirmDelete}>
             Sil
           </Button>
         </div>
@@ -153,8 +174,8 @@ export function VaccinationForm({ participantId, existing, onDone }: { participa
   const needsConsent = save.error instanceof ApiError && save.error.code === "health_consent_missing";
 
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+    <form onSubmit={submit} className="grid gap-3">
+      <div className="grid2">
         <Field label="Aşı">{(id) => <Input id={id} required placeholder="ör. KKK" value={vaccine} onChange={(e) => setVaccine(e.target.value)} />}</Field>
         <Field label="Doz (isteğe bağlı)">{(id) => <Input id={id} placeholder="ör. 2. doz" value={doseLabel} onChange={(e) => setDoseLabel(e.target.value)} />}</Field>
         <Field label="Yapıldığı gün">{(id) => <Input id={id} type="date" value={administeredOn} onChange={(e) => setAdministeredOn(e.target.value)} />}</Field>
@@ -165,15 +186,15 @@ export function VaccinationForm({ participantId, existing, onDone }: { participa
       <Field label="Not (isteğe bağlı)">{(id) => <Input id={id} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       {save.isError && <ErrorNotice error={save.error} />}
       {needsConsent && (
-        <p className="text-sm">
-          <a href="/kvkk" className="font-medium text-brand underline">
+        <p className="note">
+          <a href="/kvkk" className="link">
             Gizlilik ve onaylar
           </a>{" "}
           sayfasından sağlık verisi açık rızasını verebilirsiniz.
         </p>
       )}
-      <div className="flex gap-2">
-        <Button type="submit" busy={save.isPending} disabled={!valid}>
+      <div className="btns">
+        <Button type="submit" icon="check" busy={save.isPending} disabled={!valid}>
           {existing ? "Kaydet" : "Ekle"}
         </Button>
         {onDone && (

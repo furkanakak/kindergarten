@@ -7,6 +7,7 @@ import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
 import { Card, PageHeader } from "@/components/ui/layout";
 import { PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
 
@@ -18,8 +19,8 @@ export function PlatformAnnouncementsScreen() {
   const query = useQuery({ queryKey: announcementsKey, queryFn: () => unwrap(api.GET("/api/platform/announcements")) });
   return (
     <>
-      <PageHeader title="Duyurular" description="Kurum yöneticilerine gider; Kurum Paneli › Kurum ayarları'nda ve bildirim olarak görünür." />
-      <div className="grid gap-4 lg:grid-cols-2">
+      <PageHeader title="Duyurular" description="Kurum yöneticilerine gider; Kurum Paneli › Kurum ayarları'nda ve bildirim olarak görünür." color={moduleColor("ann")} />
+      <div className="grid gap-[18px] lg:grid-cols-2">
         {can("POST /api/platform/announcements") && <NewAnnouncement />}
         <Card title="Gönderilenler">
           <QueryView query={query}>
@@ -27,14 +28,14 @@ export function PlatformAnnouncementsScreen() {
               items.length === 0 ? (
                 <Empty>Henüz duyuru yok.</Empty>
               ) : (
-                <ul className="divide-y divide-stone-100 text-sm">
+                <ul className="list">
                   {items.map((a) => (
-                    <li key={a.id} className="py-2">
-                      <p className="font-medium">{a.title}</p>
-                      <p className="text-xs text-stone-500">
+                    <li key={a.id} className="grid gap-1 rounded-[16px] bg-[var(--surface2)] p-3">
+                      <b style={{ fontFamily: "var(--fh)" }}>{a.title}</b>
+                      <p className="note">
                         {a.organizationName ?? "Tüm kurumlar"} · {a.authorName} · {formatDateTime(a.publishedAt, PLATFORM_TIME_ZONE)}
                       </p>
-                      <p className="mt-1 whitespace-pre-line text-stone-700">{a.body}</p>
+                      <p className="whitespace-pre-line">{a.body}</p>
                     </li>
                   ))}
                 </ul>
@@ -68,7 +69,7 @@ function NewAnnouncement() {
   };
   return (
     <Card title="Yeni duyuru">
-      <form onSubmit={submit} className="space-y-3">
+      <form onSubmit={submit} className="grid gap-[14px]">
         <Field label="Kime">
           {(id) => (
             <Select id={id} value={organizationId} onChange={(e) => setOrganizationId(e.target.value)}>
@@ -85,7 +86,7 @@ function NewAnnouncement() {
         <Field label="Metin">{(id) => <Textarea id={id} required rows={5} value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
         {send.isError && <ErrorNotice error={send.error} />}
         {send.isSuccess && <SuccessNotice>Duyuru gönderildi.</SuccessNotice>}
-        <Button type="submit" busy={send.isPending}>
+        <Button type="submit" icon="send" fill busy={send.isPending}>
           Gönder
         </Button>
       </form>

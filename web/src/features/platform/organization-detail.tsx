@@ -12,7 +12,8 @@ import { formatDate, formatDateTime } from "@/lib/format";
 import { featureLabel, organizationStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
-import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { bareControl, Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Icon, moduleColor } from "@/components/ui/icon";
 import { Badge, Card, Detail, PageHeader } from "@/components/ui/layout";
 import { detailKey, organizationsKey, statusTone } from "./organizations";
 import { OrganizationBrandingCard } from "./organization-branding";
@@ -43,20 +44,24 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
       <PageHeader
         title={o.name}
         description={
-          <span className="flex flex-wrap items-center gap-2">
-            <Badge tone={statusTone[o.status]}>{organizationStatusLabel[o.status]}</Badge>
-            {o.planName ?? "Paketsiz"} · açılış {formatDate(o.createdAt.slice(0, 10))}
-          </span>
-        }
-        actions={
-          <Link href="/platform" className="text-sm text-stone-600 underline">
+          <Link href="/platform" className="row" style={{ color: "inherit", gap: 4, textDecoration: "none" }}>
+            <Icon name="back" size={16} />
             Kurumlar
           </Link>
         }
+        color={moduleColor("home")}
+        extra={
+          <div className="row" style={{ gap: 8 }}>
+            <Badge tone={statusTone[o.status]}>{organizationStatusLabel[o.status]}</Badge>
+            <span style={{ fontWeight: 700 }}>
+              {o.planName ?? "Paketsiz"} · açılış {formatDate(o.createdAt.slice(0, 10))}
+            </span>
+          </div>
+        }
       />
-      <div className="space-y-4">
+      <div className="grid gap-[18px]">
         {link && <PasswordLinkNotice link={link.link} recipient={link.recipient} timeZone={PLATFORM_TIME_ZONE} />}
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid gap-[18px] lg:grid-cols-2">
           <Card title="Kullanım">
             <dl>
               <Detail label="Öğrenci (aktif kayıt)">{o.usage.participants}</Detail>
@@ -121,8 +126,8 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
 
   return (
     <Card title="Hesap ve abonelik">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid gap-[14px]">
+        <div className="grid gap-[14px] sm:grid-cols-2">
           <Field label="Kurum adı">{(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
           <Field label="Şehir / ilçe">{(id) => <Input id={id} value={city} onChange={(e) => setCity(e.target.value)} />}</Field>
           <Field label="Durum">
@@ -155,7 +160,7 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
           <Field label="Abonelik bitişi">{(id) => <Input id={id} type="date" value={paidUntil} onChange={(e) => setPaidUntil(e.target.value)} />}</Field>
         </div>
         {closing && (
-          <p className="rounded-lg bg-red-50 p-2 text-sm text-red-800">
+          <p className="card flat" style={{ background: "color-mix(in srgb,var(--danger) 10%,var(--surface))", color: "var(--danger)", fontWeight: 700 }}>
             Kaydedince kurumdaki herkesin oturumu kapanır ve giriş yapamaz. Veriler silinmez; durumu Aktif ya da Deneme yapınca hesaplar yeniden açılır.
           </p>
         )}
@@ -195,11 +200,11 @@ function FeaturesCard({ detail, editable }: { detail: PlatformOrganizationDetail
 
   return (
     <Card title="Modüller">
-      <p className="mb-3 text-sm text-stone-600">
+      <p className="muted">
         <strong>Hak</strong>: paket + kuruma özel karar. <strong>Açık</strong>: kurum yöneticisinin hak içinden açtıkları.
       </p>
-      <table className="w-full text-sm">
-        <thead className="text-xs text-stone-500">
+      <table className="w-full" style={{ fontSize: 14.5 }}>
+        <thead className="lbl">
           <tr>
             <th className="py-1 text-left">Modül</th>
             <th className="py-1">Hak</th>
@@ -207,7 +212,7 @@ function FeaturesCard({ detail, editable }: { detail: PlatformOrganizationDetail
             <th className="py-1 text-right">Kuruma özel</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-stone-100">
+        <tbody className="divide-y divide-[var(--line)]">
           {featureValues.map((f) => (
             <tr key={f}>
               <td className="py-1.5">{featureLabel[f]}</td>
@@ -216,6 +221,7 @@ function FeaturesCard({ detail, editable }: { detail: PlatformOrganizationDetail
               <td className="py-1.5 text-right">
                 <Select
                   inline
+                  className={bareControl}
                   disabled={!editable}
                   aria-label={`${featureLabel[f]} için kuruma özel karar`}
                   value={choices[f] ?? "default"}
@@ -231,7 +237,7 @@ function FeaturesCard({ detail, editable }: { detail: PlatformOrganizationDetail
         </tbody>
       </table>
       {editable && (
-        <div className="mt-3 space-y-2">
+        <div className="grid gap-[10px]">
           {save.isError && <ErrorNotice error={save.error} />}
           {save.isSuccess && <SuccessNotice>Modül kararları kaydedildi.</SuccessNotice>}
           <Button busy={save.isPending} onClick={() => save.mutate()}>
@@ -274,16 +280,16 @@ function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto;
       {detail.admins.length === 0 ? (
         <Empty>Yönetici hesabı yok.</Empty>
       ) : (
-        <ul className="mb-4 divide-y divide-stone-100 text-sm">
+        <ul className="divide-y divide-[var(--line)]">
           {detail.admins.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
               <span>
-                <strong>{a.displayName}</strong> <span className="text-stone-500">{a.email}</span>
+                <strong>{a.displayName}</strong> <span className="muted">{a.email}</span>
               </span>
-              <span className="flex gap-1">
+              <span className="row" style={{ gap: 6 }}>
                 {!a.active && <Badge tone="danger">Kapalı</Badge>}
                 {!a.passwordSet && <Badge tone="warning">Şifre belirlemedi</Badge>}
-                <span className="text-xs text-stone-500">{a.lastLoginAt ? `son giriş ${formatDateTime(a.lastLoginAt, PLATFORM_TIME_ZONE)}` : "hiç girmedi"}</span>
+                <span className="note">{a.lastLoginAt ? `son giriş ${formatDateTime(a.lastLoginAt, PLATFORM_TIME_ZONE)}` : "hiç girmedi"}</span>
               </span>
             </li>
           ))}
@@ -291,16 +297,16 @@ function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto;
       )}
       {can("POST /api/platform/organizations/{organizationId}/admins") && (
         <form
-          className="space-y-2 border-t border-stone-100 pt-3"
+          className="grid gap-[10px] border-t border-[var(--line)] pt-3"
           onSubmit={(e) => {
             e.preventDefault();
             createAdmin.mutate();
           }}
         >
-          <p className="text-sm font-medium">Yönetici hesabı aç</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <Input aria-label="Ad soyad" placeholder="Ad soyad" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
-            <Input aria-label="E-posta" placeholder="E-posta" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          <h3>Yönetici hesabı aç</h3>
+          <div className="grid gap-[10px] sm:grid-cols-2">
+            <Input className={bareControl} aria-label="Ad soyad" placeholder="Ad soyad" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <Input className={bareControl} aria-label="E-posta" placeholder="E-posta" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           {createAdmin.isError && <ErrorNotice error={createAdmin.error} />}
           <Button type="submit" size="sm" busy={createAdmin.isPending}>
@@ -310,16 +316,16 @@ function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto;
       )}
       {can("POST /api/platform/organizations/{organizationId}/password-resets") && (
         <form
-          className="mt-3 space-y-2 border-t border-stone-100 pt-3"
+          className="grid gap-[10px] border-t border-[var(--line)] pt-3"
           onSubmit={(e) => {
             e.preventDefault();
             reset.mutate();
           }}
         >
-          <p className="text-sm font-medium">Şifre sıfırlama başlat</p>
-          <p className="text-xs text-stone-500">Yalnızca kurum personeli için. Veli hesapları kapsam dışıdır: platform ekibi veli hesabına dokunmaz.</p>
+          <h3>Şifre sıfırlama başlat</h3>
+          <p className="note">Yalnızca kurum personeli için. Veli hesapları kapsam dışıdır: platform ekibi veli hesabına dokunmaz.</p>
           <div className="flex gap-2">
-            <Input aria-label="Personelin e-postası" placeholder="Personelin e-postası" type="email" required value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
+            <Input className={bareControl} aria-label="Personelin e-postası" placeholder="Personelin e-postası" type="email" required value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
             <Button type="submit" size="sm" variant="secondary" busy={reset.isPending}>
               Link üret
             </Button>
@@ -345,7 +351,7 @@ function NotesCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
   return (
     <Card title="Notlar">
       <form
-        className="mb-3 space-y-2"
+        className="grid gap-[10px]"
         onSubmit={(e) => {
           e.preventDefault();
           add.mutate();
@@ -360,13 +366,13 @@ function NotesCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
         </Button>
       </form>
       {detail.notes.length === 0 ? (
-        <p className="text-sm text-stone-500">Not yok.</p>
+        <p className="muted">Not yok.</p>
       ) : (
-        <ul className="divide-y divide-stone-100 text-sm">
+        <ul className="list">
           {detail.notes.map((n) => (
-            <li key={n.id} className="py-2">
+            <li key={n.id} className="grid gap-1 rounded-[16px] bg-[var(--surface2)] p-3">
               <p className="whitespace-pre-line">{n.body}</p>
-              <p className="text-xs text-stone-500">
+              <p className="note">
                 {n.authorName} · {formatDateTime(n.createdAt, PLATFORM_TIME_ZONE)}
               </p>
             </li>

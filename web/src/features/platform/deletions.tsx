@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { Empty, QueryView } from "@/components/ui/feedback";
+import { moduleColor } from "@/components/ui/icon";
 import { Badge, PageHeader } from "@/components/ui/layout";
 import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
@@ -16,39 +17,40 @@ export function DeletionsScreen() {
       <PageHeader
         title="Silme kayıtları"
         description="Kalıcı silinen kurumlar. KVKK gereği silmenin belgesi olarak saklanır; kişisel veri içermez."
+        color={moduleColor("lock")}
       />
       <QueryView query={query}>
         {(rows) =>
           rows.length === 0 ? (
             <Empty>Silinen kurum yok.</Empty>
           ) : (
-            <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
-              <table className="w-full text-left text-sm">
-                <thead className="bg-stone-50 text-xs text-stone-500 uppercase">
+            <div className="card overflow-x-auto p-0">
+              <table className="w-full text-left" style={{ fontSize: 14.5 }}>
+                <thead className="lbl">
                   <tr>
-                    <th className="px-3 py-2">Kurum</th>
-                    <th className="px-3 py-2">Silindi</th>
-                    <th className="px-3 py-2">Nasıl</th>
-                    <th className="px-3 py-2">Kapatma</th>
-                    <th className="px-3 py-2">Silinenler</th>
+                    <th className="px-4 py-2.5">Kurum</th>
+                    <th className="px-4 py-2.5">Silindi</th>
+                    <th className="px-4 py-2.5">Nasıl</th>
+                    <th className="px-4 py-2.5">Kapatma</th>
+                    <th className="px-4 py-2.5">Silinenler</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-stone-100">
+                <tbody className="divide-y divide-[var(--line)]">
                   {rows.map((d) => (
                     <tr key={d.id} className="align-top">
-                      <td className="px-3 py-2 font-medium text-stone-900">{d.organizationName}</td>
-                      <td className="px-3 py-2 whitespace-nowrap">
+                      <td className="px-4 py-2.5" style={{ fontWeight: 800 }}>{d.organizationName}</td>
+                      <td className="px-4 py-2.5 whitespace-nowrap">
                         {formatDateTime(d.deletedAt, PLATFORM_TIME_ZONE)}
-                        <p className="text-xs text-stone-500">{d.deletedBy}</p>
+                        <p className="note">{d.deletedBy}</p>
                       </td>
-                      <td className="px-3 py-2">
+                      <td className="px-4 py-2.5">
                         <Badge tone={d.mode === "IMMEDIATE" ? "danger" : "neutral"}>{deletionModeLabel[d.mode]}</Badge>
                       </td>
-                      <td className="px-3 py-2 text-stone-600">
+                      <td className="px-4 py-2.5 muted">
                         {d.closedAt ? formatDateTime(d.closedAt, PLATFORM_TIME_ZONE) : "—"}
-                        {d.closedReason && <p className="text-xs">{d.closedReason}</p>}
+                        {d.closedReason && <p className="note">{d.closedReason}</p>}
                       </td>
-                      <td className="px-3 py-2 text-stone-600">{d.summary}</td>
+                      <td className="px-4 py-2.5 muted">{d.summary}</td>
                     </tr>
                   ))}
                 </tbody>

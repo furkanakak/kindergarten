@@ -1,5 +1,11 @@
 package app.kres.app.ui.more
 
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.LocalSekerBulut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,7 +20,6 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import app.kres.app.ui.design.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -87,21 +92,30 @@ class PhoneChangeViewModel(private val auth: AuthRepository, private val session
 fun PhoneChangeScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = viewModel { PhoneChangeViewModel(container.authRepository, container.session) }
     val state by vm.state.collectAsStateWithLifecycle()
-    Page(title = AppText.moreTelefonNumarami(), onBack = onBack, message = if (state.done) AppText.moreNumaraDegisti() else null, onMessageShown = onBack) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
+    Page(
+        title = AppText.moreTelefonNumarami(),
+        onBack = onBack,
+        headerColor = moduleColor(KI.Phone),
+        message = if (state.done) AppText.moreNumaraDegisti() else null,
+        onMessageShown = onBack,
+    ) { padding ->
+        Box(Modifier.fillMaxSize().imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 420.dp).verticalScroll(rememberScrollState()).padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                Modifier
+                    .widthIn(max = 520.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(top = padding.calculateTopPadding(), bottom = padding.calculateBottomPadding())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(AppText.moreNumaraAciklama(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                OutlinedTextField(
+                Note(AppText.moreNumaraAciklama())
+                KField(
                     value = state.phone,
                     onValueChange = vm::onPhoneChange,
-                    label = { Text(AppText.moreYeniNumara()) },
-                    placeholder = { Text("05xx xxx xx xx") },
-                    singleLine = true,
+                    label = AppText.moreYeniNumara(),
+                    icon = KI.Phone,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    modifier = Modifier.fillMaxWidth(),
                 )
                 PhoneCodeInput(
                     explanation = null,
@@ -111,10 +125,8 @@ fun PhoneChangeScreen(container: AppContainer, onBack: () -> Unit) {
                     busy = state.busy || !state.canSend,
                     onSend = vm::send,
                 )
-                Button(onClick = vm::confirm, enabled = state.canConfirm, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(AppText.moreNumarayiDegistir())
-                }
-                state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                KButton(AppText.moreNumarayiDegistir(), vm::confirm, enabled = state.canConfirm, loading = state.busy && state.sentTo != null, fill = true)
+                state.error?.let { Text(it, color = LocalSekerBulut.current.danger, style = MaterialTheme.typography.labelMedium) }
             }
         }
     }

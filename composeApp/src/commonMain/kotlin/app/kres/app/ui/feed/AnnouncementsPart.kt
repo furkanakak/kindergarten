@@ -1,28 +1,19 @@
 package app.kres.app.ui.feed
 
+import app.kres.app.ui.design.KI
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +21,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,17 +32,23 @@ import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
 import app.kres.app.ui.common.AudiencePicker
-import app.kres.app.ui.common.ContentPadding
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
-import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.defaultAudience
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.AnnouncementDto
 import app.kres.shared.model.CreateAnnouncementRequest
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,7 +97,13 @@ class AnnouncementsViewModel(private val community: CommunityRepository) : ViewM
 }
 
 @Composable
-internal fun AnnouncementsPart(container: AppContainer, access: Access, showMessage: (String) -> Unit) {
+internal fun AnnouncementsPart(
+    container: AppContainer,
+    access: Access,
+    padding: PaddingValues,
+    setFab: (FeedFab?) -> Unit,
+    showMessage: (String) -> Unit,
+) {
     val vm = viewModel { AnnouncementsViewModel(container.communityRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     var composing by remember { mutableStateOf(false) }
@@ -106,71 +111,71 @@ internal fun AnnouncementsPart(container: AppContainer, access: Access, showMess
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
+    DisposableEffect(access.canPublish) {
+        setFab(if (access.canPublish) FeedFab(AppText.feedDuyuru()) { composing = true } else null)
+        onDispose { setFab(null) }
+    }
 
-    Box(Modifier.fillMaxSize()) {
-        LoadStateView(state.items, onRetry = vm::load) { items ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (items.isEmpty()) item { EmptyState(AppText.feedHenuzDuyuruYok()) }
-                items(items, key = { it.id }) { item ->
-                    SectionCard(title = item.title) {
-                        Text(
-                            listOfNotNull(item.groupName ?: AppText.commonTumKurum(), item.createdByName, Format.dateTime(item.createdAt, access.timeZone))
-                                .joinToString(" · "),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(item.body, style = MaterialTheme.typography.bodyMedium)
-                    }
-                }
-            }
-        }
-        if (access.canPublish) {
-            ExtendedFloatingActionButton(
-                onClick = { composing = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(AppText.feedDuyuru()) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            )
+    LoadStateView(state.items, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { items ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = feedListPadding(padding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (items.isEmpty()) item { EmptyState(AppText.feedHenuzDuyuruYok()) }
+            items(items, key = { it.id }) { item -> AnnouncementPost(item, access) }
         }
     }
 
-    if (composing) {
-        AnnouncementDialog(
+    KSheet(visible = composing, onDismiss = { composing = false }, title = AppText.feedYeniDuyuru()) {
+        AnnouncementForm(
             access = access,
             busy = state.publishing,
-            onDismiss = { composing = false },
             onPublish = { vm.publish(it, onDone = { composing = false }) },
         )
     }
 }
 
+/** Duyuru kartı (`.card.post`): yazan ve zaman satırı, başlık, metin, kime gittiği. */
 @Composable
-private fun AnnouncementDialog(
+private fun AnnouncementPost(item: AnnouncementDto, access: Access) {
+    val t = LocalSekerBulut.current
+    Card(padding = PaddingValues(0.dp), spacing = 0.dp) {
+        // `.post-h`: 40'lık yüz, ad (Baloo 15) ve soluk zaman.
+        Row(
+            Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Avatar(item.createdByName, null, size = 40)
+            Column(Modifier.weight(1f)) {
+                Text(item.createdByName, style = MaterialTheme.typography.titleSmall, color = t.ink)
+                Text(Format.dateTime(item.createdAt, access.timeZone), style = MaterialTheme.typography.bodySmall, color = t.muted)
+            }
+            Badge(item.groupName ?: AppText.commonTumKurum(), BadgeKind.Info)
+        }
+        Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(item.title, style = MaterialTheme.typography.titleMedium, color = t.ink, modifier = Modifier.semantics { heading() })
+            Text(item.body, style = MaterialTheme.typography.bodyLarge, color = t.ink)
+        }
+    }
+}
+
+/** Yeni duyuru formu (`annnew`): başlık, metin, kime; altta tam genişlik "Yayınla". */
+@Composable
+private fun AnnouncementForm(
     access: Access,
     busy: Boolean,
-    onDismiss: () -> Unit,
     onPublish: (CreateAnnouncementRequest) -> Unit,
 ) {
     var title by remember { mutableStateOf("") }
     var body by remember { mutableStateOf("") }
     var groupId by remember { mutableStateOf(access.defaultAudience()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(AppText.feedYeniDuyuru()) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AudiencePicker(access, groupId, onChange = { groupId = it })
-                OutlinedTextField(title, { title = it }, label = { Text(AppText.commonBaslik()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(body, { body = it }, label = { Text(AppText.feedMetin()) }, minLines = 4, modifier = Modifier.fillMaxWidth())
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onPublish(CreateAnnouncementRequest(title.trim(), body.trim(), groupId)) },
-                enabled = !busy && title.isNotBlank() && body.isNotBlank(),
-            ) { Text(AppText.commonYayinla()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+    KField(title, { title = it }, label = AppText.commonBaslik())
+    KField(body, { body = it }, label = AppText.feedMetin(), lines = 4)
+    AudiencePicker(access, groupId, onChange = { groupId = it })
+    KButton(
+        AppText.commonYayinla(),
+        onClick = { onPublish(CreateAnnouncementRequest(title.trim(), body.trim(), groupId)) },
+        icon = KI.Check,
+        fill = true,
+        loading = busy,
+        enabled = title.isNotBlank() && body.isNotBlank(),
     )
 }

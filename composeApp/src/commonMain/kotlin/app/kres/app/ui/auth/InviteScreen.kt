@@ -1,22 +1,18 @@
 package app.kres.app.ui.auth
 
 import app.kres.shared.i18n.AppText
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import app.kres.app.ui.design.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,10 +30,16 @@ import app.kres.app.AppContainer
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.session.SessionManager
 import app.kres.app.ui.common.Page
-import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.common.PhoneCodeInput
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.userMessage
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.InvitePreviewResponse
 import app.kres.shared.model.InvitedChild
 import app.kres.shared.model.RedeemInviteRequest
@@ -127,94 +129,104 @@ class InviteViewModel(
     }
 }
 
+/**
+ * Şeker Bulut `prereg` düzeninde davet kodu: bulutlu başlık, kod kartı; kod doğrulanınca kurumun adı ve davet
+ * edilen çocuklar renkli bir kartta, ardından (gerekirse) telefon kodu ve hesap bilgileri.
+ */
 @Composable
 fun InviteScreen(container: AppContainer, onBack: () -> Unit, signedIn: Boolean = false, onAccepted: () -> Unit = {}) {
     val vm = viewModel { InviteViewModel(container.authRepository, container.session, signedIn, onAccepted) }
     val state by vm.state.collectAsStateWithLifecycle()
+    val t = LocalSekerBulut.current
 
-    Page(title = if (signedIn) AppText.moreDavetKoduylaCocukEkle() else AppText.authDavetKodu(), onBack = onBack) { padding ->
-        Column(
-            Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(Modifier.widthIn(max = 420.dp)) {
-                Text(
-                    if (signedIn) AppText.moreDavetKoduAciklama() else AppText.authKresinizinSizeGonderdigiDavetKodunu(),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(16.dp))
-                OutlinedTextField(
-                    value = state.code,
-                    onValueChange = vm::onCodeChange,
-                    label = { Text(AppText.authDavetKodu()) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
-                    modifier = Modifier.fillMaxWidth(),
-                )
-
+    Page(
+        title = if (signedIn) AppText.moreDavetKoduylaCocukEkle() else AppText.authDavetKodu(),
+        onBack = onBack,
+        headerColor = moduleColor(KI.Form),
+    ) { padding ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 480.dp)
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, top = padding.calculateTopPadding() + 18.dp, bottom = padding.calculateBottomPadding() + 40.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
                 val preview = state.preview
-                if (preview == null) {
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = vm::checkCode, enabled = state.canCheckCode, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(AppText.authKoduKontrolEt())
-                    }
-                } else {
-                    Spacer(Modifier.height(16.dp))
-                    SectionCard(title = preview.organizationName) {
-                        Text(AppText.authDavetCocuklari(preview.organizationName, invitedChildren(preview.children)), style = MaterialTheme.typography.bodyLarge)
-                    }
-                    if (state.needsPhoneCode) {
-                        Spacer(Modifier.height(16.dp))
-                        PhoneCodeInput(
-                            explanation = AppText.authDavetNumarayaBagli(preview.maskedPhone.orEmpty()),
-                            code = state.phoneCode,
-                            onCodeChange = vm::onPhoneCodeChange,
-                            sentTo = state.codeSentTo,
-                            busy = state.busy,
-                            onSend = vm::sendPhoneCode,
-                        )
-                    }
-                    if (!signedIn) {
-                        Spacer(Modifier.height(16.dp))
-                        OutlinedTextField(
-                            value = state.displayName,
-                            onValueChange = vm::onNameChange,
-                            label = { Text(AppText.authAdinizSoyadiniz()) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = state.email,
-                            onValueChange = vm::onEmailChange,
-                            label = { Text(AppText.authEPosta()) },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        OutlinedTextField(
-                            value = state.password,
-                            onValueChange = vm::onPasswordChange,
-                            label = { Text(AppText.authSifreEnAzKarakter(InviteViewModel.MIN_PASSWORD)) },
-                            singleLine = true,
-                            visualTransformation = PasswordVisualTransformation(),
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    Spacer(Modifier.height(16.dp))
-                    Button(onClick = vm::redeem, enabled = state.canRedeem, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                        else Text(if (signedIn) AppText.authCocuguEkle() else AppText.authHesabimiAc())
+                Card(spacing = 14.dp) {
+                    Text(
+                        if (signedIn) AppText.moreDavetKoduAciklama() else AppText.authKresinizinSizeGonderdigiDavetKodunu(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = t.muted,
+                    )
+                    KField(
+                        value = state.code,
+                        onValueChange = vm::onCodeChange,
+                        label = AppText.authDavetKodu(),
+                        icon = KI.Form,
+                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
+                    )
+                    if (preview == null) {
+                        state.error?.let { FormError(it) }
+                        KButton(AppText.authKoduKontrolEt(), onClick = vm::checkCode, fill = true, icon = KI.Search, enabled = state.canCheckCode, loading = state.busy)
                     }
                 }
 
-                state.error?.let {
-                    Spacer(Modifier.height(12.dp))
-                    Text(it, color = MaterialTheme.colorScheme.error)
+                if (preview != null) {
+                    Card(tint = moduleColor(KI.Okay)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            KIcon(KI.Okay, size = 36.dp)
+                            Text(preview.organizationName, style = MaterialTheme.typography.titleMedium, color = t.ink, modifier = Modifier.weight(1f))
+                        }
+                        Text(AppText.authDavetCocuklari(preview.organizationName, invitedChildren(preview.children)), style = MaterialTheme.typography.bodyLarge, color = t.ink)
+                    }
+                    Card(spacing = 14.dp) {
+                        if (state.needsPhoneCode) {
+                            PhoneCodeInput(
+                                explanation = AppText.authDavetNumarayaBagli(preview.maskedPhone.orEmpty()),
+                                code = state.phoneCode,
+                                onCodeChange = vm::onPhoneCodeChange,
+                                sentTo = state.codeSentTo,
+                                busy = state.busy,
+                                onSend = vm::sendPhoneCode,
+                            )
+                        }
+                        if (!signedIn) {
+                            KField(
+                                value = state.displayName,
+                                onValueChange = vm::onNameChange,
+                                label = AppText.authAdinizSoyadiniz(),
+                                icon = KI.User,
+                                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                            )
+                            KField(
+                                value = state.email,
+                                onValueChange = vm::onEmailChange,
+                                label = AppText.authEPosta(),
+                                icon = KI.Msg,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            )
+                            KField(
+                                value = state.password,
+                                onValueChange = vm::onPasswordChange,
+                                label = AppText.authSifreEnAzKarakter(InviteViewModel.MIN_PASSWORD),
+                                icon = KI.Lock,
+                                visualTransformation = PasswordVisualTransformation(),
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            )
+                        }
+                        state.error?.let { FormError(it) }
+                        KButton(
+                            if (signedIn) AppText.authCocuguEkle() else AppText.authHesabimiAc(),
+                            onClick = vm::redeem,
+                            fill = true,
+                            icon = KI.Check,
+                            enabled = state.canRedeem,
+                            loading = state.busy,
+                        )
+                    }
                 }
             }
         }

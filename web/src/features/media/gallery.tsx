@@ -13,8 +13,10 @@ import { uploadMedia } from "@/lib/media/upload";
 import { acceptAttribute, uploadProblem } from "@/lib/media/upload-rules";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, Loading, SuccessNotice } from "@/components/ui/feedback";
-import { Checkbox, Field, Input } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Field, Input } from "@/components/ui/form";
+import { Icon, moduleColor } from "@/components/ui/icon";
+import { BarButton, PageHeader } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 import { MediaGrid } from "./media-grid";
 
 const PAGE_SIZE = 24;
@@ -29,12 +31,18 @@ function GuardianGallery() {
   const { children, child, setChildId } = useSelectedChild();
   return (
     <>
-      <PageHeader title="Fotoğraf ve video" />
-      <ChildTabs items={children} value={child?.id} onChange={setChildId} />
+      <PageHeader
+        title="Fotoğraf ve video"
+        color={moduleColor("gal")}
+        extra={children.length > 1 ? <ChildTabs items={children} value={child?.id} onChange={setChildId} /> : undefined}
+      />
       {child && !child.mediaConsent && (
-        <p className="mb-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">
-          {child.firstName} için fotoğraf ve video izni verilmemiş; öğretmenler onu etiketleyemez. İzni “Gizlilik ve onaylar” ekranından verebilirsiniz.
-        </p>
+        <div className="card tint row" style={{ gap: 10, padding: 12, flexWrap: "nowrap" }}>
+          <Icon name="lock" size={28} />
+          <small className="flex-1">
+            {child.firstName} için fotoğraf ve video izni verilmemiş; öğretmenler onu etiketleyemez. İzni “Gizlilik ve onaylar” ekranından verebilirsiniz.
+          </small>
+        </div>
       )}
       {child && <MediaFeed filter={{ participantId: child.id }} />}
     </>
@@ -44,14 +52,21 @@ function GuardianGallery() {
 function StaffGallery() {
   const { viewer } = useSession();
   const { groups, group, setGroupId } = useSelectedGroup();
+  const [uploading, setUploading] = useState(false);
+  const canUpload = can(viewer, "POST /api/media/uploads");
   return (
     <>
-      <PageHeader title="Fotoğraf ve video" actions={<GroupSelect groups={groups} value={group?.id} onChange={setGroupId} />} />
-      {group && (
-        <div className="space-y-6">
-          {can(viewer, "POST /api/media/uploads") && <UploadForm groupId={group.id} />}
-          <MediaFeed filter={{ groupId: group.id }} />
-        </div>
+      <PageHeader
+        title="Fotoğraf ve video"
+        color={moduleColor("gal")}
+        actions={canUpload && group && <BarButton icon="plus" label="Yeni paylaşım" onClick={() => setUploading(true)} />}
+        extra={<GroupSelect groups={groups} value={group?.id} onChange={setGroupId} />}
+      />
+      {group && <MediaFeed filter={{ groupId: group.id }} />}
+      {canUpload && group && (
+        <Sheet open={uploading} onClose={() => setUploading(false)} title="Yeni paylaşım">
+          <UploadForm groupId={group.id} />
+        </Sheet>
       )}
     </>
   );
@@ -70,19 +85,18 @@ function MediaFeed({ filter }: { filter: { groupId?: string; participantId?: str
   const items = feed.data.pages.flatMap((p) => p.items);
   if (items.length === 0) return <Empty>Henüz paylaşılmış fotoğraf ya da video yok.</Empty>;
   return (
-    <div className="space-y-4">
+    <>
       <MediaGrid items={items} />
       {feed.hasNextPage && (
-        <div className="text-center">
-          <Button variant="secondary" busy={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>
-            Daha fazla göster
-          </Button>
-        </div>
+        <Button variant="secondary" fill busy={feed.isFetchingNextPage} onClick={() => feed.fetchNextPage()}>
+          Daha fazla göster
+        </Button>
       )}
-    </div>
+    </>
   );
 }
 
+/** Prototipteki "Yeni gönderi": dosya alanı, açıklama, etiketlenecek çocuk çipleri ve izin uyarısı. */
 function UploadForm({ groupId }: { groupId: string }) {
   const queryClient = useQueryClient();
   const participants = useGroupParticipants(groupId);
@@ -114,6 +128,7 @@ function UploadForm({ groupId }: { groupId: string }) {
 
   const rules = useMeta().data?.upload;
   const fileProblem = file && rules ? uploadProblem(file, rules) : null;
+  const noConsent = participants.data?.filter((p) => !p.mediaConsent) ?? [];
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -121,50 +136,72 @@ function UploadForm({ groupId }: { groupId: string }) {
   };
 
   return (
-    <Card title="Yeni paylaşım">
-      <form key={formKey} onSubmit={submit} className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Fotoğraf ya da video" hint={fileProblem && <span role="alert" className="text-red-700">{fileProblem}</span>}>
-            {(id) => (
-              <Input
-                id={id}
-                type="file"
-                accept={rules ? acceptAttribute(rules) : "image/*,video/*"}
-                required
-                aria-invalid={fileProblem ? true : undefined}
-                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              />
-            )}
-          </Field>
-          <Field label="Açıklama">
-            {(id) => <Input id={id} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={rules?.captionMaxLength ?? 200} />}
-          </Field>
+    <form key={formKey} onSubmit={submit} className="grid gap-3.5">
+      <label className="drop" style={{ cursor: "pointer" }}>
+        <Icon name="cam" size={44} />
+        <b>{file ? file.name : "Fotoğraf ya da video"}</b>
+        <small className="muted">Dokunun ve dosya seçin</small>
+        <input
+          type="file"
+          className="sr-only"
+          accept={rules ? acceptAttribute(rules) : "image/*,video/*"}
+          required
+          aria-invalid={fileProblem ? true : undefined}
+          onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+        />
+      </label>
+      {fileProblem && (
+        <p role="alert" className="note" style={{ color: "var(--danger)", fontWeight: 700 }}>
+          {fileProblem}
+        </p>
+      )}
+      <Field label="Açıklama">
+        {(id) => <Input id={id} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={rules?.captionMaxLength ?? 200} />}
+      </Field>
+      <fieldset className="grid gap-2">
+        <legend className="lbl mb-2">Fotoğraftaki çocuklar</legend>
+        <p className="note">En az bir çocuk seçin. Paylaşımı yalnızca etiketlenen çocukların velileri görür ve bildirim alır.</p>
+        {participants.isPending && <Loading />}
+        {participants.isError && <ErrorNotice error={participants.error} />}
+        {participants.data && (
+          <div className="flex flex-wrap gap-2">
+            {participants.data.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`chip${tagged.has(p.id) ? " on" : ""}`}
+                aria-pressed={tagged.has(p.id)}
+                disabled={!p.mediaConsent}
+                style={p.mediaConsent ? undefined : { opacity: 0.5 }}
+                onClick={() => toggle(p.id)}
+              >
+                {fullName(p)}
+              </button>
+            ))}
+          </div>
+        )}
+        {noConsent.length > 0 && (
+          <div className="card tint row" style={{ gap: 10, padding: 12, flexWrap: "nowrap" }}>
+            <Icon name="lock" size={28} />
+            <small className="flex-1">
+              <b>{noConsent.map((p) => p.firstName).join(", ")}</b> için fotoğraf izni yok; etiketlenemez.
+            </small>
+          </div>
+        )}
+      </fieldset>
+      {upload.isError && <ErrorNotice error={upload.error} />}
+      {upload.isSuccess && <SuccessNotice>Paylaşıldı.</SuccessNotice>}
+      {upload.isPending && (
+        <div className="grid gap-1">
+          <div className="prog" role="presentation">
+            <i style={{ width: `${Math.round(progress * 100)}%` }} />
+          </div>
+          <small className="muted">%{Math.round(progress * 100)} yüklendi</small>
         </div>
-        <fieldset>
-          <legend className="mb-2 text-sm font-medium text-stone-700">Fotoğraftaki çocuklar</legend>
-          <p className="mb-2 text-xs text-stone-500">En az bir çocuk seçin. Paylaşımı yalnızca etiketlenen çocukların velileri görür ve bildirim alır.</p>
-          {participants.isPending && <Loading />}
-          {participants.isError && <ErrorNotice error={participants.error} />}
-          {participants.data && (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {participants.data.map((p) => (
-                <div key={p.id} className="flex items-center gap-2">
-                  <Checkbox label={fullName(p)} checked={tagged.has(p.id)} disabled={!p.mediaConsent} onChange={() => toggle(p.id)} />
-                  {!p.mediaConsent && <Badge tone="warning">fotoğraf izni yok</Badge>}
-                </div>
-              ))}
-            </div>
-          )}
-        </fieldset>
-        {upload.isError && <ErrorNotice error={upload.error} />}
-        {upload.isSuccess && <SuccessNotice>Paylaşıldı.</SuccessNotice>}
-        <div className="flex items-center gap-3">
-          <Button type="submit" busy={upload.isPending} disabled={!file || fileProblem !== null || tagged.size === 0}>
-            Paylaş
-          </Button>
-          {upload.isPending && <span className="text-sm text-stone-600">%{Math.round(progress * 100)} yüklendi</span>}
-        </div>
-      </form>
-    </Card>
+      )}
+      <Button type="submit" fill icon="check" busy={upload.isPending} disabled={!file || fileProblem !== null || tagged.size === 0}>
+        Paylaş
+      </Button>
+    </form>
   );
 }

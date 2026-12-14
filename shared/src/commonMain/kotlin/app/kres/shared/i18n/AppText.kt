@@ -392,8 +392,82 @@ object AppText {
     val todayYoklama = TextKey("today.yoklama", "Yoklama")
 
     /** Bütün anahtarlar: sunucu ve Platform Yönetimi düzenleyicisi bu listeyi kullanır. */
+    // ---- design ----
+    val authGiris = TextKey("auth.giris", "Giriş")
+    val authVeliGirisi = TextKey("auth.veli_girisi", "Veli girişi")
+    val authPersonelGirisi = TextKey("auth.personel_girisi", "Personel girişi")
+    val authHosGeldiniz = TextKey("auth.hos_geldiniz", "Hoş geldiniz")
+    val authOgretmenVePersonel = TextKey("auth.ogretmen_ve_personel", "Öğretmen ve personel")
+    val authVeliGirisAciklama = TextKey("auth.veli_giris_aciklama", "Okula kayıtlı e-posta adresiniz ve şifrenizle girin.")
+    val authPersonelGirisAciklama = TextKey("auth.personel_giris_aciklama", "Kurumun size verdiği e-posta ile girin. Yetkileriniz rolünüze göre açılır.")
+    val feesGecmis = TextKey("fees.gecmis", "Geçmiş")
+    val feesOdemelerOkuldaYapilir = TextKey("fees.odemeler_okulda_yapilir", "Ödemeler okulda yapılır. Okul ödemeyi kaydedince burada “Ödendi” olarak görürsünüz.")
+    val designGecersizDeger = TextKey("design.gecersiz_deger", "Bu değer geçerli değil")
+    val calendarGunKisaltmalari = TextKey("calendar.gun_kisaltmalari", "Pzt,Sal,Çar,Per,Cum,Cmt,Paz")
+    val calendarTarih = TextKey("calendar.tarih", "Tarih")
+    val calendarSaat = TextKey("calendar.saat", "Saat")
+    val calendarYer = TextKey("calendar.yer", "Yer")
+    val calendarTarihGgAaYyyy = TextKey("calendar.tarih_gg_aa_yyyy", "Tarih (GG.AA.YYYY)")
+    val notificationsOkunmamis = TextKey("notifications.okunmamis", "{0} okunmamış")
+    val notificationsOkunmamisFiltre = TextKey("notifications.okunmamis_filtre", "Okunmamış")
+    val classroomIzinli = TextKey("classroom.izinli", "İzinli")
+    val moreMenu = TextKey("more.menu", "Menü")
+    val moreGrupGunluk = TextKey("more.grup_gunluk", "Her gün")
+    val moreGrupGuncelle = TextKey("more.grup_guncelle", "Güncelle ve bildir")
+    val moreGrupOlustur = TextKey("more.grup_olustur", "Oluştur ve paylaş")
+    val moreGrupSinif = TextKey("more.grup_sinif", "Sınıf ve takip")
+    val moreGrupYonetim = TextKey("more.grup_yonetim", "Yönetim")
+    val moreCikisOnay = TextKey("more.cikis_onay", "Bu cihazdaki oturumunuz kapanır. Yeniden giriş yapabilirsiniz.")
+    val todayCocukBugun = TextKey("today.cocuk_bugun", "{0} bugün")
+    val todayGunaydin = TextKey("today.gunaydin", "Günaydın {0}")
+    val todayIyiGunler = TextKey("today.iyi_gunler", "İyi günler {0}")
+    val todayIyiAksamlar = TextKey("today.iyi_aksamlar", "İyi akşamlar {0}")
+    val todayBugunOkulda = TextKey("today.bugun_okulda", "Bugün okulda")
+    val todayOkulda = TextKey("today.okulda", "Okulda")
+    val designBirSorunOldu = TextKey("design.bir_sorun_oldu", "Bir sorun oldu")
+    val designHizliIslemler = TextKey("design.hizli_islemler", "Hızlı işlemler")
+    val designHizliIslemNotu = TextKey("design.hizli_islem_notu", "Her işlemin menüde de kendi ekranı var.")
+    val designYeniIslem = TextKey("design.yeni_islem", "Yeni işlem")
+    val designEkle = TextKey("design.ekle", "Ekle")
+
     val all: List<TextKey> by lazy {
         listOf(
+            authGiris,
+            authVeliGirisi,
+            authPersonelGirisi,
+            authHosGeldiniz,
+            authOgretmenVePersonel,
+            authVeliGirisAciklama,
+            authPersonelGirisAciklama,
+            feesGecmis,
+            feesOdemelerOkuldaYapilir,
+            designGecersizDeger,
+            calendarGunKisaltmalari,
+            calendarTarih,
+            calendarSaat,
+            calendarYer,
+            calendarTarihGgAaYyyy,
+            notificationsOkunmamis,
+            notificationsOkunmamisFiltre,
+            classroomIzinli,
+            moreMenu,
+            moreGrupGunluk,
+            moreGrupGuncelle,
+            moreGrupOlustur,
+            moreGrupSinif,
+            moreGrupYonetim,
+            moreCikisOnay,
+            todayCocukBugun,
+            todayGunaydin,
+            todayIyiGunler,
+            todayIyiAksamlar,
+            todayBugunOkulda,
+            todayOkulda,
+            designBirSorunOldu,
+            designHizliIslemler,
+            designHizliIslemNotu,
+            designYeniIslem,
+            designEkle,
             authAdinizSoyadiniz,
             authDavetKodu,
             authDavetKodumVar,

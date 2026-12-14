@@ -14,7 +14,9 @@ import { assignableRoles, canManageStaff, grantablePermissions } from "@/lib/sta
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Select } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { moduleColor } from "@/components/ui/icon";
+import { Badge, BarButton, Card, PageHeader, Section } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 
 /** Sınıf ataması anlamlı olan roller. */
 const GROUP_ROLES: Role[] = ["TEACHER", "DRIVER"];
@@ -39,44 +41,57 @@ export function StaffScreen() {
   const query = useQuery({ queryKey: staffKey, queryFn: () => unwrap(api.GET("/api/staff")) });
   const [link, setLink] = useState<{ link: PasswordLinkDto; recipient: string } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
+  const editingMember = query.data?.find((m) => m.id === editing);
 
   return (
     <>
-      <PageHeader title="Personel" description="Öğretmen, personel ve servis hesapları; izinler ve sınıflar." />
-      <div className="space-y-4">
-        {link && <PasswordLinkNotice link={link.link} recipient={link.recipient} timeZone={timeZone} />}
-        <QueryView query={query}>
-          {(staff) =>
-            staff.length === 0 ? (
-              <Empty>Henüz personel yok.</Empty>
-            ) : (
-              <ul className="space-y-3">
-                {staff.map((member) =>
-                  editing === member.id ? (
-                    <li key={member.id}>
-                      <StaffEditor member={member} manager={manager} groups={me.groups} onDone={() => setEditing(null)} />
-                    </li>
-                  ) : (
-                    <li key={member.id}>
-                      <StaffRow
-                        member={member}
-                        groups={me.groups}
-                        timeZone={timeZone}
-                        isSelf={member.id === me.user.id}
-                        manageable={canManageStaff(manager.role, member.role)}
-                        onEdit={() => setEditing(member.id)}
-                        onLink={(l) => setLink({ link: l, recipient: member.displayName })}
-                      />
-                    </li>
-                  ),
-                )}
-              </ul>
-            )
-          }
-        </QueryView>
-        <NewStaff manager={manager} groups={me.groups} onCreated={(l, name) => setLink({ link: l, recipient: name })} />
+      <PageHeader
+        title="Personel"
+        description="Öğretmen, personel ve servis hesapları; izinler ve sınıflar."
+        color={moduleColor("users")}
+        actions={<BarButton icon="plus" label="Yeni personel" onClick={() => setAdding(true)} />}
+      />
+      {link && <PasswordLinkNotice link={link.link} recipient={link.recipient} timeZone={timeZone} />}
+      <QueryView query={query}>
+        {(staff) =>
+          staff.length === 0 ? (
+            <Empty>Henüz personel yok.</Empty>
+          ) : (
+            <ul className="list">
+              {staff.map((member) => (
+                <li key={member.id}>
+                  <StaffRow
+                    member={member}
+                    groups={me.groups}
+                    timeZone={timeZone}
+                    isSelf={member.id === me.user.id}
+                    manageable={canManageStaff(manager.role, member.role)}
+                    onEdit={() => setEditing(member.id)}
+                    onLink={(l) => setLink({ link: l, recipient: member.displayName })}
+                  />
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </QueryView>
+      <Section title="Değişiklik kaydı">
         <AccessLog timeZone={timeZone} />
-      </div>
+      </Section>
+      <Sheet open={adding} onClose={() => setAdding(false)} title="Yeni personel">
+        <NewStaff
+          manager={manager}
+          groups={me.groups}
+          onCreated={(l, name) => {
+            setLink({ link: l, recipient: name });
+            setAdding(false);
+          }}
+        />
+      </Sheet>
+      <Sheet open={!!editingMember} onClose={() => setEditing(null)} title={editingMember ? `${editingMember.displayName} · düzenle` : undefined}>
+        {editingMember && <StaffEditor key={editingMember.id} member={editingMember} manager={manager} groups={me.groups} onDone={() => setEditing(null)} />}
+      </Sheet>
     </>
   );
 }
@@ -112,14 +127,17 @@ function StaffRow(props: {
 
   return (
     <Card>
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 space-y-1">
-          <p className="font-semibold">
-            {member.displayName} {props.isSelf && <span className="text-sm font-normal text-stone-500">(siz)</span>}
-          </p>
-          <p className="text-sm text-stone-600">{[member.email, member.phone].filter(Boolean).join(" · ")}</p>
-          <div className="flex flex-wrap gap-1">
-            <Badge tone="brand">{roleLabel[member.role]}</Badge>
+      <div className="row" style={{ gap: 12, alignItems: "flex-start", flexWrap: "nowrap" }}>
+        <span className="sb-avatar" aria-hidden>
+          {member.displayName.slice(0, 1)}
+        </span>
+        <span className="grid min-w-0 flex-1 gap-1">
+          <b style={{ fontFamily: "var(--fh)", fontSize: 16 }}>
+            {member.displayName} {props.isSelf && <small className="muted">(siz)</small>}
+          </b>
+          <small className="muted">{[member.email, member.phone].filter(Boolean).join(" · ")}</small>
+          <span className="role-r">
+            <Badge tone={member.role === "ADMIN" ? "success" : "brand"}>{roleLabel[member.role]}</Badge>
             {!member.active && <Badge tone="danger">Sistemden çıkarıldı</Badge>}
             {!member.passwordSet && member.active && <Badge tone="warning">Şifre belirlemedi</Badge>}
             {member.grantedPermissions.map((p) => (
@@ -128,31 +146,27 @@ function StaffRow(props: {
             {groupNames.map((n) => (
               <Badge key={n}>{n}</Badge>
             ))}
-          </div>
-          <p className="text-xs text-stone-500">
-            Son giriş: {member.lastLoginAt ? formatDateTime(member.lastLoginAt, timeZone) : "hiç girmedi"}
-          </p>
+          </span>
+          <small className="note">Son giriş: {member.lastLoginAt ? formatDateTime(member.lastLoginAt, timeZone) : "hiç girmedi"}</small>
           {member.lastStatusChange && <StaffStatusNote change={member.lastStatusChange} timeZone={timeZone} />}
-        </div>
-        {props.manageable ? (
-          <div className="flex flex-wrap gap-2">
-            {member.active && (
-              <Button size="sm" variant="secondary" onClick={props.onEdit}>
-                Düzenle
-              </Button>
-            )}
-            {member.active && (
-              <Button size="sm" variant="secondary" busy={reset.isPending} onClick={() => reset.mutate()}>
-                Şifre linki
-              </Button>
-            )}
-          </div>
-        ) : (
-          <p className="text-xs text-stone-500">Yönetici hesabını yalnızca yönetici değiştirebilir.</p>
-        )}
+        </span>
       </div>
+      {props.manageable ? (
+        member.active && (
+          <div className="btns">
+            <Button size="sm" variant="secondary" icon="edit" onClick={props.onEdit}>
+              Düzenle
+            </Button>
+            <Button size="sm" variant="neutral" icon="lock" busy={reset.isPending} onClick={() => reset.mutate()}>
+              Şifre linki
+            </Button>
+          </div>
+        )
+      ) : (
+        <p className="note">Yönetici hesabını yalnızca yönetici değiştirebilir.</p>
+      )}
       {props.manageable && !props.isSelf && (
-        <div className="mt-3 flex flex-wrap gap-2 border-t border-stone-100 pt-3">
+        <div className="btns">
           <StaffStatusControl
             name={member.displayName}
             active={member.active}
@@ -163,7 +177,7 @@ function StaffRow(props: {
           />
         </div>
       )}
-      {reset.isError && <div className="mt-2"><ErrorNotice error={reset.error} /></div>}
+      {reset.isError && <ErrorNotice error={reset.error} />}
     </Card>
   );
 }
@@ -186,7 +200,7 @@ function StaffFields({ draft, setDraft, groups, manager }: { draft: StaffDraft; 
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   return (
     <>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-[14px]">
         <Field label="Ad soyad">
           {(id) => <Input id={id} required value={draft.displayName} onChange={(e) => setDraft({ ...draft, displayName: e.target.value })} />}
         </Field>
@@ -207,26 +221,29 @@ function StaffFields({ draft, setDraft, groups, manager }: { draft: StaffDraft; 
       </div>
       {draft.role !== "ADMIN" && (
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-stone-700">İzinler</legend>
-          <div className="grid gap-1 sm:grid-cols-3">
+          <legend className="lbl mb-2">İzinler</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
             {permissionValues.map((p) => (
-              <Checkbox
-                key={p}
-                label={permissionLabel[p]}
-                checked={draft.permissions.includes(p)}
-                disabled={!grantable.includes(p)}
-                onChange={() => setDraft({ ...draft, permissions: toggle(draft.permissions, p) })}
-              />
+              <div key={p} className="opt">
+                <Checkbox
+                  label={permissionLabel[p]}
+                  checked={draft.permissions.includes(p)}
+                  disabled={!grantable.includes(p)}
+                  onChange={() => setDraft({ ...draft, permissions: toggle(draft.permissions, p) })}
+                />
+              </div>
             ))}
           </div>
         </fieldset>
       )}
       {GROUP_ROLES.includes(draft.role) && (
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-stone-700">Sınıflar</legend>
-          <div className="grid gap-1 sm:grid-cols-3">
+          <legend className="lbl mb-2">Sınıflar</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
             {groups.map((g) => (
-              <Checkbox key={g.id} label={g.name} checked={draft.groupIds.includes(g.id)} onChange={() => setDraft({ ...draft, groupIds: toggle(draft.groupIds, g.id) })} />
+              <div key={g.id} className="opt">
+                <Checkbox label={g.name} checked={draft.groupIds.includes(g.id)} onChange={() => setDraft({ ...draft, groupIds: toggle(draft.groupIds, g.id) })} />
+              </div>
             ))}
           </div>
         </fieldset>
@@ -266,18 +283,16 @@ function NewStaff({ manager, groups, onCreated }: { manager: Manager; groups: Gr
     create.mutate();
   };
   return (
-    <Card title="Yeni personel">
-      <form onSubmit={submit} className="space-y-3">
-        <Field label="E-posta" hint="Kişi bu e-postayla girer. Şifreyi kendisi, size verilecek linkle belirler.">
-          {(id) => <Input id={id} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
-        </Field>
-        <StaffFields draft={draft} setDraft={setDraft} groups={groups} manager={manager} />
-        {create.isError && <ErrorNotice error={create.error} />}
-        <Button type="submit" busy={create.isPending}>
-          Hesabı aç
-        </Button>
-      </form>
-    </Card>
+    <form onSubmit={submit} className="grid gap-[14px]">
+      <Field label="E-posta" hint="Kişi bu e-postayla girer. Şifreyi kendisi, size verilecek linkle belirler.">
+        {(id) => <Input id={id} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
+      </Field>
+      <StaffFields draft={draft} setDraft={setDraft} groups={groups} manager={manager} />
+      {create.isError && <ErrorNotice error={create.error} />}
+      <Button type="submit" icon="send" fill busy={create.isPending}>
+        Hesabı aç
+      </Button>
+    </form>
   );
 }
 
@@ -303,21 +318,17 @@ function StaffEditor({ member, manager, groups, onDone }: { member: StaffMemberD
     save.mutate();
   };
   return (
-    <Card title={`${member.displayName} · düzenle`}>
-      <form onSubmit={submit} className="space-y-3">
-        <StaffFields draft={draft} setDraft={setDraft} groups={groups} manager={manager} />
-        {save.isError && <ErrorNotice error={save.error} />}
-        {save.isSuccess && <SuccessNotice>Kaydedildi.</SuccessNotice>}
-        <div className="flex gap-2">
-          <Button type="submit" busy={save.isPending}>
-            Kaydet
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Vazgeç
-          </Button>
-        </div>
-      </form>
-    </Card>
+    <form onSubmit={submit} className="grid gap-[14px]">
+      <StaffFields draft={draft} setDraft={setDraft} groups={groups} manager={manager} />
+      {save.isError && <ErrorNotice error={save.error} />}
+      {save.isSuccess && <SuccessNotice>Kaydedildi.</SuccessNotice>}
+      <Button type="submit" fill busy={save.isPending}>
+        Kaydet
+      </Button>
+      <Button variant="ghost" fill onClick={onDone}>
+        Vazgeç
+      </Button>
+    </form>
   );
 }
 
@@ -325,7 +336,7 @@ function StaffEditor({ member, manager, groups, onDone }: { member: StaffMemberD
 function AccessLog({ timeZone }: { timeZone: string }) {
   const query = useQuery({ queryKey: accessLogKey, queryFn: () => unwrap(api.GET("/api/staff/access-log")) });
   return (
-    <Card title="Değişiklik kaydı">
+    <Card>
       <QueryView query={query}>{(events) => <StaffAccessLogList events={events} timeZone={timeZone} />}</QueryView>
     </Card>
   );

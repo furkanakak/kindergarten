@@ -1,23 +1,15 @@
 package app.kres.app.ui.classroom
 
 import app.kres.shared.i18n.AppText
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import app.kres.app.ui.design.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -26,17 +18,20 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
-import app.kres.app.ui.common.StatusPill
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
-import app.kres.app.ui.theme.StatusColors
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.Tile
 import app.kres.shared.model.MedicationDoseDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -95,7 +90,9 @@ internal fun DosesSection(
     groupId: String,
     date: LocalDate,
     key: String,
+    padding: PaddingValues,
     showMessage: (String) -> Unit,
+    onBadges: (HeaderBadges) -> Unit,
 ) {
     val vm = viewModel(key = "doses/$key") { DosesViewModel(container.classroomRepository, groupId, date) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -104,27 +101,42 @@ internal fun DosesSection(
         state.message?.let { showMessage(it); vm.messageShown() }
     }
 
-    LoadStateView(state.doses, onRetry = vm::load) { doses ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
+    val doses = state.doses.valueOrNull
+    ReportBadges(
+        if (doses.isNullOrEmpty()) emptyList() else listOf(
+            "${AppText.classroomVerildi()} ${doses.count { it.givenAt != null }}" to BadgeKind.Ok,
+            "${AppText.classroomBekleniyor()} ${doses.count { it.givenAt == null }}" to BadgeKind.Warn,
+        ),
+        onBadges,
+    )
+
+    LoadStateView(state.doses, onRetry = vm::load, modifier = belowHeader(padding)) { doses ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (doses.isEmpty()) item { EmptyState(AppText.classroomBuGunVerilecekIlacYok()) }
+            // İlaç kutucuğu (artifact `ohome` › Yapılacaklar): "12:00 · Elif", ilaç ve doz; sağda "Verildi".
             items(doses.sortedBy { it.medication.timeOfDay }, key = { it.medication.id }) { dose ->
                 val med = dose.medication
-                Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("${med.timeOfDay} · ${med.participantName}", fontWeight = FontWeight.Medium)
-                        Text("${med.name}, ${med.dosage}", style = MaterialTheme.typography.bodyMedium)
-                        med.instructions?.let {
-                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val givenAt = dose.givenAt
+                Tile(
+                    title = "${med.timeOfDay} · ${med.participantName}",
+                    subtitle = listOfNotNull("${med.name}, ${med.dosage}", med.instructions).joinToString(" · "),
+                    icon = KI.Med,
+                    showChevron = false,
+                    end = {
+                        if (givenAt != null) {
+                            Badge("${dose.givenByName ?: AppText.classroomVerildi()} · ${Format.time(givenAt, access.timeZone)}", BadgeKind.Ok)
+                        } else {
+                            KButton(
+                                AppText.classroomVerildi(),
+                                { vm.markGiven(dose) },
+                                kind = ButtonKind.Secondary,
+                                small = true,
+                                enabled = state.recordingId == null,
+                                loading = state.recordingId == med.id,
+                            )
                         }
-                    }
-                    val givenAt = dose.givenAt
-                    if (givenAt != null) {
-                        StatusPill("${dose.givenByName ?: "Verildi"} · ${Format.time(givenAt, access.timeZone)}", StatusColors.positive)
-                    } else {
-                        Button(onClick = { vm.markGiven(dose) }, enabled = state.recordingId == null) { Text(AppText.classroomVerildi()) }
-                    }
-                }
-                HorizontalDivider()
+                    },
+                )
             }
         }
     }

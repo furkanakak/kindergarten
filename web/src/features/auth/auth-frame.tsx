@@ -6,6 +6,8 @@ import { api, unwrap } from "@/lib/api/client";
 import { appName, brandingStyle } from "@/lib/brand";
 import { useBrandSlug } from "@/lib/brand-slug";
 import { RemoteImage } from "@/components/ui/remote-image";
+import { PageHeader } from "@/components/ui/layout";
+import { SekerBulutRoot } from "@/components/ui/root";
 
 /**
  * Giriş ve davet ekranlarının çerçevesi; kurumun adı, logosu ve paletiyle açılır. Marka sunucudan alınır:
@@ -29,17 +31,22 @@ export function AuthFrame({ title, children }: { title: string; children: ReactN
   const name = branding.data?.displayName ?? appName;
 
   return (
-    <div style={brandingStyle(branding.data)} className="flex min-h-screen items-center justify-center bg-brand-soft p-4 text-brand-ink">
-      <main className="w-full max-w-md rounded-2xl bg-brand-surface p-6 shadow-lg sm:p-8">
-        <div className="mb-6 flex items-center gap-3">
-          {branding.data?.logoUrl && <RemoteImage src={branding.data.logoUrl} alt="" className="size-12 rounded object-contain" />}
-          <div>
-            <p className="text-sm font-medium text-brand">{name}</p>
-            <h1 className="text-xl font-semibold">{title}</h1>
-          </div>
+    <SekerBulutRoot style={brandingStyle(branding.data)}>
+      <main className="sb-main nonav sb-auth">
+        <PageHeader
+          title={title}
+          description={name}
+          extra={
+            branding.data?.logoUrl ? <RemoteImage src={branding.data.logoUrl} alt="" className="sb-logo sb-logo-l" /> : <span className="sb-avatar sb-logo-l" aria-hidden>{name.slice(0, 1)}</span>
+          }
+        />
+        <div className="card" style={{ gap: 14 }}>
+          {children}
         </div>
-        {children}
+        <p className="note" style={{ textAlign: "center" }}>
+          Kişisel verileriniz KVKK kapsamında korunur.
+        </p>
       </main>
-    </div>
+    </SekerBulutRoot>
   );
 }

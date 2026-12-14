@@ -11,6 +11,7 @@ import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, Loading } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
+import { Icon } from "@/components/ui/icon";
 
 
 /** Davet önizlemesi kurumun saat dilimini taşımaz; tarayıcınınkini kullanırız. */
@@ -29,11 +30,14 @@ export function InviteRedeem() {
 
   const invite = preview.data;
   return (
-    <div className="space-y-4">
-      <p className="rounded-lg bg-brand-soft p-3 text-sm">
-        <strong>{invite.organizationName}</strong> sizi <strong>{invitedChildren(invite.children)}</strong> için veli olarak davet etti.
-        Davet {formatDateTime(invite.expiresAt, browserTimeZone())} tarihine kadar geçerli.
-      </p>
+    <div className="grid gap-[14px]">
+      <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+        <Icon name="heart" size={36} />
+        <p style={{ flex: 1 }}>
+          <strong>{invite.organizationName}</strong> sizi <strong>{invitedChildren(invite.children)}</strong> için veli olarak davet etti.
+          Davet {formatDateTime(invite.expiresAt, browserTimeZone())} tarihine kadar geçerli.
+        </p>
+      </div>
       <RedeemForm code={code} phoneVerification={invite.phoneVerification ?? false} maskedPhone={invite.maskedPhone ?? null} />
     </div>
   );
@@ -48,12 +52,12 @@ function PhoneCodeField({ code, maskedPhone, value, onChange }: { code: string; 
     mutationFn: () => unwrap(api.POST("/api/auth/invites/{code}/phone-code", { params: { path: { code } }, body: {} })),
   });
   return (
-    <div className="space-y-2 rounded-lg border border-stone-200 p-3">
-      <p className="text-sm">
+    <div className="card tint">
+      <p>
         Davet <strong>{maskedPhone}</strong> numarasına bağlı. Devam etmek için bu numaraya gelen kodu yazın.
       </p>
-      <div className="flex items-end gap-2">
-        <div className="flex-1">
+      <div className="flex items-center gap-2">
+        <div className="min-w-0 flex-1">
           <Field label="Doğrulama kodu">
             {(id) => (
               <Input
@@ -72,7 +76,7 @@ function PhoneCodeField({ code, maskedPhone, value, onChange }: { code: string; 
           {send.isSuccess ? "Yeniden gönder" : "Kod gönder"}
         </Button>
       </div>
-      {send.isSuccess && <p className="text-xs text-stone-600">Kod {send.data.maskedPhone} numarasına gönderildi.</p>}
+      {send.isSuccess && <p className="note">Kod {send.data.maskedPhone} numarasına gönderildi.</p>}
       {send.isError && <ErrorNotice error={send.error} />}
     </div>
   );
@@ -103,7 +107,7 @@ function RedeemForm({ code, phoneVerification, maskedPhone }: { code: string; ph
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="grid gap-[14px]">
       <Field label="Adınız soyadınız">
         {(id) => <Input id={id} autoComplete="name" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />}
       </Field>
@@ -123,17 +127,17 @@ function RedeemForm({ code, phoneVerification, maskedPhone }: { code: string; ph
           />
         )}
       </Field>
-      <Field label="Şifre (tekrar)" hint={mismatch ? "Şifreler aynı değil." : undefined}>
+      <Field label="Şifre (tekrar)" error={mismatch ? "Şifreler aynı değil." : undefined}>
         {(id) => (
           <Input id={id} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
         )}
       </Field>
       {phoneVerification && <PhoneCodeField code={code} maskedPhone={maskedPhone} value={phoneCode} onChange={setPhoneCode} />}
       {mutation.isError && <ErrorNotice error={mutation.error} />}
-      <Button type="submit" busy={mutation.isPending} disabled={mismatch} className="w-full">
+      <Button type="submit" busy={mutation.isPending} disabled={mismatch} fill>
         Hesabımı aç
       </Button>
-      <p className="text-xs text-stone-500">Hesabınız açılınca aydınlatma metnini ve açık rıza metinlerini göreceksiniz.</p>
+      <p className="note">Hesabınız açılınca aydınlatma metnini ve açık rıza metinlerini göreceksiniz.</p>
     </form>
   );
 }

@@ -4,22 +4,13 @@ import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import app.kres.app.ui.design.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -28,7 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,7 +29,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ContentPadding
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
@@ -46,6 +38,18 @@ import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.FieldLabel
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KChip
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.api.Api
 import app.kres.shared.model.HandoverDto
 import app.kres.shared.model.HandoverType
@@ -127,99 +131,137 @@ internal fun HandoverSection(
     date: LocalDate,
     isToday: Boolean,
     key: String,
+    padding: PaddingValues,
     showMessage: (String) -> Unit,
+    onBadges: (HeaderBadges) -> Unit,
 ) {
     val vm = viewModel(key = "handover/$key") { HandoverViewModel(container.classroomRepository, groupId, date) }
     val state by vm.state.collectAsStateWithLifecycle()
     val editable = isToday && access.can(Api.recordHandover)
     var pickupFor by remember { mutableStateOf<ParticipantDto?>(null) }
+    // Alt sayfa kayarak kapanırken başlığı kaybolmasın diye son seçilen çocuk tutulur.
+    var sheetChild by remember { mutableStateOf<ParticipantDto?>(null) }
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
 
-    LoadStateView(state.rows, onRetry = vm::load) { rows ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
+    // Başlıktaki sayılar (artifact `busT` › x): son kayda göre teslim edilen ve okulda olan.
+    val rows = state.rows.valueOrNull
+    val lastTypes = rows.orEmpty().mapNotNull { it.last?.type }
+    ReportBadges(
+        if (rows.isNullOrEmpty()) emptyList() else listOf(
+            "${AppText.classroomTeslimEdildi()} ${lastTypes.count { it == HandoverType.PICKED_UP }}" to BadgeKind.Ok,
+            "${AppText.classroomOkulaUlasti()} ${lastTypes.count { it == HandoverType.ARRIVED }}" to BadgeKind.Info,
+        ),
+        onBadges,
+    )
+
+    LoadStateView(state.rows, onRetry = vm::load, modifier = belowHeader(padding)) { rows ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!isToday) item { SectionHint(AppText.classroomGecmisGununKayitlariYeniKayit()) }
             if (rows.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
             items(rows, key = { it.child.id }) { row ->
-                Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("${row.child.firstName} ${row.child.lastName}", fontWeight = FontWeight.Medium)
-                            val last = row.last
-                            Text(
-                                if (last == null) AppText.classroomKayitYok() else "${last.type.title} · ${Format.time(last.at, access.timeZone)}" +
-                                    (last.personName?.let { " · $it" } ?: ""),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (editable) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            OutlinedButton(
-                                onClick = { vm.record(row.child, RecordHandoverRequest(HandoverType.ARRIVED)) },
-                                enabled = !state.busy,
-                            ) { Text(AppText.classroomOkulaUlasti()) }
-                            OutlinedButton(onClick = { pickupFor = row.child }, enabled = !state.busy) { Text(AppText.classroomTeslimEdildi()) }
-                        }
-                    }
-                }
-                HorizontalDivider()
+                HandoverCard(
+                    row = row,
+                    access = access,
+                    editable = editable,
+                    busy = state.busy,
+                    onArrived = { vm.record(row.child, RecordHandoverRequest(HandoverType.ARRIVED)) },
+                    onPickup = { pickupFor = row.child; sheetChild = row.child },
+                )
             }
         }
     }
 
-    pickupFor?.let { child ->
-        PickupDialog(
-            childName = child.firstName,
-            onDismiss = { pickupFor = null },
-            onConfirm = { request ->
-                pickupFor = null
-                vm.record(child, request)
-            },
-        )
+    KSheet(
+        visible = pickupFor != null,
+        onDismiss = { pickupFor = null },
+        title = sheetChild?.let { AppText.classroomKimeTeslimEdildi(it.firstName) },
+    ) {
+        sheetChild?.let { child ->
+            PickupForm(
+                key = child.id,
+                onDismiss = { pickupFor = null },
+                onConfirm = { request ->
+                    pickupFor = null
+                    vm.record(child, request)
+                },
+            )
+        }
+    }
+}
+
+/** Çocuk kartı: yüz, ad, son kayıt; sağda durum rozeti, altında "Okula ulaştı" ve "Teslim edildi". */
+@Composable
+private fun HandoverCard(
+    row: HandoverViewModel.Row,
+    access: Access,
+    editable: Boolean,
+    busy: Boolean,
+    onArrived: () -> Unit,
+    onPickup: () -> Unit,
+) {
+    val t = LocalSekerBulut.current
+    val last = row.last
+    Card(padding = PaddingValues(12.dp), spacing = 10.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val name = "${row.child.firstName} ${row.child.lastName}"
+            Avatar(name, row.child.photoUrl, size = 46)
+            Column(Modifier.weight(1f)) {
+                Text(name, style = MaterialTheme.typography.titleSmall, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    if (last == null) AppText.classroomKayitYok() else "${last.type.title} · ${Format.time(last.at, access.timeZone)}" +
+                        (last.personName?.let { " · $it" } ?: ""),
+                    style = KresType.tileSub,
+                    color = t.muted,
+                )
+            }
+            if (last != null) {
+                Badge(last.type.title, if (last.type == HandoverType.PICKED_UP) BadgeKind.Ok else BadgeKind.Info)
+            }
+        }
+        if (editable) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KButton(AppText.classroomOkulaUlasti(), onArrived, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = KI.Att, small = true, fill = true, enabled = !busy)
+                KButton(AppText.classroomTeslimEdildi(), onPickup, Modifier.weight(1f), icon = KI.Check, small = true, fill = true, enabled = !busy)
+            }
+        }
     }
 }
 
 /** Teslim alan kişinin adı zorunludur (sunucu da denetler). */
 @Composable
-private fun PickupDialog(childName: String, onDismiss: () -> Unit, onConfirm: (RecordHandoverRequest) -> Unit) {
-    var person by remember { mutableStateOf("") }
-    var relation by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(AppText.classroomKimeTeslimEdildi(childName)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(person, { person = it }, label = { Text(AppText.classroomTeslimAlaninAdi()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(AppText.classroomAnne(), AppText.classroomBaba(), AppText.classroomBuyukanne(), AppText.classroomBuyukbaba(), AppText.classroomServis()).forEach { option ->
-                        FilterChip(selected = relation == option, onClick = { relation = option }, label = { Text(option) })
-                    }
-                }
-                OutlinedTextField(relation, { relation = it }, label = { Text(AppText.classroomYakinligi()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it }, label = { Text(AppText.commonNotIstegeBagli()) }, modifier = Modifier.fillMaxWidth())
+private fun PickupForm(key: String, onDismiss: () -> Unit, onConfirm: (RecordHandoverRequest) -> Unit) {
+    var person by remember(key) { mutableStateOf("") }
+    var relation by remember(key) { mutableStateOf("") }
+    var note by remember(key) { mutableStateOf("") }
+    KField(person, { person = it }, label = AppText.classroomTeslimAlaninAdi(), icon = KI.User)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel(AppText.classroomYakinligi())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(AppText.classroomAnne(), AppText.classroomBaba(), AppText.classroomBuyukanne(), AppText.classroomBuyukbaba(), AppText.classroomServis()).forEach { option ->
+                KChip(option, selected = relation == option, onClick = { relation = option }, role = Role.RadioButton)
             }
+        }
+    }
+    KField(relation, { relation = it }, label = AppText.classroomYakinligi(), icon = KI.Pick)
+    KField(note, { note = it }, label = AppText.commonNotIstegeBagli(), lines = 3)
+    KButton(
+        AppText.commonKaydet(),
+        {
+            onConfirm(
+                RecordHandoverRequest(
+                    type = HandoverType.PICKED_UP,
+                    personName = person.trim(),
+                    relation = relation.trim().ifBlank { null },
+                    note = note.trim().ifBlank { null },
+                ),
+            )
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onConfirm(
-                        RecordHandoverRequest(
-                            type = HandoverType.PICKED_UP,
-                            personName = person.trim(),
-                            relation = relation.trim().ifBlank { null },
-                            note = note.trim().ifBlank { null },
-                        ),
-                    )
-                },
-                enabled = person.isNotBlank(),
-            ) { Text(AppText.commonKaydet()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+        icon = KI.Check,
+        fill = true,
+        enabled = person.isNotBlank(),
     )
+    KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Text, fill = true)
 }

@@ -1,5 +1,10 @@
 package app.kres.app.ui.main
 
+import androidx.compose.animation.core.tween
+import app.kres.app.ui.design.KresEase
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalBrand
+import app.kres.app.ui.theme.LocalSekerBulut
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -92,12 +97,14 @@ fun ContextPicker(access: Access, switching: Boolean, onSelect: (PickerEntry) ->
     Row(
         modifier
             .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(vertical = 2.dp)
             .semantics { contentDescription = AppText.contextCocukSec() },
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         entries.forEach { entry ->
-            val scale by animateFloatAsState(if (entry.selected) 1.08f else 1f, spring(dampingRatio = 0.5f))
+            val scale by animateFloatAsState(if (entry.selected) 1.08f else 1f, tween(500, easing = KresEase))
+            val brand = LocalBrand.current
+            val tokens = LocalSekerBulut.current
             Column(
                 Modifier
                     .widthIn(max = 72.dp)
@@ -108,8 +115,8 @@ fun ContextPicker(access: Access, switching: Boolean, onSelect: (PickerEntry) ->
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(Modifier.scale(scale)) {
-                    val ring = if (entry.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-                    Box(Modifier.border(3.dp, ring, CircleShape).padding(4.dp)) {
+                    val ring = if (entry.selected) brand.brand else tokens.surface.copy(alpha = 0.7f)
+                    Box(Modifier.border(3.dp, ring, CircleShape).padding(3.dp)) {
                         Avatar(entry.label, entry.photoUrl, size = 52)
                     }
                     if (entry.otherOrganization) {
@@ -118,8 +125,8 @@ fun ContextPicker(access: Access, switching: Boolean, onSelect: (PickerEntry) ->
                 }
                 Text(
                     entry.label,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (entry.selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = KresType.quickLabel,
+                    color = if (entry.selected) brand.ink else tokens.muted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 4.dp),

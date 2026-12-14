@@ -26,17 +26,17 @@ export function OrganizationLifecycleCard({ organization: o }: { organization: P
   const closed = o.status === "CANCELLED";
   return (
     <Card title="Kapatma ve silme">
-      <div className="space-y-4">
+      <div className="grid gap-[18px]">
         {closed ? (
           <dl>
             <Detail label="Kapatıldı">{o.closedAt ? formatDateTime(o.closedAt, PLATFORM_TIME_ZONE) : "—"}</Detail>
             <Detail label="Neden">{o.closedReason ?? "—"}</Detail>
             <Detail label="Kalıcı silinecek">
-              {o.deletionDueAt ? <span className="font-medium text-red-700">{formatDateTime(o.deletionDueAt, PLATFORM_TIME_ZONE)}</span> : "—"}
+              {o.deletionDueAt ? <span className="text-[var(--danger)]">{formatDateTime(o.deletionDueAt, PLATFORM_TIME_ZONE)}</span> : "—"}
             </Detail>
           </dl>
         ) : (
-          <p className="text-sm text-stone-600">
+          <p className="muted">
             Kapatılan kurumda yalnızca kurum yöneticisi girip verilerini indirebilir. {GRACE_DAYS} gün içinde geri açılmazsa bütün verileri (fotoğraf ve
             videolar dahil) kendiliğinden kalıcı olarak silinir.
           </p>
@@ -72,7 +72,7 @@ function Close({ organization: o }: { organization: PlatformOrganizationDto }) {
     close.mutate();
   };
   return (
-    <form onSubmit={submit} className="space-y-2">
+    <form onSubmit={submit} className="grid gap-[10px]">
       <Field label="Kapatma nedeni" hint="Kurum ayrıldı, sözleşme bitti… Silme kaydında saklanır.">
         {(id) => <Textarea id={id} required maxLength={500} rows={2} value={reason} onChange={(e) => setReason(e.target.value)} />}
       </Field>
@@ -91,7 +91,7 @@ function Reopen({ organization: o }: { organization: PlatformOrganizationDto }) 
     onSuccess: refresh,
   });
   return (
-    <div className="space-y-2">
+    <div className="grid gap-[10px]">
       {reopen.isError && <ErrorNotice error={reopen.error} />}
       <Button variant="secondary" busy={reopen.isPending} onClick={() => reopen.mutate()}>
         Geri aç (aktif)
@@ -122,19 +122,20 @@ function DeleteNow({ organization: o }: { organization: PlatformOrganizationDto 
   }
   return (
     <form
-      className="space-y-2 rounded-lg border border-red-200 bg-red-50 p-3"
+      className="card flat grid gap-[10px]"
+      style={{ background: "color-mix(in srgb,var(--danger) 8%,var(--surface))" }}
       onSubmit={(event) => {
         event.preventDefault();
         remove.mutate();
       }}
     >
-      <p className="text-sm text-red-800">
+      <p style={{ color: "var(--danger)" }}>
         Bu işlem <strong>geri alınamaz</strong>. Kurumun bütün kayıtları, fotoğrafları ve videoları silinir; faturalar yasal saklama için kalır. Onaylamak için kurumun adını
         aynen yazın: <strong>{o.name}</strong>
       </p>
       <Field label="Kurum adı">{(id) => <Input id={id} autoComplete="off" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />}</Field>
       {remove.isError && <ErrorNotice error={remove.error} />}
-      <div className="flex gap-2">
+      <div className="btns">
         <Button type="submit" variant="danger" busy={remove.isPending} disabled={confirmName.trim() !== o.name}>
           Kalıcı olarak sil
         </Button>

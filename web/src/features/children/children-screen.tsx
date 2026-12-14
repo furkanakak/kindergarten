@@ -2,7 +2,7 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { GroupSelect, useSelectedGroup } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
 import { can } from "@/lib/access";
@@ -11,10 +11,13 @@ import { fullName } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Icon, moduleColor } from "@/components/ui/icon";
+import { Badge, BarButton, PageHeader } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 import { Avatar } from "@/components/ui/remote-image";
 import { useGroupParticipants } from "./queries";
 
+/** Sınıfın çocukları (prototip `class`): fotoğraflı satırlar, alerji ve izin rozetleri; yeni kayıt alt sayfada. */
 export function ChildrenScreen() {
   const { viewer } = useSession();
   const { groups, group, setGroupId } = useSelectedGroup();
@@ -26,14 +29,11 @@ export function ChildrenScreen() {
     <>
       <PageHeader
         title="Çocuklar"
-        actions={
-          <>
-            <GroupSelect groups={groups} value={group?.id} onChange={setGroupId} />
-            {canEnroll && !creating && group && <Button onClick={() => setCreating(true)}>Yeni kayıt</Button>}
-          </>
-        }
+        color={moduleColor("child")}
+        description={group && [group.name, participants.data && `${participants.data.length} çocuk`, group.ageRange].filter(Boolean).join(" · ")}
+        actions={canEnroll && group && <BarButton icon="plus" label="Yeni kayıt" onClick={() => setCreating(true)} />}
+        extra={groups.length > 1 && <GroupSelect groups={groups} value={group?.id} onChange={setGroupId} />}
       />
-      {creating && group && <ParticipantForm groupId={group.id} onDone={() => setCreating(false)} />}
       {!group ? (
         <Empty>Size atanmış sınıf yok.</Empty>
       ) : (
@@ -42,18 +42,25 @@ export function ChildrenScreen() {
             list.length === 0 ? (
               <Empty>Bu sınıfta kayıtlı çocuk yok.</Empty>
             ) : (
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <ul className="list sm:grid-cols-2 lg:grid-cols-3">
                 {list.map((p) => (
                   <li key={p.id}>
-                    <Link href={`/cocuklar/${p.id}`} className="flex items-center gap-3 rounded-xl border border-stone-200 bg-white p-3 shadow-sm hover:border-brand">
-                      <Avatar name={fullName(p)} photoUrl={p.photoUrl} />
-                      <div className="min-w-0">
-                        <p className="truncate font-medium">{fullName(p)}</p>
-                        <p className="flex flex-wrap gap-1">
-                          {p.allergies && <Badge tone="warning">Alerji</Badge>}
-                          {!p.mediaConsent && <Badge tone="danger">Fotoğraf izni yok</Badge>}
-                        </p>
-                      </div>
+                    <Link href={`/cocuklar/${p.id}`} className="tile" style={{ "--cx": moduleColor("child") } as CSSProperties}>
+                      <span className="tile-ic">
+                        <Avatar name={fullName(p)} photoUrl={p.photoUrl} />
+                      </span>
+                      <span className="tile-tx min-w-0">
+                        <b className="truncate">{fullName(p)}</b>
+                        {(p.allergies || !p.mediaConsent) && (
+                          <span className="row" style={{ gap: 4 }}>
+                            {p.allergies && <Badge tone="warning">Alerji</Badge>}
+                            {!p.mediaConsent && <Badge tone="danger">Fotoğraf izni yok</Badge>}
+                          </span>
+                        )}
+                      </span>
+                      <span className="tile-end">
+                        <Icon name="chev" />
+                      </span>
                     </Link>
                   </li>
                 ))}
@@ -61,6 +68,11 @@ export function ChildrenScreen() {
             )
           }
         </QueryView>
+      )}
+      {canEnroll && group && (
+        <Sheet open={creating} onClose={() => setCreating(false)} title="Yeni çocuk kaydı">
+          <ParticipantForm groupId={group.id} onDone={() => setCreating(false)} />
+        </Sheet>
       )}
     </>
   );
@@ -104,53 +116,55 @@ function ParticipantForm({ groupId, onDone }: { groupId: string; onDone: () => v
   };
 
   return (
-    <Card title="Yeni çocuk kaydı" className="mb-4">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Field label="Ad">{(id) => <Input id={id} required value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />}</Field>
-          <Field label="Soyad">{(id) => <Input id={id} required value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />}</Field>
-          <Field label="Doğum tarihi">{(id) => <Input id={id} type="date" value={form.birthDate} onChange={(e) => set("birthDate", e.target.value)} />}</Field>
-        </div>
-        <Field label="Alerjiler" hint="Sağlık verisidir; yalnızca gerekli bilgiyi girin.">
-          {(id) => <Input id={id} value={form.allergies} onChange={(e) => set("allergies", e.target.value)} />}
-        </Field>
-        <Field label="Notlar">{(id) => <Textarea id={id} rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />}</Field>
-        <fieldset className="space-y-2">
-          <legend className="text-sm font-medium">Veliler</legend>
-          {guardians.map((g, i) => (
-            <div key={i} className="grid gap-2 sm:grid-cols-[8rem_1fr_1fr_auto] sm:items-end">
+    <form onSubmit={submit} className="grid gap-3">
+      <div className="grid2">
+        <Field label="Ad">{(id) => <Input id={id} required value={form.firstName} onChange={(e) => set("firstName", e.target.value)} />}</Field>
+        <Field label="Soyad">{(id) => <Input id={id} required value={form.lastName} onChange={(e) => set("lastName", e.target.value)} />}</Field>
+      </div>
+      <Field label="Doğum tarihi">{(id) => <Input id={id} type="date" value={form.birthDate} onChange={(e) => set("birthDate", e.target.value)} />}</Field>
+      <Field label="Alerjiler" hint="Sağlık verisidir; yalnızca gerekli bilgiyi girin.">
+        {(id) => <Input id={id} value={form.allergies} onChange={(e) => set("allergies", e.target.value)} />}
+      </Field>
+      <Field label="Notlar">{(id) => <Textarea id={id} rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />}</Field>
+      <fieldset className="grid gap-3">
+        <legend className="lbl mb-2">Veliler</legend>
+        {guardians.map((g, i) => (
+          <div key={i} className="card flat grid gap-2" style={{ background: "var(--surface2)", padding: 12 }}>
+            <div className="grid2">
               <Field label="Yakınlık">
                 {(id) => <Input id={id} required={!!g.phone.trim()} value={g.relation} onChange={(e) => setGuardian(i, "relation", e.target.value)} />}
               </Field>
               <Field label="Adı">{(id) => <Input id={id} placeholder="isteğe bağlı" value={g.name} onChange={(e) => setGuardian(i, "name", e.target.value)} />}</Field>
-              <Field label="Cep numarası">
-                {(id) => (
-                  <Input id={id} type="tel" inputMode="tel" placeholder="05xx xxx xx xx" value={g.phone} onChange={(e) => setGuardian(i, "phone", e.target.value)} />
-                )}
-              </Field>
-              <Button variant="ghost" onClick={() => setGuardians((list) => list.filter((_, j) => j !== i))}>
+            </div>
+            <Field label="Cep numarası">
+              {(id) => (
+                <Input id={id} type="tel" inputMode="tel" placeholder="05xx xxx xx xx" value={g.phone} onChange={(e) => setGuardian(i, "phone", e.target.value)} />
+              )}
+            </Field>
+            <div>
+              <Button size="sm" variant="ghost" icon="trash" onClick={() => setGuardians((list) => list.filter((_, j) => j !== i))}>
                 Kaldır
               </Button>
             </div>
-          ))}
-          <Button variant="secondary" size="sm" onClick={() => setGuardians((list) => [...list, { relation: list.length === 0 ? "Anne" : "Baba", name: "", phone: "" }])}>
-            Veli ekle
-          </Button>
-        </fieldset>
-        {create.isError && <ErrorNotice error={create.error} />}
-        <div className="flex gap-2">
-          <Button type="submit" busy={create.isPending}>
-            Kaydet
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Vazgeç
-          </Button>
-        </div>
-        <p className="text-xs text-stone-500">
-          Kaydedince her veliye davet linki SMS ile gider. Aynı numara kardeşe de yazılırsa tek link iki çocuğu kapsar; veli kurumda zaten
-          bağlıysa uygulamadan onaylar. Velileri sonra çocuğun sayfasından da ekleyebilirsiniz.
-        </p>
-      </form>
-    </Card>
+          </div>
+        ))}
+        <Button variant="neutral" fill icon="plus" onClick={() => setGuardians((list) => [...list, { relation: list.length === 0 ? "Anne" : "Baba", name: "", phone: "" }])}>
+          Veli ekle
+        </Button>
+      </fieldset>
+      {create.isError && <ErrorNotice error={create.error} />}
+      <p className="note">
+        Kaydedince her veliye davet linki SMS ile gider. Aynı numara kardeşe de yazılırsa tek link iki çocuğu kapsar; veli kurumda zaten bağlıysa
+        uygulamadan onaylar. Velileri sonra çocuğun sayfasından da ekleyebilirsiniz.
+      </p>
+      <div className="btns">
+        <Button type="submit" icon="check" busy={create.isPending}>
+          Kaydet
+        </Button>
+        <Button variant="ghost" onClick={onDone}>
+          Vazgeç
+        </Button>
+      </div>
+    </form>
   );
 }

@@ -26,6 +26,6 @@ fun TestHost(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner) {
-        KresTheme(BrandPalettes.default.palette, content)
+        KresTheme(BrandPalettes.default.palette, content = content)
     }
 }

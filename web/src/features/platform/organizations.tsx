@@ -12,6 +12,7 @@ import { organizationStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
 import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
 import { RENEWAL_WARNING_DAYS, renewalAlerts } from "./renewals";
@@ -41,18 +42,21 @@ export function OrganizationsScreen() {
       <PageHeader
         title="Kurumlar"
         description="Durum, paket ve kullanım. Çocuk ve veli verisi bu panelde görünmez."
-        actions={
-          <Select inline value={status} onChange={(e) => setStatus(e.target.value as OrganizationStatus | "")} aria-label="Duruma göre süz">
-            <option value="">Tüm durumlar</option>
+        color={moduleColor("home")}
+        extra={
+          <div className="chips" role="group" aria-label="Duruma göre süz">
+            <button type="button" className="chip" aria-pressed={status === ""} onClick={() => setStatus("")}>
+              Tüm durumlar
+            </button>
             {organizationStatusValues.map((s) => (
-              <option key={s} value={s}>
+              <button key={s} type="button" className="chip" aria-pressed={status === s} onClick={() => setStatus(s)}>
                 {organizationStatusLabel[s]}
-              </option>
+              </button>
             ))}
-          </Select>
+          </div>
         }
       />
-      <div className="space-y-4">
+      <div className="grid gap-[18px]">
         {created && <PasswordLinkNotice link={created.link} recipient={`${created.name} yöneticisi`} timeZone={PLATFORM_TIME_ZONE} />}
         <QueryView query={query}>
           {(organizations) =>
@@ -78,20 +82,20 @@ function RenewalNotice({ organizations }: { organizations: PlatformOrganizationD
   if (alerts.length === 0) return null;
   return (
     <Card title="Yakında bitenler">
-      <p className="text-xs text-stone-500">
+      <p className="note">
         Denemesi ya da ödenmiş dönemi {RENEWAL_WARNING_DAYS} gün içinde biten veya bitmiş kurumlar ve verileri bu sürede silinecek kapatılmış kurumlar.
       </p>
-      <ul className="divide-y divide-stone-100 text-sm">
+      <ul className="divide-y divide-[var(--line)]">
         {alerts.map(({ organization, kind, endsOn, expired }) => (
           <li key={organization.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <Link href={`/platform/kurumlar/${organization.id}`} className="font-medium text-stone-900 underline-offset-2 hover:underline">
+            <Link href={`/platform/kurumlar/${organization.id}`} className="link">
               {organization.name}
             </Link>
-            <span className={expired ? "text-red-700" : "text-amber-800"}>
+            <Badge tone={expired ? "danger" : "warning"}>
               {kind === "deletion"
                 ? `Veriler silinecek: ${formatDate(endsOn)}`
                 : `${kind === "trial" ? "Deneme" : "Ödenmiş dönem"} ${expired ? "bitti" : "bitiyor"}: ${formatDate(endsOn)}`}
-            </span>
+            </Badge>
           </li>
         ))}
       </ul>
@@ -101,43 +105,43 @@ function RenewalNotice({ organizations }: { organizations: PlatformOrganizationD
 
 function OrganizationTable({ organizations }: { organizations: PlatformOrganizationDto[] }) {
   return (
-    <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-stone-50 text-xs text-stone-500 uppercase">
+    <div className="card overflow-x-auto p-0">
+      <table className="w-full text-left" style={{ fontSize: 14.5 }}>
+        <thead className="lbl">
           <tr>
-            <th className="px-3 py-2">Kurum</th>
-            <th className="px-3 py-2">Durum</th>
-            <th className="px-3 py-2">Paket</th>
-            <th className="px-3 py-2 text-right">Öğrenci</th>
-            <th className="px-3 py-2 text-right">Aktif veli (30 gün)</th>
-            <th className="px-3 py-2 text-right">Depolama</th>
-            <th className="px-3 py-2">Son giriş</th>
+            <th className="px-4 py-2.5">Kurum</th>
+            <th className="px-4 py-2.5">Durum</th>
+            <th className="px-4 py-2.5">Paket</th>
+            <th className="px-4 py-2.5 text-right">Öğrenci</th>
+            <th className="px-4 py-2.5 text-right">Aktif veli (30 gün)</th>
+            <th className="px-4 py-2.5 text-right">Depolama</th>
+            <th className="px-4 py-2.5">Son giriş</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-stone-100">
+        <tbody className="divide-y divide-[var(--line)]">
           {organizations.map((o) => (
-            <tr key={o.id} className="hover:bg-stone-50">
-              <td className="px-3 py-2">
-                <Link href={`/platform/kurumlar/${o.id}`} className="font-medium text-stone-900 underline-offset-2 hover:underline">
+            <tr key={o.id} className="hover:bg-[var(--surface2)]">
+              <td className="px-4 py-2.5">
+                <Link href={`/platform/kurumlar/${o.id}`} className="link">
                   {o.name}
                 </Link>
-                {o.city && <p className="text-xs text-stone-500">{o.city}</p>}
+                {o.city && <p className="note">{o.city}</p>}
               </td>
-              <td className="px-3 py-2">
+              <td className="px-4 py-2.5">
                 <Badge tone={statusTone[o.status]}>{organizationStatusLabel[o.status]}</Badge>
-                {o.status === "TRIAL" && o.trialEndsAt && <p className="text-xs text-stone-500">bitiş {formatDate(o.trialEndsAt)}</p>}
+                {o.status === "TRIAL" && o.trialEndsAt && <p className="note">bitiş {formatDate(o.trialEndsAt)}</p>}
                 {o.status === "CANCELLED" && o.deletionDueAt && (
-                  <p className="text-xs text-red-700">silinecek {formatDate(dateIn(o.deletionDueAt, PLATFORM_TIME_ZONE))}</p>
+                  <p className="note text-[var(--danger)]">silinecek {formatDate(dateIn(o.deletionDueAt, PLATFORM_TIME_ZONE))}</p>
                 )}
-                {(o.overdueInvoices ?? 0) > 0 && <p className="text-xs text-red-700">{o.overdueInvoices} geciken fatura</p>}
+                {(o.overdueInvoices ?? 0) > 0 && <p className="note text-[var(--danger)]">{o.overdueInvoices} geciken fatura</p>}
               </td>
-              <td className="px-3 py-2">{o.planName ?? <span className="text-stone-400">Paketsiz</span>}</td>
-              <td className="px-3 py-2 text-right tabular-nums">{o.usage.participants}</td>
-              <td className="px-3 py-2 text-right tabular-nums">
+              <td className="px-4 py-2.5">{o.planName ?? <span className="muted">Paketsiz</span>}</td>
+              <td className="px-4 py-2.5 text-right tabular-nums">{o.usage.participants}</td>
+              <td className="px-4 py-2.5 text-right tabular-nums">
                 {o.usage.activeGuardians30d} / {o.usage.guardians}
               </td>
-              <td className="px-3 py-2 text-right tabular-nums">{formatBytes(o.usage.storageBytes)}</td>
-              <td className="px-3 py-2 text-xs text-stone-600">{o.usage.lastLoginAt ? formatDateTime(o.usage.lastLoginAt, PLATFORM_TIME_ZONE) : "—"}</td>
+              <td className="px-4 py-2.5 text-right tabular-nums">{formatBytes(o.usage.storageBytes)}</td>
+              <td className="px-4 py-2.5 note">{o.usage.lastLoginAt ? formatDateTime(o.usage.lastLoginAt, PLATFORM_TIME_ZONE) : "—"}</td>
             </tr>
           ))}
         </tbody>
@@ -186,8 +190,8 @@ function NewOrganization({ onCreated }: { onCreated: (link: PasswordLinkDto, nam
 
   return (
     <Card title="Yeni kurum">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <form onSubmit={submit} className="grid gap-[14px]">
+        <div className="grid gap-[14px] sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Kurum adı">{(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
           <Field label="Şehir / ilçe">{(id) => <Input id={id} value={city} onChange={(e) => setCity(e.target.value)} />}</Field>
           <Field label="Paket" hint="Paketin modülleri kurumda açık başlar.">
@@ -213,7 +217,7 @@ function NewOrganization({ onCreated }: { onCreated: (link: PasswordLinkDto, nam
           </Field>
         </div>
         {create.isError && <ErrorNotice error={create.error} />}
-        <Button type="submit" busy={create.isPending}>
+        <Button type="submit" icon="plus" busy={create.isPending}>
           Kurumu aç
         </Button>
       </form>

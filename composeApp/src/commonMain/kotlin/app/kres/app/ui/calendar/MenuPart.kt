@@ -1,31 +1,33 @@
 package app.kres.app.ui.calendar
 
 import app.kres.shared.i18n.AppText
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,14 +41,29 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
-import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.DayChip
+import app.kres.app.ui.design.Illustration
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.KresDims
+import app.kres.app.ui.design.Loader
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.StateMessage
+import app.kres.app.ui.theme.LocalBrand
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.MenuDayDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -56,6 +73,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 
 /**
@@ -119,78 +137,149 @@ class MenuViewModel(
 }
 
 @Composable
-internal fun MenuPart(container: AppContainer, access: Access, showMessage: (String) -> Unit) {
+internal fun MenuPart(container: AppContainer, access: Access, padding: PaddingValues, chrome: CalendarChrome, showMessage: (String) -> Unit) {
     val vm = viewModel { MenuViewModel(container.communityRepository, access.today()) }
     val state by vm.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<MenuDayDto?>(null) }
+    val today = access.today()
+    val weekdays = remember(state.month) { vm.weekdays(state.month) }
+    var selectedDay by remember(state.month) { mutableStateOf(if (today in weekdays) today else weekdays.firstOrNull()) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    val t = LocalSekerBulut.current
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
+    SideEffect { chrome.subtitle = Format.month(state.month.year, state.month.monthNumber) }
 
-    Column(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.changeMonth(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = AppText.calendarOncekiAy()) }
-            Text(
-                Format.month(state.month.year, state.month.monthNumber),
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { vm.changeMonth(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = AppText.calendarSonrakiAy()) }
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        state = listState,
+        contentPadding = calendarListPadding(padding),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        // Ay değiştirici.
+        item {
+            Card(padding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    KButton(null, { vm.changeMonth(-1) }, kind = ButtonKind.Text, icon = KI.Back, small = true, contentDescription = AppText.calendarOncekiAy())
+                    Text(
+                        Format.month(state.month.year, state.month.monthNumber),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = t.ink,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f),
+                    )
+                    KButton(null, { vm.changeMonth(1) }, kind = ButtonKind.Text, icon = KI.Chev, small = true, contentDescription = AppText.calendarSonrakiAy())
+                }
+            }
         }
-        LoadStateView(state.days, onRetry = vm::load) { days ->
-            val byDate = days.associateBy { it.date }
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
-                items(vm.weekdays(state.month), key = { it.toString() }) { date ->
+        // `.days`: ayın hafta içi günleri; dokununca o günün kartına kayar.
+        item {
+            val names = AppText.calendarGunKisaltmalari().split(',')
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                weekdays.forEachIndexed { index, date ->
+                    DayChip(
+                        name = names.getOrNull(date.dayOfWeek.isoDayNumber - 1)?.trim().orEmpty(),
+                        number = "${date.dayOfMonth}",
+                        selected = date == selectedDay,
+                        onClick = {
+                            selectedDay = date
+                            scope.launch { listState.animateScrollToItem(index + 2) }
+                        },
+                    )
+                }
+            }
+        }
+        when (val days = state.days) {
+            LoadState.Loading -> item { Loader(AppText.feedYukleniyor()) }
+            is LoadState.Failed -> item {
+                StateMessage(Illustration.Error, AppText.designBirSorunOldu(), days.message) {
+                    KButton(AppText.commonTekrarDene(), vm::load)
+                }
+            }
+            is LoadState.Ready -> {
+                val byDate = days.value.associateBy { it.date }
+                items(weekdays, key = { it.toString() }) { date ->
                     val menu = byDate[date]
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .clickable(enabled = access.canEditMenu) { editing = menu ?: MenuDayDto(date, "", "", "") }
-                            .padding(vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(Format.dayWithName(date), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                        if (menu == null) {
-                            Text(AppText.calendarGirilmedi(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        } else {
-                            Text(AppText.commonKahvalti(menu.breakfast), style = MaterialTheme.typography.bodyMedium)
-                            Text(AppText.commonOgle(menu.lunch), style = MaterialTheme.typography.bodyMedium)
-                            Text(AppText.commonIkindi(menu.snack), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                    HorizontalDivider()
+                    MenuDayCard(
+                        date = date,
+                        menu = menu,
+                        isToday = date == today,
+                        editable = access.canEditMenu,
+                        onClick = { editing = menu ?: MenuDayDto(date, "", "", "") },
+                    )
                 }
             }
         }
     }
 
-    editing?.let { day ->
-        MenuDayDialog(day, busy = state.saving, onDismiss = { editing = null }, onSave = { vm.save(it, onDone = { editing = null }) })
+    var lastEditing by remember { mutableStateOf<MenuDayDto?>(null) }
+    editing?.let { lastEditing = it }
+    KSheet(visible = editing != null, onDismiss = { editing = null }, title = (editing ?: lastEditing)?.let { Format.dayWithName(it.date) }) {
+        val day = editing ?: lastEditing ?: return@KSheet
+        MenuDayForm(day, busy = state.saving, onSave = { vm.save(it, onDone = { editing = null }) })
     }
 }
 
+/** Günün menü kartı (`.mealc`): gün başlığı, bugünse rozet ve marka çerçevesi; öğün satırları (`.ml`). */
 @Composable
-private fun MenuDayDialog(day: MenuDayDto, busy: Boolean, onDismiss: () -> Unit, onSave: (MenuDayDto) -> Unit) {
-    var breakfast by remember { mutableStateOf(day.breakfast) }
-    var lunch by remember { mutableStateOf(day.lunch) }
-    var snack by remember { mutableStateOf(day.snack) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(Format.dayWithName(day.date)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(breakfast, { breakfast = it }, label = { Text(AppText.commonKahvalti2()) }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(lunch, { lunch = it }, label = { Text(AppText.commonOgleYemegi()) }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(snack, { snack = it }, label = { Text(AppText.commonIkindi2()) }, modifier = Modifier.fillMaxWidth())
+private fun MenuDayCard(date: LocalDate, menu: MenuDayDto?, isToday: Boolean, editable: Boolean, onClick: () -> Unit) {
+    val t = LocalSekerBulut.current
+    val b = LocalBrand.current
+    Card(
+        modifier = if (isToday) Modifier.border(2.5.dp, b.brand, RoundedCornerShape(KresDims.card)) else Modifier,
+        onClick = if (editable) onClick else null,
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(Format.dayWithName(date), style = MaterialTheme.typography.titleMedium, color = t.ink, modifier = Modifier.weight(1f))
+            if (isToday) Badge(AppText.commonBugun(), BadgeKind.Info)
+            if (editable) KIcon(KI.Edit, size = 20.dp, tint = t.muted)
+        }
+        if (menu == null) {
+            Note(AppText.calendarGirilmedi())
+        } else {
+            Column {
+                MealLine(AppText.commonKahvalti2(), menu.breakfast)
+                MealLine(AppText.commonOgle2(), menu.lunch)
+                MealLine(AppText.commonIkindi2(), menu.snack)
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onSave(MenuDayDto(day.date, breakfast.trim(), lunch.trim(), snack.trim())) },
-                enabled = !busy && listOf(breakfast, lunch, snack).all { it.isNotBlank() },
-            ) { Text(AppText.commonKaydet()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+        }
+    }
+}
+
+/** Öğün satırı (`.ml`): üstte ince çizgi, solda 70'lik soluk öğün adı, sağda yemekler. */
+@Composable
+private fun MealLine(label: String, value: String) {
+    val t = LocalSekerBulut.current
+    Column {
+        Box(Modifier.fillMaxWidth().height(1.5.dp).background(t.line))
+        Row(Modifier.padding(vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(label, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold), color = t.muted, modifier = Modifier.width(70.dp))
+            Text(value, style = MaterialTheme.typography.bodyMedium, color = t.ink, modifier = Modifier.weight(1f))
+        }
+    }
+}
+
+/** Günün menüsünü düzenleme formu (`mealplan`): üç öğün ve kaydet. */
+@Composable
+private fun MenuDayForm(day: MenuDayDto, busy: Boolean, onSave: (MenuDayDto) -> Unit) {
+    var breakfast by remember(day.date) { mutableStateOf(day.breakfast) }
+    var lunch by remember(day.date) { mutableStateOf(day.lunch) }
+    var snack by remember(day.date) { mutableStateOf(day.snack) }
+    KField(breakfast, { breakfast = it }, label = AppText.commonKahvalti2())
+    KField(lunch, { lunch = it }, label = AppText.commonOgleYemegi())
+    KField(snack, { snack = it }, label = AppText.commonIkindi2())
+    KButton(
+        AppText.commonKaydet(),
+        onClick = { onSave(MenuDayDto(day.date, breakfast.trim(), lunch.trim(), snack.trim())) },
+        icon = KI.Check,
+        fill = true,
+        loading = busy,
+        enabled = listOf(breakfast, lunch, snack).all { it.isNotBlank() },
     )
 }

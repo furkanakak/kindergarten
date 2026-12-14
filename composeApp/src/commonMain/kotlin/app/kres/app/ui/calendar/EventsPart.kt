@@ -1,40 +1,43 @@
 package app.kres.app.ui.calendar
 
 import app.kres.shared.i18n.AppText
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import app.kres.app.ui.design.Button
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -44,23 +47,40 @@ import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
 import app.kres.app.ui.common.AudiencePicker
-import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
-import app.kres.app.ui.common.SectionCard
-import app.kres.app.ui.common.StatusPill
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.defaultAudience
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
-import app.kres.app.ui.theme.StatusColors
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.KSwitch
+import app.kres.app.ui.design.KeyValues
+import app.kres.app.ui.design.KresDims
+import app.kres.app.ui.design.Stat
+import app.kres.app.ui.design.cardShadow
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.design.pressScale
+import app.kres.app.ui.theme.LocalBrand
+import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.app.ui.theme.mix
 import app.kres.shared.model.ConsentDecision
 import app.kres.shared.model.ConsentDto
 import app.kres.shared.model.CreateEventRequest
+import app.kres.shared.model.EventCoverPreset
 import app.kres.shared.model.EventDto
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +91,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toInstant
@@ -138,72 +159,276 @@ class EventsViewModel(
 }
 
 @Composable
-internal fun EventsPart(container: AppContainer, access: Access, showMessage: (String) -> Unit) {
+internal fun EventsPart(container: AppContainer, access: Access, padding: PaddingValues, chrome: CalendarChrome, showMessage: (String) -> Unit) {
     val vm = viewModel { EventsViewModel(container.communityRepository, access.today()) }
     val state by vm.state.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
+    var openId by remember { mutableStateOf<String?>(null) }
+    val today = access.today()
+    // Yüklenen aralık: bir hafta öncesinden üç ay sonrasına; ay değiştirici bu aralıkta kalır.
+    val firstMonth = today.minus(DatePeriod(days = 7)).firstOfMonth()
+    val lastMonth = today.plus(DatePeriod(months = 3)).firstOfMonth()
+    var month by remember { mutableStateOf(today.firstOfMonth()) }
+    val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
+    SideEffect { chrome.subtitle = Format.month(month.year, month.monthNumber) }
+    DisposableEffect(access.canCreateEvent) {
+        chrome.action = if (access.canCreateEvent) BarSpec(KI.Plus, AppText.calendarYeniEtkinlik()) { creating = true } else null
+        onDispose { chrome.action = null }
+    }
 
-    Box(Modifier.fillMaxSize()) {
-        LoadStateView(state.events, onRetry = vm::load) { events ->
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (events.isEmpty()) item { EmptyState(AppText.calendarYaklasanEtkinlikYok()) }
-                items(events, key = { it.id }) { event ->
-                    EventCard(event, access, busy = state.busy, onDecide = { consent, decision -> vm.decide(event, consent, decision) })
+    LoadStateView(state.events, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { events ->
+        val zone = access.timeZone
+        val eventDays = events.map { it.startsAt.toLocalDateTime(zone).date }.toSet()
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            state = listState,
+            contentPadding = calendarListPadding(padding),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item {
+                MonthCard(
+                    month = month,
+                    today = today,
+                    eventDays = eventDays,
+                    canPrev = month > firstMonth,
+                    canNext = month < lastMonth,
+                    onMonth = { month = month.plus(DatePeriod(months = it)) },
+                    onDay = { day ->
+                        val index = events.indexOfFirst { it.startsAt.toLocalDateTime(zone).date == day }
+                        if (index >= 0) scope.launch { listState.animateScrollToItem(index + 1) }
+                    },
+                )
+                Spacer(Modifier.size(8.dp))
+            }
+            if (events.isEmpty()) item { EmptyState(AppText.calendarYaklasanEtkinlikYok()) }
+            itemsIndexed(events, key = { _, it -> it.id }) { _, event ->
+                EventRow(event, access, onClick = { openId = event.id })
+            }
+            if (access.canCreateEvent) {
+                item {
+                    Spacer(Modifier.size(8.dp))
+                    KButton(AppText.calendarYeniEtkinlik(), { creating = true }, icon = KI.Plus, fill = true)
                 }
             }
         }
-        if (access.canCreateEvent) {
-            ExtendedFloatingActionButton(
-                onClick = { creating = true },
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(AppText.calendarEtkinlik()) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            )
-        }
     }
 
-    if (creating) {
-        EventDialog(
+    // Etkinlik ayrıntısı (`evd`): kapak, açıklama, bilgiler, izin formu.
+    val opened = state.events.valueOrNull?.firstOrNull { it.id == openId }
+    var lastOpened by remember { mutableStateOf<EventDto?>(null) }
+    if (opened != null) lastOpened = opened
+    KSheet(visible = opened != null, onDismiss = { openId = null }, title = (opened ?: lastOpened)?.title) {
+        val event = opened ?: lastOpened ?: return@KSheet
+        EventDetail(event, access, busy = state.busy, onDecide = { consent, decision -> vm.decide(event, consent, decision) })
+    }
+
+    KSheet(visible = creating, onDismiss = { creating = false }, title = AppText.calendarYeniEtkinlik()) {
+        EventForm(
             access = access,
             busy = state.busy,
-            onDismiss = { creating = false },
             onCreate = { vm.create(it, onDone = { creating = false }) },
         )
     }
 }
 
+private fun LocalDate.firstOfMonth() = LocalDate(year, month, 1)
+
+/** Ay takvimi kartı (`.card` + `.cal`): ay değiştirici, 7 sütunlu gün ızgarası; bugün marka renginde, etkinlikli günlerde nokta. */
 @Composable
-private fun EventCard(event: EventDto, access: Access, busy: Boolean, onDecide: (ConsentDto, ConsentDecision) -> Unit) {
+private fun MonthCard(
+    month: LocalDate,
+    today: LocalDate,
+    eventDays: Set<LocalDate>,
+    canPrev: Boolean,
+    canNext: Boolean,
+    onMonth: (Int) -> Unit,
+    onDay: (LocalDate) -> Unit,
+) {
+    val t = LocalSekerBulut.current
+    val b = LocalBrand.current
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            KButton(null, { onMonth(-1) }, kind = ButtonKind.Text, icon = KI.Back, small = true, enabled = canPrev, contentDescription = AppText.calendarOncekiAy())
+            Text(
+                Format.month(month.year, month.monthNumber),
+                style = MaterialTheme.typography.titleMedium,
+                color = t.ink,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.weight(1f),
+            )
+            KButton(null, { onMonth(1) }, kind = ButtonKind.Text, icon = KI.Chev, small = true, enabled = canNext, contentDescription = AppText.calendarSonrakiAy())
+        }
+        val names = AppText.calendarGunKisaltmalari().split(',')
+        val lead = month.dayOfWeek.isoDayNumber - 1
+        val days = generateSequence(month) { it.plus(DatePeriod(days = 1)) }.takeWhile { it.month == month.month }.toList()
+        val cells: List<LocalDate?> = List(lead) { null } + days
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                names.forEach { n ->
+                    Text(
+                        n.trim(),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = t.muted,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                    )
+                }
+            }
+            cells.chunked(7).forEach { week ->
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    (0 until 7).forEach { col ->
+                        val day = week.getOrNull(col)
+                        Box(Modifier.weight(1f).heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                            if (day != null) {
+                                val on = day == today
+                                val ev = day in eventDays
+                                Box(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 40.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(if (on) b.brand else Color.Transparent)
+                                        .then(if (ev) Modifier.pressScale(0.94f, { onDay(day) }) else Modifier),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        "${day.dayOfMonth}",
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = if (on) b.onBrand else t.ink,
+                                    )
+                                    if (ev) {
+                                        Box(
+                                            Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(6.dp)
+                                                .background(if (on) b.onBrand else t.c3, CircleShape),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Etkinlik satırı (`.evr`): solda 96'lık kapak, ad, tarih-saat, yer; izin formu varsa durum rozeti. */
+@Composable
+private fun EventRow(event: EventDto, access: Access, onClick: () -> Unit) {
+    val t = LocalSekerBulut.current
     val zone = access.timeZone
     val start = event.startsAt.toLocalDateTime(zone)
-    SectionCard(title = event.title) {
-        Text(
-            listOfNotNull(
-                "${Format.dayWithName(start.date)} ${Format.time(event.startsAt, zone)}" +
-                    (event.endsAt?.let { " – ${Format.time(it, zone)}" } ?: ""),
-                event.location,
-                event.groupName ?: AppText.commonTumKurum(),
-            ).joinToString(" · "),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(event.description, style = MaterialTheme.typography.bodyMedium)
+    val shape = RoundedCornerShape(KresDims.card)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .cardShadow(shape, t.shadow)
+            .clip(shape)
+            .background(t.surface)
+            .pressScale(0.98f, onClick)
+            .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        EventCover(event, Modifier.width(96.dp).aspectRatio(16f / 11f).clip(RoundedCornerShape(16.dp)), iconSize = 34)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(event.title, style = MaterialTheme.typography.titleSmall, color = t.ink)
+            Text(
+                "${Format.dayWithName(start.date)} ${Format.time(event.startsAt, zone)}",
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                color = t.ink,
+            )
+            Text(
+                listOfNotNull(event.location, event.groupName ?: AppText.commonTumKurum()).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                color = t.muted,
+            )
+            if (event.requiresConsent) {
+                Box(Modifier.padding(top = 4.dp)) { ConsentBadge(event, access) }
+            }
+        }
+        KIcon(KI.Chev, size = 18.dp, tint = t.muted)
+    }
+}
 
-        if (event.requiresConsent) {
-            Spacer(Modifier.height(10.dp))
-            if (access.isGuardian) {
-                event.myConsents.forEach { consent -> GuardianConsentRow(consent, busy, enabled = access.canGiveEventConsent, onDecide) }
-            } else {
-                Text(
-                    AppText.calendarIzinFormuOnayRetBekleyen(event.approvedCount, event.declinedCount, event.pendingCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontWeight = FontWeight.Medium,
-                )
+/** Listede izin formunun durumu: velide kendi kararı, personelde bekleyen sayısı. */
+@Composable
+private fun ConsentBadge(event: EventDto, access: Access) {
+    if (access.isGuardian) {
+        val decisions = event.myConsents.map { it.decision }
+        when {
+            decisions.isEmpty() -> Unit
+            decisions.any { it == null } -> Badge(AppText.commonBekliyor(), BadgeKind.Warn)
+            decisions.all { it == ConsentDecision.APPROVED } -> Badge(AppText.calendarIzinVerildi(), BadgeKind.Ok)
+            else -> Badge(AppText.calendarIzinVerilmedi(), BadgeKind.Bad)
+        }
+    } else {
+        Badge(
+            AppText.calendarIzinFormuOnayRetBekleyen(event.approvedCount, event.declinedCount, event.pendingCount),
+            if (event.pendingCount > 0) BadgeKind.Warn else BadgeKind.Ok,
+        )
+    }
+}
+
+/** Kapak: yüklenen görsel; yoksa hazır setin ikonu modül renginde açık zeminde. */
+@Composable
+private fun EventCover(event: EventDto, modifier: Modifier, iconSize: Int) {
+    val t = LocalSekerBulut.current
+    val icon = event.coverPreset.icon()
+    val color = moduleColor(icon)
+    Box(modifier.background(mix(color, 0.22f, t.surface)), contentAlignment = Alignment.Center) {
+        if (event.coverUrl != null) {
+            AsyncImage(model = event.coverUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            KIcon(icon, size = iconSize.dp)
+        }
+    }
+}
+
+private fun EventCoverPreset?.icon(): KI = when (this) {
+    EventCoverPreset.CELEBRATION -> KI.Star
+    EventCoverPreset.BIRTHDAY -> KI.Heart
+    EventCoverPreset.TRIP -> KI.Bus
+    EventCoverPreset.NATURE -> KI.Gal
+    EventCoverPreset.SPORTS -> KI.Child
+    EventCoverPreset.ART -> KI.Tmpl
+    EventCoverPreset.MUSIC -> KI.Video
+    EventCoverPreset.THEATER -> KI.Event
+    EventCoverPreset.SCIENCE -> KI.Health
+    EventCoverPreset.MEETING -> KI.Users
+    EventCoverPreset.HOLIDAY -> KI.Cal
+    null -> KI.Event
+}
+
+/** Etkinlik ayrıntısı (`evd`): kapak kartı, açıklama ve bilgiler; altta izin formu. */
+@Composable
+private fun EventDetail(event: EventDto, access: Access, busy: Boolean, onDecide: (ConsentDto, ConsentDecision) -> Unit) {
+    val t = LocalSekerBulut.current
+    val zone = access.timeZone
+    val start = event.startsAt.toLocalDateTime(zone)
+    EventCover(event, Modifier.fillMaxWidth().aspectRatio(16f / 10f).clip(RoundedCornerShape(KresDims.tile)), iconSize = 64)
+    Text(event.description, style = MaterialTheme.typography.bodyLarge, color = t.ink)
+    KeyValues(
+        listOfNotNull(
+            AppText.calendarTarih() to Format.dayWithName(start.date),
+            AppText.calendarSaat() to Format.time(event.startsAt, zone) + (event.endsAt?.let { " – ${Format.time(it, zone)}" } ?: ""),
+            event.location?.let { AppText.calendarYer() to it },
+            AppText.commonKime() to (event.groupName ?: AppText.commonTumKurum()),
+        ),
+    )
+    if (event.requiresConsent) {
+        if (access.isGuardian) {
+            event.myConsents.forEach { consent -> GuardianConsentRow(consent, busy, enabled = access.canGiveEventConsent, onDecide) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stat("${event.approvedCount}", AppText.calendarIzinVerildi(), Modifier.weight(1f), color = t.c1)
+                Stat("${event.declinedCount}", AppText.calendarIzinVerilmedi(), Modifier.weight(1f), color = t.c5)
+                Stat("${event.pendingCount}", AppText.commonBekliyor(), Modifier.weight(1f), color = t.c2)
             }
         }
     }
@@ -216,31 +441,33 @@ private fun GuardianConsentRow(
     enabled: Boolean,
     onDecide: (ConsentDto, ConsentDecision) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(AppText.calendarIcinIzin(consent.participantName), modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+    val t = LocalSekerBulut.current
+    Card(flat = true, tint = moduleColor(KI.Okay)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            KIcon(KI.Okay, size = 28.dp)
+            Text(AppText.calendarIcinIzin(consent.participantName), style = MaterialTheme.typography.titleSmall, color = t.ink, modifier = Modifier.weight(1f))
             when (consent.decision) {
-                ConsentDecision.APPROVED -> StatusPill(AppText.calendarIzinVerildi(), StatusColors.positive)
-                ConsentDecision.DECLINED -> StatusPill(AppText.calendarIzinVerilmedi(), StatusColors.negative)
-                null -> StatusPill(AppText.commonBekliyor(), StatusColors.warning)
+                ConsentDecision.APPROVED -> Badge(AppText.calendarIzinVerildi(), BadgeKind.Ok)
+                ConsentDecision.DECLINED -> Badge(AppText.calendarIzinVerilmedi(), BadgeKind.Bad)
+                null -> Badge(AppText.commonBekliyor(), BadgeKind.Warn)
             }
         }
         if (enabled) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (consent.decision != ConsentDecision.APPROVED) {
-                    Button(onClick = { onDecide(consent, ConsentDecision.APPROVED) }, enabled = !busy) { Text(AppText.calendarIzinVeriyorum()) }
+                    KButton(AppText.calendarIzinVeriyorum(), { onDecide(consent, ConsentDecision.APPROVED) }, Modifier.weight(1f), icon = KI.Check, small = true, fill = true, enabled = !busy)
                 }
                 if (consent.decision != ConsentDecision.DECLINED) {
-                    OutlinedButton(onClick = { onDecide(consent, ConsentDecision.DECLINED) }, enabled = !busy) { Text(AppText.calendarIzinVermiyorum()) }
+                    KButton(AppText.calendarIzinVermiyorum(), { onDecide(consent, ConsentDecision.DECLINED) }, Modifier.weight(1f), kind = ButtonKind.Neutral, small = true, fill = true, enabled = !busy)
                 }
             }
         }
     }
 }
 
-/** Yeni etkinlik formu. Tarih "GG.AA.YYYY", saat "SS:DD" biçiminde girilir; saat kurumun saat dilimindedir. */
+/** Yeni etkinlik formu (`eventnew`). Tarih "GG.AA.YYYY", saat "SS:DD" biçiminde girilir; saat kurumun saat dilimindedir. */
 @Composable
-private fun EventDialog(access: Access, busy: Boolean, onDismiss: () -> Unit, onCreate: (CreateEventRequest) -> Unit) {
+private fun EventForm(access: Access, busy: Boolean, onCreate: (CreateEventRequest) -> Unit) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var dateText by remember { mutableStateOf(Format.dateInput(access.today())) }
@@ -255,49 +482,39 @@ private fun EventDialog(access: Access, busy: Boolean, onDismiss: () -> Unit, on
     val endValid = endText.isBlank() || Format.isValidTime(endText)
     val valid = title.isNotBlank() && description.isNotBlank() && date != null && startValid && endValid
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(AppText.calendarYeniEtkinlik()) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                AudiencePicker(access, groupId, onChange = { groupId = it })
-                OutlinedTextField(title, { title = it }, label = { Text(AppText.commonBaslik()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(description, { description = it }, label = { Text(AppText.commonAciklama()) }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(
-                    dateText, { dateText = it }, label = { Text("Tarih (GG.AA.YYYY)") }, singleLine = true,
-                    isError = date == null, modifier = Modifier.fillMaxWidth(),
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(startText, { startText = it }, label = { Text(AppText.commonBaslangic()) }, singleLine = true, isError = !startValid, modifier = Modifier.weight(1f))
-                    OutlinedTextField(endText, { endText = it }, label = { Text(AppText.commonBitis()) }, singleLine = true, isError = !endValid, modifier = Modifier.weight(1f))
-                }
-                OutlinedTextField(location, { location = it }, label = { Text(AppText.calendarYerIstegeBagli()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = requiresConsent, onCheckedChange = { requiresConsent = it })
-                    Text(AppText.calendarVelidenIzinFormuIste())
-                }
-            }
+    KField(title, { title = it }, label = AppText.commonBaslik())
+    KField(
+        dateText, { dateText = it }, label = AppText.calendarTarihGgAaYyyy(), icon = KI.Cal,
+        error = if (date == null) AppText.designGecersizDeger() else null,
+    )
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        KField(startText, { startText = it }, label = AppText.commonBaslangic(), icon = KI.Clock, error = if (!startValid) AppText.designGecersizDeger() else null, modifier = Modifier.weight(1f))
+        KField(endText, { endText = it }, label = AppText.commonBitis(), icon = KI.Clock, error = if (!endValid) AppText.designGecersizDeger() else null, modifier = Modifier.weight(1f))
+    }
+    KField(location, { location = it }, label = AppText.calendarYerIstegeBagli())
+    KField(description, { description = it }, label = AppText.commonAciklama(), lines = 3)
+    AudiencePicker(access, groupId, onChange = { groupId = it })
+    KSwitch(AppText.calendarVelidenIzinFormuIste(), requiresConsent, { requiresConsent = it })
+    KButton(
+        AppText.calendarEkle(),
+        onClick = {
+            val day = date ?: return@KButton
+            onCreate(
+                CreateEventRequest(
+                    title = title.trim(),
+                    description = description.trim(),
+                    startsAt = day.at(startText, access.timeZone),
+                    endsAt = endText.takeIf { it.isNotBlank() }?.let { day.at(it, access.timeZone) },
+                    location = location.trim().ifBlank { null },
+                    groupId = groupId,
+                    requiresConsent = requiresConsent,
+                ),
+            )
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    val day = date ?: return@TextButton
-                    onCreate(
-                        CreateEventRequest(
-                            title = title.trim(),
-                            description = description.trim(),
-                            startsAt = day.at(startText, access.timeZone),
-                            endsAt = endText.takeIf { it.isNotBlank() }?.let { day.at(it, access.timeZone) },
-                            location = location.trim().ifBlank { null },
-                            groupId = groupId,
-                            requiresConsent = requiresConsent,
-                        ),
-                    )
-                },
-                enabled = valid && !busy,
-            ) { Text(AppText.calendarEkle()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+        icon = KI.Check,
+        fill = true,
+        loading = busy,
+        enabled = valid,
     )
 }
 

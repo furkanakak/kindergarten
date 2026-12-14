@@ -61,6 +61,18 @@ describe("NotificationsScreen", () => {
     await waitFor(() => expect(http.POST).toHaveBeenCalledWith("/api/notifications/read", { body: { all: true } }));
   });
 
+  it("Okunmamış çipi yalnızca okunmamışları gösterir", async () => {
+    http.GET.mockImplementation(() => ok(items));
+    renderWithQuery(<NotificationsScreen />);
+    await screen.findByText("Eski bildirim");
+
+    await userEvent.click(screen.getByRole("button", { name: "Okunmamış" }));
+
+    expect(screen.getByRole("button", { name: "Okunmamış" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Yeni duyuru")).toBeInTheDocument();
+    expect(screen.queryByText("Eski bildirim")).not.toBeInTheDocument();
+  });
+
   it("hepsi okunmuşsa toplu düğme görünmez", async () => {
     http.GET.mockImplementation(() => ok([items[1]]));
     renderWithQuery(<NotificationsScreen />);

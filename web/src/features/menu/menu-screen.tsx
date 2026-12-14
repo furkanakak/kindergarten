@@ -9,8 +9,10 @@ import { api, unwrap } from "@/lib/api/client";
 import { addMonths, daysOfMonth, formatMonth, formatWeekday, monthOf, weekdayIndex } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
-import { Input } from "@/components/ui/form";
-import { Card, PageHeader } from "@/components/ui/layout";
+import { Field, Input } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
+import { Badge, BarButton, PageHeader } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 
 const MEALS = [
   ["breakfast", "Kahvaltı"],
@@ -20,8 +22,27 @@ const MEALS = [
 
 type Meal = (typeof MEALS)[number][0];
 
+const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
+
 /** Hafta içi günler (kreşler hafta sonu kapalı; hafta sonu menüsü girilmişse o da gösterilir). */
 const isWeekday = (date: string) => weekdayIndex(date) < 5;
+
+/** Gün çipi (`.day`): üstte kısa gün adı, altta ayın günü. */
+function DayChip({ date, on, warn, onClick }: { date: string; on: boolean; warn?: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      className={`day${on ? " on" : ""}`}
+      aria-pressed={on}
+      aria-label={formatWeekday(date)}
+      onClick={onClick}
+      style={warn && !on ? { boxShadow: "inset 0 0 0 2.5px var(--c2)" } : undefined}
+    >
+      <small>{WEEKDAYS[weekdayIndex(date)]}</small>
+      <b>{Number(date.slice(8))}</b>
+    </button>
+  );
+}
 
 export function MenuScreen() {
   const { viewer, today } = useSession();
@@ -37,69 +58,81 @@ export function MenuScreen() {
     <>
       <PageHeader
         title="Yemek listesi"
-        actions={
-          <>
-            <Button variant="secondary" size="sm" aria-label="Önceki ay" onClick={() => setMonth(addMonths(month, -1))}>
-              ‹
-            </Button>
-            <span className="min-w-32 text-center font-medium">{formatMonth(month)}</span>
-            <Button variant="secondary" size="sm" aria-label="Sonraki ay" onClick={() => setMonth(addMonths(month, 1))}>
-              ›
-            </Button>
-            {canEdit && !editing && (
-              <Button variant="secondary" onClick={() => setEditing(true)}>
-                Düzenle
-              </Button>
-            )}
-          </>
+        color={moduleColor("meal")}
+        actions={canEdit && <BarButton icon="edit" label="Düzenle" onClick={() => setEditing(true)} />}
+        extra={
+          <div className="row" style={{ flexWrap: "nowrap" }}>
+            <Button variant="ghost" size="sm" icon="back" aria-label="Önceki ay" onClick={() => setMonth(addMonths(month, -1))} />
+            <b className="min-w-32 text-center" style={{ fontFamily: "var(--fh)", fontSize: 18 }}>
+              {formatMonth(month)}
+            </b>
+            <Button variant="ghost" size="sm" icon="chev" aria-label="Sonraki ay" onClick={() => setMonth(addMonths(month, 1))} />
+          </div>
         }
       />
-      <QueryView query={query}>
-        {(days) =>
-          editing ? (
-            <MenuEditor key={month} month={month} days={days} onDone={() => setEditing(false)} />
-          ) : days.length === 0 ? (
-            <Empty>Bu ay için yemek listesi girilmemiş.</Empty>
-          ) : (
-            <MenuList days={days} />
-          )
-        }
-      </QueryView>
+      <QueryView query={query}>{(days) => (days.length === 0 ? <Empty>Bu ay için yemek listesi girilmemiş.</Empty> : <MenuList key={month} days={days} />)}</QueryView>
+      {canEdit && (
+        <Sheet open={editing} onClose={() => setEditing(false)} title={`Yemek listesi · ${formatMonth(month)}`}>
+          {query.data && <MenuEditor key={month} month={month} days={query.data} onDone={() => setEditing(false)} />}
+        </Sheet>
+      )}
     </>
   );
 }
 
+/** Günlük kartlar (`.card.mealc`, bugün `.today`); üstteki gün çipine dokununca o güne kayar. */
 function MenuList({ days }: { days: MenuDayDto[] }) {
   const { today } = useSession();
+  const [picked, setPicked] = useState(days.some((d) => d.date === today) ? today : days[0].date);
+  const go = (date: string) => {
+    setPicked(date);
+    document.getElementById(`menu-${date}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
   return (
-    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-      {days.map((d) => (
-        <li key={d.date}>
-          <Card title={formatWeekday(d.date)} className={d.date === today ? "ring-2 ring-brand" : ""}>
-            <dl className="space-y-1 text-sm">
-              {MEALS.map(([meal, label]) => (
-                <div key={meal}>
-                  <dt className="text-xs text-stone-500">{label}</dt>
-                  <dd>{d[meal]}</dd>
-                </div>
-              ))}
-            </dl>
-          </Card>
-        </li>
-      ))}
-    </ul>
+    <>
+      <div className="days" role="group" aria-label="Günler">
+        {days.map((d) => (
+          <DayChip key={d.date} date={d.date} on={d.date === picked} onClick={() => go(d.date)} />
+        ))}
+      </div>
+      <ul className="list">
+        {days.map((d) => (
+          <li key={d.date} id={`menu-${d.date}`}>
+            <section className={`card mealc${d.date === today ? " today" : ""}`}>
+              <div className="row between">
+                <h3>{formatWeekday(d.date)}</h3>
+                {d.date === today && <Badge tone="brand">Bugün</Badge>}
+              </div>
+              <dl className="grid">
+                {MEALS.map(([meal, label]) => (
+                  <div key={meal} className="ml">
+                    <dt>
+                      <small>{label}</small>
+                    </dt>
+                    <dd>{d[meal]}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 
 type Draft = Record<string, Record<Meal, string>>;
 
+/** Prototipteki "mealplan": gün çipleri ve seçili günün üç öğün alanı. Ayın tamamı tek seferde kaydedilir. */
 function MenuEditor({ month, days, onDone }: { month: string; days: MenuDayDto[]; onDone: () => void }) {
+  const { today } = useSession();
   const queryClient = useQueryClient();
   const existing = new Map(days.map((d) => [d.date, d]));
   const dates = daysOfMonth(month).filter((d) => isWeekday(d) || existing.has(d));
   const [draft, setDraft] = useState<Draft>(() =>
     Object.fromEntries(dates.map((date) => [date, { breakfast: "", lunch: "", snack: "", ...pickMeals(existing.get(date)) }])),
   );
+  const [day, setDay] = useState(() => dates.find((d) => d >= today) ?? dates[0]);
   const set = (date: string, meal: Meal, value: string) => setDraft((d) => ({ ...d, [date]: { ...d[date], [meal]: value } }));
 
   const filled = dates.filter((date) => MEALS.some(([meal]) => draft[date][meal].trim()));
@@ -114,50 +147,33 @@ function MenuEditor({ month, days, onDone }: { month: string; days: MenuDayDto[]
   });
 
   return (
-    <Card>
-      <p className="mb-3 text-sm text-stone-600">Bir günü kaydetmek için üç öğünü de doldurun. Boş bırakılan günler kaydedilmez.</p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[640px] text-sm">
-          <thead>
-            <tr className="text-left text-stone-500">
-              <th className="py-2 pr-2 font-medium">Gün</th>
-              {MEALS.map(([meal, label]) => (
-                <th key={meal} className="px-1 py-2 font-medium">
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {dates.map((date) => (
-              <tr key={date} className={incomplete.includes(date) ? "bg-amber-50" : ""}>
-                <th scope="row" className="py-1 pr-2 text-left font-normal whitespace-nowrap">
-                  {formatWeekday(date)}
-                </th>
-                {MEALS.map(([meal, label]) => (
-                  <td key={meal} className="px-1 py-1">
-                    <Input aria-label={`${formatWeekday(date)} ${label}`} value={draft[date][meal]} onChange={(e) => set(date, meal, e.target.value)} />
-                  </td>
-                ))}
-              </tr>
-            ))}
-          </tbody>
-        </table>
+    <div className="grid gap-3.5">
+      <p className="note">Bir günü kaydetmek için üç öğünü de doldurun. Boş bırakılan günler kaydedilmez.</p>
+      <div className="days" role="group" aria-label="Günler">
+        {dates.map((date) => (
+          <DayChip key={date} date={date} on={date === day} warn={incomplete.includes(date)} onClick={() => setDay(date)} />
+        ))}
       </div>
-      <div className="mt-4 space-y-3">
-        {incomplete.length > 0 && <p className="text-sm text-amber-800">Sarı işaretli günlerde eksik öğün var.</p>}
-        {save.isError && <ErrorNotice error={save.error} />}
-        {save.isSuccess && <SuccessNotice>Kaydedildi.</SuccessNotice>}
-        <div className="flex gap-2">
-          <Button busy={save.isPending} disabled={filled.length === 0 || incomplete.length > 0} onClick={() => save.mutate()}>
-            Kaydet
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Vazgeç
-          </Button>
+      {day && (
+        <div className="grid gap-3.5">
+          <h3 style={{ fontSize: 18, fontWeight: 800 }}>{formatWeekday(day)}</h3>
+          {MEALS.map(([meal, label]) => (
+            <Field key={`${day}-${meal}`} label={label}>
+              {(id) => <Input id={id} aria-label={`${formatWeekday(day)} ${label}`} value={draft[day][meal]} onChange={(e) => set(day, meal, e.target.value)} />}
+            </Field>
+          ))}
         </div>
-      </div>
-    </Card>
+      )}
+      {incomplete.length > 0 && <p className="note">Sarı işaretli günlerde eksik öğün var.</p>}
+      {save.isError && <ErrorNotice error={save.error} />}
+      {save.isSuccess && <SuccessNotice>Kaydedildi.</SuccessNotice>}
+      <Button fill icon="check" busy={save.isPending} disabled={filled.length === 0 || incomplete.length > 0} onClick={() => save.mutate()}>
+        Kaydet
+      </Button>
+      <Button variant="ghost" fill onClick={onDone}>
+        Vazgeç
+      </Button>
+    </div>
   );
 }
 

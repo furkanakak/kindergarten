@@ -1,27 +1,21 @@
 package app.kres.app.ui.health
 
 import app.kres.shared.i18n.AppText
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,20 +34,34 @@ import app.kres.app.AppContainer
 import app.kres.app.data.network.ApiException
 import app.kres.app.data.repository.ChildRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ChoiceRow
 import app.kres.app.ui.common.ConfirmDialog
-import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
-import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
-import app.kres.app.ui.common.SectionCard
-import app.kres.app.ui.common.StatusPill
+import app.kres.app.ui.common.PageFab
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
-import app.kres.app.ui.theme.StatusColors
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.ChipRow
+import app.kres.app.ui.design.Illustration
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KChip
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.Loader
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.StateMessage
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.app.ui.theme.mix
 import app.kres.shared.model.SaveVaccinationRequest
 import app.kres.shared.model.VaccinationDto
 import app.kres.shared.model.VaccinationStatus
@@ -138,6 +147,10 @@ class ChildVaccinationsViewModel(
     fun messageShown() = _state.update { it.copy(message = null) }
 }
 
+/**
+ * Şeker Bulut `health` › Aşılar: her aşı bir kart (aşı ikonu, ad ve doz, tarih, durum rozeti). Sağlık rızası
+ * eksikse üstte izin sayfasına giden bir uyarı kartı çıkar. Kayıt alt sayfadaki formla eklenir ya da düzeltilir.
+ */
 @Composable
 fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () -> Unit, onOpenPrivacy: () -> Unit) {
     val vm = viewModel { ChildVaccinationsViewModel(container.childRepository, (access.selectedChild ?: access.children.first()).id) }
@@ -148,37 +161,55 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
     var editing by remember { mutableStateOf<VaccinationDto?>(null) }
     var adding by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<VaccinationDto?>(null) }
+    val child = access.children.firstOrNull { it.id == state.childId }
 
     Page(
         title = AppText.commonAsiKarti(),
+        subtitle = child?.let { "${it.firstName} ${it.lastName}" },
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
+        headerColor = moduleColor(KI.Vac),
         floatingActionButton = {
-            if (access.canEditVaccinations) {
-                ExtendedFloatingActionButton(
-                    onClick = { adding = true },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(AppText.healthAsiEkle()) },
-                )
-            }
+            if (access.canEditVaccinations) PageFab(AppText.healthAsiEkle(), onClick = { adding = true })
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (access.children.size > 1) {
-                ChoiceRow(access.children.map { it.id }, state.childId, label = { id -> access.children.first { it.id == id }.firstName }, onSelect = { id -> container.session.selectChild(access.me.user.id, id) })
-            }
-            if (state.needsHealthConsent) {
-                SectionCard(modifier = Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) {
-                    Text(AppText.healthAsiVeIlacKaydiIcin())
-                    TextButton(onClick = onOpenPrivacy) { Text(AppText.healthGizlilikVeIzinler()) }
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = padding.calculateTopPadding() + 18.dp, bottom = padding.calculateBottomPadding() + 120.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                if (access.children.size > 1) {
+                    item {
+                        ChipRow(Modifier.padding(bottom = 8.dp)) {
+                            access.children.forEach { c ->
+                                KChip(c.firstName, selected = c.id == state.childId, onClick = { container.session.selectChild(access.me.user.id, c.id) }, role = Role.RadioButton)
+                            }
+                        }
+                    }
                 }
-            }
-            Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
-                LoadStateView(state.vaccinations, onRetry = vm::load) { list ->
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (list.isEmpty()) item { EmptyState(AppText.healthAsiKaydiYokYapilanYa()) }
-                        items(list, key = { it.id }) { v ->
+                if (state.needsHealthConsent) {
+                    item {
+                        Card(tint = LocalSekerBulut.current.danger, modifier = Modifier.padding(bottom = 8.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                KIcon(KI.Health, size = 30.dp)
+                                Text(AppText.healthAsiVeIlacKaydiIcin(), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                            }
+                            KButton(AppText.healthGizlilikVeIzinler(), onOpenPrivacy, kind = ButtonKind.Secondary, icon = KI.Lock, small = true)
+                        }
+                    }
+                }
+                when (val s = state.vaccinations) {
+                    LoadState.Loading -> item { Loader(AppText.feedYukleniyor()) }
+                    is LoadState.Failed -> item {
+                        StateMessage(Illustration.Error, AppText.designBirSorunOldu(), s.message) {
+                            KButton(AppText.commonTekrarDene(), vm::load)
+                        }
+                    }
+                    is LoadState.Ready -> {
+                        if (s.value.isEmpty()) item { EmptyState(AppText.healthAsiKaydiYokYapilanYa()) }
+                        items(s.value, key = { it.id }) { v ->
                             VaccinationCard(
                                 vaccination = v,
                                 canEdit = access.canEditVaccinations,
@@ -193,9 +224,16 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
         }
     }
 
-    if (adding || editing != null) {
-        VaccinationDialog(
-            existing = editing,
+    // Alt sayfa kapanırken düzeltilen kayıt kaybolmasın diye son değer tutulur.
+    var formFor by remember { mutableStateOf<VaccinationDto?>(null) }
+    if (adding) formFor = null else if (editing != null) formFor = editing
+    KSheet(
+        visible = adding || editing != null,
+        onDismiss = { adding = false; editing = null },
+        title = if (formFor == null) AppText.healthAsiKaydi() else AppText.healthAsiKaydiniDuzelt(),
+    ) {
+        VaccinationForm(
+            existing = formFor,
             busy = state.saving,
             onDismiss = { adding = false; editing = null },
             onSave = { request -> vm.save(editing, request, onDone = { adding = false; editing = null }) },
@@ -214,35 +252,44 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
 
 @Composable
 private fun VaccinationCard(vaccination: VaccinationDto, canEdit: Boolean, busy: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val color = when (vaccination.status) {
-        VaccinationStatus.DONE -> StatusColors.positive
-        VaccinationStatus.PLANNED -> StatusColors.warning
-        VaccinationStatus.OVERDUE -> StatusColors.negative
+    val t = LocalSekerBulut.current
+    val kind = when (vaccination.status) {
+        VaccinationStatus.DONE -> BadgeKind.Ok
+        VaccinationStatus.PLANNED -> BadgeKind.Warn
+        VaccinationStatus.OVERDUE -> BadgeKind.Bad
     }
-    SectionCard(
-        title = vaccination.vaccine + (vaccination.doseLabel?.let { " · $it" } ?: ""),
-        trailing = { StatusPill(vaccination.status.title, color) },
-    ) {
-        vaccination.administeredOn?.let { Text(AppText.healthYapildi(Format.date(it))) }
-        if (vaccination.administeredOn == null) vaccination.dueOn?.let { Text(AppText.healthSonTarih(Format.date(it))) }
-        vaccination.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        Text(AppText.commonGiren(vaccination.recordedByName), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    val date = vaccination.administeredOn?.let { AppText.healthYapildi(Format.date(it)) }
+        ?: vaccination.dueOn?.let { AppText.healthSonTarih(Format.date(it)) }
+    Card(padding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(
+                Modifier.size(46.dp).background(mix(moduleColor(KI.Vac), 0.20f, t.surface), RoundedCornerShape(16.dp)),
+                contentAlignment = Alignment.Center,
+            ) { KIcon(KI.Vac, size = 26.dp) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(vaccination.vaccine + (vaccination.doseLabel?.let { " · $it" } ?: ""), style = MaterialTheme.typography.titleSmall, color = t.ink)
+                if (date != null) Text(date, style = KresType.tileSub, color = t.muted)
+            }
+            Badge(vaccination.status.title, kind)
+        }
+        vaccination.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = t.ink) }
+        Note(AppText.commonGiren(vaccination.recordedByName))
         if (canEdit) {
-            Row {
-                TextButton(onClick = onEdit, enabled = !busy) { Text(AppText.healthDuzelt()) }
-                TextButton(onClick = onDelete, enabled = !busy) { Text(AppText.healthSil()) }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                KButton(AppText.healthDuzelt(), onEdit, kind = ButtonKind.Secondary, icon = KI.Edit, small = true, enabled = !busy)
+                KButton(AppText.healthSil(), onDelete, kind = ButtonKind.Neutral, icon = KI.Trash, small = true, enabled = !busy)
             }
         }
     }
 }
 
 @Composable
-private fun VaccinationDialog(existing: VaccinationDto?, busy: Boolean, onDismiss: () -> Unit, onSave: (SaveVaccinationRequest) -> Unit) {
-    var vaccine by remember { mutableStateOf(existing?.vaccine.orEmpty()) }
-    var dose by remember { mutableStateOf(existing?.doseLabel.orEmpty()) }
-    var done by remember { mutableStateOf(existing?.administeredOn?.let(Format::dateInput).orEmpty()) }
-    var due by remember { mutableStateOf(existing?.dueOn?.let(Format::dateInput).orEmpty()) }
-    var note by remember { mutableStateOf(existing?.note.orEmpty()) }
+private fun VaccinationForm(existing: VaccinationDto?, busy: Boolean, onDismiss: () -> Unit, onSave: (SaveVaccinationRequest) -> Unit) {
+    var vaccine by remember(existing) { mutableStateOf(existing?.vaccine.orEmpty()) }
+    var dose by remember(existing) { mutableStateOf(existing?.doseLabel.orEmpty()) }
+    var done by remember(existing) { mutableStateOf(existing?.administeredOn?.let(Format::dateInput).orEmpty()) }
+    var due by remember(existing) { mutableStateOf(existing?.dueOn?.let(Format::dateInput).orEmpty()) }
+    var note by remember(existing) { mutableStateOf(existing?.note.orEmpty()) }
 
     val doneDate = done.takeIf { it.isNotBlank() }?.let(Format::parseDate)
     val dueDate = due.takeIf { it.isNotBlank() }?.let(Format::parseDate)
@@ -250,42 +297,33 @@ private fun VaccinationDialog(existing: VaccinationDto?, busy: Boolean, onDismis
     val dueValid = due.isBlank() || dueDate != null
     // Sunucu kuralı: yapıldığı tarih ya da son tarihten en az biri.
     val valid = vaccine.isNotBlank() && doneValid && dueValid && (doneDate != null || dueDate != null)
+    val invalid = AppText.designGecersizDeger()
 
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) AppText.healthAsiKaydi() else AppText.healthAsiKaydiniDuzelt()) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(vaccine, { vaccine = it }, label = { Text(AppText.healthAsiOrKkk()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(dose, { dose = it }, label = { Text(AppText.healthDozOr2Doz()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(done, { done = it }, label = { Text(AppText.healthYapildigiGun()) }, placeholder = { Text("GG.AA.YYYY") }, singleLine = true, isError = !doneValid, modifier = Modifier.weight(1f))
-                    OutlinedTextField(due, { due = it }, label = { Text(AppText.healthSonTarih2()) }, placeholder = { Text("GG.AA.YYYY") }, singleLine = true, isError = !dueValid, modifier = Modifier.weight(1f))
-                }
-                OutlinedTextField(note, { note = it }, label = { Text(AppText.commonNotIstegeBagli()) }, modifier = Modifier.fillMaxWidth())
-                Text(
-                    AppText.healthYapilanAsiIcinYapildigiGunu(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+    KField(vaccine, { vaccine = it }, label = AppText.healthAsiOrKkk(), icon = KI.Vac)
+    KField(dose, { dose = it }, label = AppText.healthDozOr2Doz())
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        KField(done, { done = it }, label = "${AppText.healthYapildigiGun()} (GG.AA.YYYY)", icon = KI.Cal, error = if (doneValid) null else invalid, modifier = Modifier.weight(1f))
+        KField(due, { due = it }, label = "${AppText.healthSonTarih2()} (GG.AA.YYYY)", icon = KI.Cal, error = if (dueValid) null else invalid, modifier = Modifier.weight(1f))
+    }
+    KField(note, { note = it }, label = AppText.commonNotIstegeBagli(), lines = 3)
+    Note(AppText.healthYapilanAsiIcinYapildigiGunu())
+    KButton(
+        AppText.commonKaydet(),
+        onClick = {
+            onSave(
+                SaveVaccinationRequest(
+                    vaccine = vaccine.trim(),
+                    doseLabel = dose.trim().ifBlank { null },
+                    administeredOn = doneDate,
+                    dueOn = dueDate,
+                    note = note.trim().ifBlank { null },
+                ),
+            )
         },
-        confirmButton = {
-            TextButton(
-                onClick = {
-                    onSave(
-                        SaveVaccinationRequest(
-                            vaccine = vaccine.trim(),
-                            doseLabel = dose.trim().ifBlank { null },
-                            administeredOn = doneDate,
-                            dueOn = dueDate,
-                            note = note.trim().ifBlank { null },
-                        ),
-                    )
-                },
-                enabled = valid && !busy,
-            ) { Text(AppText.commonKaydet()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+        fill = true,
+        icon = KI.Check,
+        loading = busy,
+        enabled = valid,
     )
+    KButton(AppText.commonVazgec(), onClick = onDismiss, kind = ButtonKind.Text, fill = true)
 }

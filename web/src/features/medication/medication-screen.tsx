@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import type { MedicationDoseDto, MedicationDto } from "@/api/schema";
 import { ChildTabs, DayPicker, GroupSelect, useSelectedChild, useSelectedGroup } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
@@ -10,7 +10,9 @@ import { api, unwrap } from "@/lib/api/client";
 import { formatDate, formatTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Icon, moduleColor } from "@/components/ui/icon";
+import { Badge, PageHeader, Section } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 import { MedicationForm } from "./medication-form";
 
 export function MedicationScreen() {
@@ -21,21 +23,32 @@ export function MedicationScreen() {
 function GuardianMedications() {
   const { viewer } = useSession();
   const { children, child, setChildId } = useSelectedChild();
+  const [adding, setAdding] = useState(false);
+  const canAdd = can(viewer, "POST /api/participants/{participantId}/medications");
   return (
     <>
-      <PageHeader title="İlaçlar" description="Öğretmen her gün verdiği dozu işaretler; size bildirim gelir." />
-      <ChildTabs items={children} value={child?.id} onChange={setChildId} />
+      <PageHeader
+        title="İlaçlar"
+        color={moduleColor("med")}
+        description="Öğretmen her gün verdiği dozu işaretler; size bildirim gelir."
+        extra={children.length > 1 && <ChildTabs items={children} value={child?.id} onChange={setChildId} />}
+      />
       {child && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="Talimatlar">
-            <MedicationList participantId={child.id} />
-          </Card>
-          {can(viewer, "POST /api/participants/{participantId}/medications") && (
-            <Card title="Yeni talimat">
-              <MedicationForm participantId={child.id} />
-            </Card>
+        <>
+          {canAdd && (
+            <Button fill icon="plus" onClick={() => setAdding(true)}>
+              Yeni talimat
+            </Button>
           )}
-        </div>
+          <Section title="Talimatlar">
+            <MedicationList participantId={child.id} />
+          </Section>
+          {canAdd && (
+            <Sheet open={adding} onClose={() => setAdding(false)} title="Yeni talimat">
+              <MedicationForm participantId={child.id} onDone={() => setAdding(false)} />
+            </Sheet>
+          )}
+        </>
       )}
     </>
   );
@@ -52,7 +65,7 @@ export function MedicationList({ participantId }: { participantId: string }) {
         items.length === 0 ? (
           <Empty>Kayıtlı ilaç talimatı yok.</Empty>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="list">
             {items.map((m) => (
               <MedicationItem key={m.id} medication={m} />
             ))}
@@ -80,27 +93,34 @@ function MedicationItem({ medication: m }: { medication: MedicationDto }) {
   };
   const status = cancelled ? "İptal edildi" : active ? "Devam ediyor" : m.endDate < today ? "Bitti" : "Başlamadı";
   return (
-    <li className="py-2 text-sm">
-      <div className="flex items-center justify-between gap-2">
-        <strong>{m.name}</strong>
+    <li className="card" style={{ "--cx": moduleColor("med"), opacity: cancelled ? 0.7 : undefined } as CSSProperties}>
+      <div className="row" style={{ gap: 12, flexWrap: "nowrap", alignItems: "flex-start" }}>
+        <span className="tile-ic">
+          <Icon name="med" />
+        </span>
+        <span className="tile-tx min-w-0">
+          <b>{m.name}</b>
+          <small>
+            {m.dosage} · {m.timeOfDay}
+          </small>
+          <small>
+            {formatDate(m.startDate)} – {formatDate(m.endDate)} · giren {m.createdByName}
+          </small>
+        </span>
         <Badge tone={active ? "success" : "neutral"}>{status}</Badge>
       </div>
-      <p>
-        {m.dosage} · {m.timeOfDay}
-      </p>
-      <p className="text-stone-500">
-        {formatDate(m.startDate)} – {formatDate(m.endDate)} · giren {m.createdByName}
-      </p>
-      {m.instructions && <p className="mt-1 text-stone-700">{m.instructions}</p>}
+      {m.instructions && <p className="msg-prev">{m.instructions}</p>}
       {cancelled && (
-        <p className="mt-1 text-stone-500">
+        <p className="note">
           {m.cancelledByName} iptal etti: {m.cancelReason}
         </p>
       )}
       {!cancelled && can(viewer, "POST /api/medications/{medicationId}/cancel") && m.endDate >= today && (
-        <Button size="sm" variant="ghost" busy={cancel.isPending} onClick={confirmCancel}>
-          Talimatı iptal et
-        </Button>
+        <div>
+          <Button size="sm" variant="ghost" icon="x" busy={cancel.isPending} onClick={confirmCancel}>
+            Talimatı iptal et
+          </Button>
+        </div>
       )}
       {cancel.isError && <ErrorNotice error={cancel.error} />}
     </li>
@@ -121,11 +141,13 @@ function StaffDoses() {
     <>
       <PageHeader
         title="Bugün verilecek ilaçlar"
-        actions={
-          <>
+        color={moduleColor("med")}
+        description={group && `${group.name} · ${formatDate(date, { day: "numeric", month: "long" })}`}
+        extra={
+          <div className="grid gap-3">
             <GroupSelect groups={groups} value={group?.id} onChange={setGroupId} />
             <DayPicker value={date} onChange={setDate} />
-          </>
+          </div>
         }
       />
       {!group ? (
@@ -136,7 +158,7 @@ function StaffDoses() {
             doses.length === 0 ? (
               <Empty>Bu gün için verilecek ilaç yok.</Empty>
             ) : (
-              <ul className="space-y-3">
+              <ul className="list">
                 {doses.map((dose) => (
                   <DoseRow key={dose.medication.id} dose={dose} groupId={group.id} />
                 ))}
@@ -162,33 +184,34 @@ function DoseRow({ dose, groupId }: { dose: MedicationDoseDto; groupId: string }
   const m = dose.medication;
 
   return (
-    <li>
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="text-sm">
-            <p className="font-medium">{m.participantName}</p>
-            <p>
-              <strong>{m.name}</strong> · {m.dosage} · {m.timeOfDay}
-            </p>
-            {m.instructions && <p className="text-stone-600">{m.instructions}</p>}
-          </div>
+    <li className="grid gap-2">
+      <div className="tile" style={{ "--cx": moduleColor("med") } as CSSProperties}>
+        <span className="tile-ic">
+          <Icon name="med" />
+        </span>
+        <span className="tile-tx min-w-0">
+          <b>
+            {m.timeOfDay} · {m.participantName}
+          </b>
+          <small>
+            {m.name}, {m.dosage}
+          </small>
+          {m.instructions && <small>{m.instructions}</small>}
+        </span>
+        <span className="tile-end">
           {dose.givenAt ? (
             <Badge tone="success">
               Verildi {formatTime(dose.givenAt, timeZone)}
               {dose.givenByName && ` · ${dose.givenByName}`}
             </Badge>
           ) : (
-            <Button busy={record.isPending} onClick={() => record.mutate()}>
-              Verildi olarak işaretle
+            <Button size="sm" variant="secondary" icon="check" aria-label="Verildi olarak işaretle" busy={record.isPending} onClick={() => record.mutate()}>
+              Verildi
             </Button>
           )}
-        </div>
-        {record.isError && (
-          <div className="mt-2">
-            <ErrorNotice error={record.error} />
-          </div>
-        )}
-      </Card>
+        </span>
+      </div>
+      {record.isError && <ErrorNotice error={record.error} />}
     </li>
   );
 }

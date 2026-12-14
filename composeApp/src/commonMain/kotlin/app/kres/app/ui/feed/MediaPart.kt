@@ -1,40 +1,33 @@
 package app.kres.app.ui.feed
 
+import app.kres.app.ui.design.moduleColor
 import app.kres.shared.i18n.AppText
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExtendedFloatingActionButton
-import app.kres.app.ui.design.FilterChip
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,19 +38,36 @@ import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.data.repository.MediaRepository
 import app.kres.app.data.repository.PickedFile
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ChoiceRow
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.ErrorState
+import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
-import app.kres.app.ui.media.MediaThumbnail
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.ChipRow
+import app.kres.app.ui.design.FieldLabel
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KChip
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.Loader
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.pressScale
+import app.kres.app.ui.media.PlayBadge
 import app.kres.app.ui.media.rememberMediaPicker
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.MediaDto
 import app.kres.shared.model.MediaKind
 import app.kres.shared.model.ParticipantDto
+import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -162,7 +172,9 @@ class MediaFeedViewModel(
 internal fun MediaPart(
     container: AppContainer,
     access: Access,
+    padding: PaddingValues,
     onOpenMedia: (MediaDto) -> Unit,
+    setFab: (FeedFab?) -> Unit,
     showMessage: (String) -> Unit,
 ) {
     val vm = viewModel { MediaFeedViewModel(container.mediaRepository, container.classroomRepository) }
@@ -171,147 +183,192 @@ internal fun MediaPart(
         onPicked = { file -> access.groups.firstOrNull()?.let { vm.startUpload(file, state.groupId ?: it.id) } },
         onError = vm::showMessage,
     )
+    val currentPicker by rememberUpdatedState(picker)
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
+    DisposableEffect(access.canUploadMedia) {
+        setFab(if (access.canUploadMedia) FeedFab(AppText.feedFotografVideo()) { currentPicker.launch() } else null)
+        onDispose { setFab(null) }
+    }
 
-    Box(Modifier.fillMaxSize()) {
-        val error = state.firstPageError
-        if (error != null) {
-            ErrorState(error, onRetry = vm::refresh)
-        } else {
-            LazyVerticalGrid(
-                columns = GridCells.Adaptive(minSize = 110.dp),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-                modifier = Modifier.fillMaxSize(),
-            ) {
-                if (!access.isGuardian && access.groups.size > 1) {
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        val options = listOf<String?>(null) + access.groups.map { it.id }
-                        ChoiceRow(
-                            options,
-                            state.groupId,
-                            label = { id -> access.groups.firstOrNull { it.id == id }?.name ?: AppText.commonTumu() },
-                            onSelect = vm::selectGroup,
-                            modifier = Modifier.padding(bottom = 4.dp),
-                        )
-                    }
-                }
-                items(state.items, key = { it.id }) { item ->
-                    MediaThumbnail(item, onClick = { onOpenMedia(item) })
-                }
-                item(span = { GridItemSpan(maxLineSpan) }) {
-                    when {
-                        state.loading -> Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                            CircularProgressIndicator()
+    val error = state.firstPageError
+    if (error != null) {
+        ErrorState(error, onRetry = vm::refresh, modifier = Modifier.padding(top = padding.calculateTopPadding()))
+    } else {
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = feedListPadding(padding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            if (!access.isGuardian && access.groups.size > 1) {
+                item {
+                    // `.chips`: sınıfa göre süzme.
+                    val options = listOf<String?>(null) + access.groups.map { it.id }
+                    ChipRow {
+                        options.forEach { id ->
+                            KChip(
+                                text = access.groups.firstOrNull { it.id == id }?.name ?: AppText.commonTumu(),
+                                selected = id == state.groupId,
+                                onClick = { vm.selectGroup(id) },
+                                role = androidx.compose.ui.semantics.Role.RadioButton,
+                            )
                         }
-                        state.hasMore -> {
-                            // Bu öğe ekrana girdiğinde sonraki sayfa istenir (sonsuz kaydırma).
-                            LaunchedEffect(state.items.size) { vm.loadMore() }
-                        }
-                        state.items.isEmpty() -> EmptyState(
-                            if (access.isGuardian) AppText.feedCocugunuzunEtiketlendigiFotografHenuzYok() else AppText.feedHenuzPaylasimYok(),
-                        )
                     }
                 }
             }
-        }
-        if (access.canUploadMedia) {
-            ExtendedFloatingActionButton(
-                onClick = picker::launch,
-                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text(AppText.feedFotografVideo()) },
-                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            )
+            items(state.items, key = { it.id }) { item ->
+                MediaPost(item, access, onOpen = { onOpenMedia(item) })
+            }
+            item {
+                when {
+                    state.loading -> Loader()
+                    state.hasMore -> {
+                        // Bu öğe ekrana girdiğinde sonraki sayfa istenir (sonsuz kaydırma).
+                        LaunchedEffect(state.items.size) { vm.loadMore() }
+                    }
+                    state.items.isEmpty() -> EmptyState(
+                        if (access.isGuardian) AppText.feedCocugunuzunEtiketlendigiFotografHenuzYok() else AppText.feedHenuzPaylasimYok(),
+                    )
+                }
+            }
         }
     }
 
-    state.draft?.let { file ->
-        UploadDialog(
+    var lastDraft by remember { mutableStateOf<PickedFile?>(null) }
+    state.draft?.let { lastDraft = it }
+    KSheet(
+        visible = state.draft != null,
+        onDismiss = { if (!state.uploading) vm.cancelUpload() },
+        title = if (lastDraft?.kind == MediaKind.VIDEO) AppText.feedVideoPaylas() else AppText.feedFotografPaylas(),
+    ) {
+        val file = state.draft ?: lastDraft ?: return@KSheet
+        UploadForm(
             access = access,
             file = file,
             initialGroupId = state.groupId ?: access.groups.first().id,
             children = state.draftChildren,
             uploading = state.uploading,
             onGroupChange = vm::loadDraftChildren,
-            onDismiss = vm::cancelUpload,
             onUpload = vm::upload,
         )
     }
 }
 
 /**
- * Yükleme formu: sınıf, açıklama ve fotoğraftaki çocuklar. Velisi fotoğraf/video açık rızası vermemiş
- * çocuklar etiketlenemez (sunucu da reddeder); bu çocuklar seçilemez olarak gösterilir.
+ * Akıştaki gönderi (`.card.post`): paylaşan ve zaman satırı, açıklama, 16:10 görsel (videoda ortada oynat
+ * düğmesi), altta etiketlenen çocuklar. Görsele dokununca tam ekran açılır.
  */
 @Composable
-private fun UploadDialog(
+private fun MediaPost(item: MediaDto, access: Access, onOpen: () -> Unit) {
+    val t = LocalSekerBulut.current
+    Card(padding = PaddingValues(0.dp), spacing = 0.dp) {
+        Row(
+            Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Avatar(item.uploadedByName, null, size = 40)
+            Column(Modifier.weight(1f)) {
+                Text(item.uploadedByName, style = MaterialTheme.typography.titleSmall, color = t.ink)
+                Text(Format.dateTime(item.createdAt, access.timeZone), style = MaterialTheme.typography.bodySmall, color = t.muted)
+            }
+        }
+        item.caption?.takeIf { it.isNotBlank() }?.let {
+            Text(it, style = MaterialTheme.typography.bodyLarge, color = t.ink, modifier = Modifier.padding(start = 14.dp, end = 14.dp, bottom = 12.dp))
+        }
+        // `.media`: 16:10, açık zemin.
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(16f / 10f).background(t.surface2).pressScale(0.99f, onOpen),
+            contentAlignment = Alignment.Center,
+        ) {
+            val image = if (item.kind == MediaKind.PHOTO) item.url else item.thumbnailUrl
+            if (image != null) {
+                AsyncImage(model = image, contentDescription = item.caption, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            } else {
+                KIcon(KI.Video, size = 44.dp)
+            }
+            if (item.kind == MediaKind.VIDEO) PlayBadge()
+        }
+        // `.post-a`: etiketlenen çocuklar.
+        if (item.taggedNames.isNotEmpty()) {
+            Row(
+                Modifier.padding(start = 14.dp, end = 14.dp, top = 10.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                KIcon(KI.Child, size = 24.dp)
+                Text(item.taggedNames.joinToString(", "), style = KresType.link, color = t.muted)
+            }
+        }
+    }
+}
+
+/**
+ * Yükleme formu (`postnew`): sınıf, açıklama ve fotoğraftaki çocuklar. Velisi fotoğraf/video açık rızası
+ * vermemiş çocuklar etiketlenemez (sunucu da reddeder); bu çocuklar seçilemez olarak gösterilir.
+ */
+@Composable
+private fun UploadForm(
     access: Access,
     file: PickedFile,
     initialGroupId: String,
     children: LoadState<List<ParticipantDto>>,
     uploading: Boolean,
     onGroupChange: (String) -> Unit,
-    onDismiss: () -> Unit,
     onUpload: (groupId: String, caption: String, participantIds: List<String>) -> Unit,
 ) {
     var groupId by remember { mutableStateOf(initialGroupId) }
     var caption by remember { mutableStateOf("") }
     var tagged by remember { mutableStateOf(setOf<String>()) }
+    val t = LocalSekerBulut.current
 
-    AlertDialog(
-        onDismissRequest = { if (!uploading) onDismiss() },
-        title = { Text(if (file.kind == MediaKind.VIDEO) AppText.feedVideoPaylas() else AppText.feedFotografPaylas()) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(AppText.feedKb(file.name, file.bytes.size / 1024), style = MaterialTheme.typography.labelMedium)
-                if (access.groups.size > 1) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        access.groups.forEach { group ->
-                            FilterChip(
-                                selected = group.id == groupId,
-                                onClick = {
-                                    groupId = group.id
-                                    tagged = emptySet()
-                                    onGroupChange(group.id)
-                                },
-                                label = { Text(group.name) },
-                            )
-                        }
-                    }
-                }
-                OutlinedTextField(caption, { caption = it }, label = { Text(AppText.commonAciklama()) }, modifier = Modifier.fillMaxWidth())
-                Text(AppText.feedKimlerVar(), style = MaterialTheme.typography.labelLarge)
-                when (children) {
-                    LoadState.Loading -> CircularProgressIndicator()
-                    is LoadState.Failed -> OutlinedButton(onClick = { onGroupChange(groupId) }) { Text(AppText.feedCocuklarYuklenemediTekrarDene()) }
-                    is LoadState.Ready -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        children.value.forEach { child ->
-                            FilterChip(
-                                selected = child.id in tagged,
-                                enabled = child.mediaConsent,
-                                onClick = { tagged = if (child.id in tagged) tagged - child.id else tagged + child.id },
-                                label = { Text(if (child.mediaConsent) child.firstName else AppText.feedIzinYok(child.firstName)) },
-                            )
-                        }
-                    }
-                }
-                Text(
-                    AppText.feedFotografYalnizcaEtiketlenenCocuklarinVelilerine(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        KIcon(if (file.kind == MediaKind.VIDEO) KI.Video else KI.Cam, size = 28.dp)
+        Text(AppText.feedKb(file.name, file.bytes.size / 1024), style = MaterialTheme.typography.bodyMedium, color = t.muted)
+    }
+    if (access.groups.size > 1) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            access.groups.forEach { group ->
+                KChip(
+                    text = group.name,
+                    selected = group.id == groupId,
+                    onClick = {
+                        groupId = group.id
+                        tagged = emptySet()
+                        onGroupChange(group.id)
+                    },
+                    role = androidx.compose.ui.semantics.Role.RadioButton,
                 )
             }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onUpload(groupId, caption, tagged.toList()) },
-                enabled = !uploading && tagged.isNotEmpty() && children.valueOrNull != null,
-            ) { Text(if (uploading) AppText.feedYukleniyor() else AppText.feedPaylas()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !uploading) { Text(AppText.commonVazgec()) } },
+        }
+    }
+    KField(caption, { caption = it }, label = AppText.commonAciklama(), lines = 3)
+    FieldLabel(AppText.feedKimlerVar())
+    when (children) {
+        LoadState.Loading -> Loader()
+        is LoadState.Failed -> KButton(AppText.feedCocuklarYuklenemediTekrarDene(), { onGroupChange(groupId) }, kind = ButtonKind.Neutral, small = true)
+        is LoadState.Ready -> FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            children.value.forEach { child ->
+                KChip(
+                    text = if (child.mediaConsent) child.firstName else AppText.feedIzinYok(child.firstName),
+                    selected = child.id in tagged,
+                    enabled = child.mediaConsent,
+                    onClick = { tagged = if (child.id in tagged) tagged - child.id else tagged + child.id },
+                )
+            }
+        }
+    }
+    // `.card.tint` + kilit: kimin göreceği.
+    Card(tint = moduleColor(KI.Lock), padding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            KIcon(KI.Lock, size = 28.dp)
+            Note(AppText.feedFotografYalnizcaEtiketlenenCocuklarinVelilerine(), Modifier.weight(1f))
+        }
+    }
+    KButton(
+        AppText.feedPaylas(),
+        onClick = { onUpload(groupId, caption, tagged.toList()) },
+        icon = KI.Check,
+        fill = true,
+        loading = uploading,
+        enabled = tagged.isNotEmpty() && children.valueOrNull != null,
     )
 }

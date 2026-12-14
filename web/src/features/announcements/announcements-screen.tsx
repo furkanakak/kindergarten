@@ -10,10 +10,14 @@ import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Field, Input, Textarea } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { moduleColor } from "@/components/ui/icon";
+import { Badge, BarButton, PageHeader } from "@/components/ui/layout";
+import { Avatar } from "@/components/ui/remote-image";
+import { Sheet } from "@/components/ui/sheet";
 
 const key = ["announcements"] as const;
 
+/** Akış kartları (`.card.post`): yazar satırı, başlık ve metin. Yeni duyuru alt sayfada yazılır. */
 export function AnnouncementsScreen() {
   const { viewer, timeZone } = useSession();
   const [composing, setComposing] = useState(false);
@@ -22,28 +26,42 @@ export function AnnouncementsScreen() {
 
   return (
     <>
-      <PageHeader title="Duyurular" actions={canCreate && !composing && <Button onClick={() => setComposing(true)}>Yeni duyuru</Button>} />
-      {composing && <AnnouncementForm onDone={() => setComposing(false)} />}
+      <PageHeader
+        title="Duyurular"
+        color={moduleColor("ann")}
+        actions={canCreate && <BarButton icon="plus" label="Yeni duyuru" onClick={() => setComposing(true)} />}
+      />
       <QueryView query={query}>
         {(items) =>
           items.length === 0 ? (
             <Empty>Henüz duyuru yok.</Empty>
           ) : (
-            <ul className="space-y-3">
+            <ul className="list" style={{ gap: 16 }}>
               {items.map((a) => (
                 <li key={a.id}>
-                  <Card title={a.title} actions={<Badge tone="brand">{a.groupName ?? "Tüm kurum"}</Badge>}>
-                    <p className="text-sm whitespace-pre-line">{a.body}</p>
-                    <p className="mt-2 text-xs text-stone-500">
-                      {a.createdByName} · {formatDateTime(a.createdAt, timeZone)}
-                    </p>
-                  </Card>
+                  <article className="card post">
+                    <div className="post-h">
+                      <Avatar name={a.createdByName} />
+                      <div className="min-w-0 flex-1">
+                        <b>{a.createdByName}</b>
+                        <small>{formatDateTime(a.createdAt, timeZone)}</small>
+                      </div>
+                      <Badge tone="brand">{a.groupName ?? "Tüm kurum"}</Badge>
+                    </div>
+                    <h3 className="px-[14px] pb-1.5">{a.title}</h3>
+                    <p className="whitespace-pre-line">{a.body}</p>
+                  </article>
                 </li>
               ))}
             </ul>
           )
         }
       </QueryView>
+      {canCreate && (
+        <Sheet open={composing} onClose={() => setComposing(false)} title="Yeni duyuru">
+          <AnnouncementForm onDone={() => setComposing(false)} />
+        </Sheet>
+      )}
     </>
   );
 }
@@ -66,23 +84,17 @@ function AnnouncementForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Card title="Yeni duyuru" className="mb-4">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Başlık">{(id) => <Input id={id} required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
-          <AudienceSelect value={groupId} onChange={setGroupId} />
-        </div>
-        <Field label="Metin">{(id) => <Textarea id={id} required value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
-        {create.isError && <ErrorNotice error={create.error} />}
-        <div className="flex gap-2">
-          <Button type="submit" busy={create.isPending}>
-            Yayınla
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Vazgeç
-          </Button>
-        </div>
-      </form>
-    </Card>
+    <form onSubmit={submit} className="grid gap-3.5">
+      <Field label="Başlık">{(id) => <Input id={id} required maxLength={120} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+      <Field label="Metin">{(id) => <Textarea id={id} required value={body} onChange={(e) => setBody(e.target.value)} />}</Field>
+      <AudienceSelect value={groupId} onChange={setGroupId} />
+      {create.isError && <ErrorNotice error={create.error} />}
+      <Button type="submit" fill icon="check" busy={create.isPending}>
+        Yayınla
+      </Button>
+      <Button variant="ghost" fill onClick={onDone}>
+        Vazgeç
+      </Button>
+    </form>
   );
 }
