@@ -78,6 +78,8 @@ class ContextSwitchTest {
         override suspend fun sendInvitePhoneCode(code: String): app.kres.shared.model.PhoneCodeSentResponse = error("kullanılmıyor")
         override suspend fun sendPhoneChangeCode(phone: String): app.kres.shared.model.PhoneCodeSentResponse = error("kullanılmıyor")
         override suspend fun confirmPhoneChange(code: String) = error("kullanılmıyor")
+        override suspend fun pendingInvites(): List<app.kres.shared.model.PendingInviteDto> = emptyList()
+        override suspend fun declineInvite(code: String) = error("kullanılmıyor")
         /** Kapanan bağlamlar listeden düşer (sunucunun açık bağlam listesi gibi). */
         val closed = mutableSetOf<String>()
         override suspend fun contexts(): List<ContextDto> = meFor(membership).contexts.filter { it.membershipId !in closed }

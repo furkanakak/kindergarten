@@ -234,11 +234,15 @@ data class RedeemInviteRequest(
     val phoneCode: String? = null,
 )
 
+/** Davetin kapsadığı bir çocuk: adı ve velinin yakınlığı (Anne, Baba ...). */
+@Serializable
+data class InvitedChild(val firstName: String, val relation: String)
+
 @Serializable
 data class InvitePreviewResponse(
     val organizationName: String,
-    val participantFirstName: String,
-    val relation: String,
+    /** Davet velinin bu kurumdaki tüm çocuklarını kapsar; kabul edince hepsi aynı hesaba bağlanır. */
+    val children: List<InvitedChild>,
     val expiresAt: Instant,
     /** true: kabulden önce davetteki numaraya gelen kod istenir. */
     val phoneVerification: Boolean = false,
@@ -261,6 +265,10 @@ data class ConfirmPhoneChangeRequest(val code: String)
 @Serializable
 data class AuthResponse(val token: String, val expiresAt: Instant, val user: UserDto)
 
+/**
+ * Çocuğa veli ekle. Davet kurumdaki veli numarası başınadır: aynı numaranın açık daveti varsa çocuk o davete eklenir
+ * (tek link, tüm kardeşler). Veli bu kurumda zaten bağlıysa link gitmez; veli uygulamadan onaylar.
+ */
 @Serializable
 data class CreateInviteRequest(
     val participantId: String,
@@ -270,9 +278,13 @@ data class CreateInviteRequest(
     val phone: String? = null,
     /** Velinin adı (panelde listede görünür; hesabı açarken veli kendisi yazar). */
     val guardianName: String? = null,
-    /** true: davet linki SMS ile de gönderilir (SMS kanalı açıksa). Link panelden kopyalanıp paylaşılabilir. */
-    val sendSms: Boolean = false,
+    /** true (varsayılan): davet linki SMS ile gönderilir (SMS kanalı açıksa). Link panelden de paylaşılabilir. */
+    val sendSms: Boolean = true,
 )
+
+/** Kayıt sırasında girilen veli; kayıt kaydedilince davet açılır ve link SMS ile gider. */
+@Serializable
+data class NewGuardianRequest(val relation: String, val phone: String, val name: String? = null)
 
 /** Daveti yeniden gönder: eski link geçersiz olur, aynı veliye yeni link üretilir. */
 @Serializable
@@ -290,11 +302,19 @@ enum class InviteStatus(val title: String) {
     CANCELED("İptal edildi"),
 }
 
+/** Velinin uygulamada onayını bekleyen çocuk ekleme isteği (kurum, bağlı veliye kardeşi sonradan ekledi). */
+@Serializable
+data class PendingInviteDto(val code: String, val children: List<InvitedChild>, val createdAt: Instant)
+
+/** Davetin kapsadığı çocuk (panel görünümü). */
+@Serializable
+data class InviteChildDto(val participantId: String, val firstName: String, val relation: String)
+
 @Serializable
 data class InviteDto(
     val code: String,
-    val participantId: String,
-    val relation: String,
+    /** Davetin kapsadığı çocuklar: aynı kurumda aynı velinin tüm kardeşleri tek davettedir. */
+    val children: List<InviteChildDto>,
     val expiresAt: Instant,
     val usedAt: Instant? = null,
     /** Veliye gönderilecek link; uygulama ve web bu linki açınca kod hazır gelir. */
@@ -310,6 +330,8 @@ data class InviteDto(
      * başına çocuğu bağlar: yalnızca velinin kendisine gönderilmelidir.
      */
     val requiresPhoneCode: Boolean = false,
+    /** true: veli bu kurumda zaten bağlı; link gönderilmez, veli uygulamadan onaylar. */
+    val inApp: Boolean = false,
 )
 
 @Serializable
@@ -320,6 +342,8 @@ data class CreateParticipantRequest(
     val birthDate: LocalDate? = null,
     val allergies: String? = null,
     val notes: String? = null,
+    /** Kayıtla birlikte eklenen veliler: her birine davet açılır, link SMS ile kendiliğinden gider. */
+    val guardians: List<NewGuardianRequest> = emptyList(),
 )
 
 // ---------- Yoklama ----------

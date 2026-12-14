@@ -55,6 +55,7 @@ object OrganizationExport {
         Part(Guardianships) { Guardianships.participantId inSubQuery participants(it) },
         Part(EndedGuardianships) { EndedGuardianships.participantId inSubQuery participants(it) },
         Part(Invites) { Invites.orgId eq it },
+        Part(InviteChildren) { InviteChildren.participantId inSubQuery participants(it) },
         Part(Attendance) { Attendance.participantId inSubQuery participants(it) },
         Part(DailyReports) { DailyReports.participantId inSubQuery participants(it) },
         Part(Medications) { Medications.participantId inSubQuery participants(it) },

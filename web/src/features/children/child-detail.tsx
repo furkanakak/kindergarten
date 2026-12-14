@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { InviteDto, InviteStatus } from "@/api/schema";
-import { inviteMessage, whatsappUrl } from "@/lib/invite-share";
+import { childFirstNames, inviteMessage, whatsappUrl } from "@/lib/invite-share";
 import { enumLabels } from "@/api/labels.generated";
 import { useSession } from "@/components/app/session-context";
 import { VaccinationList } from "@/features/vaccination/vaccinations";
@@ -72,7 +72,7 @@ export function ChildDetail() {
                 </ul>
               )}
             </Card>
-            {can(viewer, "GET /api/participants/{participantId}/invites") && <Invites participantId={p.id} childName={p.firstName} />}
+            {can(viewer, "GET /api/participants/{participantId}/invites") && <Invites participantId={p.id} />}
             {can(viewer, "GET /api/participants/{participantId}/daily-reports") && <ReportHistory participantId={p.id} />}
             {can(viewer, "GET /api/participants/{participantId}/medications") && (
               <Card title="İlaç talimatları">
@@ -135,15 +135,19 @@ function ReportHistory({ participantId }: { participantId: string }) {
  * açılır, her biri kendi hesabıyla aynı uygulamayı kullanır. Link tek kullanımlık ve 14 gün geçerlidir; veli açınca
  * numarasına gelen kodla bağlanır. Link SMS ile gönderilebilir ya da kopyalanıp WhatsApp vb. ile paylaşılabilir.
  */
-function Invites({ participantId, childName }: { participantId: string; childName: string }) {
+/**
+ * Velileri ekle ve davetleri yönet. Davet kurumdaki veli numarası başınadır: aynı numara kardeşe eklenirse aynı davete
+ * eklenir (tek link); veli kurumda zaten bağlıysa link gitmez, veli uygulamada onaylar.
+ */
+function Invites({ participantId }: { participantId: string }) {
   const { viewer, timeZone, me } = useSession();
   const queryClient = useQueryClient();
   const [relation, setRelation] = useState("");
   const [guardianName, setGuardianName] = useState("");
   const [phone, setPhone] = useState("");
-  const [sendSms, setSendSms] = useState(false);
+  const [sendSms, setSendSms] = useState(true);
   /** Son işlemin SMS sonucu (oluşturma ya da yeniden gönderme); yalnızca SMS istendiyse gösterilir. */
-  const [smsResult, setSmsResult] = useState<boolean | null>(null);
+  const [smsResult, setSmsResult] = useState<boolean | "inApp" | null>(null);
   const queryKey = ["invites", participantId];
   const invites = useQuery({
     queryKey,
@@ -161,7 +165,7 @@ function Invites({ participantId, childName }: { participantId: string; childNam
       setRelation("");
       setGuardianName("");
       setPhone("");
-      setSmsResult(sendSms ? (invite.smsSent ?? false) : null);
+      setSmsResult(invite.inApp ? "inApp" : sendSms ? (invite.smsSent ?? false) : null);
       void refresh();
     },
   });
@@ -192,18 +196,22 @@ function Invites({ participantId, childName }: { participantId: string; childNam
             {(id) => <Input id={id} required type="tel" inputMode="tel" placeholder="05xx xxx xx xx" value={phone} onChange={(e) => setPhone(e.target.value)} />}
           </Field>
           <Button type="submit" busy={create.isPending}>
-            Davet oluştur
+            Veli ekle
           </Button>
           <label className="flex items-center gap-2 text-sm sm:col-span-4">
             <input type="checkbox" checked={sendSms} onChange={(e) => setSendSms(e.target.checked)} />
-            Linki SMS ile de gönder
+            Linki SMS ile gönder
           </label>
         </form>
       )}
       {[create, resend, cancel].map((m, i) => m.isError && <ErrorNotice key={i} error={m.error} />)}
       {smsResult !== null && (
         <p className="mb-2 text-sm text-stone-600">
-          {smsResult ? "Link velinin numarasına SMS ile gönderildi." : "SMS gönderilemedi; linki kopyalayıp ya da WhatsApp ile paylaşın."}
+          {smsResult === "inApp"
+            ? "Veli bu kurumda zaten bağlı: link gönderilmedi, veli uygulamadan onaylayacak."
+            : smsResult
+              ? "Link velinin numarasına SMS ile gönderildi."
+              : "SMS gönderilemedi; linki kopyalayıp ya da WhatsApp ile paylaşın."}
         </p>
       )}
       <QueryView query={invites}>
@@ -216,9 +224,10 @@ function Invites({ participantId, childName }: { participantId: string; childNam
                 <InviteRow
                   key={inv.code}
                   invite={inv}
+                  participantId={participantId}
                   timeZone={timeZone}
                   manage={manage}
-                  message={inviteMessage(me.organization.name, childName, inv.link)}
+                  message={inviteMessage(me.organization.name, childFirstNames(inv.children), inv.link)}
                   busy={resend.isPending || cancel.isPending}
                   onResend={() => resend.mutate(inv.code)}
                   onCancel={() => cancel.mutate(inv.code)}
@@ -237,6 +246,7 @@ const inviteStatusTone = { OPEN: "brand", USED: "success", EXPIRED: "neutral", C
 
 function InviteRow(props: {
   invite: InviteDto;
+  participantId: string;
   timeZone: string;
   manage: boolean;
   message: string;
@@ -244,7 +254,9 @@ function InviteRow(props: {
   onResend: () => void;
   onCancel: () => void;
 }) {
-  const { invite: inv, timeZone, manage, message, busy, onResend, onCancel } = props;
+  const { invite: inv, participantId, timeZone, manage, message, busy, onResend, onCancel } = props;
+  const relation = inv.children.find((c) => c.participantId === participantId)?.relation ?? "";
+  const siblings = inv.children.filter((c) => c.participantId !== participantId);
   const status = inv.status ?? "OPEN";
   const open = status === "OPEN";
   const share = async () => {
@@ -255,13 +267,17 @@ function InviteRow(props: {
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2">
       <span>
-        <strong>{inv.relation}</strong>
+        <strong>{relation}</strong>
         {inv.guardianName && <> · {inv.guardianName}</>}
         {inv.phone && <span className="text-stone-600"> · {inv.phone}</span>}
         <span className="ml-2">
           <Badge tone={inviteStatusTone[status]}>{enumLabels.InviteStatus[status]}</Badge>
         </span>
-        {open && !inv.requiresPhoneCode && (
+        {siblings.length > 0 && (
+          <span className="block text-xs text-stone-600">Aynı davet {childFirstNames(siblings)} için de geçerli.</span>
+        )}
+        {open && inv.inApp && <span className="block text-xs text-stone-600">Veli bu kurumda bağlı; uygulamadan onaylayacak.</span>}
+        {open && !inv.inApp && !inv.requiresPhoneCode && (
           <span className="block text-xs text-amber-700">Bu link kod sorulmadan çocuğu bağlar; yalnızca velinin kendisine gönderin.</span>
         )}
         <span className="block text-xs text-stone-500">
@@ -269,13 +285,13 @@ function InviteRow(props: {
         </span>
       </span>
       <span className="flex flex-wrap gap-2">
-        {open && <CopyButton text={inv.link} />}
-        {open && (
+        {open && !inv.inApp && <CopyButton text={inv.link} />}
+        {open && !inv.inApp && (
           <Button size="sm" variant="secondary" onClick={share}>
             Paylaş
           </Button>
         )}
-        {open && (
+        {open && !inv.inApp && (
           <a
             href={whatsappUrl(inv.phone, message)}
             target="_blank"

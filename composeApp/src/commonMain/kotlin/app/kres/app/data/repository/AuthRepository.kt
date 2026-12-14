@@ -15,6 +15,7 @@ import app.kres.shared.model.AcceptInviteRequest
 import app.kres.shared.model.SwitchContextRequest
 import app.kres.shared.model.ContextDto
 import app.kres.shared.model.ConfirmPhoneChangeRequest
+import app.kres.shared.model.PendingInviteDto
 import app.kres.shared.model.PhoneCodeSentResponse
 import app.kres.shared.model.StartPhoneChangeRequest
 
@@ -40,6 +41,10 @@ interface AuthRepository {
 
     /** Girişli hesap davet kodunu kabul eder; çocuğun bağlandığı bağlama geçilmiş token döner. */
     suspend fun acceptInvite(code: String, phoneCode: String?): AuthResponse
+
+    /** Kurumun bu veliye sonradan eklediği, uygulamada onay bekleyen çocuklar (kabul: [acceptInvite], kodsuz). */
+    suspend fun pendingInvites(): List<PendingInviteDto>
+    suspend fun declineInvite(code: String)
 
     /** Davetteki numaraya doğrulama kodu gönderir. */
     suspend fun sendInvitePhoneCode(code: String): PhoneCodeSentResponse
@@ -74,6 +79,12 @@ class RemoteAuthRepository(private val api: ApiClient) : AuthRepository {
 
     override suspend fun acceptInvite(code: String, phoneCode: String?) =
         api.send(Api.acceptInvite, AcceptInviteRequest(code.trim(), phoneCode))
+
+    override suspend fun pendingInvites() = api.get(Api.pendingInvites)
+
+    override suspend fun declineInvite(code: String) {
+        api.send(Api.declineInvite, OkResponse(), path = mapOf("code" to code))
+    }
 
     override suspend fun sendInvitePhoneCode(code: String) =
         api.send(Api.invitePhoneCode, OkResponse(), path = mapOf("code" to code.trim()))

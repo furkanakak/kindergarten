@@ -118,6 +118,41 @@ class MigrationsTest {
     }
 
     @Test
+    fun `cocuk basina davetler veli basina davete toplanir`() = withFreshDatabase { url ->
+        migrate(url, target = "16")
+        val org = UUID.randomUUID(); val group = UUID.randomUUID(); val admin = UUID.randomUUID()
+        val defne = UUID.randomUUID(); val can = UUID.randomUUID(); val ela = UUID.randomUUID()
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            c.exec("INSERT INTO organizations (id, name, timezone) VALUES ('$org', 'Eski Kreş', 'Europe/Istanbul')")
+            c.exec("INSERT INTO groups (id, org_id, name) VALUES ('$group', '$org', 'Papatyalar')")
+            c.exec("INSERT INTO accounts (id, display_name, email, password_hash) VALUES ('$admin', 'Müdür', 'mudur@eski.test', 'h')")
+            c.exec("INSERT INTO users (id, org_id, account_id, role, display_name, email) VALUES ('$admin', '$org', '$admin', 'ADMIN', 'Müdür', 'mudur@eski.test')")
+            c.exec(
+                """INSERT INTO participants (id, org_id, group_id, first_name, last_name) VALUES
+                   ('$defne', '$org', '$group', 'Defne', 'A'), ('$can', '$org', '$group', 'Can', 'A'), ('$ela', '$org', '$group', 'Ela', 'B')""",
+            )
+            // Eski kural: aynı annenin iki çocuğuna iki ayrı açık davet; başka bir velinin kullanılmış daveti.
+            c.exec(
+                """INSERT INTO invites (code, org_id, participant_id, relation, created_by, created_at, expires_at, phone, used_at) VALUES
+                   ('ESKI0001', '$org', '$defne', 'Anne', '$admin', now() - interval '2 days', now() + interval '5 days', '+905551112233', NULL),
+                   ('ESKI0002', '$org', '$can', 'Anne', '$admin', now() - interval '1 day', now() + interval '5 days', '+905551112233', NULL),
+                   ('ESKI0003', '$org', '$ela', 'Baba', '$admin', now() - interval '3 days', now() + interval '5 days', '+905559998877', now())""",
+            )
+        }
+        migrate(url)
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            val children = c.rows("SELECT code, participant_id::text, relation FROM invite_children ORDER BY code, relation")
+                .groupBy({ it[0] as String }) { (it[1] as String) to (it[2] as String) }
+            // En yeni davet iki kardeşi de kapsar; eski davet iptal olur ama geçmişi kalır.
+            assertEquals(setOf(defne.toString() to "Anne", can.toString() to "Anne"), children.getValue("ESKI0002").toSet())
+            assertEquals(listOf(defne.toString() to "Anne"), children.getValue("ESKI0001"))
+            assertEquals(listOf(ela.toString() to "Baba"), children.getValue("ESKI0003"))
+            val canceled = c.rows("SELECT code FROM invites WHERE canceled_at IS NOT NULL").map { it[0] }
+            assertEquals(listOf<Any?>("ESKI0001"), canceled)
+        }
+    }
+
+    @Test
     fun `bos veritabanina butun gocler hatasiz uygulanir`() = withFreshDatabase { url ->
         migrate(url)
         DriverManager.getConnection(url, config.user, config.password).use { c ->

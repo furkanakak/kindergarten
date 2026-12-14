@@ -2610,7 +2610,7 @@
                     "ADMIN"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Velinin numarasına bağlı tek kullanımlık davet (yalnızca müdür); aynı numaranın açık daveti varsa o iptal edilir",
+                "summary": "Çocuğa veli ekle (yalnızca müdür). Davet kurumdaki veli numarası başınadır: açık davet varsa çocuk ona eklenir; veli kurumda zaten bağlıysa uygulamadan onaylar",
                 "tags": [
                     "Kurum"
                 ],
@@ -2814,6 +2814,113 @@
                                     "items": {
                                         "$ref": "#/components/schemas/InviteDto"
                                     }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/invites": {
+            "get": {
+                "operationId": "getMeInvites",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Velinin uygulamada onayını bekleyen çocuk ekleme istekleri (bu kurumda)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: GUARDIAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PendingInviteDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/invites/{code}/decline": {
+            "post": {
+                "operationId": "postMeInvitesCodeIdDecline",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli çocuk ekleme isteğini reddeder",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: GUARDIAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
                                 }
                             }
                         }
@@ -14182,6 +14289,12 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "guardians": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NewGuardianRequest"
+                        }
                     }
                 },
                 "required": [
@@ -15951,17 +16064,36 @@
                     "publishedAt"
                 ]
             },
+            "InviteChildDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "relation": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "firstName",
+                    "relation"
+                ]
+            },
             "InviteDto": {
                 "type": "object",
                 "properties": {
                     "code": {
                         "type": "string"
                     },
-                    "participantId": {
-                        "type": "string"
-                    },
-                    "relation": {
-                        "type": "string"
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InviteChildDto"
+                        }
                     },
                     "expiresAt": {
                         "type": "string",
@@ -16020,12 +16152,14 @@
                     },
                     "requiresPhoneCode": {
                         "type": "boolean"
+                    },
+                    "inApp": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "code",
-                    "participantId",
-                    "relation",
+                    "children",
                     "expiresAt",
                     "link"
                 ]
@@ -16036,11 +16170,11 @@
                     "organizationName": {
                         "type": "string"
                     },
-                    "participantFirstName": {
-                        "type": "string"
-                    },
-                    "relation": {
-                        "type": "string"
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvitedChild"
+                        }
                     },
                     "expiresAt": {
                         "type": "string",
@@ -16062,8 +16196,7 @@
                 },
                 "required": [
                     "organizationName",
-                    "participantFirstName",
-                    "relation",
+                    "children",
                     "expiresAt"
                 ]
             },
@@ -16081,6 +16214,21 @@
                     "EXPIRED": "Süresi doldu",
                     "CANCELED": "İptal edildi"
                 }
+            },
+            "InvitedChild": {
+                "type": "object",
+                "properties": {
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "relation": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "firstName",
+                    "relation"
+                ]
             },
             "InvoiceDto": {
                 "type": "object",
@@ -16783,6 +16931,31 @@
                     "SICK": "Hasta"
                 }
             },
+            "NewGuardianRequest": {
+                "type": "object",
+                "properties": {
+                    "relation": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "relation",
+                    "phone"
+                ]
+            },
             "NotificationCategory": {
                 "type": "string",
                 "enum": [
@@ -17422,6 +17595,29 @@
                     "TRANSFER": "Havale / EFT",
                     "CARD": "Kart"
                 }
+            },
+            "PendingInviteDto": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InvitedChild"
+                        }
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "code",
+                    "children",
+                    "createdAt"
+                ]
             },
             "Permission": {
                 "type": "string",

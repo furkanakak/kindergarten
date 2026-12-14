@@ -83,6 +83,8 @@ object Accounts : Table("accounts") {
     val displayName = text("display_name")
     val email = text("email").nullable()
     val phone = text("phone").nullable()
+    /** [phone] bu hesabın sahibine gelen SMS koduyla doğrulandı mı (davet kabulü ya da numara değiştirme). */
+    val phoneVerifiedAt = timestamp("phone_verified_at").nullable()
     val passwordHash = text("password_hash").nullable()
     val createdAt = timestamp("created_at")
     val lastLoginAt = timestamp("last_login_at").nullable()
@@ -152,11 +154,13 @@ object EndedGuardianships : Table("guardianships_ended") {
     override val primaryKey = PrimaryKey(userId, participantId)
 }
 
+/**
+ * Veli daveti: bir kurumda bir veli numarası için tek açık davet olur ve o velinin kurumdaki tüm çocuklarını kapsar
+ * ([InviteChildren]). [targetUserId] doluysa veli kurumda zaten bağlıdır: davet uygulama içinden onaylanır.
+ */
 object Invites : Table("invites") {
     val code = text("code")
     val orgId = uuid("org_id")
-    val participantId = uuid("participant_id")
-    val relation = text("relation")
     val createdBy = uuid("created_by")
     val createdAt = timestamp("created_at")
     val expiresAt = timestamp("expires_at")
@@ -166,7 +170,16 @@ object Invites : Table("invites") {
     val phone = text("phone").nullable()
     val guardianName = text("guardian_name").nullable()
     val canceledAt = timestamp("canceled_at").nullable()
+    val targetUserId = uuid("target_user_id").nullable()
     override val primaryKey = PrimaryKey(code)
+}
+
+/** Davetin kapsadığı çocuklar ve velinin her birine yakınlığı. */
+object InviteChildren : Table("invite_children") {
+    val code = text("code")
+    val participantId = uuid("participant_id")
+    val relation = text("relation")
+    override val primaryKey = PrimaryKey(code, participantId)
 }
 
 /** SMS doğrulama kodları (bkz. PhoneCodes). */
