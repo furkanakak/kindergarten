@@ -75,5 +75,14 @@ class ApiClient(private val http: HttpClient) {
         setBody(json)
     }
 
+    /** Süreli yükleme linkine ham dosya gönderir (yerel depolama; adresin yalnızca yolu kullanılır). */
+    suspend fun upload(url: String, headers: Map<String, String>, bytes: ByteArray): HttpResponse =
+        http.request(java.net.URI(url).let { it.rawPath + "?" + it.rawQuery }) {
+            method = io.ktor.http.HttpMethod.Put
+            headers.forEach { (name, value) -> if (!name.equals("Content-Type", true)) header(name, value) }
+            contentType(ContentType.parse(headers["Content-Type"] ?: "application/octet-stream"))
+            setBody(bytes)
+        }
+
     suspend fun json(response: HttpResponse): JsonElement = ApiJson.parseToJsonElement(response.bodyAsText())
 }

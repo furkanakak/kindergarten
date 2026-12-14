@@ -71,14 +71,13 @@ class S3ObjectStorage(private val config: S3Config, ttlSeconds: Long) : ObjectSt
         ).url().toString()
     }
 
-    override suspend fun exists(key: String): Boolean = withContext(Dispatchers.IO) {
+    override suspend fun sizeOf(key: String): Long? = withContext(Dispatchers.IO) {
         try {
-            client.headObject(HeadObjectRequest.builder().bucket(config.bucket).key(key).build())
-            true
+            client.headObject(HeadObjectRequest.builder().bucket(config.bucket).key(key).build()).contentLength()
         } catch (_: NoSuchKeyException) {
-            false
+            null
         } catch (e: S3Exception) {
-            if (e.statusCode() == 404) false else throw e
+            if (e.statusCode() == 404) null else throw e
         }
     }
 
