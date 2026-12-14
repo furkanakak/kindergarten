@@ -173,14 +173,14 @@ private object Images {
     }
 
     /**
-     * Çocuk fotoğrafını velisi ya da sınıf personeli değiştirir. Personel için velinin fotoğraf / video açık rızası
-     * gerekir (KVKK); veli kendi çocuğunun fotoğrafını kendisi koyar.
+     * Çocuk fotoğrafını velisi ya da fotoğraf modülü açık personel değiştirir. Personel için velinin fotoğraf / video
+     * açık rızası gerekir (KVKK); veli kendi çocuğunun fotoğrafını kendisi koyar.
      */
     fun requireParticipantPhotoAccess(context: UserContext, participantId: UUID): ResultRow {
         val row = Access.requireActiveParticipant(context, participantId)
         val user = context.principal
         if (!user.isGuardian) {
-            if (user.role !in AccessRules.CLASSROOM) forbidden()
+            if (!context.has(StaffModule.MEDIA)) forbidden()
             if (Policy.mediaConsent(user.orgId, listOf(participantId))[participantId] != true) {
                 conflict("Velinin fotoğraf izni olmadan çocuğun fotoğrafı eklenemez", "media_consent_missing")
             }

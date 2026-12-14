@@ -33,6 +33,8 @@ enum class AccessViewer { INSTITUTION, PLATFORM }
  * Kurallar:
  *  - Kurum içinden yalnızca müdür yapabilir (uç nokta düzeyinde [Permission.STAFF], rolden gelir, devredilemez).
  *  - Verilebilen yalnızca paketlerdir (muhasebe, servis); diğer yetkiler rolden hesaplanır (bkz. [effectivePermissions]).
+ *  - Müdür, yalnız muhasebe / yalnız servis olan kişide gizli bir modülü tek tek açabilir ([changeModules]); öğretmen
+ *    ve müdür bütün modülleri zaten görür, onlarda kişiye özel modül tutulmaz.
  *  - Kurumda en az bir etkin yönetici kalır: son yöneticiyi kimse (platform dahil) yöneticilikten alamaz ya da
  *    çıkaramaz. Müdür ayrıldığında önce yeni yönetici atanır, sonra eskisi çıkarılır.
  *  - Kimse kendini sistemden çıkaramaz ve kendi yöneticiliğini kaldıramaz.
@@ -95,6 +97,11 @@ object StaffAccess {
             Users.update({ Users.id eq userId }) { it[Users.role] = role.name }
             // Sınıf ataması yalnızca sınıfa bağlı çalışan roller için anlamlıdır.
             if (role != Role.TEACHER) StaffGroups.deleteWhere { StaffGroups.userId eq userId }
+            // Öğretmen ve müdür bütün modülleri görür: kişiye özel açılmış modüller anlamsızlaşır, kaldırılır.
+            if (role == Role.TEACHER || role == Role.ADMIN) {
+                Policy.grantedModulesOf(userId).sorted().forEach { log(orgId, userId, StaffAccessAction.MODULE_REVOKED, it.title, actor, reason, now) }
+                UserModules.deleteWhere { UserModules.userId eq userId }
+            }
             // Rol değişince açık oturumlar kapanır; izin değişikliği zaten her istekte okunur.
             Sessions.revokeAllForUser(userId, now)
             log(orgId, userId, StaffAccessAction.ROLE_CHANGED, "${oldRole.title} → ${role.title}", actor, reason, now)
@@ -108,6 +115,39 @@ object StaffAccess {
             (permissions - current).sorted().forEach { log(orgId, userId, StaffAccessAction.PERMISSION_GRANTED, it.title, actor, reason, now) }
             (current - permissions).sorted().forEach { log(orgId, userId, StaffAccessAction.PERMISSION_REVOKED, it.title, actor, reason, now) }
         }
+    }
+
+    /**
+     * Kişiye özel modül izni: [requested] kişide açık olması istenen ek modüllerin tam kümesidir (rol ve paketten
+     * gelenler ayrıca yazılmaz). Yalnızca öğretmen olmayan personelde anlamlıdır.
+     */
+    fun changeModules(s: Services, orgId: UUID, userId: UUID, actor: AccessActor, requested: Set<StaffModule>, reason: String?) {
+        val member = requireManageable(actor, orgId, userId)
+        val role = Role.valueOf(member[Users.role])
+        if (role == Role.ADMIN || role == Role.TEACHER) {
+            conflict("Müdür ve öğretmen bütün modülleri zaten görür; kişiye özel modül yalnızca muhasebe ve servis için açılır", "modules_not_applicable")
+        }
+        // Aidat tek başına açılmaz: ödeme ve kayıt bilgisiyle birlikte gelir, bunun için muhasebe paketi verilir.
+        if (StaffModule.FEES in requested && Permission.FEES !in permissionsOf(userId)) {
+            badRequest("Aidat modülü kişiye tek başına açılmaz; muhasebe paketini verin")
+        }
+        val permissions = permissionsOf(userId)
+        // Paketten zaten gelenler yazılmaz: paket geri alınırsa kişiye özel açılan da kendiliğinden kapanmasın diye
+        // yalnızca gerçekten ek olanlar tutulur.
+        val fromPackages = staffModules(role, effectivePermissions(role, permissions), emptyList())
+        val wanted = requested - fromPackages
+        val current = Policy.grantedModulesOf(userId)
+        if (wanted == current) return
+        val now = s.clock.now()
+        UserModules.deleteWhere { UserModules.userId eq userId }
+        UserModules.batchInsert(wanted) { m ->
+            this[UserModules.userId] = userId
+            this[UserModules.module] = m.name
+            this[UserModules.grantedBy] = (actor as? AccessActor.Institution)?.userId
+            this[UserModules.grantedAt] = now
+        }
+        (wanted - current).sorted().forEach { log(orgId, userId, StaffAccessAction.MODULE_GRANTED, it.title, actor, reason, now) }
+        (current - wanted).sorted().forEach { log(orgId, userId, StaffAccessAction.MODULE_REVOKED, it.title, actor, reason, now) }
     }
 
     fun deactivate(s: Services, orgId: UUID, userId: UUID, actor: AccessActor, reason: String?) {

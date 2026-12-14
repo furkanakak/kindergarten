@@ -49,6 +49,7 @@ object OrganizationExport {
         Part(Groups) { Groups.orgId eq it },
         Part(Users) { Users.orgId eq it },
         Part(UserPermissions) { UserPermissions.userId inSubQuery users(it) },
+        Part(UserModules) { UserModules.userId inSubQuery users(it) },
         Part(StaffGroups) { StaffGroups.userId inSubQuery users(it) },
         Part(Participants) { Participants.orgId eq it },
         Part(Guardianships) { Guardianships.participantId inSubQuery participants(it) },
@@ -102,6 +103,7 @@ object OrganizationExport {
         Part(LegalDocuments) { LegalDocuments.orgId eq it },
         Part(ConsentDecisions) { ConsentDecisions.userId inSubQuery users(it) },
         Part(StaffAccessLog) { StaffAccessLog.orgId eq it },
+        Part(RecordAudit) { RecordAudit.orgId eq it },
     )
 
     /** ZIP'e giren tablolar. */

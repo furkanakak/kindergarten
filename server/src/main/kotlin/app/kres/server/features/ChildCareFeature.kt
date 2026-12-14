@@ -1,7 +1,7 @@
 package app.kres.server.features
 
 import app.kres.server.core.*
-import app.kres.server.core.Access.care
+import app.kres.server.core.Access.pickup
 import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
@@ -27,7 +27,7 @@ fun ApiRegistry.childCareFeature(s: Services) {
     handle(Api.healthCard) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(context, participantId)
+            Access.requireHealthScope(context, participantId)
             HealthCard.read(participantId)
         }
     }
@@ -36,7 +36,7 @@ fun ApiRegistry.childCareFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body.validated()
         val (card, groupId, name) = dbQuery {
-            val child = Access.requireActiveParticipant(context, participantId)
+            val child = Access.requireHealthScope(context, participantId).also(Access::requireActive)
             Access.requireHealthConsent(user.orgId, participantId, child.participantName)
             HealthCard.write(participantId, req, user.userId, s.clock.now())
             Triple(HealthCard.read(participantId), child[Participants.groupId], child.participantName)
@@ -54,8 +54,8 @@ fun ApiRegistry.childCareFeature(s: Services) {
     handle(Api.pickupPeople) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(context.care, participantId)
-            PickupList.of(participantId, showPhone = AccessRules.canSeeGuardianContact(user.role, context.permissions) || user.isGuardian)
+            Access.requireParticipant(context.pickup, participantId)
+            PickupList.of(participantId, showPhone = AccessRules.canSeeGuardianContact(user.role) || user.isGuardian)
         }
     }
 
@@ -63,7 +63,7 @@ fun ApiRegistry.childCareFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body.validated()
         dbQuery {
-            Access.requireActiveParticipant(context, participantId)
+            Access.requireActiveParticipant(context.pickup, participantId)
             val id = UUID.randomUUID()
             PickupPeople.insert {
                 it[PickupPeople.id] = id
@@ -84,7 +84,7 @@ fun ApiRegistry.childCareFeature(s: Services) {
         val id = pathId("pickupPersonId")
         val req = body.validated()
         dbQuery {
-            val row = requirePickupPerson(context, id)
+            val row = requirePickupPerson(context.pickup, id)
             PickupPeople.update({ PickupPeople.id eq id }) {
                 it[name] = req.name
                 it[relation] = req.relation
@@ -98,7 +98,7 @@ fun ApiRegistry.childCareFeature(s: Services) {
     handle(Api.removePickupPerson) {
         val id = pathId("pickupPersonId")
         dbQuery {
-            requirePickupPerson(context, id)
+            requirePickupPerson(context.pickup, id)
             // Silinmez, pasife alınır: geçmiş teslim kayıtları kimin teslim aldığını göstermeye devam eder.
             PickupPeople.update({ PickupPeople.id eq id }) { it[active] = false }
         }
@@ -241,9 +241,7 @@ object HealthCard {
             conditions = HealthConditions.selectAll().where { HealthConditions.participantId eq participantId }
                 .orderBy(HealthConditions.position)
                 .map { ChronicConditionDto(it[HealthConditions.name], it[HealthConditions.note]) },
-            emergencyContacts = EmergencyContacts.selectAll().where { EmergencyContacts.participantId eq participantId }
-                .orderBy(EmergencyContacts.position)
-                .map { EmergencyContactDto(it[EmergencyContacts.name], it[EmergencyContacts.relation], it[EmergencyContacts.phone]) },
+            emergencyContacts = emergencyContacts(participantId),
             updatedAt = card?.get(HealthCards.updatedAt),
             updatedByName = card?.get(HealthCards.updatedBy)?.let { userNames(listOf(it))[it] },
         )
@@ -298,6 +296,12 @@ object HealthCard {
     fun allergyNames(participantId: UUID): Set<String> = allergiesOf(participantId).map { it.name.lowercase() }.toSet()
 
     /** Çocuk listelerinde gösterilen kısa özet: "Fıstık (ağır), Laktoz". */
+    /** Acil durum kişileri, sırasıyla; sağlık kartının geri kalanından bağımsız okunur (servis yalnızca bunları görür). */
+    fun emergencyContacts(participantId: UUID): List<EmergencyContactDto> =
+        EmergencyContacts.selectAll().where { EmergencyContacts.participantId eq participantId }
+            .orderBy(EmergencyContacts.position)
+            .map { EmergencyContactDto(it[EmergencyContacts.name], it[EmergencyContacts.relation], it[EmergencyContacts.phone]) }
+
     fun allergySummaries(participantIds: Collection<UUID>): Map<UUID, String> {
         if (participantIds.isEmpty()) return emptyMap()
         return HealthAllergies.selectAll().where { HealthAllergies.participantId inList participantIds }

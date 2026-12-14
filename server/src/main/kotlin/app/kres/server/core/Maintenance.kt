@@ -4,6 +4,7 @@ import app.kres.server.db.*
 import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNotNull
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
@@ -26,7 +27,10 @@ import kotlin.time.Duration.Companion.hours
 class MaintenanceJob(private val s: Services) {
     private val log = LoggerFactory.getLogger(MaintenanceJob::class.java)
 
-    data class Report(val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int, val preRegistrations: Int = 0, val syncOps: Int = 0)
+    data class Report(
+        val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int,
+        val preRegistrations: Int = 0, val syncOps: Int = 0, val deletedParticipants: Int = 0,
+    )
 
     suspend fun runOnce(now: Instant = s.clock.now()): Report {
         val abandonedMedia = dbQuery {
@@ -52,8 +56,11 @@ class MaintenanceJob(private val s: Services) {
         val removedDocuments = abandonedDocuments.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
         if (removedDocuments.isNotEmpty()) dbQuery { Documents.deleteWhere { (Documents.id inList removedDocuments) and (Documents.status eq "PENDING") } }
 
+        val purgedParticipants = purgeDeletedParticipants(now)
+
         val report = dbQuery {
             Report(
+                deletedParticipants = purgedParticipants,
                 abandonedUploads = removedMedia.size + removedDocuments.size + removedImages.size,
                 sessions = AuthSessions.deleteWhere {
                     (AuthSessions.expiresAt less now - SESSION_RETENTION) or (AuthSessions.revokedAt less now - SESSION_RETENTION)
@@ -72,7 +79,30 @@ class MaintenanceJob(private val s: Services) {
         return report
     }
 
+    /**
+     * Müdürün sildiği ve geri alma süresi geçen çocukları kalıcı siler. Bağlı kayıtlar (yoklama, rapor, aidat, ilaç,
+     * konuşma, işlem kaydı) ON DELETE CASCADE ile gider; dosyalar önce silinir, silinemezse kayıt bir sonraki tura kalır.
+     */
+    private suspend fun purgeDeletedParticipants(now: Instant): Int {
+        val due = dbQuery {
+            Participants.select(Participants.id, Participants.photoKey)
+                .where { Participants.deletedAt less now - PARTICIPANT_RESTORE_WINDOW }
+                .associate { it[Participants.id] to it[Participants.photoKey] }
+        }
+        if (due.isEmpty()) return 0
+        val files = dbQuery {
+            due.mapValues { (id, photo) ->
+                listOfNotNull(photo) + Documents.select(Documents.storageKey).where { Documents.participantId eq id }.map { it[Documents.storageKey] }
+            }
+        }
+        val cleared = files.filter { (_, keys) -> keys.all { key -> runCatching { s.storage.delete(key) }.isSuccess } }.keys
+        if (cleared.isEmpty()) return 0
+        return dbQuery { Participants.deleteWhere { (Participants.id inList cleared) and Participants.deletedAt.isNotNull() } }
+    }
+
     companion object {
+        /** Silinen çocuk kaydı bu süre içinde geri alınabilir; sonra kalıcı silinir. */
+        val PARTICIPANT_RESTORE_WINDOW = 30.days
         val UPLOAD_TTL = 24.hours
         val SYNC_OP_RETENTION = 30.days
         val SESSION_RETENTION = 30.days

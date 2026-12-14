@@ -9,6 +9,9 @@ import app.kres.shared.model.OrganizationDto
 import app.kres.shared.model.ParticipantDto
 import app.kres.shared.model.Permission
 import app.kres.shared.model.Role
+import app.kres.shared.model.StaffModule
+import app.kres.shared.model.effectivePermissions
+import app.kres.shared.model.staffModules
 import app.kres.shared.model.UserDto
 
 /*
@@ -22,10 +25,17 @@ object Fixtures {
     fun me(
         role: Role,
         permissions: List<Permission> = emptyList(),
+        modules: List<StaffModule> = emptyList(),
         features: List<Feature> = Feature.entries,
         consentRequired: Boolean = false,
     ) = MeResponse(
-        user = UserDto(id = "u1", displayName = "Test Kullanıcı", role = role, permissions = permissions),
+        user = UserDto(
+            id = "u1",
+            displayName = "Test Kullanıcı",
+            role = role,
+            permissions = effectivePermissions(role, permissions).sorted(),
+            modules = staffModules(role, effectivePermissions(role, permissions), modules).sorted(),
+        ),
         organization = OrganizationDto(
             id = "o1",
             name = "Papatya Çocuk Evi",

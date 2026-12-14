@@ -32,6 +32,10 @@ data class FeePaymentDto(
     val note: String? = null,
     val recordedByName: String? = null,
     val recordedAt: Instant,
+    /** İptal edilen ödeme silinmez; toplamlara girmez, gerekçesiyle listede kalır. */
+    val cancelledAt: Instant? = null,
+    val cancelledByName: String? = null,
+    val cancelReason: String? = null,
 )
 
 @Serializable

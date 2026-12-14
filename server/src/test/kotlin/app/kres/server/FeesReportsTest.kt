@@ -65,13 +65,23 @@ class FeesReportsTest {
         assertTrue(byMethod.getValue("CASH").jsonPrimitive.long >= 400_000)
         assertTrue(byMethod.getValue("TRANSFER").jsonPrimitive.long >= 600_000)
 
-        // Yanlış girilen ödeme silinir, durum geri döner.
+        // Yanlış girilen ödeme silinmez, gerekçeyle iptal edilir; durum geri döner, kayıt geçmişte kalır.
         val cash = paid.jsonObject.getValue("payments").arr.first { it.optStr("method") == "CASH" }.str("id")
-        assertEquals(200, send("DELETE", "/api/fees/payments/$cash", muhasebe, "").status.value)
+        assertEquals(400, send("POST", "/api/fees/payments/$cash/cancel", muhasebe, """{"reason":" "}""").status.value)
+        val cancelled = send("POST", "/api/fees/payments/$cash/cancel", muhasebe, """{"reason":"Yanlış tutar girildi"}""")
+        assertEquals(200, cancelled.status.value)
+        val cancelledPayment = json(cancelled).jsonObject.getValue("payments").arr.first { it.str("id") == cash }
+        assertEquals("Yanlış tutar girildi", cancelledPayment.str("cancelReason"))
+        assertNotNull(cancelledPayment.optStr("cancelledAt"))
+        assertEquals(409, send("POST", "/api/fees/payments/$cash/cancel", muhasebe, """{"reason":"tekrar"}""").status.value)
+        val admin = login("mudur@papatya.test")
+        val audit = json(get("/api/audit?entity=FEE_PAYMENT", admin)).arr
+        assertTrue(audit.any { it.str("entityId") == cash && it.str("action") == "CANCELLED" && it.str("detail").endsWith(": Yanlış tutar girildi") })
+        assertEquals(403, get("/api/audit", muhasebe).status.value)
         val after = json(get("/api/fees/charges?periodId=${generated.str("periodId")}", muhasebe)).arr.first { it.str("id") == charge.str("id") }
         assertEquals(400_000, after.long("remainingKurus"))
 
-        // Eski uç nokta: "ödendi" kalanı tek ödeme yazar, "ödenmedi" ödemeleri siler.
+        // Eski uç nokta: "ödendi" kalanı tek ödeme yazar, "ödenmedi" ödemeleri iptal eder.
         assertEquals("PAID", json(send("POST", "/api/fees/charges/${charge.str("id")}/payment", muhasebe, """{"paid":true}""")).str("status"))
         val unpaid = json(send("POST", "/api/fees/charges/${charge.str("id")}/payment", muhasebe, """{"paid":false}"""))
         assertEquals(0, unpaid.long("paidKurus"))
@@ -163,12 +173,12 @@ class FeesReportsTest {
         assertTrue(development.getValue("assessedCount").jsonPrimitive.int > 0)
         assertTrue(development.getValue("domainAverages").jsonObject.values.all { it.jsonPrimitive.double in 1.0..4.0 })
 
-        // Öğretmen devam ve gelişim raporunu görür, aidat raporunu göremez; muhasebe aidat ve devamı görür, gelişimi göremez;
+        // Öğretmen bütün raporları görür; muhasebe aidat ve devamı görür, gelişimi göremez;
         // servis hiçbirini göremez.
         val elif = login("elif@papatya.test")
         assertEquals(200, get("/api/reports/attendance", elif).status.value)
         assertEquals(200, get("/api/reports/development", elif).status.value)
-        assertEquals(403, get("/api/reports/fees", elif).status.value)
+        assertEquals(200, get("/api/reports/fees", elif).status.value)
         val muhasebe = login("muhasebe@papatya.test")
         assertEquals(200, get("/api/reports/fees", muhasebe).status.value)
         assertEquals(200, get("/api/reports/attendance", muhasebe).status.value)

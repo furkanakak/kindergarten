@@ -10,6 +10,7 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNotNull
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.notInSubQuery
 import java.util.UUID
 import kotlin.time.Duration.Companion.seconds
 
@@ -323,7 +324,8 @@ private object SharingAccess {
 
     /**
      * Belgenin kitlesi: kurum geneli, kişinin sınıflarından biri ya da kişinin çocuğu. Tek çocuğa gönderilen belgeyi
-     * veli (kendi çocuğu), müdür ve öğretmen görür; paket personeli (muhasebe, servis) görmez.
+     * veli (kendi çocuğu), müdür ve öğretmen görür; diğer personel (muhasebe, servis) yalnızca kendi gönderdiğini görür
+     * (kişisel belge sağlık raporu gibi hassas içerik taşıyabilir).
      */
     fun documentAudience(context: UserContext): Op<Boolean> {
         val user = context.principal
@@ -335,9 +337,11 @@ private object SharingAccess {
             user.role in AccessRules.CLASSROOM -> Access.staffChildScope(context)
                 ?.let { scope -> if (scope.isEmpty()) Op.FALSE else Documents.participantId inList scope }
                 ?: Documents.participantId.isNotNull()
-            else -> Op.FALSE
+            else -> (Documents.participantId.isNotNull()) and (Documents.createdBy eq user.userId)
         }
-        return shared or personal
+        // Silinen çocuğa gönderilmiş kişisel belge listelenmez (geri alınırsa döner).
+        val deleted = Participants.select(Participants.id).where { (Participants.orgId eq user.orgId) and Participants.deletedAt.isNotNull() }
+        return shared or (personal and (Documents.participantId notInSubQuery deleted))
     }
 
     fun editableDocument(context: UserContext, id: UUID): ResultRow {

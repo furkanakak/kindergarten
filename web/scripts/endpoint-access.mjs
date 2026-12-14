@@ -2,7 +2,7 @@
  * Sunucunun OpenAPI şemasından uç nokta erişim kurallarını ve enum etiketlerini çıkarır.
  *
  * Ktor, `shared/.../Api.kt` ve `PlatformApi.kt` içindeki kuralları makine okunur alanlara yazar:
- *   x-realm (organization | platform), x-kres-roles, x-kres-permission, x-kres-feature, x-kres-platform-roles
+ *   x-realm (organization | platform), x-kres-roles, x-kres-permission, x-kres-feature, x-kres-module, x-kres-platform-roles
  * Alan yoksa o kısıt yoktur. Kurallar arayüzde yalnızca ekran/düğme göstermek için kullanılır; asıl denetim sunucudadır.
  * Bilinmeyen bir değer görürsek sessizce yok saymak yerine hata veririz: sözleşme değişmiş demektir.
  */
@@ -16,6 +16,7 @@ export function buildAccessTable(openapi) {
     roles: schemas.Role.enum,
     permissions: schemas.Permission.enum,
     features: schemas.Feature.enum,
+    modules: schemas.StaffModule.enum,
     platformRoles: schemas.PlatformRole.enum,
   };
   const table = {};
@@ -37,6 +38,7 @@ function ruleOf(operation, allowed, key) {
     roles: listOf(operation["x-kres-roles"], allowed.roles, key),
     permission: operation["x-kres-permission"] ? expectOneOf(operation["x-kres-permission"], allowed.permissions, key) : null,
     feature: operation["x-kres-feature"] ? expectOneOf(operation["x-kres-feature"], allowed.features, key) : null,
+    module: operation["x-kres-module"] ? expectOneOf(operation["x-kres-module"], allowed.modules, key) : null,
     platformRoles: listOf(operation["x-kres-platform-roles"], allowed.platformRoles, key),
   };
 }

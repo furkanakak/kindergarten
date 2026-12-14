@@ -127,6 +127,7 @@ class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter,
         ep.roles?.let { roles -> if (context.roles.none { it in roles }) forbidden() }
         ep.permission?.let { if (!context.has(it)) forbidden("Bu işlem için \"${it.title}\" izni gerekiyor") }
         ep.feature?.let { if (!context.has(it)) throw ApiException(HttpStatusCode.Forbidden, "feature_disabled", "${it.title} modülü kurumunuzda kapalı") }
+        ep.module?.let { if (!context.has(it)) throw ApiException(HttpStatusCode.Forbidden, "module_hidden", "${it.title} modülü size açık değil; müdürünüz açabilir") }
         if (context.closure != null && !ep.allowWhenClosed) {
             throw ApiException(HttpStatusCode.Forbidden, "organization_closed", "Kurumunuz kapatıldı. Bu sürede yalnızca verilerinizi dışa aktarabilirsiniz.")
         }

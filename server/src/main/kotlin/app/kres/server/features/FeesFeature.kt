@@ -13,6 +13,9 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import java.util.UUID
 
+/** Eski "ödenmedi" işaretinin ödemeleri iptal ederken yazdığı gerekçe. */
+private const val UNPAID_REASON = "Ödenmedi olarak işaretlendi"
+
 /*
  * Aidat TAKİBİ. Para uygulama dışında alınır (nakit, havale, kart); burada kaydedilir. Ödeme entegrasyonu yoktur.
  *
@@ -100,35 +103,56 @@ fun ApiRegistry.feesFeature(s: Services) {
             if (req.amountKurus > charge.remainingKurus) {
                 conflict("Ödeme kalan tutarı (${formatTry(charge.remainingKurus)}) aşıyor", "payment_exceeds_balance")
             }
-            FeeLedger.addPayment(chargeId, req.amountKurus, req.paidOn, req.method, note, user.userId, s.clock.now())
+            val now = s.clock.now()
+            val paymentId = FeeLedger.addPayment(chargeId, req.amountKurus, req.paidOn, req.method, note, user.userId, now)
+            RecordAuditLog.write(
+                context, AuditEntity.FEE_PAYMENT, paymentId, AuditAction.CREATED, now, UUID.fromString(charge.participantId),
+                "${formatTry(req.amountKurus)}, ${req.paidOn}${req.method?.let { ", ${it.title}" }.orEmpty()}",
+            )
             FeeLedger.charges(s, user.orgId) { FeeCharges.id eq chargeId }.single()
         }
     }
 
-    handle(Api.deletePayment) {
+    /** Yanlış girilen ödeme silinmez: iptal edilir, toplamlardan düşer, gerekçesiyle listede ve işlem kaydında kalır. */
+    handle(Api.cancelPayment) {
         val paymentId = pathId("paymentId")
+        val reason = RecordAuditLog.cancelReason(body)
         dbQuery {
             val row = FeePayments.join(FeeCharges, JoinType.INNER, FeePayments.chargeId, FeeCharges.id)
                 .join(FeePeriods, JoinType.INNER, FeeCharges.periodId, FeePeriods.id)
-                .select(FeePayments.id).where { (FeePayments.id eq paymentId) and (FeePeriods.orgId eq user.orgId) }
+                .select(FeePayments.id, FeePayments.chargeId, FeePayments.amountKurus, FeePayments.cancelledAt, FeeCharges.participantId)
+                .where { (FeePayments.id eq paymentId) and (FeePeriods.orgId eq user.orgId) }
                 .singleOrNull() ?: notFound("Ödeme bulunamadı")
-            FeePayments.deleteWhere { FeePayments.id eq row[FeePayments.id] }
+            if (row[FeePayments.cancelledAt] != null) conflict("Bu ödeme zaten iptal edilmiş", "already_cancelled")
+            val now = s.clock.now()
+            FeeLedger.cancelPayment(paymentId, reason, user.userId, now)
+            RecordAuditLog.write(
+                context, AuditEntity.FEE_PAYMENT, paymentId, AuditAction.CANCELLED, now, row[FeeCharges.participantId],
+                "${formatTry(row[FeePayments.amountKurus])}: $reason",
+            )
+            FeeLedger.charges(s, user.orgId) { FeeCharges.id eq row[FeePayments.chargeId] }.single()
         }
-        OkResponse()
     }
 
-    /** Eski uç nokta: "ödendi" kalan tutarı bugünün tarihiyle tek ödeme olarak yazar, "ödenmedi" ödemeleri siler. */
+    /** Eski uç nokta: "ödendi" kalan tutarı bugünün tarihiyle tek ödeme olarak yazar, "ödenmedi" ödemeleri iptal eder. */
     handle(Api.setPayment) {
         val chargeId = pathId("chargeId")
         val req = body
         dbQuery {
             val charge = FeeLedger.charges(s, user.orgId) { FeeCharges.id eq chargeId }.singleOrNull() ?: notFound("Borç bulunamadı")
+            val now = s.clock.now()
+            val participantId = UUID.fromString(charge.participantId)
             if (req.paid) {
                 if (charge.remainingKurus > 0) {
-                    FeeLedger.addPayment(chargeId, charge.remainingKurus, today(), null, req.note?.trim()?.ifBlank { null }, user.userId, s.clock.now())
+                    val id = FeeLedger.addPayment(chargeId, charge.remainingKurus, today(), null, req.note?.trim()?.ifBlank { null }, user.userId, now)
+                    RecordAuditLog.write(context, AuditEntity.FEE_PAYMENT, id, AuditAction.CREATED, now, participantId, formatTry(charge.remainingKurus))
                 }
             } else {
-                FeePayments.deleteWhere { FeePayments.chargeId eq chargeId }
+                charge.payments.filter { it.cancelledAt == null }.forEach { p ->
+                    val id = UUID.fromString(p.id)
+                    FeeLedger.cancelPayment(id, UNPAID_REASON, user.userId, now)
+                    RecordAuditLog.write(context, AuditEntity.FEE_PAYMENT, id, AuditAction.CANCELLED, now, participantId, "${formatTry(p.amountKurus)}: $UNPAID_REASON")
+                }
             }
             FeeLedger.charges(s, user.orgId) { FeeCharges.id eq chargeId }.single()
         }
@@ -272,9 +296,10 @@ object FeeLedger {
         else -> FeeStatus.UNPAID
     }
 
-    fun addPayment(chargeId: UUID, amount: Long, paidOn: LocalDate, method: PaymentMethod?, note: String?, by: UUID, now: kotlinx.datetime.Instant) {
+    fun addPayment(chargeId: UUID, amount: Long, paidOn: LocalDate, method: PaymentMethod?, note: String?, by: UUID, now: kotlinx.datetime.Instant): UUID {
+        val paymentId = UUID.randomUUID()
         FeePayments.insert {
-            it[id] = UUID.randomUUID()
+            it[id] = paymentId
             it[FeePayments.chargeId] = chargeId
             it[amountKurus] = amount
             it[FeePayments.paidOn] = paidOn
@@ -282,6 +307,15 @@ object FeeLedger {
             it[FeePayments.note] = note
             it[recordedBy] = by
             it[recordedAt] = now
+        }
+        return paymentId
+    }
+
+    fun cancelPayment(paymentId: UUID, reason: String, by: UUID, now: kotlinx.datetime.Instant) {
+        FeePayments.update({ FeePayments.id eq paymentId }) {
+            it[cancelledAt] = now
+            it[cancelledBy] = by
+            it[cancelReason] = reason
         }
     }
 
@@ -291,16 +325,19 @@ object FeeLedger {
             .join(FeePeriods, JoinType.INNER, FeeCharges.periodId, FeePeriods.id)
             .join(Participants, JoinType.INNER, FeeCharges.participantId, Participants.id)
             .join(Groups, JoinType.INNER, Participants.groupId, Groups.id)
-            .selectAll().where { (FeePeriods.orgId eq orgId) and where() }
+            // Silinen çocuğun borçları hiçbir listede, toplamda ya da hatırlatmada yer almaz (geri alınırsa döner).
+            .selectAll().where { (FeePeriods.orgId eq orgId) and Participants.deletedAt.isNull() and where() }
             .toList()
         val payments = paymentsOf(rows.map { it[FeeCharges.id] })
         return rows.map {
             val id = it[FeeCharges.id]
             val amount = it[FeeCharges.amountKurus]
             val list = payments[id].orEmpty()
-            val paid = list.sumOf { p -> p.amountKurus }
+            // İptal edilen ödemeler listede görünür ama toplama girmez.
+            val valid = list.filter { p -> p.cancelledAt == null }
+            val paid = valid.sumOf { p -> p.amountKurus }
             val status = status(amount, paid, it[FeeCharges.dueDate], today)
-            val last = list.maxByOrNull { p -> p.recordedAt }
+            val last = valid.maxByOrNull { p -> p.recordedAt }
             FeeChargeDto(
                 id = id.toString(),
                 periodId = it[FeePeriods.id].toString(),
@@ -325,7 +362,7 @@ object FeeLedger {
     private fun paymentsOf(chargeIds: List<UUID>): Map<UUID, List<FeePaymentDto>> {
         if (chargeIds.isEmpty()) return emptyMap()
         val rows = FeePayments.selectAll().where { FeePayments.chargeId inList chargeIds }.orderBy(FeePayments.paidOn).toList()
-        val names = userNames(rows.map { it[FeePayments.recordedBy] })
+        val names = userNames(rows.flatMap { listOfNotNull(it[FeePayments.recordedBy], it[FeePayments.cancelledBy]) })
         return rows.groupBy({ it[FeePayments.chargeId] }) {
             FeePaymentDto(
                 id = it[FeePayments.id].toString(),
@@ -335,6 +372,9 @@ object FeeLedger {
                 note = it[FeePayments.note],
                 recordedByName = it[FeePayments.recordedBy]?.let { u -> names[u] },
                 recordedAt = it[FeePayments.recordedAt],
+                cancelledAt = it[FeePayments.cancelledAt],
+                cancelledByName = it[FeePayments.cancelledBy]?.let { u -> names[u] },
+                cancelReason = it[FeePayments.cancelReason],
             )
         }
     }
@@ -404,7 +444,10 @@ object FeeLedger {
         val collected = FeePayments.join(FeeCharges, JoinType.INNER, FeePayments.chargeId, FeeCharges.id)
             .join(FeePeriods, JoinType.INNER, FeeCharges.periodId, FeePeriods.id)
             .select(FeePayments.method, FeePayments.amountKurus)
-            .where { (FeePeriods.orgId eq orgId) and (FeePayments.paidOn greaterEq month) and (FeePayments.paidOn less nextMonth) }
+            .where {
+                (FeePeriods.orgId eq orgId) and (FeePayments.paidOn greaterEq month) and (FeePayments.paidOn less nextMonth) and
+                    FeePayments.cancelledAt.isNull()
+            }
             .toList()
         val charged = charges.map { UUID.fromString(it.participantId) }.toSet()
         return FeeMonthSummaryDto(

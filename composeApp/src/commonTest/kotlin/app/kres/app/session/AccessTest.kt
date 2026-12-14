@@ -7,6 +7,7 @@ import app.kres.shared.api.Api
 import app.kres.shared.model.Feature
 import app.kres.shared.model.Permission
 import app.kres.shared.model.Role
+import app.kres.shared.model.StaffModule
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -24,25 +25,31 @@ class AccessTest {
     }
 
     @Test
-    fun teacherIsTheBaseRoleButFeesNeedThePackage() {
+    fun teacherSeesEveryModule() {
         val access = Access(Fixtures.me(Role.TEACHER))
         assertEquals(listOf(Tab.CLASSROOM, Tab.FEED, Tab.CALENDAR, Tab.MORE), tabsFor(access))
         assertEquals(ClassroomSection.entries, access.classroomSections)
-        assertFalse(access.showFeesAdmin)
+        assertTrue(access.showFeesAdmin)
         assertTrue(access.canBroadcastToOrganization)
         assertTrue(access.canEditMenu)
-        assertTrue(Access(Fixtures.me(Role.TEACHER, permissions = listOf(Permission.FEES))).showFeesAdmin)
+        assertTrue(access.can(Api.transportRoutes))
+        assertFalse(access.can(Api.createRoute))
+        assertFalse(access.can(Api.deleteParticipant))
     }
 
     @Test
-    fun driverOnlyGetsAttendanceAndHandover() {
+    fun driverGetsAttendanceHandoverAndMessages() {
         val access = Access(Fixtures.me(Role.DRIVER))
         assertEquals(listOf(ClassroomSection.ATTENDANCE, ClassroomSection.HANDOVER), access.classroomSections)
-        assertFalse(access.can(Api.saveAttendance))
+        assertTrue(access.can(Api.saveAttendance))
         assertTrue(access.can(Api.recordHandover))
+        assertTrue(access.can(Api.pickupPeople))
+        assertTrue(access.showMessages)
+        assertFalse(access.can(Api.bulletins))
+        assertFalse(access.showPolls)
     }
 
-    /** KVKK: servis ve aidat personeli çocuğun fotoğrafını, raporunu ve sağlık verisini görmez (sözleşmedeki AccessRules). */
+    /** KVKK: servis ve muhasebe çocuğun fotoğrafını, günlük bakımını ve sağlık verisini görmez. */
     @Test
     fun driverAndAccountantDoNotSeeChildCareData() {
         for (access in listOf(Access(Fixtures.me(Role.DRIVER)), Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES))))) {
@@ -51,7 +58,16 @@ class AccessTest {
             assertFalse(access.can(Api.participantReports))
             assertFalse(access.can(Api.participantMedications))
             assertFalse(access.can(Api.participantVaccinations))
+            assertFalse(access.can(Api.healthCard))
+            assertFalse(access.can(Api.approvals))
         }
+    }
+
+    @Test
+    fun adminCanOpenAHiddenModuleForOnePerson() {
+        val accountant = Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES), modules = listOf(StaffModule.HEALTH)))
+        assertTrue(accountant.can(Api.healthCard))
+        assertFalse(accountant.can(Api.childToday))
     }
 
     @Test
@@ -104,6 +120,12 @@ class AccessTest {
         assertTrue(teacherDriver.can(Api.transportRoutes))
         assertTrue(teacherDriver.can(Api.saveAttendance))
         assertFalse(teacherDriver.can(Api.createRoute))
-        assertFalse(Access(Fixtures.me(Role.TEACHER)).can(Api.transportRoutes))
+    }
+
+    @Test
+    fun onlyGuardianGivesMedicationInstructions() {
+        assertTrue(Access(Fixtures.me(Role.GUARDIAN)).canAddMedication)
+        assertFalse(Access(Fixtures.me(Role.TEACHER)).canAddMedication)
+        assertTrue(Access(Fixtures.me(Role.GUARDIAN)).canCancelMedication)
     }
 }

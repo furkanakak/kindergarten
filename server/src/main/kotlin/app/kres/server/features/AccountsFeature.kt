@@ -142,6 +142,16 @@ fun ApiRegistry.accountsFeature(s: Services) {
         }
     }
 
+    handle(Api.saveStaffModules) {
+        val id = pathId("userId")
+        val req = body
+        val reason = StaffAccess.validReason(req.reason)
+        dbQuery {
+            StaffAccess.changeModules(s, user.orgId, id, institutionActor(context), req.modules.toSet(), reason)
+            staffDtos(Users.selectAll().where { Users.id eq id }.toList()).single()
+        }
+    }
+
     handle(Api.staffAccessLog) {
         dbQuery { StaffAccess.history(user.orgId, AccessViewer.INSTITUTION) }
     }
@@ -196,8 +206,13 @@ private fun staffDtos(rows: List<ResultRow>): List<StaffMemberDto> {
     val groups = StaffGroups.selectAll().where { StaffGroups.userId inList ids }
         .groupBy({ it[StaffGroups.userId] }, { it[StaffGroups.groupId].toString() })
     val statusChanges = StaffAccess.lastStatusChanges(ids, AccessViewer.INSTITUTION)
+    val grantedModules = UserModules.selectAll().where { UserModules.userId inList ids }
+        .groupBy({ it[UserModules.userId] }, { row -> StaffModule.entries.firstOrNull { it.name == row[UserModules.module] } })
     return rows.map {
         val id = it[Users.id]
+        val role = Role.valueOf(it[Users.role])
+        val granted = grantedModules[id].orEmpty().filterNotNull()
+        val packages = permissions[id].orEmpty().filterNotNull()
         StaffMemberDto(
             id = id.toString(),
             displayName = it[Users.displayName],
@@ -210,6 +225,8 @@ private fun staffDtos(rows: List<ResultRow>): List<StaffMemberDto> {
             passwordSet = it[Users.passwordHash] != null,
             lastLoginAt = it[Users.lastLoginAt],
             lastStatusChange = statusChanges[id],
+            modules = staffModules(role, effectivePermissions(role, packages, granted), granted).sorted(),
+            grantedModules = granted.sorted(),
         )
     }
 }

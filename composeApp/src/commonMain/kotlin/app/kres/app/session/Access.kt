@@ -10,6 +10,7 @@ import app.kres.shared.model.MeResponse
 import app.kres.shared.model.ParticipantDto
 import app.kres.shared.model.Permission
 import app.kres.shared.model.Role
+import app.kres.shared.model.StaffModule
 import app.kres.shared.model.effectivePermissions
 import app.kres.shared.model.effectiveRoles
 import kotlinx.datetime.Clock
@@ -36,15 +37,20 @@ class Access(val me: MeResponse) {
     /** Birleşik roller: temel rol + paketten gelen (servis paketli öğretmen: TEACHER + DRIVER). */
     private val roles: Set<Role> = effectiveRoles(role, permissions)
 
+    /** Personelin açık modülleri: rol, paket ve müdürün kişiye özel açtıkları (sunucu hesaplar). */
+    private val modules: Set<StaffModule> = me.user.modules.toSet()
+
     fun has(feature: Feature): Boolean = feature in features
     fun has(permission: Permission): Boolean = permission in permissions
+    fun has(module: StaffModule): Boolean = isGuardian || module in modules
 
-    /** Bu kullanıcı [endpoint] uç noktasını çağırabilir mi? (rol + izin + kurumda açık modül) */
+    /** Bu kullanıcı [endpoint] uç noktasını çağırabilir mi? (rol + izin + kurumda açık özellik + kişide açık modül) */
     fun can(endpoint: Endpoint<*, *>): Boolean {
         val roleAllowed = endpoint.roles?.let { allowed -> roles.any { it in allowed } } ?: true // null: her rol
         val permissionHeld = endpoint.permission?.let { it in permissions } ?: true // null: izin gerekmez
         val featureEnabled = endpoint.feature?.let { it in features } ?: true // null: her zaman açık
-        return roleAllowed && permissionHeld && featureEnabled
+        val moduleOpen = endpoint.module?.let { has(it) } ?: true // veliye modül denetimi yok
+        return roleAllowed && permissionHeld && featureEnabled && moduleOpen
     }
 
     /** Velinin çocukları. */
@@ -79,7 +85,7 @@ class Access(val me: MeResponse) {
 
     val showPolls: Boolean get() = can(Api.polls)
 
-    /** Öğretmen ↔ veli mesajlaşma (muhasebe ve servis görmez). */
+    /** Personel ↔ veli mesajlaşma (muhasebe ve servis veliyle birebir; sınıf konuşmasını görmez). */
     val showMessages: Boolean get() = can(Api.threads)
     val canStartThread: Boolean get() = can(Api.openThread) && (if (isGuardian) children.isNotEmpty() else groups.isNotEmpty())
 
@@ -113,7 +119,7 @@ class Access(val me: MeResponse) {
     val canGiveEventConsent: Boolean get() = can(Api.giveConsent)
     val canReportAbsence: Boolean get() = can(Api.reportAbsence)
     val canAddMedication: Boolean get() = can(Api.createMedication)
-    val canDeleteMedication: Boolean get() = can(Api.deleteMedication)
+    val canCancelMedication: Boolean get() = can(Api.cancelMedication)
     val canEditVaccinations: Boolean get() = can(Api.createVaccination)
 
     /** Kurumun bugünkü tarihi (cihazın değil, kurumun saat dilimine göre). */

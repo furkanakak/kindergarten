@@ -846,6 +846,137 @@
                 }
             }
         },
+        "/api/organization/health-scope": {
+            "put": {
+                "operationId": "putOrganizationHealthScope",
+                "x-realm": "organization",
+                "x-kres-permission": "SETTINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Öğretmen sağlık ve ilaç verisini yalnız kendi sınıfında görsün (varsayılan kapalı)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "İzin: SETTINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveHealthScopeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationSettingsDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/audit": {
+            "get": {
+                "operationId": "getAudit",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "İşlem kaydı: yoklama, aidat, ilaç ve çocuk kaydı değişiklikleri; kim, ne, ne zaman (yeniden eskiye)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "entity",
+                        "in": "query",
+                        "required": false,
+                        "description": "AuditEntity",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "participantId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "before",
+                        "in": "query",
+                        "required": false,
+                        "description": "Sayfalama: önceki sayfanın son kaydının zamanı",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/RecordAuditDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/organization/notices": {
             "get": {
                 "operationId": "getOrganizationNotices",
@@ -1240,6 +1371,69 @@
                 }
             }
         },
+        "/api/staff/{userId}/modules": {
+            "put": {
+                "operationId": "putStaffUserIdModules",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-permission": "STAFF",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kişiye özel modül izni: yalnız muhasebe / yalnız servis olan kişide gizli modülleri tek tek aç",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN · İzin: STAFF",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveStaffModulesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StaffMemberDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/staff/access-log": {
             "get": {
                 "operationId": "getStaffAccessLog",
@@ -1498,6 +1692,56 @@
                         }
                     }
                 }
+            },
+            "delete": {
+                "operationId": "deleteParticipantsParticipantId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çocuk kaydını sil: 30 gün içinde geri alınabilir, sonra kalıcı silinir (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         "/api/participants": {
@@ -1524,6 +1768,113 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/CreateParticipantRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParticipantDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/deleted": {
+            "get": {
+                "operationId": "getParticipantsDeleted",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Silinen ve henüz geri alınabilen çocuk kayıtları",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DeletedParticipantDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/restore": {
+            "post": {
+                "operationId": "postParticipantsParticipantIdRestore",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Silinen çocuk kaydını geri al (30 gün içinde)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
                             }
                         }
                     }
@@ -1659,17 +2010,12 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdToday",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir)",
                 "tags": [
                     "Veli"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN",
                 "security": [
                     {
                         "bearer": []
@@ -1726,15 +2072,17 @@
                 "x-kres-roles": [
                     "ADMIN",
                     "TEACHER",
+                    "STAFF",
                     "DRIVER"
                 ],
                 "x-kres-feature": "ATTENDANCE",
+                "x-kres-module": "ATTENDANCE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Grubun günlük yoklaması",
                 "tags": [
                     "Yoklama"
                 ],
-                "description": "Roller: ADMIN, TEACHER, DRIVER · Modül: ATTENDANCE",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ATTENDANCE",
                 "security": [
                     {
                         "bearer": []
@@ -1791,15 +2139,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "ATTENDANCE",
+                "x-kres-module": "ATTENDANCE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Toplu yoklama kaydı",
                 "tags": [
                     "Yoklama"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: ATTENDANCE",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ATTENDANCE",
                 "security": [
                     {
                         "bearer": []
@@ -1858,15 +2209,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "ATTENDANCE",
+                "x-kres-module": "ATTENDANCE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli)",
                 "tags": [
                     "Yoklama"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: ATTENDANCE",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ATTENDANCE",
                 "security": [
                     {
                         "bearer": []
@@ -1917,6 +2271,7 @@
                     "GUARDIAN"
                 ],
                 "x-kres-feature": "ATTENDANCE",
+                "x-kres-module": "ATTENDANCE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Veli: bugün gelmiyor bildirimi",
                 "tags": [
@@ -2062,17 +2417,12 @@
             "post": {
                 "operationId": "postParticipantsParticipantIdPhoto",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
+                "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Çocuk fotoğrafı için yükleme linki (veli ya da sınıf personeli)",
+                "summary": "Çocuk fotoğrafı için yükleme linki (veli ya da personel, velinin fotoğraf izniyle)",
                 "tags": [
                     "Görsel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN",
                 "security": [
                     {
                         "bearer": []
@@ -2124,17 +2474,12 @@
             "delete": {
                 "operationId": "deleteParticipantsParticipantIdPhoto",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
+                "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuk fotoğrafını kaldır",
                 "tags": [
                     "Görsel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN",
                 "security": [
                     {
                         "bearer": []
@@ -2180,15 +2525,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Etkinlik kapağı için yükleme linki",
                 "tags": [
                     "Görsel"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS",
                 "security": [
                     {
                         "bearer": []
@@ -2242,15 +2590,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Hazır kapak setinden seç (yüklenen kapak kaldırılır)",
                 "tags": [
                     "Görsel"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS",
                 "security": [
                     {
                         "bearer": []
@@ -2304,15 +2655,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Kapağı kaldır",
                 "tags": [
                     "Görsel"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS",
                 "security": [
                     {
                         "bearer": []
@@ -2358,15 +2712,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "MEDIA",
+                "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Video küçük resmi için yükleme linki",
                 "tags": [
                     "Görsel"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: MEDIA",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA",
                 "security": [
                     {
                         "bearer": []
@@ -2481,15 +2838,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "DAILY_REPORT",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Grubun günlük raporları",
                 "tags": [
                     "Günlük rapor"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: DAILY_REPORT",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DAILY_REPORT",
                 "security": [
                     {
                         "bearer": []
@@ -2546,15 +2906,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "DAILY_REPORT",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Toplu giriş: varsayılan + istisnalar",
                 "tags": [
                     "Günlük rapor"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: DAILY_REPORT",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DAILY_REPORT",
                 "security": [
                     {
                         "bearer": []
@@ -2611,18 +2974,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdDailyReports",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "DAILY_REPORT",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğun rapor geçmişi",
                 "tags": [
                     "Günlük rapor"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: DAILY_REPORT",
+                "description": "Modül: DAILY_REPORT",
                 "security": [
                     {
                         "bearer": []
@@ -2687,18 +3046,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdMedications",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "MEDICATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğun ilaç talimatları",
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
+                "description": "Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2744,17 +3099,16 @@
                 "operationId": "postParticipantsParticipantIdMedications",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
                     "GUARDIAN"
                 ],
                 "x-kres-feature": "MEDICATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Veli ilaç talimatı girer (sağlık rızası gerekir)",
+                "summary": "Veli ilaç talimatı girer (sağlık rızası gerekir); talimatı yalnız veli verir",
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
+                "description": "Roller: GUARDIAN · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2809,17 +3163,16 @@
                 "operationId": "putMedicationsMedicationId",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
                     "GUARDIAN"
                 ],
                 "x-kres-feature": "MEDICATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Talimatı düzelt ya da erken bitir (giren veli veya yönetici)",
+                "summary": "Talimatı düzelt ya da erken bitir (yalnız talimatı veren veli)",
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
+                "description": "Roller: GUARDIAN · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2867,22 +3220,20 @@
                         }
                     }
                 }
-            },
-            "delete": {
-                "operationId": "deleteMedicationsMedicationId",
+            }
+        },
+        "/api/medications/{medicationId}/cancel": {
+            "post": {
+                "operationId": "postMedicationsMedicationIdCancel",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "MEDICATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Henüz doz verilmemiş talimatı sil (giren veli veya yönetici)",
+                "summary": "Talimatı iptal et (silinmez; veli ya da personel, gerekçeyle)",
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
+                "description": "Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2898,13 +3249,23 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancelRecordRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "Başarılı",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/OkResponse"
+                                    "$ref": "#/components/schemas/MedicationDto"
                                 }
                             }
                         }
@@ -2928,15 +3289,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "MEDICATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Grubun o günkü verilecek ilaçları",
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: MEDICATION",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2995,15 +3359,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "MEDICATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Öğretmen 'verildi' işaretler, veliye bildirim gider",
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: MEDICATION",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -3057,18 +3424,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdVaccinations",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "VACCINATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğun aşı kayıtları ve planı",
                 "tags": [
                     "Aşı"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
+                "description": "Modül: VACCINATION",
                 "security": [
                     {
                         "bearer": []
@@ -3113,18 +3476,14 @@
             "post": {
                 "operationId": "postParticipantsParticipantIdVaccinations",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "VACCINATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aşı kaydı ekle (sağlık rızası gerekir)",
                 "tags": [
                     "Aşı"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
+                "description": "Modül: VACCINATION",
                 "security": [
                     {
                         "bearer": []
@@ -3178,18 +3537,14 @@
             "put": {
                 "operationId": "putVaccinationsVaccinationId",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "VACCINATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aşı kaydını düzelt",
                 "tags": [
                     "Aşı"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
+                "description": "Modül: VACCINATION",
                 "security": [
                     {
                         "bearer": []
@@ -3241,18 +3596,14 @@
             "delete": {
                 "operationId": "deleteVaccinationsVaccinationId",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "VACCINATION",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aşı kaydını sil",
                 "tags": [
                     "Aşı"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
+                "description": "Modül: VACCINATION",
                 "security": [
                     {
                         "bearer": []
@@ -3298,15 +3649,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "MEDIA",
+                "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yükleme için süreli link alır",
                 "tags": [
                     "Medya"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: MEDIA",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA",
                 "security": [
                     {
                         "bearer": []
@@ -3352,15 +3706,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "MEDIA",
+                "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yükleme bitti; etiketli çocukların velilerine bildirim",
                 "tags": [
                     "Medya"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: MEDIA",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA",
                 "security": [
                     {
                         "bearer": []
@@ -3416,15 +3773,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "MEDIA",
+                "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir",
                 "tags": [
                     "Medya"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: MEDIA",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA",
                 "security": [
                     {
                         "bearer": []
@@ -3468,18 +3828,14 @@
             "get": {
                 "operationId": "getMedia",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "MEDIA",
+                "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)",
                 "tags": [
                     "Medya"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDIA",
+                "description": "Modül: MEDIA",
                 "security": [
                     {
                         "bearer": []
@@ -3549,6 +3905,7 @@
                 "operationId": "getAnnouncements",
                 "x-realm": "organization",
                 "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Duyurular, yeniden eskiye",
                 "tags": [
@@ -3591,15 +3948,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Duyuru yayınla (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Duyuru"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -3645,15 +4005,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Duyuruyu düzelt (yazan ya da yönetici)",
                 "tags": [
                     "Duyuru"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -3707,15 +4070,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Duyuruyu sil (yazan ya da yönetici)",
                 "tags": [
                     "Duyuru"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -3760,6 +4126,7 @@
                 "operationId": "getEvents",
                 "x-realm": "organization",
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Etkinlik takvimi",
                 "tags": [
@@ -3822,15 +4189,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Etkinlik oluştur (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Etkinlik"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS",
                 "security": [
                     {
                         "bearer": []
@@ -3876,15 +4246,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Etkinliği düzelt (oluşturan ya da yönetici)",
                 "tags": [
                     "Etkinlik"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS",
                 "security": [
                     {
                         "bearer": []
@@ -3938,15 +4311,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Etkinliği sil; izin formları da silinir",
                 "tags": [
                     "Etkinlik"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS",
                 "security": [
                     {
                         "bearer": []
@@ -3992,15 +4368,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "İzin formu durumu",
                 "tags": [
                     "Etkinlik"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS",
                 "security": [
                     {
                         "bearer": []
@@ -4049,6 +4428,7 @@
                     "GUARDIAN"
                 ],
                 "x-kres-feature": "EVENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Veli izin verir ya da vermez",
                 "tags": [
@@ -4109,6 +4489,7 @@
                 "operationId": "getMenus",
                 "x-realm": "organization",
                 "x-kres-feature": "MENU",
+                "x-kres-module": "MENU",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aylık yemek listesi",
                 "tags": [
@@ -4162,6 +4543,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "MENU",
                 "x-kres-feature": "MENU",
+                "x-kres-module": "MENU",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yemek listesini kaydet",
                 "tags": [
@@ -4217,15 +4599,17 @@
                 "x-kres-roles": [
                     "ADMIN",
                     "TEACHER",
+                    "STAFF",
                     "DRIVER"
                 ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Grubun teslim kayıtları",
                 "tags": [
                     "Teslim"
                 ],
-                "description": "Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4282,19 +4666,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdHandovers",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "DRIVER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğun teslim zinciri",
                 "tags": [
                     "Teslim"
                 ],
-                "description": "Roller: ADMIN, TEACHER, DRIVER, GUARDIAN · Modül: HANDOVER",
+                "description": "Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4352,15 +4731,17 @@
                 "x-kres-roles": [
                     "ADMIN",
                     "TEACHER",
+                    "STAFF",
                     "DRIVER"
                 ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Okula ulaştı / veliye teslim edildi",
                 "tags": [
                     "Teslim"
                 ],
-                "description": "Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4417,15 +4798,17 @@
                 "x-kres-roles": [
                     "ADMIN",
                     "TEACHER",
+                    "STAFF",
                     "DRIVER"
                 ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)",
                 "tags": [
                     "Teslim"
                 ],
-                "description": "Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4469,14 +4852,20 @@
             "get": {
                 "operationId": "getTransportRoutes",
                 "x-realm": "organization",
-                "x-kres-permission": "TRANSPORT",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Rotalar (servis görevlisi yalnızca kendi rotalarını görür)",
                 "tags": [
                     "Servis"
                 ],
-                "description": "İzin: TRANSPORT · Modül: HANDOVER",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4515,6 +4904,7 @@
                     "ADMIN"
                 ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Rota oluştur: görevli ve duraklar (yalnızca müdür)",
                 "tags": [
@@ -4568,6 +4958,7 @@
                     "ADMIN"
                 ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Rotayı yenile (yalnızca müdür)",
                 "tags": [
@@ -4629,6 +5020,7 @@
                     "ADMIN"
                 ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Rotayı sil (yalnızca müdür); teslim kayıtları kalır",
                 "tags": [
@@ -4678,14 +5070,20 @@
             "get": {
                 "operationId": "getTransportRoutesRouteIdDay",
                 "x-realm": "organization",
-                "x-kres-permission": "TRANSPORT",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Rotanın günü: duraklar, yoklama durumu, teslim zinciri",
                 "tags": [
                     "Servis"
                 ],
-                "description": "İzin: TRANSPORT · Modül: HANDOVER",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4739,19 +5137,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdPickupPeople",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "DRIVER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğu teslim alabilecek kişiler: veliler ve yetkili kişiler",
                 "tags": [
                     "Teslim zinciri"
                 ],
-                "description": "Roller: ADMIN, TEACHER, DRIVER, GUARDIAN · Modül: HANDOVER",
+                "description": "Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4796,18 +5189,14 @@
             "post": {
                 "operationId": "postParticipantsParticipantIdPickupPeople",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yetkili kişi ekle (veli ya da sınıf personeli)",
                 "tags": [
                     "Teslim zinciri"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER",
+                "description": "Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4861,18 +5250,14 @@
             "put": {
                 "operationId": "putPickupPeoplePickupPersonId",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yetkili kişiyi düzelt",
                 "tags": [
                     "Teslim zinciri"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER",
+                "description": "Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4924,18 +5309,14 @@
             "delete": {
                 "operationId": "deletePickupPeoplePickupPersonId",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yetkili kişiyi listeden çıkar (geçmiş teslim kayıtları kalır)",
                 "tags": [
                     "Teslim zinciri"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER",
+                "description": "Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -4979,18 +5360,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdHealthCard",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "HEALTH_CARD",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Alerjiler, kronik durumlar, acil durum kişileri",
                 "tags": [
                     "Sağlık kartı"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD",
+                "description": "Modül: HEALTH_CARD",
                 "security": [
                     {
                         "bearer": []
@@ -5032,18 +5409,14 @@
             "put": {
                 "operationId": "putParticipantsParticipantIdHealthCard",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "HEALTH_CARD",
+                "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Kartı kaydet (sağlık rızası gerekir)",
                 "tags": [
                     "Sağlık kartı"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD",
+                "description": "Modül: HEALTH_CARD",
                 "security": [
                     {
                         "bearer": []
@@ -5099,15 +5472,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "SLEEP",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Sınıfın o günkü uyku kayıtları",
                 "tags": [
                     "Uyku"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP",
                 "security": [
                     {
                         "bearer": []
@@ -5166,15 +5542,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "SLEEP",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Seçilen çocuklar uyudu (zaten uyuyanlar atlanır)",
                 "tags": [
                     "Uyku"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP",
                 "security": [
                     {
                         "bearer": []
@@ -5233,15 +5612,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "SLEEP",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Seçilen çocuklar uyandı",
                 "tags": [
                     "Uyku"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP",
                 "security": [
                     {
                         "bearer": []
@@ -5300,15 +5682,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "SLEEP",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Uyku kaydını düzelt",
                 "tags": [
                     "Uyku"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP",
                 "security": [
                     {
                         "bearer": []
@@ -5362,15 +5747,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "SLEEP",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Uyku kaydını sil",
                 "tags": [
                     "Uyku"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP",
                 "security": [
                     {
                         "bearer": []
@@ -5414,18 +5802,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdSleep",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "SLEEP",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğun uyku geçmişi",
                 "tags": [
                     "Uyku"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: SLEEP",
+                "description": "Modül: SLEEP",
                 "security": [
                     {
                         "bearer": []
@@ -5584,14 +5968,20 @@
             "get": {
                 "operationId": "getPreRegistrations",
                 "x-realm": "organization",
-                "x-kres-permission": "ENROLLMENT",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
                 "x-kres-feature": "PRE_REGISTRATION",
+                "x-kres-module": "PRE_REGISTRATION",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Başvurular, yeniden eskiye",
                 "tags": [
                     "Ön kayıt"
                 ],
-                "description": "İzin: ENROLLMENT · Modül: PRE_REGISTRATION",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: PRE_REGISTRATION",
                 "security": [
                     {
                         "bearer": []
@@ -5643,6 +6033,7 @@
                     "ADMIN"
                 ],
                 "x-kres-feature": "PRE_REGISTRATION",
+                "x-kres-module": "PRE_REGISTRATION",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Onayla: çocuk kaydı açılır, veliye davet gider (yalnızca müdür)",
                 "tags": [
@@ -5706,6 +6097,7 @@
                     "ADMIN"
                 ],
                 "x-kres-feature": "PRE_REGISTRATION",
+                "x-kres-module": "PRE_REGISTRATION",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Reddet (yalnızca müdür)",
                 "tags": [
@@ -5766,6 +6158,7 @@
                 "operationId": "getPolls",
                 "x-realm": "organization",
                 "x-kres-feature": "POLLS",
+                "x-kres-module": "POLLS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Anketler",
                 "tags": [
@@ -5808,15 +6201,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "POLLS",
+                "x-kres-module": "POLLS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Anket oluştur (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Anket"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: POLLS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: POLLS",
                 "security": [
                     {
                         "bearer": []
@@ -5862,15 +6258,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "POLLS",
+                "x-kres-module": "POLLS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Anketi sil (oluşturan ya da yönetici)",
                 "tags": [
                     "Anket"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: POLLS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: POLLS",
                 "security": [
                     {
                         "bearer": []
@@ -5918,6 +6317,7 @@
                     "GUARDIAN"
                 ],
                 "x-kres-feature": "POLLS",
+                "x-kres-module": "POLLS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Oy ver (önceki oy değiştirilir)",
                 "tags": [
@@ -5977,18 +6377,14 @@
             "get": {
                 "operationId": "getThreads",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "MESSAGES",
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Konuşmalar",
                 "tags": [
                     "Mesaj"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES",
+                "description": "Modül: MESSAGES",
                 "security": [
                     {
                         "bearer": []
@@ -6023,18 +6419,14 @@
             "post": {
                 "operationId": "postThreads",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "MESSAGES",
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Konuşmayı aç ya da var olanı getir",
                 "tags": [
                     "Mesaj"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES",
+                "description": "Modül: MESSAGES",
                 "security": [
                     {
                         "bearer": []
@@ -6078,18 +6470,14 @@
             "get": {
                 "operationId": "getThreadsThreadIdMessages",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "MESSAGES",
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Mesajlar, eskiden yeniye; okundu işaretlenir",
                 "tags": [
                     "Mesaj"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES",
+                "description": "Modül: MESSAGES",
                 "security": [
                     {
                         "bearer": []
@@ -6134,18 +6522,14 @@
             "post": {
                 "operationId": "postThreadsThreadIdMessages",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "MESSAGES",
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Mesaj gönder",
                 "tags": [
                     "Mesaj"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES",
+                "description": "Modül: MESSAGES",
                 "security": [
                     {
                         "bearer": []
@@ -6201,6 +6585,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aidat dönemleri",
                 "tags": [
@@ -6243,6 +6628,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Dönem aç; tüm aktif çocuklara borç yazılır",
                 "tags": [
@@ -6294,6 +6680,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Borçlar",
                 "tags": [
@@ -6357,6 +6744,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "deprecated": true,
                 "summary": "Eski: ödendi / ödenmedi işaretle (yerine ödeme kaydı kullanın)",
@@ -6419,6 +6807,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Hazır hatırlatma şablonları",
                 "tags": [
@@ -6463,6 +6852,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "BULK",
                 "summary": "Toplu ya da kişiye özel hatırlatma",
                 "tags": [
@@ -6516,6 +6906,7 @@
                     "GUARDIAN"
                 ],
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Velinin kendi çocuğunun aidat durumu",
                 "tags": [
@@ -6570,6 +6961,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Ödeme kaydet: tarih, yöntem, not; kısmi ödeme olur",
                 "tags": [
@@ -6625,14 +7017,15 @@
                 }
             }
         },
-        "/api/fees/payments/{paymentId}": {
-            "delete": {
-                "operationId": "deleteFeesPaymentsPaymentId",
+        "/api/fees/payments/{paymentId}/cancel": {
+            "post": {
+                "operationId": "postFeesPaymentsPaymentIdCancel",
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Yanlış girilen ödemeyi sil",
+                "summary": "Yanlış girilen ödemeyi iptal et (silinmez, işlem kaydında kalır)",
                 "tags": [
                     "Aidat"
                 ],
@@ -6652,13 +7045,23 @@
                         }
                     }
                 ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancelRecordRequest"
+                            }
+                        }
+                    }
+                },
                 "responses": {
                     "200": {
                         "description": "Başarılı",
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/OkResponse"
+                                    "$ref": "#/components/schemas/FeeChargeDto"
                                 }
                             }
                         }
@@ -6682,6 +7085,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aktif çocukların aylık planları",
                 "tags": [
@@ -6726,6 +7130,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aylık plan: tutar ve ödeme günü",
                 "tags": [
@@ -6785,6 +7190,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Planı kaldır (yazılmış borçlar kalır)",
                 "tags": [
@@ -6836,6 +7242,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Ayın muhasebe özeti (YYYY-AA)",
                 "tags": [
@@ -6887,6 +7294,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Ayı oluştur: planı süren her çocuğa o ayın borcunu yaz (tekrar çağrılabilir)",
                 "tags": [
@@ -6946,18 +7354,14 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdDevelopment",
                 "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "GUARDIAN"
-                ],
                 "x-kres-feature": "DEVELOPMENT",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuğun gelişim değerlendirmeleri, yeniden eskiye",
                 "tags": [
                     "Gelişim"
                 ],
-                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: DEVELOPMENT",
+                "description": "Modül: DEVELOPMENT",
                 "security": [
                     {
                         "bearer": []
@@ -7004,15 +7408,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "DEVELOPMENT",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Değerlendirmeyi kaydet (aynı gün yeniden kaydedilirse yenilenir)",
                 "tags": [
                     "Gelişim"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: DEVELOPMENT",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DEVELOPMENT",
                 "security": [
                     {
                         "bearer": []
@@ -7068,15 +7475,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "DEVELOPMENT",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Değerlendirmeyi sil",
                 "tags": [
                     "Gelişim"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: DEVELOPMENT",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DEVELOPMENT",
                 "security": [
                     {
                         "bearer": []
@@ -7122,6 +7532,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "REPORTS",
                 "x-kres-feature": "ATTENDANCE",
+                "x-kres-module": "REPORTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Devam raporu: çocuk başına gün sayıları ve oran",
                 "tags": [
@@ -7193,6 +7604,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
+                "x-kres-module": "REPORTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Aidat raporu: aylara göre beklenen, tahsil edilen, kalan",
                 "tags": [
@@ -7254,16 +7666,19 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-permission": "REPORTS",
                 "x-kres-feature": "DEVELOPMENT",
+                "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Gelişim raporu: alan ortalamaları ve çocuk başına son seviye",
                 "tags": [
                     "Rapor"
                 ],
-                "description": "Roller: ADMIN, TEACHER · İzin: REPORTS · Modül: DEVELOPMENT",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: REPORTS · Modül: DEVELOPMENT",
                 "security": [
                     {
                         "bearer": []
@@ -7686,6 +8101,7 @@
                 "operationId": "getBulletins",
                 "x-realm": "organization",
                 "x-kres-feature": "BULLETIN",
+                "x-kres-module": "BULLETIN",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Bültenler; veli yalnızca yayındakileri görür",
                 "tags": [
@@ -7728,15 +8144,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "BULLETIN",
+                "x-kres-module": "BULLETIN",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Taslak bülten (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Bülten"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN",
                 "security": [
                     {
                         "bearer": []
@@ -7781,6 +8200,7 @@
                 "operationId": "getBulletinsBulletinId",
                 "x-realm": "organization",
                 "x-kres-feature": "BULLETIN",
+                "x-kres-module": "BULLETIN",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Bülten",
                 "tags": [
@@ -7830,15 +8250,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "BULLETIN",
+                "x-kres-module": "BULLETIN",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Bülteni düzelt",
                 "tags": [
                     "Bülten"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN",
                 "security": [
                     {
                         "bearer": []
@@ -7892,15 +8315,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "BULLETIN",
+                "x-kres-module": "BULLETIN",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Bülteni sil",
                 "tags": [
                     "Bülten"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN",
                 "security": [
                     {
                         "bearer": []
@@ -7946,15 +8372,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "BULLETIN",
+                "x-kres-module": "BULLETIN",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yayınla; veliler bildirim alır",
                 "tags": [
                     "Bülten"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN",
                 "security": [
                     {
                         "bearer": []
@@ -8009,6 +8438,7 @@
                 "operationId": "getDocuments",
                 "x-realm": "organization",
                 "x-kres-feature": "DOCUMENTS",
+                "x-kres-module": "DOCUMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Paylaşılan belgeler, yeniden eskiye",
                 "tags": [
@@ -8061,15 +8491,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "DOCUMENTS",
+                "x-kres-module": "DOCUMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Belge kaydı aç ve süreli yükleme linki al (kitle: kurum, sınıf ya da tek çocuk)",
                 "tags": [
                     "Belge"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: DOCUMENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DOCUMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -8115,15 +8548,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "DOCUMENTS",
+                "x-kres-module": "DOCUMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yükleme bitti: belgeyi yayınla, velilere bildir",
                 "tags": [
                     "Belge"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: DOCUMENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DOCUMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -8178,6 +8614,7 @@
                 "operationId": "getDocumentsDocumentIdDownload",
                 "x-realm": "organization",
                 "x-kres-feature": "DOCUMENTS",
+                "x-kres-module": "DOCUMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Süreli indirme linki",
                 "tags": [
@@ -8229,15 +8666,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "DOCUMENTS",
+                "x-kres-module": "DOCUMENTS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Belgeyi sil (dosya da silinir)",
                 "tags": [
                     "Belge"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: DOCUMENTS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DOCUMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -8282,6 +8722,7 @@
                 "operationId": "getApprovals",
                 "x-realm": "organization",
                 "x-kres-feature": "APPROVALS",
+                "x-kres-module": "APPROVALS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Onay formları, yeniden eskiye",
                 "tags": [
@@ -8324,15 +8765,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "APPROVALS",
+                "x-kres-module": "APPROVALS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Onay formu gönder (gezi, fotoğraf izni ...)",
                 "tags": [
                     "Onay"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: APPROVALS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: APPROVALS",
                 "security": [
                     {
                         "bearer": []
@@ -8378,15 +8822,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "APPROVALS",
+                "x-kres-module": "APPROVALS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Onay formunu sil (yanıtlar da silinir)",
                 "tags": [
                     "Onay"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: APPROVALS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: APPROVALS",
                 "security": [
                     {
                         "bearer": []
@@ -8432,15 +8879,18 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
                 "x-kres-feature": "APPROVALS",
+                "x-kres-module": "APPROVALS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Çocuk başına yanıt durumu",
                 "tags": [
                     "Onay"
                 ],
-                "description": "Roller: ADMIN, TEACHER · Modül: APPROVALS",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: APPROVALS",
                 "security": [
                     {
                         "bearer": []
@@ -8489,6 +8939,7 @@
                     "GUARDIAN"
                 ],
                 "x-kres-feature": "APPROVALS",
+                "x-kres-module": "APPROVALS",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Veli onaylar ya da reddeder (son güne kadar değiştirilebilir)",
                 "tags": [
@@ -8550,14 +9001,17 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER"
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Kurumun hazır metinleri",
                 "tags": [
                     "Mesaj oluşturucu"
                 ],
-                "description": "Roller: ADMIN, TEACHER",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER",
                 "security": [
                     {
                         "bearer": []
@@ -8606,6 +9060,7 @@
                     "ADMIN",
                     "TEACHER"
                 ],
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Şablon ekle",
                 "tags": [
@@ -8659,6 +9114,7 @@
                     "ADMIN",
                     "TEACHER"
                 ],
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Şablonu düzelt",
                 "tags": [
@@ -8720,6 +9176,7 @@
                     "ADMIN",
                     "TEACHER"
                 ],
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Şablonu sil",
                 "tags": [
@@ -8774,6 +9231,7 @@
                     "TEACHER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Yer tutucular ve açık kanallar (SMS yalnızca sağlayıcı tanımlıysa)",
                 "tags": [
@@ -8818,6 +9276,7 @@
                     "TEACHER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Kişiye özel metinlerin önizlemesi; gönderilmez",
                 "tags": [
@@ -8872,6 +9331,7 @@
                     "TEACHER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "BULK",
                 "summary": "Velilere kişiye özel mesaj gönder",
                 "tags": [
@@ -11567,6 +12027,42 @@
                     "status"
                 ]
             },
+            "AuditAction": {
+                "type": "string",
+                "enum": [
+                    "CREATED",
+                    "UPDATED",
+                    "CANCELLED",
+                    "DELETED",
+                    "RESTORED"
+                ],
+                "x-enum-labels": {
+                    "CREATED": "Oluşturuldu",
+                    "UPDATED": "Değiştirildi",
+                    "CANCELLED": "İptal edildi",
+                    "DELETED": "Silindi",
+                    "RESTORED": "Geri alındı"
+                }
+            },
+            "AuditEntity": {
+                "type": "string",
+                "enum": [
+                    "ATTENDANCE",
+                    "FEE_PAYMENT",
+                    "FEE_PLAN",
+                    "MEDICATION",
+                    "MEDICATION_DOSE",
+                    "PARTICIPANT"
+                ],
+                "x-enum-labels": {
+                    "ATTENDANCE": "Yoklama",
+                    "FEE_PAYMENT": "Aidat ödemesi",
+                    "FEE_PLAN": "Aidat planı",
+                    "MEDICATION": "İlaç talimatı",
+                    "MEDICATION_DOSE": "İlaç dozu",
+                    "PARTICIPANT": "Çocuk kaydı"
+                }
+            },
             "AuditEntryDto": {
                 "type": "object",
                 "properties": {
@@ -11865,6 +12361,17 @@
                     "DRAFT": "Taslak",
                     "PUBLISHED": "Yayında"
                 }
+            },
+            "CancelRecordRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "reason"
+                ]
             },
             "ChildTodayDto": {
                 "type": "object",
@@ -12753,6 +13260,9 @@
                     },
                     "allowComment": {
                         "type": "boolean"
+                    },
+                    "anonymous": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -12976,6 +13486,60 @@
                 },
                 "required": [
                     "confirmName"
+                ]
+            },
+            "DeletedParticipantDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "lastName": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "birthDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "deletedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "deletedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "restorableUntil": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "firstName",
+                    "lastName",
+                    "groupId",
+                    "deletedAt",
+                    "restorableUntil"
                 ]
             },
             "DeletionMode": {
@@ -13738,6 +14302,37 @@
                     "recordedAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "cancelledAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cancelledByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cancelReason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -14824,6 +15419,37 @@
                     },
                     "createdByName": {
                         "type": "string"
+                    },
+                    "cancelledAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cancelledByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cancelReason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -15179,6 +15805,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "staffId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -15368,6 +16004,9 @@
                         "items": {
                             "$ref": "#/components/schemas/Feature"
                         }
+                    },
+                    "teacherHealthOwnClassOnly": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -15465,6 +16104,12 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/GuardianLinkDto"
+                        }
+                    },
+                    "emergencyContacts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EmergencyContactDto"
                         }
                     }
                 },
@@ -16085,7 +16730,14 @@
                 "type": "object",
                 "properties": {
                     "userName": {
-                        "type": "string"
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "text": {
                         "type": "string"
@@ -16096,7 +16748,6 @@
                     }
                 },
                 "required": [
-                    "userName",
                     "text",
                     "createdAt"
                 ]
@@ -16178,6 +16829,9 @@
                         "items": {
                             "$ref": "#/components/schemas/PollCommentDto"
                         }
+                    },
+                    "anonymous": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -16484,6 +17138,68 @@
                     "purpose",
                     "title",
                     "body"
+                ]
+            },
+            "RecordAuditDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "entity": {
+                        "$ref": "#/components/schemas/AuditEntity"
+                    },
+                    "entityId": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "$ref": "#/components/schemas/AuditAction"
+                    },
+                    "detail": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "actorName": {
+                        "type": "string"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "entity",
+                    "entityId",
+                    "action",
+                    "actorName",
+                    "at"
                 ]
             },
             "RecordDoseRequest": {
@@ -17000,6 +17716,17 @@
                     }
                 }
             },
+            "SaveHealthScopeRequest": {
+                "type": "object",
+                "properties": {
+                    "teacherOwnClassOnly": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "teacherOwnClassOnly"
+                ]
+            },
             "SaveMessageTemplateRequest": {
                 "type": "object",
                 "properties": {
@@ -17131,6 +17858,30 @@
                     "name",
                     "driverIds",
                     "stops"
+                ]
+            },
+            "SaveStaffModulesRequest": {
+                "type": "object",
+                "properties": {
+                    "modules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StaffModule"
+                        }
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "modules"
                 ]
             },
             "SaveVaccinationRequest": {
@@ -17384,6 +18135,8 @@
                     "ROLE_CHANGED",
                     "PERMISSION_GRANTED",
                     "PERMISSION_REVOKED",
+                    "MODULE_GRANTED",
+                    "MODULE_REVOKED",
                     "DEACTIVATED",
                     "REACTIVATED"
                 ],
@@ -17392,6 +18145,8 @@
                     "ROLE_CHANGED": "Rol değişti",
                     "PERMISSION_GRANTED": "İzin verildi",
                     "PERMISSION_REVOKED": "İzin geri alındı",
+                    "MODULE_GRANTED": "Modül açıldı",
+                    "MODULE_REVOKED": "Modül kapatıldı",
                     "DEACTIVATED": "Sistemden çıkarıldı",
                     "REACTIVATED": "Hesap geri açıldı"
                 }
@@ -17560,6 +18315,18 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "modules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StaffModule"
+                        }
+                    },
+                    "grantedModules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StaffModule"
+                        }
                     }
                 },
                 "required": [
@@ -17571,6 +18338,43 @@
                     "active",
                     "passwordSet"
                 ]
+            },
+            "StaffModule": {
+                "type": "string",
+                "enum": [
+                    "ATTENDANCE",
+                    "DAILY_CARE",
+                    "HEALTH",
+                    "MEDIA",
+                    "POLLS",
+                    "APPROVALS",
+                    "PICKUP",
+                    "ANNOUNCEMENTS",
+                    "MENU",
+                    "BULLETIN",
+                    "DOCUMENTS",
+                    "MESSAGES",
+                    "FEES",
+                    "REPORTS",
+                    "PRE_REGISTRATION"
+                ],
+                "x-enum-labels": {
+                    "ATTENDANCE": "Yoklama",
+                    "DAILY_CARE": "Günlük yemek, uyku ve gelişim",
+                    "HEALTH": "Sağlık kartı, ilaç ve aşı",
+                    "MEDIA": "Fotoğraf ve video",
+                    "POLLS": "Anket",
+                    "APPROVALS": "Veli onayları",
+                    "PICKUP": "Servis teslim ve teslim alacak kişiler",
+                    "ANNOUNCEMENTS": "Duyuru, etkinlik ve takvim",
+                    "MENU": "Aylık yemek listesi",
+                    "BULLETIN": "Bülten",
+                    "DOCUMENTS": "Döküman",
+                    "MESSAGES": "Mesaj",
+                    "FEES": "Aidat takibi ve muhasebe özeti",
+                    "REPORTS": "Raporlar",
+                    "PRE_REGISTRATION": "Ön kayıt"
+                }
             },
             "StaffStatusChangeDto": {
                 "type": "object",
@@ -17841,6 +18645,26 @@
                     "unreadCount": {
                         "type": "integer",
                         "format": "int32"
+                    },
+                    "staffId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "staffName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -18399,6 +19223,12 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "modules": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/StaffModule"
+                        }
                     }
                 },
                 "required": [

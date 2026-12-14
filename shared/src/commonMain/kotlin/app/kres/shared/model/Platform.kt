@@ -81,23 +81,37 @@ enum class Permission(val title: String, val grantable: Boolean) {
  * Bir kullanıcının etkin izinleri: rolünden gelenler + verilen paketler. Sunucu yetki denetiminde, uygulama ekranları
  * gösterirken aynı fonksiyonu kullanır; kural tek yerde durur.
  *
- * | Rol                | Rolden gelen                           | Paket      |
- * |--------------------|----------------------------------------|------------|
- * | ADMIN (müdür)      | hepsi                                  | —          |
- * | TEACHER (öğretmen) | ENROLLMENT, ORG_BROADCAST, MENU, REPORTS | FEES, TRANSPORT eklenebilir |
- * | STAFF (personel)   | yok; muhasebe paketi ENROLLMENT ve REPORTS'u açar | FEES, TRANSPORT |
- * | DRIVER (servis)    | TRANSPORT; muhasebe paketi eklenirse onunkiler | FEES        |
- * | GUARDIAN (veli)    | yok                                    | —          |
+ * | Rol                | Rolden gelen                             | Paket      |
+ * |--------------------|------------------------------------------|------------|
+ * | ADMIN (müdür)      | hepsi                                    | —          |
+ * | TEACHER (öğretmen) | ENROLLMENT, ORG_BROADCAST, MENU, REPORTS, FEES | TRANSPORT eklenebilir |
+ * | STAFF (personel)   | açık modüllerinden (aşağıda); muhasebe paketi ENROLLMENT'ı açar | FEES, TRANSPORT |
+ * | DRIVER (servis)    | TRANSPORT ve açık modüllerinden            | FEES       |
+ * | GUARDIAN (veli)    | yok                                      | —          |
+ *
+ * Personel öğretmenin yaptığını açık modüllerinde yapar ([staffModules]): duyuru modülü kurum geneli paylaşımı,
+ * yemek listesi modülü düzenlemeyi, raporlar modülü raporları açar. [grantedModules]: müdürün kişiye açtıkları.
  */
-fun effectivePermissions(role: Role, granted: Collection<Permission>): Set<Permission> {
+fun effectivePermissions(role: Role, granted: Collection<Permission>, grantedModules: Collection<StaffModule> = emptyList()): Set<Permission> {
     val packages = granted.filter { it.grantable }.toSet()
-    val accounting = if (Permission.FEES in packages) setOf(Permission.ENROLLMENT, Permission.REPORTS) else emptySet()
     return when (role) {
         Role.ADMIN -> Permission.entries.toSet()
         Role.GUARDIAN -> emptySet()
-        Role.TEACHER -> setOf(Permission.ENROLLMENT, Permission.ORG_BROADCAST, Permission.MENU, Permission.REPORTS) + packages
-        Role.STAFF -> packages + accounting
-        Role.DRIVER -> packages + Permission.TRANSPORT + accounting
+        // Öğretmen her modülü görür: aidat da açıktır. Servis paketi, rota sürecekse verilir (roller birleşir).
+        Role.TEACHER -> setOf(Permission.ENROLLMENT, Permission.ORG_BROADCAST, Permission.MENU, Permission.REPORTS, Permission.FEES) + packages
+        Role.STAFF, Role.DRIVER -> buildSet {
+            addAll(packages)
+            if (role == Role.DRIVER) add(Permission.TRANSPORT)
+            // Muhasebe paketi: kayıt bilgisi ve kurum geneli duyuru (aidat, tatil duyuruları). Servis ve paketsiz
+            // personel duyuruyu yalnızca kendi kapsamına yapar.
+            if (Permission.FEES in packages) {
+                add(Permission.ENROLLMENT)
+                add(Permission.ORG_BROADCAST)
+            }
+            val modules = staffModules(role, this, grantedModules)
+            if (StaffModule.MENU in modules) add(Permission.MENU)
+            if (StaffModule.REPORTS in modules) add(Permission.REPORTS)
+        }
     }
 }
 
@@ -153,6 +167,8 @@ data class OrganizationSettingsDto(
     val enabledFeatures: List<Feature>,
     /** Kurumun paketine dahil modüller; yönetici yalnızca bunları açabilir. */
     val availableFeatures: List<Feature> = emptyList(),
+    /** Öğretmen sağlık ve ilaç verisini yalnız kendi sınıfında görür (varsayılan kapalı; KVKK ölçülülük). */
+    val teacherHealthOwnClassOnly: Boolean = false,
 )
 
 // ---------- KVKK ----------

@@ -18,6 +18,8 @@ data class UserContext(
     val principal: UserPrincipal,
     val permissions: Set<Permission>,
     val features: Set<Feature>,
+    /** Personelin açık modülleri (bkz. [staffModules]); veli için boş. */
+    val modules: Set<StaffModule> = staffModules(principal.role, permissions, emptyList()),
     val consentRequired: Boolean,
     /** Kurum kapatıldıysa dolu: yalnızca `allowWhenClosed` uç noktaları çalışır. */
     val closure: OrganizationClosureDto? = null,
@@ -27,6 +29,9 @@ data class UserContext(
 
     fun has(permission: Permission) = permission in permissions
     fun has(feature: Feature) = feature in features
+
+    /** Personelde modül açık mı? Veli için her zaman true: veli kendi çocuğunun verisini kurumda açık modüllerde görür. */
+    fun has(module: StaffModule) = principal.role == Role.GUARDIAN || module in modules
 }
 
 /** Platform Yönetimi isteğini yapan ekip üyesi. */
@@ -45,20 +50,34 @@ object Policy {
             .where { Users.id eq principal.userId }.singleOrNull() ?: return null
         if (!row[Users.active] || row[Users.orgId] != principal.orgId) return null
         requireOrganizationOpen(row[Organizations.status], principal.role)
+        val access = accessOf(principal.userId, principal.role)
         return UserContext(
             principal = principal,
-            permissions = permissionsOf(principal.userId, principal.role),
+            permissions = access.permissions,
+            modules = access.modules,
             features = enabledFeatures(principal.orgId),
             consentRequired = consentRequired(principal),
             closure = closureOf(row[Organizations.status], row[Organizations.closedAt], row[Organizations.deletionDueAt]),
         )
     }
 
-    fun permissionsOf(userId: UUID, role: Role): Set<Permission> {
+    /** Kişinin etkin izinleri ve açık modülleri: rolden, paketlerden ve müdürün kişiye açtığı modüllerden. */
+    data class Access(val permissions: Set<Permission>, val modules: Set<StaffModule>)
+
+    fun accessOf(userId: UUID, role: Role): Access {
         val granted = UserPermissions.select(UserPermissions.permission).where { UserPermissions.userId eq userId }
             .mapNotNull { row -> Permission.entries.find { it.name == row[UserPermissions.permission] } }
-        return effectivePermissions(role, granted)
+        val grantedModules = grantedModulesOf(userId)
+        val permissions = effectivePermissions(role, granted, grantedModules)
+        return Access(permissions, staffModules(role, permissions, grantedModules))
     }
+
+    fun permissionsOf(userId: UUID, role: Role): Set<Permission> = accessOf(userId, role).permissions
+
+    fun grantedModulesOf(userId: UUID): Set<StaffModule> =
+        UserModules.select(UserModules.module).where { UserModules.userId eq userId }
+            .mapNotNull { row -> StaffModule.entries.find { it.name == row[UserModules.module] } }
+            .toSet()
 
     fun loadPlatform(principal: PlatformPrincipal, now: Instant): PlatformContext? {
         if (!Sessions.isActive(principal.sessionId, now)) return null

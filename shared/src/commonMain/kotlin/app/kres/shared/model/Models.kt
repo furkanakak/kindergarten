@@ -41,6 +41,8 @@ data class UserDto(
     val roles: List<Role> = listOf(role),
     /** Profil fotoğrafının süreli adresi. */
     val photoUrl: String? = null,
+    /** Personelin açık modülleri (bkz. [staffModules]); ekranlar menüyü buna göre gösterir. Veli için boş. */
+    val modules: List<StaffModule> = emptyList(),
 )
 
 @Serializable
@@ -91,6 +93,11 @@ data class ParticipantDetailDto(
     val participant: ParticipantDto,
     val groupName: String,
     val guardians: List<GuardianLinkDto>,
+    /**
+     * Sağlık kartındaki acil durum kişileri: personel (servis dahil) kapsamındaki çocuk için görür; sağlık ayrıntısı
+     * (alerji, kronik durum) bu alanda yoktur. Veliye ve telefonu göremeyene boş.
+     */
+    val emergencyContacts: List<EmergencyContactDto> = emptyList(),
 )
 
 @Serializable
@@ -292,6 +299,10 @@ data class MedicationDto(
     val startDate: LocalDate,
     val endDate: LocalDate,
     val createdByName: String,
+    /** İptal edilen talimat silinmez; dozu verilmez, geçmişte kalır. */
+    val cancelledAt: Instant? = null,
+    val cancelledByName: String? = null,
+    val cancelReason: String? = null,
 )
 
 @Serializable
@@ -491,9 +502,12 @@ enum class PollKind(val title: String) {
     TEXT("Yazılı yanıt"),
 }
 
-/** Yazılı yanıt ya da seçmeli ankette bırakılan yorum. Personel hepsini, veli yalnızca kendisininkini görür. */
+/**
+ * Yazılı yanıt ya da seçmeli ankette bırakılan yorum. Personel hepsini, veli yalnızca kendisininkini görür.
+ * Anonim ankette [userName] boş gelir: yanıtın kime ait olduğu kimseye gösterilmez.
+ */
 @Serializable
-data class PollCommentDto(val userName: String, val text: String, val createdAt: Instant)
+data class PollCommentDto(val userName: String?, val text: String, val createdAt: Instant)
 
 @Serializable
 data class PollDto(
@@ -513,6 +527,7 @@ data class PollDto(
     val allowComment: Boolean = false,
     val myComment: String? = null,
     val comments: List<PollCommentDto> = emptyList(),
+    val anonymous: Boolean = false,
 )
 
 @Serializable
@@ -526,6 +541,8 @@ data class CreatePollRequest(
     val closesAt: Instant? = null,
     val kind: PollKind? = null,
     val allowComment: Boolean = false,
+    /** Anonim anket: yanıt verenlerin adı kimseye (öğretmen ve müdür dahil) gösterilmez. Sonradan değiştirilemez. */
+    val anonymous: Boolean = false,
 ) {
     companion object {
         const val MAX_OPTIONS = 10
@@ -549,10 +566,17 @@ data class ThreadDto(
     val lastMessage: String? = null,
     val lastMessageAt: Instant? = null,
     val unreadCount: Int,
+    /** Birebir konuşmada veliyle yazışan personel (muhasebe, servis); sınıf konuşmasında boş. */
+    val staffId: String? = null,
+    val staffName: String? = null,
 )
 
+/**
+ * Konuşma açma. Müdür ve öğretmen çocuğun sınıf konuşmasını açar; diğer personel (muhasebe, servis) veliyle kendi
+ * birebir konuşmasını açar. Veli [staffId] verirse o personelle birebir, vermezse sınıfla yazışır.
+ */
 @Serializable
-data class OpenThreadRequest(val participantId: String, val guardianId: String? = null)
+data class OpenThreadRequest(val participantId: String, val guardianId: String? = null, val staffId: String? = null)
 
 @Serializable
 data class MessageDto(

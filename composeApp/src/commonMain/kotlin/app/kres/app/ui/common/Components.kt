@@ -41,6 +41,10 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -280,6 +284,30 @@ fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
 
 /** Ekran içeriği için standart dış boşluk. */
 val ContentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)
+
+/**
+ * Gerekçe isteyen onay (kayıt iptali). Gerekçe boşken onay düğmesi kapalıdır; sunucu da boş gerekçeyi reddeder.
+ */
+@Composable
+fun ReasonDialog(title: String, text: String, label: String, confirm: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
+    var reason by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(text)
+                OutlinedTextField(value = reason, onValueChange = { reason = it.take(300) }, label = { Text(label) }, singleLine = false)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(reason.trim()) }, enabled = reason.isNotBlank()) {
+                Text(confirm, color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+    )
+}
 
 /** Geri alınamayan bir işlemden (silme) önce sorulan onay. */
 @Composable

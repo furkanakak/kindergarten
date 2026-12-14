@@ -57,6 +57,7 @@ import app.kres.app.ui.notifications.NotificationsScreen
 import app.kres.app.ui.polls.PollsScreen
 import app.kres.app.ui.staff.StaffScreen
 import app.kres.app.ui.today.TodayScreen
+import app.kres.shared.model.AccessRules
 import app.kres.shared.model.MediaDto
 import kotlin.reflect.KClass
 
@@ -82,8 +83,10 @@ enum class Tab(private val text: TextKey, val icon: ImageVector, val route: Any)
  */
 fun tabsFor(access: Access): List<Tab> = buildList {
     if (access.showChildToday) add(Tab.TODAY)
+    // Muhasebenin asıl işi aidat: sekmesi başta durur. Müdür ve öğretmen aidata "Daha fazla"dan ulaşır.
+    val feesFirst = !access.isGuardian && access.role !in AccessRules.CLASSROOM && access.showFeesAdmin
+    if (feesFirst) add(Tab.FEES)
     if (access.showClassroom) add(Tab.CLASSROOM)
-    if (!access.showClassroom && !access.isGuardian && access.showFeesAdmin) add(Tab.FEES)
     if (access.showFeed) add(Tab.FEED)
     if (access.showCalendar) add(Tab.CALENDAR)
     add(Tab.MORE)

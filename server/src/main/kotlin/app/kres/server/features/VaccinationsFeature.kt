@@ -19,7 +19,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
     handle(Api.participantVaccinations) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(context, participantId)
+            Access.requireHealthScope(context, participantId)
             val today = s.clock.today(orgTimezone(user))
             vaccinationDtos(Vaccinations.selectAll().where { Vaccinations.participantId eq participantId }.toList(), today)
         }
@@ -29,7 +29,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body.validated()
         val (dto, groupId, name) = dbQuery {
-            val child = Access.requireActiveParticipant(context, participantId)
+            val child = Access.requireHealthScope(context, participantId).also(Access::requireActive)
             Access.requireHealthConsent(user.orgId, participantId, child.participantName)
             val id = UUID.randomUUID()
             val now = s.clock.now()
@@ -92,7 +92,7 @@ private fun SaveVaccinationRequest.validated(): SaveVaccinationRequest {
 
 private fun requireOwnVaccination(context: UserContext, id: UUID): ResultRow {
     val row = Vaccinations.selectAll().where { Vaccinations.id eq id }.singleOrNull() ?: notFound("Aşı kaydı bulunamadı")
-    Access.requireParticipant(context, row[Vaccinations.participantId])
+    Access.requireHealthScope(context, row[Vaccinations.participantId])
     Access.requireAuthorOrClassroom(context.principal, row[Vaccinations.createdBy])
     return row
 }

@@ -4,6 +4,8 @@ import app.kres.shared.model.Feature
 import app.kres.shared.model.Permission
 import app.kres.shared.model.PlatformRole
 import app.kres.shared.model.Role
+import app.kres.shared.model.StaffModule
+import app.kres.shared.model.staffModule
 import kotlinx.serialization.KSerializer
 
 enum class HttpVerb { GET, POST, PUT, DELETE }
@@ -49,6 +51,7 @@ data class QueryParam(
  *  2. [roles]               rol bu uç noktayı çağırabilir mi? (null = her rol)
  *  3. [permission]          personelin bu izni var mı? (null = izin gerekmez)
  *  4. [feature]             kurumda bu modül açık mı? (null = her zaman açık)
+ *  4b. [module]             personelde bu modül açık mı? (yalnız muhasebe / yalnız servis olan kişiden gizlenenler)
  *  5. [allowWithoutConsent] zorunlu KVKK metinleri onaylanmadan çağrılabilir mi?
  * Platform uç noktalarında ([realm] = PLATFORM) 2-5 yerine [platformRoles] denetlenir.
  * Ardından işleyici veri düzeyi kuralı uygular (ör. veli yalnızca kendi çocuğu).
@@ -81,6 +84,11 @@ class Endpoint<Req : Any, Res : Any>(
     rateLimit: RateLimit? = null,
     /** Yerine yeni uç nokta gelen, yeni arayüz yayınlanınca kaldırılacak uç nokta (OpenAPI'de `deprecated`). */
     val deprecated: Boolean = false,
+    /**
+     * Personelin bu uç noktayı kullanması için açık olması gereken modül (bkz. [staffModules]); veliye uygulanmaz.
+     * Varsayılan: kurum özelliğinin modülü.
+     */
+    val module: StaffModule? = feature?.staffModule,
 ) {
     val rateLimit: RateLimit = rateLimit ?: if (authenticated) RateLimit.STANDARD else RateLimit.PUBLIC
 

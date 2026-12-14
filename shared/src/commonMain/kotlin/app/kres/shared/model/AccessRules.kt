@@ -5,8 +5,8 @@ import app.kres.shared.model.Role.*
 /**
  * Kim neyi görebilir? Ürünün bütün rol kuralları bu dosyadadır.
  *
- * - Uç nokta düzeyi: `Api.kt` her uç noktaya buradaki rol kümelerinden birini ve gerekirse bir izin verir.
- *   Rol kümesi kullanıcının birleşik rolleriyle ([effectiveRoles]) karşılaştırılır.
+ * - Uç nokta düzeyi: `Api.kt` her uç noktaya gerekirse bir rol kümesi (veli / personel / müdür), bir izin ve bir
+ *   modül verir. Personel uç noktayı ancak modülü açıksa kullanır ([staffModules], Modules.kt).
  * - Alan ve veri düzeyi: sunucu yanıt üretirken (ör. velinin telefonu, alerji, servisin rotası) buradaki
  *   fonksiyonlara sorar.
  * - Uygulama ve web aynı kuralı ekranları gizlemek için kullanır; asıl denetim sunucudadır.
@@ -15,35 +15,25 @@ import app.kres.shared.model.Role.*
  * - Öğretmen temel roldür: bütün sınıfları ve modülleri görür, bütün işlemleri yapar.
  * - Müdür = öğretmen + yalnız müdüre ait işler: çocuk kaydı açma (sınıfa atama), sınıf değiştirme ve arşivleme
  *   (kayıt silme), personel ekleme / düzenleme / sınıfa atama / sistemden çıkarma, ön kayıt onayı, kurum ayarları.
- * - Muhasebe ve servis paketleri öğretmene eklenir ya da tek başına verilir; roller birleşir.
- * - Yalnız muhasebe: sağlık, ilaç, aşı, günlük bakım, fotoğraf/video ve mesajlaşma kapalı; aidat ve kayıt bilgisi açık.
- * - Yalnız servis: bunlara ek olarak aidat ve raporlar da kapalı; kendi rotası ve teslim bilgisi açık.
- * - Veli yalnızca kendi çocuğunu görür. Platform Yönetimi çocuk verisini hiç görmez.
+ * - Muhasebe ve servis paketleri öğretmene eklenir ya da tek başına verilir; roller birleşir. Öğretmen olan kişiden
+ *   hiçbir şey gizlenmez.
+ * - Yalnız muhasebe ve yalnız servis öğretmenin gördüğü uygulamayı, bazı modülleri gizli olarak görür
+ *   ([StaffModules]); müdür gizli bir modülü kişiye özel açabilir. Servisin kapsamı kendi rotasındaki çocuklardır.
+ * - Veli yalnızca kendi çocuğunu görür; ilaç talimatını ve onayları yalnız veli verir.
+ * - Platform Yönetimi çocuk verisini hiç görmez.
  *
  * KVKK ilkesi "gerektiği kadar veri": bir rol işini yapmak için gerekmeyen veriyi görmez.
  */
 object AccessRules {
 
-    /** Çocukla doğrudan çalışan personel: yoklama, günlük bakım, ilaç, fotoğraf, mesaj. */
+    /**
+     * Kurumun kaydını (başkasının girdiği dahil) düzeltebilenler: müdür ve öğretmen. Diğer personel ve veli yalnızca
+     * kendi girdiğini değiştirir.
+     */
     val CLASSROOM: Set<Role> = setOf(ADMIN, TEACHER)
-
-    /** Yoklamayı ve teslim zincirini görenler: sınıf personeli ve servis (servis yalnızca kendi rotasını). */
-    val CLASSROOM_AND_DRIVER: Set<Role> = setOf(ADMIN, TEACHER, DRIVER)
 
     /** Veli dışındaki herkes. */
     val ALL_STAFF: Set<Role> = setOf(ADMIN, TEACHER, STAFF, DRIVER)
-
-    /**
-     * Çocuğun özel nitelikli ya da hassas verisi: sağlık (ilaç, aşı, alerji, not), günlük bakım,
-     * fotoğraf/video. Öğretmen, müdür ve velinin kendisi görür; muhasebe ve servis görmez.
-     */
-    val CHILD_CARE_READERS: Set<Role> = setOf(ADMIN, TEACHER, GUARDIAN)
-
-    /** Mesajlaşma: veli ile öğretmen / müdür arasında (konuşmalar bakım bilgisi taşır). */
-    val MESSAGING: Set<Role> = setOf(ADMIN, TEACHER, GUARDIAN)
-
-    /** Teslim zincirini görebilenler (veli kendi çocuğununkini, servis kendi rotasınınkini). */
-    val HANDOVER_READERS: Set<Role> = setOf(ADMIN, TEACHER, DRIVER, GUARDIAN)
 
     /** Yalnızca müdür: yalnız müdüre ait işler ve platform duyuruları. */
     val ADMIN_ONLY: Set<Role> = setOf(ADMIN)
@@ -61,15 +51,14 @@ object AccessRules {
     fun grantablePermissions(actorRole: Role, @Suppress("UNUSED_PARAMETER") actorPermissions: Set<Permission>): Set<Permission> =
         if (actorRole == ADMIN) Permission.packages.toSet() else emptySet()
 
-    /** Alerji ve çocuk notu gibi sağlık alanlarını görebilir mi? (temel role bakılır; paket bunu açmaz) */
-    fun canSeeHealth(role: Role): Boolean = role in CHILD_CARE_READERS
+    /** Alerji ve çocuk notu gibi sağlık alanlarını görebilir mi? Veli kendi çocuğununkini; personel sağlık modülüyle. */
+    fun canSeeHealth(role: Role, modules: Set<StaffModule>): Boolean = role == GUARDIAN || StaffModule.HEALTH in modules
 
     /**
-     * Velinin telefonunu görebilir mi? Öğretmen, müdür ve kayıt bilgisi açık olan (muhasebe) görür.
-     * Yalnız servis görmez; veli başka velinin telefonunu görmez.
+     * Velinin ve acil durum kişisinin telefonunu görebilir mi? Kapsamındaki çocuklar için bütün personel görür
+     * (servis yalnızca rotasındakileri). Veli başka velinin telefonunu görmez.
      */
-    fun canSeeGuardianContact(role: Role, permissions: Set<Permission>): Boolean =
-        role in CLASSROOM || (role != GUARDIAN && Permission.ENROLLMENT in permissions)
+    fun canSeeGuardianContact(role: Role): Boolean = role != GUARDIAN
 
     /**
      * Çocuk ayrıntısını (velileriyle) açabilir mi? Servis teslim alacak kişiyi bilmek için açar (yalnız rotası);
