@@ -1,5 +1,6 @@
 package app.kres.server.features
 
+import app.kres.server.auth.LoginThrottle
 import app.kres.server.auth.Passwords
 import app.kres.server.auth.PlatformPrincipal
 import app.kres.server.core.*
@@ -37,9 +38,15 @@ fun ApiRegistry.platformFeature(s: Services) {
     handle(PlatformApi.login) {
         val email = body.email.trim().lowercase()
         val agent = call.request.userAgent()
+        val throttleKey = LoginThrottle.platformKey(email)
+        s.loginThrottle.ensureAllowed(throttleKey)
         dbQuery {
             val row = PlatformUsers.selectAll().where { (PlatformUsers.email.lowerCase() eq email) and (PlatformUsers.active eq true) }.singleOrNull()
-            if (!Passwords.verifyOrBurn(body.password, row?.get(PlatformUsers.passwordHash))) unauthorized("E-posta ya da şifre hatalı")
+            if (!Passwords.verifyOrBurn(body.password, row?.get(PlatformUsers.passwordHash))) {
+                s.loginThrottle.failed(throttleKey)
+                unauthorized("E-posta ya da şifre hatalı")
+            }
+            s.loginThrottle.succeeded(throttleKey)
             row!!
             val role = PlatformRole.valueOf(row[PlatformUsers.role])
             val issued = Sessions.open(s, { sid -> PlatformPrincipal(row[PlatformUsers.id], role, sid) }, agent)
