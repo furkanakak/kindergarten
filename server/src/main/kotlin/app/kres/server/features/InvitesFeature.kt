@@ -16,10 +16,14 @@ import kotlin.time.Duration.Companion.days
 /**
  * Veli davetleri ve telefon doğrulaması.
  *
- * Bir çocuğa birden çok veli bağlanabilir (anne, baba, babaanne ...). Her velinin daveti ayrıdır ve kendi numarasına
- * bağlıdır; her veli kendi hesabıyla aynı uygulamayı kullanır. Daveti yalnızca müdür açar, yeniden gönderir ya da
- * iptal eder. Link tek kullanımlıktır, 14 gün geçerlidir; SMS kanalı açıksa kabulden önce davetteki numaraya kod
- * gider ve çocuk ancak numaranın sahibi kodu yazınca bağlanır. Link panelden kopyalanıp WhatsApp vb. ile paylaşılabilir.
+ * Bir çocuğa birden çok veli bağlanabilir (anne, baba, babaanne ...); her veli kendi hesabıyla aynı uygulamayı kullanır.
+ * Davet çocuk başına değil, kurumdaki veli numarası başınadır:
+ *  - Aynı kurumda aynı numara iki çocuğa eklenirse tek davet olur; kabul edilince iki çocuk da bağlanır.
+ *  - Veli kurumda zaten bağlıysa (kardeş sonradan eklendi) link gitmez; veli uygulamada onaylar ([Invites.targetUserId]).
+ *  - Başka kurum kendi davetini gönderir; kabulde o numaraya kod gider ve çocuk aynı hesapta görünür.
+ * Daveti yalnızca müdür açar, yeniden gönderir ya da iptal eder. Link tek kullanımlıktır, 14 gün geçerlidir ve SMS ile
+ * kendiliğinden gider; panelden kopyalanıp WhatsApp vb. ile de paylaşılabilir. SMS kanalı açıksa kabulden önce
+ * davetteki numaraya kod gider; çocuk ancak numaranın sahibi kodu yazınca bağlanır.
  */
 fun ApiRegistry.invitesFeature(s: Services) {
 
@@ -31,9 +35,9 @@ fun ApiRegistry.invitesFeature(s: Services) {
         val invite = dbQuery {
             val participantId = parseUuid(req.participantId, "participantId")
             Access.requireActiveParticipant(context, participantId)
-            GuardianInvites.create(s, user.orgId, participantId, req.relation.trim(), phone, req.guardianName?.trim()?.ifBlank { null }, createdBy = user.userId)
+            GuardianInvites.addGuardian(s, user.orgId, participantId, req.relation.trim(), phone, req.guardianName?.trim()?.ifBlank { null }, createdBy = user.userId)
         }
-        if (req.sendSms) GuardianInvites.sendLink(s, invite) else invite
+        GuardianInvites.deliver(s, invite, sms = req.sendSms)
     }
 
     handle(Api.resendInvite) {
@@ -41,17 +45,13 @@ fun ApiRegistry.invitesFeature(s: Services) {
         val invite = dbQuery {
             val old = GuardianInvites.requireInOrg(user.orgId, code)
             if (old[Invites.usedAt] != null) conflict("Bu davet kabul edilmiş", "invite_used")
-            Access.requireActiveParticipant(context, old[Invites.participantId])
             // Numarasız eski davet numarasız yenilenmez: yeni link velinin numarasına bağlanır.
             val phone = body.phone?.let { SmsText.normalizeTurkishMobile(it) ?: badRequest("Geçerli bir cep numarası yazın", "invalid_phone") }
                 ?: old[Invites.phone]
                 ?: badRequest("Bu eski davette numara yok; velinin cep numarasını yazın", "invalid_phone")
-            Invites.update({ (Invites.code eq code) and Invites.canceledAt.isNull() }) { it[canceledAt] = s.clock.now() }
-            GuardianInvites.create(
-                s, user.orgId, old[Invites.participantId], old[Invites.relation], phone, old[Invites.guardianName], createdBy = user.userId,
-            )
+            GuardianInvites.reissue(s, old, phone, createdBy = user.userId)
         }
-        if (body.sendSms) GuardianInvites.sendLink(s, invite) else invite
+        GuardianInvites.deliver(s, invite, sms = body.sendSms)
     }
 
     handle(Api.cancelInvite) {
@@ -59,9 +59,8 @@ fun ApiRegistry.invitesFeature(s: Services) {
         dbQuery {
             val row = GuardianInvites.requireInOrg(user.orgId, code)
             if (row[Invites.usedAt] != null) conflict("Bu davet kabul edilmiş; veliyi çocuğun sayfasından ayırabilirsiniz", "invite_used")
-            Access.requireParticipant(context, row[Invites.participantId])
             Invites.update({ (Invites.code eq code) and Invites.canceledAt.isNull() }) { it[canceledAt] = s.clock.now() }
-            GuardianInvites.toDto(s, Invites.selectAll().where { Invites.code eq code }.single())
+            GuardianInvites.toDtos(s, Invites.selectAll().where { Invites.code eq code }.toList()).single()
         }
     }
 
@@ -69,9 +68,39 @@ fun ApiRegistry.invitesFeature(s: Services) {
         val participantId = pathId("participantId")
         dbQuery {
             Access.requireParticipant(context, participantId)
-            Invites.selectAll().where { Invites.participantId eq participantId }.orderBy(Invites.createdAt, SortOrder.DESC)
-                .map { GuardianInvites.toDto(s, it) }
+            val codes = InviteChildren.select(InviteChildren.code).where { InviteChildren.participantId eq participantId }.map { it[InviteChildren.code] }
+            GuardianInvites.toDtos(
+                s,
+                Invites.selectAll().where { (Invites.code inList codes) and (Invites.orgId eq user.orgId) }.orderBy(Invites.createdAt, SortOrder.DESC).toList(),
+            )
         }
+    }
+
+    // ---- Velinin uygulama içi onayı (kardeş sonradan eklendi) ----
+
+    handle(Api.pendingInvites) {
+        val now = s.clock.now()
+        dbQuery {
+            val rows = Invites.selectAll().where {
+                (Invites.targetUserId eq user.userId) and Invites.usedAt.isNull() and Invites.canceledAt.isNull() and (Invites.expiresAt greater now)
+            }.orderBy(Invites.createdAt, SortOrder.DESC).toList()
+            val children = GuardianInvites.children(rows.map { it[Invites.code] })
+            rows.mapNotNull { row ->
+                val list = children[row[Invites.code]].orEmpty().map { InvitedChild(it.firstName, it.relation) }
+                list.takeIf { it.isNotEmpty() }?.let { PendingInviteDto(row[Invites.code], it, row[Invites.createdAt]) }
+            }
+        }
+    }
+
+    handle(Api.declineInvite) {
+        val code = pathString("code").uppercase()
+        dbQuery {
+            val updated = Invites.update({
+                (Invites.code eq code) and (Invites.targetUserId eq user.userId) and Invites.usedAt.isNull() and Invites.canceledAt.isNull()
+            }) { it[canceledAt] = s.clock.now() }
+            if (updated == 0) notFound("İstek bulunamadı")
+        }
+        OkResponse()
     }
 
     // ---- Telefon doğrulaması ----
@@ -123,30 +152,90 @@ object GuardianInvites {
     fun link(s: Services, code: String) = "${s.config.webBaseUrl}/davet/$code"
 
     /**
-     * Yeni davet. Aynı çocuk ve aynı numara için açık bir davet varsa o iptal edilir: her velinin tek bir geçerli
-     * linki olur. Bir `dbQuery` içinden çağrılır.
+     * Çocuğa veli ekler; bir `dbQuery` içinden çağrılır.
+     *  - Bu kurumda bu numaranın açık daveti varsa çocuk ona eklenir (tek link, tüm kardeşler) ve süresi uzar.
+     *  - Yoksa yeni davet açılır.
+     *  - Numara kurumda bağlı bir veliye aitse davet uygulama içi onaydır (link gönderilmez).
      */
-    fun create(s: Services, orgId: UUID, participantId: UUID, relation: String, phone: String?, guardianName: String?, createdBy: UUID): InviteDto {
+    fun addGuardian(s: Services, orgId: UUID, participantId: UUID, relation: String, phone: String?, guardianName: String?, createdBy: UUID): InviteDto {
         val now = s.clock.now()
-        if (phone != null) {
-            Invites.update({
-                (Invites.participantId eq participantId) and (Invites.phone eq phone) and Invites.usedAt.isNull() and Invites.canceledAt.isNull()
-            }) { it[canceledAt] = now }
+        val target = phone?.let { guardianByPhone(orgId, it) }
+        if (target != null) {
+            val linked = !Guardianships.selectAll()
+                .where { (Guardianships.userId eq target) and (Guardianships.participantId eq participantId) }.empty()
+            if (linked) conflict("Bu veli bu çocuğa zaten bağlı", "guardian_already_linked")
         }
+        val open = phone?.let {
+            Invites.selectAll().where {
+                (Invites.orgId eq orgId) and (Invites.phone eq it) and Invites.usedAt.isNull() and Invites.canceledAt.isNull()
+            }.forUpdate().singleOrNull()
+        }
+        val code = if (open != null) {
+            Invites.update({ Invites.code eq open[Invites.code] }) {
+                it[expiresAt] = now + VALIDITY
+                it[targetUserId] = target
+                if (open[Invites.guardianName] == null && guardianName != null) it[Invites.guardianName] = guardianName
+            }
+            open[Invites.code]
+        } else {
+            insert(s, orgId, phone, guardianName, target, createdBy)
+        }
+        InviteChildren.upsert {
+            it[InviteChildren.code] = code
+            it[InviteChildren.participantId] = participantId
+            it[InviteChildren.relation] = relation
+        }
+        return toDtos(s, Invites.selectAll().where { Invites.code eq code }.toList()).single()
+    }
+
+    /** Daveti yeniden gönder: eski link geçersiz olur, aynı veliye aynı çocuklarla yeni link üretilir. */
+    fun reissue(s: Services, old: ResultRow, phone: String, createdBy: UUID): InviteDto {
+        val now = s.clock.now()
+        val orgId = old[Invites.orgId]
+        val children = InviteChildren.join(Participants, JoinType.INNER, InviteChildren.participantId, Participants.id)
+            .select(InviteChildren.participantId, InviteChildren.relation)
+            .where { (InviteChildren.code eq old[Invites.code]) and Participants.active and Participants.deletedAt.isNull() }
+            .map { it[InviteChildren.participantId] to it[InviteChildren.relation] }
+        if (children.isEmpty()) conflict("Davetteki çocukların kaydı kapalı", "invite_no_children")
+        Invites.update({ (Invites.orgId eq orgId) and (Invites.phone eq phone) and Invites.usedAt.isNull() and Invites.canceledAt.isNull() }) {
+            it[canceledAt] = now
+        }
+        Invites.update({ (Invites.code eq old[Invites.code]) and Invites.canceledAt.isNull() }) { it[canceledAt] = now }
+        val code = insert(s, orgId, phone, old[Invites.guardianName], guardianByPhone(orgId, phone), createdBy)
+        InviteChildren.batchInsert(children) { (participantId, relation) ->
+            this[InviteChildren.code] = code
+            this[InviteChildren.participantId] = participantId
+            this[InviteChildren.relation] = relation
+        }
+        return toDtos(s, Invites.selectAll().where { Invites.code eq code }.toList()).single()
+    }
+
+    private fun insert(s: Services, orgId: UUID, phone: String?, guardianName: String?, target: UUID?, createdBy: UUID): String {
+        val now = s.clock.now()
         val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
         Invites.insert {
             it[Invites.code] = code
             it[Invites.orgId] = orgId
-            it[Invites.participantId] = participantId
-            it[Invites.relation] = relation
             it[Invites.phone] = phone
             it[Invites.guardianName] = guardianName
+            it[targetUserId] = target
             it[Invites.createdBy] = createdBy
             it[createdAt] = now
             it[expiresAt] = now + VALIDITY
         }
-        return toDto(s, Invites.selectAll().where { Invites.code eq code }.single())
+        return code
     }
+
+    /** Kurumda bu numaraya sahip açık veli üyeliği (kurumun girdiği numara ya da hesabın doğrulanmış numarası). */
+    fun guardianByPhone(orgId: UUID, phone: String): UUID? =
+        Users.join(Accounts, JoinType.LEFT, Users.accountId, Accounts.id)
+            .select(Users.id)
+            .where {
+                (Users.orgId eq orgId) and (Users.role eq Role.GUARDIAN.name) and Users.active and
+                    ((Users.phone eq phone) or (Accounts.phone eq phone))
+            }
+            .orderBy(Users.createdAt)
+            .firstOrNull()?.get(Users.id)
 
     fun requireInOrg(orgId: UUID, code: String): ResultRow =
         Invites.selectAll().where { (Invites.code eq code) and (Invites.orgId eq orgId) }.forUpdate().singleOrNull()
@@ -159,29 +248,61 @@ object GuardianInvites {
         else -> InviteStatus.OPEN
     }
 
-    fun toDto(s: Services, row: ResultRow) = InviteDto(
-        code = row[Invites.code],
-        participantId = row[Invites.participantId].toString(),
-        relation = row[Invites.relation],
-        expiresAt = row[Invites.expiresAt],
-        usedAt = row[Invites.usedAt],
-        link = link(s, row[Invites.code]),
-        phone = row[Invites.phone],
-        guardianName = row[Invites.guardianName],
-        canceledAt = row[Invites.canceledAt],
-        status = status(row, s.clock.now()),
-        requiresPhoneCode = row[Invites.phone] != null && s.sms != null,
-    )
+    /** Davetlerin kapsadığı (silinmemiş) çocuklar, davet koduna göre. */
+    fun children(codes: List<String>): Map<String, List<InviteChildDto>> =
+        if (codes.isEmpty()) emptyMap()
+        else InviteChildren.join(Participants, JoinType.INNER, InviteChildren.participantId, Participants.id)
+            .select(InviteChildren.code, InviteChildren.participantId, InviteChildren.relation, Participants.firstName)
+            .where { (InviteChildren.code inList codes) and Participants.deletedAt.isNull() }
+            .orderBy(Participants.firstName)
+            .groupBy({ it[InviteChildren.code] }) {
+                InviteChildDto(it[InviteChildren.participantId].toString(), it[Participants.firstName], it[InviteChildren.relation])
+            }
 
-    /** Linki davetteki numaraya SMS ile gönderir; SMS kapalıysa ya da gönderilemezse `smsSent = false` (link yine paylaşılabilir). */
-    suspend fun sendLink(s: Services, invite: InviteDto): InviteDto {
-        val sms = s.sms ?: return invite
+    fun toDtos(s: Services, rows: List<ResultRow>): List<InviteDto> {
+        val children = children(rows.map { it[Invites.code] })
+        return rows.map { row ->
+            InviteDto(
+                code = row[Invites.code],
+                children = children[row[Invites.code]].orEmpty(),
+                expiresAt = row[Invites.expiresAt],
+                usedAt = row[Invites.usedAt],
+                link = link(s, row[Invites.code]),
+                phone = row[Invites.phone],
+                guardianName = row[Invites.guardianName],
+                canceledAt = row[Invites.canceledAt],
+                status = status(row, s.clock.now()),
+                requiresPhoneCode = row[Invites.phone] != null && s.sms != null,
+                inApp = row[Invites.targetUserId] != null,
+            )
+        }
+    }
+
+    /**
+     * Daveti veliye ulaştırır (kayıt işlemi bittikten sonra). Veli kurumda bağlıysa uygulamaya bildirim gider;
+     * değilse [sms] istendiyse link SMS ile gider. SMS kapalıysa ya da gönderilemezse `smsSent = false` (link paylaşılır).
+     */
+    suspend fun deliver(s: Services, invite: InviteDto, sms: Boolean): InviteDto {
+        val names = invite.children.joinToString(", ") { it.firstName }
+        if (invite.inApp) {
+            val target = dbQuery { Invites.select(Invites.targetUserId).where { Invites.code eq invite.code }.single()[Invites.targetUserId] }
+            if (target != null) {
+                s.notifier.notify(
+                    listOf(target), NotificationType.CHILD_INVITE, "Çocuk ekleme onayınız bekleniyor",
+                    "$names hesabınıza eklensin mi? Uygulamadan onaylayın.", mapOf("inviteCode" to invite.code),
+                )
+            }
+            return invite
+        }
+        if (!sms) return invite
+        val sender = s.sms ?: return invite
         val phone = invite.phone ?: return invite
         val orgName = dbQuery {
             val orgId = Invites.select(Invites.orgId).where { Invites.code eq invite.code }.single()[Invites.orgId]
             Organizations.select(Organizations.name).where { Organizations.id eq orgId }.single()[Organizations.name]
         }
-        val failed = runCatching { sms.send(listOf(SmsMessage(phone, "$orgName sizi veli olarak davet etti: ${invite.link}"))) }.getOrElse { setOf(phone) }
+        val text = "$orgName sizi $names için veli olarak davet etti: ${invite.link}"
+        val failed = runCatching { sender.send(listOf(SmsMessage(phone, text))) }.getOrElse { setOf(phone) }
         return invite.copy(smsSent = phone !in failed)
     }
 }

@@ -34,9 +34,11 @@ fun ApiRegistry.contextsFeature(s: Services) {
     handle(Api.acceptInvite) {
         val scope = account
         val code = body.code
-        val verified = Invitations.verifyPhone(s, code, body.phoneCode)
+        // Kurumda bağlı velinin kardeş onayı uygulama içindedir: hesabın kendisi o veli, kod gerekmez.
+        val inApp = dbQuery { Invitations.isInAppFor(Invitations.requireUsable(code, s.clock.now()), scope.accountId) }
+        val verified = if (inApp) null else Invitations.verifyPhone(s, code, body.phoneCode)
         dbQuery {
-            val membershipId = Invitations.redeem(s, code, scope.accountId, verified)
+            val membershipId = Invitations.redeem(s, code, scope.accountId, verified, allowInApp = true)
             Contexts.switchTo(s, scope, membershipId)
         }
     }
@@ -135,9 +137,23 @@ object Invitations {
         if (invite[Invites.usedAt] != null) conflict("Bu davet kodu daha önce kullanılmış", "invite_used")
         if (invite[Invites.canceledAt] != null) conflict("Bu davet iptal edildi; kurumdan yeni davet isteyin", "invite_canceled")
         if (invite[Invites.expiresAt] < now) conflict("Davet kodunun süresi dolmuş", "invite_expired")
-        val deleted = Participants.select(Participants.deletedAt).where { Participants.id eq invite[Invites.participantId] }.single()[Participants.deletedAt]
-        if (deleted != null) notFound("Davet kodu bulunamadı")
+        if (children(invite[Invites.code]).isEmpty()) notFound("Davet kodu bulunamadı")
         return invite
+    }
+
+    /** Davetin kapsadığı, silinmemiş çocuklar ve yakınlık. */
+    fun children(code: String): List<Pair<UUID, String>> =
+        InviteChildren.join(Participants, JoinType.INNER, InviteChildren.participantId, Participants.id)
+            .select(InviteChildren.participantId, InviteChildren.relation)
+            .where { (InviteChildren.code eq code) and Participants.deletedAt.isNull() }
+            .map { it[InviteChildren.participantId] to it[InviteChildren.relation] }
+
+    /** Davet, bu hesabın kurumdaki açık veli üyeliğine yönelik uygulama içi onay mı. */
+    fun isInAppFor(invite: ResultRow, accountId: UUID): Boolean {
+        val target = invite[Invites.targetUserId] ?: return false
+        return !Users.selectAll()
+            .where { (Users.id eq target) and (Users.accountId eq accountId) and Users.active and (Users.orgId eq invite[Invites.orgId]) }
+            .empty()
     }
 
     /** Kabulden önce davetteki numaraya gelen kod istenir mi: davet bir numaraya bağlı ve SMS kanalı açık. */
@@ -157,37 +173,41 @@ object Invitations {
     /**
      * Daveti [accountId] hesabına bağlar; çocuğun bağlandığı veli üyeliğinin kimliğini döner.
      * [verified]: davetteki numaraya gelen doğrulanmış kod (bkz. [verifyPhone]); gerekiyorsa yoksa hata.
+     * [allowInApp]: girişli kabulde, davet hesabın kurumdaki veli üyeliğine yönelikse kod istenmez (kardeş onayı).
+     * Davetin kapsadığı tüm çocuklar bağlanır; müdürün ayırdığı bağlantılar atlanır.
      */
-    fun redeem(s: Services, code: String, accountId: UUID, verified: PhoneCodes.Verified?): UUID {
+    fun redeem(s: Services, code: String, accountId: UUID, verified: PhoneCodes.Verified?, allowInApp: Boolean = false): UUID {
         val now = s.clock.now()
         val invite = requireUsable(code, now)
-        if (needsPhoneCode(s, invite)) {
+        val inApp = allowInApp && isInAppFor(invite, accountId)
+        if (!inApp && needsPhoneCode(s, invite)) {
             if (verified == null || verified.phone != invite[Invites.phone]) badRequest("Telefonunuza gelen kodu yazın", "phone_code_required")
             PhoneCodes.consume(verified, now)
             // Numaranın sahibi doğrulandı: hesapta numara yoksa bu numara yazılır.
             Accounts.update({ (Accounts.id eq accountId) and Accounts.phone.isNull() }) { it[phone] = verified.phone }
         }
         val orgId = invite[Invites.orgId]
-        val participantId = invite[Invites.participantId]
         // Aynı hesabın eşzamanlı iki kabulü aynı kurumda iki üyelik açmasın: hesap satırı kilitlenir.
         Accounts.selectAll().where { Accounts.id eq accountId }.forUpdate().single()
         val existing = AccountStore.guardianMembership(accountId, orgId)
-        val membershipId = if (existing != null) {
-            if (!existing[Users.active]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
-            val ended = !EndedGuardianships.selectAll()
-                .where { (EndedGuardianships.userId eq existing[Users.id]) and (EndedGuardianships.participantId eq participantId) }
-                .empty()
-            // Müdürün ayırdığı bağlantıyı yalnızca müdür yeniden kurar (davet kodu bunu aşamaz).
-            if (ended) conflict("Bu çocukla bağlantınız kurum tarafından kaldırıldı; kurumla görüşün", "guardian_unlinked")
-            existing[Users.id]
-        } else {
+        if (existing != null && !existing[Users.active]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
+        // Müdürün ayırdığı bağlantıyı yalnızca müdür yeniden kurar (davet kodu bunu aşamaz): o çocuklar atlanır.
+        val ended = existing?.let { e ->
+            EndedGuardianships.select(EndedGuardianships.participantId).where { EndedGuardianships.userId eq e[Users.id] }
+                .map { it[EndedGuardianships.participantId] }.toSet()
+        }.orEmpty()
+        val children = children(invite[Invites.code]).filter { (id, _) -> id !in ended }
+        if (children.isEmpty()) conflict("Bu çocukla bağlantınız kurum tarafından kaldırıldı; kurumla görüşün", "guardian_unlinked")
+        val membershipId = existing?.get(Users.id) ?: run {
             val account = Accounts.selectAll().where { Accounts.id eq accountId }.single()
             AccountStore.addMembership(accountId, orgId, Role.GUARDIAN, account[Accounts.displayName], account[Accounts.email], account[Accounts.phone], now)
         }
-        Guardianships.upsert {
-            it[Guardianships.userId] = membershipId
-            it[Guardianships.participantId] = participantId
-            it[relation] = invite[Invites.relation]
+        children.forEach { (participantId, relation) ->
+            Guardianships.upsert {
+                it[Guardianships.userId] = membershipId
+                it[Guardianships.participantId] = participantId
+                it[Guardianships.relation] = relation
+            }
         }
         Invites.update({ Invites.code eq invite[Invites.code] }) {
             it[usedAt] = now

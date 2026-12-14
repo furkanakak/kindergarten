@@ -92,7 +92,7 @@ fun ApiRegistry.preRegistrationFeature(s: Services) {
     handle(Api.approvePreRegistration) {
         val id = pathId("preRegistrationId")
         val req = body
-        val (dto, email) = dbQuery {
+        val (dto, email, invite) = dbQuery {
             val row = requirePending(user.orgId, id)
             val groupId = parseUuid(req.groupId, "groupId")
             Access.requireStaffGroup(context, groupId)
@@ -108,7 +108,7 @@ fun ApiRegistry.preRegistrationFeature(s: Services) {
                 it[active] = true
                 it[createdAt] = now
             }
-            val invite = GuardianInvites.create(
+            val invite = GuardianInvites.addGuardian(
                 s, user.orgId, participantId, row[PreRegistrations.guardianRelation],
                 phone = SmsText.normalizeTurkishMobile(row[PreRegistrations.guardianPhone]),
                 guardianName = row[PreRegistrations.guardianName], createdBy = user.userId,
@@ -122,9 +122,10 @@ fun ApiRegistry.preRegistrationFeature(s: Services) {
             }
             val orgName = Organizations.select(Organizations.name).where { Organizations.id eq user.orgId }.single()[Organizations.name]
             val email = row[PreRegistrations.guardianEmail]?.let { Emails.preRegistrationApproved(it, row[PreRegistrations.guardianName], orgName, invite.link) }
-            preRegistrationDtos(s, PreRegistrations.selectAll().where { PreRegistrations.id eq id }.toList()).single() to email
+            Triple(preRegistrationDtos(s, PreRegistrations.selectAll().where { PreRegistrations.id eq id }.toList()).single(), email, invite)
         }
         email?.let { s.mail.enqueue(it) }
+        GuardianInvites.deliver(s, invite, sms = true)
         dto
     }
 
@@ -194,7 +195,7 @@ private fun preRegistrationDtos(s: Services, rows: List<ResultRow>): List<PreReg
     val deciders = userNames(rows.map { it[PreRegistrations.decidedBy] })
     val invites = rows.mapNotNull { it[PreRegistrations.inviteCode] }.let { codes ->
         if (codes.isEmpty()) emptyMap()
-        else Invites.selectAll().where { Invites.code inList codes }.associateBy { it[Invites.code] }
+        else GuardianInvites.toDtos(s, Invites.selectAll().where { Invites.code inList codes }.toList()).associateBy { it.code }
     }
     return rows.map { row ->
         PreRegistrationDto(
@@ -216,9 +217,7 @@ private fun preRegistrationDtos(s: Services, rows: List<ResultRow>): List<PreReg
             decidedByName = row[PreRegistrations.decidedBy]?.let { deciders[it] },
             decisionNote = row[PreRegistrations.decisionNote],
             participantId = row[PreRegistrations.participantId]?.toString(),
-            invite = row[PreRegistrations.inviteCode]?.let { code ->
-                invites[code]?.let { GuardianInvites.toDto(s, it) }
-            },
+            invite = row[PreRegistrations.inviteCode]?.let { code -> invites[code] },
         )
     }
 }

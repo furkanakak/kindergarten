@@ -182,7 +182,8 @@ object Api {
     )
     val createInvite = send<CreateInviteRequest, InviteDto>(
         HttpVerb.POST, "/api/invites", "Kurum",
-        "Velinin numarasına bağlı tek kullanımlık davet (yalnızca müdür); aynı numaranın açık daveti varsa o iptal edilir", ADMIN_ONLY,
+        "Çocuğa veli ekle (yalnızca müdür). Davet kurumdaki veli numarası başınadır: açık davet varsa çocuk ona eklenir; veli kurumda zaten bağlıysa uygulamadan onaylar",
+        ADMIN_ONLY,
     )
     val resendInvite = send<ResendInviteRequest, InviteDto>(
         HttpVerb.POST, "/api/invites/{code}/resend", "Kurum", "Daveti yeniden gönder: eski link geçersiz olur, yenisi üretilir (yalnızca müdür)", ADMIN_ONLY,
@@ -191,6 +192,12 @@ object Api {
         HttpVerb.POST, "/api/invites/{code}/cancel", "Kurum", "Kullanılmamış daveti iptal et (yalnızca müdür)", ADMIN_ONLY,
     )
     val invites = get<List<InviteDto>>("/api/participants/{participantId}/invites", "Kurum", "Çocuğun davet kodları", permission = Permission.ENROLLMENT)
+    val pendingInvites = get<List<PendingInviteDto>>(
+        "/api/me/invites", "Kurum", "Velinin uygulamada onayını bekleyen çocuk ekleme istekleri (bu kurumda)", setOf(GUARDIAN),
+    )
+    val declineInvite = send<OkResponse, OkResponse>(
+        HttpVerb.POST, "/api/me/invites/{code}/decline", "Kurum", "Veli çocuk ekleme isteğini reddeder", setOf(GUARDIAN),
+    )
 
     // ---- Veli ana ekranı ----
     val childToday = get<ChildTodayDto>("/api/participants/{participantId}/today", "Veli", "Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir)", module = StaffModule.DAILY_CARE, query = listOf(date()))
@@ -416,7 +423,7 @@ object Api {
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, saveHealthScope, organizationPaletteTemplates, organizationPalette, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
-        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites,
+        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites, pendingInvites, declineInvite,
         childToday,
         groupAttendance, saveAttendance, syncAttendance, reportAbsence,
         uploadMyPhoto, deleteMyPhoto, uploadParticipantPhoto, deleteParticipantPhoto, uploadEventCover, setEventCoverPreset,
