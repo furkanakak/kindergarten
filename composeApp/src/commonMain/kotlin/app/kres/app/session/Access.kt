@@ -90,6 +90,9 @@ class Access(val me: MeResponse) {
     /** Personel: aidat yönetimi (FEES izni + aidat modülü). */
     val showFeesAdmin: Boolean get() = can(Api.feePeriods)
 
+    /** Personel listesi ve sistemden çıkarma: "personel yönetimi" izni (yönetici varsayılan olarak sahiptir). */
+    val showStaff: Boolean get() = can(Api.staff)
+
     // ---- Eylemler ----
 
     val canPublish: Boolean get() = can(Api.createAnnouncement)

@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
@@ -42,6 +43,7 @@ import app.kres.app.ui.main.ChildMedicationsRoute
 import app.kres.app.ui.main.ChildVaccinationsRoute
 import app.kres.app.ui.main.FeesAdminRoute
 import app.kres.app.ui.main.MessagesRoute
+import app.kres.app.ui.main.StaffRoute
 import app.kres.app.ui.main.NotificationsRoute
 import app.kres.app.ui.main.OwnFeesRoute
 import app.kres.app.ui.main.PollsRoute
@@ -74,6 +76,7 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                     if (access.showChildVaccinations) MenuItem(Icons.Filled.DateRange, "Aşı kartı") { onNavigate(ChildVaccinationsRoute) }
                     if (access.showOwnFees) MenuItem(Icons.Filled.ShoppingCart, "Aidat") { onNavigate(OwnFeesRoute) }
                     if (access.showFeesAdmin && access.showClassroom) MenuItem(Icons.Filled.ShoppingCart, "Aidat yönetimi") { onNavigate(FeesAdminRoute) }
+                    if (access.showStaff) MenuItem(Icons.Filled.Person, "Personel") { onNavigate(StaffRoute) }
                     MenuItem(Icons.Filled.Lock, "KVKK ve gizlilik") { onNavigate(PrivacyRoute) }
                 }
                 Spacer(Modifier.height(12.dp))

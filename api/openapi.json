@@ -8847,6 +8847,7 @@
                     "id",
                     "displayName",
                     "role",
+                    "grantedPermissions",
                     "active",
                     "passwordSet"
                 ]

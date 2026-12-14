@@ -257,7 +257,7 @@ data class PlatformStaffMemberDto(
     val displayName: String,
     val role: Role,
     /** Yalnızca verilen izinler (yönetici için boş; yönetici hepsine sahiptir). */
-    val grantedPermissions: List<Permission> = emptyList(),
+    val grantedPermissions: List<Permission>,
     val active: Boolean,
     val passwordSet: Boolean,
     val lastLoginAt: Instant? = null,

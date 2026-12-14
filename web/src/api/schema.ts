@@ -2388,7 +2388,7 @@ export interface components {
             id: string;
             displayName: string;
             role: components["schemas"]["Role"];
-            grantedPermissions?: components["schemas"]["Permission"][];
+            grantedPermissions: components["schemas"]["Permission"][];
             active: boolean;
             passwordSet: boolean;
             lastLoginAt?: string | null;
