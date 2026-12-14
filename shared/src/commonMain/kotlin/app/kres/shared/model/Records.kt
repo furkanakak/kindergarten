@@ -100,6 +100,10 @@ data class StaffMemberDto(
     val lastLoginAt: Instant? = null,
     /** Son çıkarma / geri açma işlemi: kim, ne zaman. Hiç değişmediyse null. */
     val lastStatusChange: StaffStatusChangeDto? = null,
+    /** Açık modülleri (rol, paket ve kişiye özel izinden). */
+    val modules: List<StaffModule> = emptyList(),
+    /** Müdürün kişiye özel açtığı modüller. */
+    val grantedModules: List<StaffModule> = emptyList(),
 )
 
 @Serializable
@@ -164,6 +168,8 @@ enum class StaffAccessAction(val title: String) {
     ROLE_CHANGED("Rol değişti"),
     PERMISSION_GRANTED("İzin verildi"),
     PERMISSION_REVOKED("İzin geri alındı"),
+    MODULE_GRANTED("Modül açıldı"),
+    MODULE_REVOKED("Modül kapatıldı"),
     DEACTIVATED("Sistemden çıkarıldı"),
     REACTIVATED("Hesap geri açıldı"),
 }

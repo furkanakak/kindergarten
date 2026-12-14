@@ -71,6 +71,7 @@ object OpenApi {
         ep.roles?.let { roles -> putJsonArray("x-kres-roles") { roles.forEach { add(it.name) } } }
         ep.permission?.let { put("x-kres-permission", it.name) }
         ep.feature?.let { put("x-kres-feature", it.name) }
+        ep.module?.let { put("x-kres-module", it.name) }
         ep.platformRoles?.let { roles -> putJsonArray("x-kres-platform-roles") { roles.forEach { add(it.name) } } }
         put("x-kres-rate-limit", ep.rateLimit.name)
         if (ep.deprecated) put("deprecated", true)

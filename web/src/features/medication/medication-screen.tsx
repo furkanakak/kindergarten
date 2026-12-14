@@ -66,20 +66,24 @@ export function MedicationList({ participantId }: { participantId: string }) {
 function MedicationItem({ medication: m }: { medication: MedicationDto }) {
   const { today, viewer } = useSession();
   const queryClient = useQueryClient();
-  const active = m.startDate <= today && today <= m.endDate;
-  // Doz verilmiş talimatı sunucu silmez (409 medication_has_doses); mesajı gösteririz.
-  const remove = useMutation({
-    mutationFn: () => unwrap(api.DELETE("/api/medications/{medicationId}", { params: { path: { medicationId: m.id } } })),
+  const cancelled = !!m.cancelledAt;
+  const active = !cancelled && m.startDate <= today && today <= m.endDate;
+  // Talimat silinmez, gerekçeyle iptal edilir: verilmiş dozlarla birlikte geçmişte kalır.
+  const cancel = useMutation({
+    mutationFn: (reason: string) =>
+      unwrap(api.POST("/api/medications/{medicationId}/cancel", { params: { path: { medicationId: m.id } }, body: { reason } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["medications", m.participantId] }),
   });
-  const confirmDelete = () => {
-    if (window.confirm(`${m.name} talimatı silinsin mi?`)) remove.mutate();
+  const confirmCancel = () => {
+    const reason = window.prompt(`${m.name} talimatı neden iptal ediliyor?`)?.trim();
+    if (reason) cancel.mutate(reason);
   };
+  const status = cancelled ? "İptal edildi" : active ? "Devam ediyor" : m.endDate < today ? "Bitti" : "Başlamadı";
   return (
     <li className="py-2 text-sm">
       <div className="flex items-center justify-between gap-2">
         <strong>{m.name}</strong>
-        <Badge tone={active ? "success" : "neutral"}>{active ? "Devam ediyor" : m.endDate < today ? "Bitti" : "Başlamadı"}</Badge>
+        <Badge tone={active ? "success" : "neutral"}>{status}</Badge>
       </div>
       <p>
         {m.dosage} · {m.timeOfDay}
@@ -88,12 +92,17 @@ function MedicationItem({ medication: m }: { medication: MedicationDto }) {
         {formatDate(m.startDate)} – {formatDate(m.endDate)} · giren {m.createdByName}
       </p>
       {m.instructions && <p className="mt-1 text-stone-700">{m.instructions}</p>}
-      {can(viewer, "DELETE /api/medications/{medicationId}") && m.endDate >= today && (
-        <Button size="sm" variant="ghost" busy={remove.isPending} onClick={confirmDelete}>
-          Talimatı sil
+      {cancelled && (
+        <p className="mt-1 text-stone-500">
+          {m.cancelledByName} iptal etti: {m.cancelReason}
+        </p>
+      )}
+      {!cancelled && can(viewer, "POST /api/medications/{medicationId}/cancel") && m.endDate >= today && (
+        <Button size="sm" variant="ghost" busy={cancel.isPending} onClick={confirmCancel}>
+          Talimatı iptal et
         </Button>
       )}
-      {remove.isError && <ErrorNotice error={remove.error} />}
+      {cancel.isError && <ErrorNotice error={cancel.error} />}
     </li>
   );
 }

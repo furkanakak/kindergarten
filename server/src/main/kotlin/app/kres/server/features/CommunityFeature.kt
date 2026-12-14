@@ -264,6 +264,7 @@ fun ApiRegistry.communityFeature(s: Services) {
                 it[Polls.kind] = kind.name
                 // Yazılı ankette yanıtın kendisi yorumdur; ayrı yorum alanı yok.
                 it[allowComment] = req.allowComment && kind != PollKind.TEXT
+                it[anonymous] = req.anonymous
                 it[closesAt] = req.closesAt
                 it[createdBy] = user.userId
                 it[createdAt] = s.clock.now()
@@ -452,9 +453,12 @@ private fun pollDtos(user: UserPrincipal, ids: List<UUID>): List<PollDto> {
             kind = kind,
             allowComment = p[Polls.allowComment],
             myComment = pollComments.firstOrNull { it[PollComments.userId] == user.userId }?.get(PollComments.body),
+            // Anonim ankette yanıt metni görünür ama kime ait olduğu kimseye (öğretmen ve müdür dahil) gösterilmez.
             comments = if (user.isGuardian) emptyList() else pollComments.map {
-                PollCommentDto(commenters[it[PollComments.userId]].orEmpty(), it[PollComments.body], it[PollComments.createdAt])
+                val author = if (p[Polls.anonymous]) null else commenters[it[PollComments.userId]].orEmpty()
+                PollCommentDto(author, it[PollComments.body], it[PollComments.createdAt])
             },
+            anonymous = p[Polls.anonymous],
             closesAt = p[Polls.closesAt],
             options = options[id].orEmpty().map { o ->
                 PollOptionDto(o[PollOptions.id].toString(), o[PollOptions.text], pollVotes.count { it[PollVotes.optionId] == o[PollOptions.id] })

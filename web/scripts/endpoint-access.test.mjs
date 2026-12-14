@@ -5,6 +5,7 @@ const schemas = {
   Role: { type: "string", enum: ["ADMIN", "TEACHER"], "x-enum-labels": { ADMIN: "Yönetici", TEACHER: "Öğretmen" } },
   Permission: { type: "string", enum: ["FEES"], "x-enum-labels": { FEES: "Aidat yönetimi" } },
   Feature: { type: "string", enum: ["ATTENDANCE"], "x-enum-labels": { ATTENDANCE: "Yoklama" } },
+  StaffModule: { type: "string", enum: ["ATTENDANCE"], "x-enum-labels": { ATTENDANCE: "Yoklama" } },
   PlatformRole: { type: "string", enum: ["ADMIN", "SUPPORT"], "x-enum-labels": { ADMIN: "Yönetici", SUPPORT: "Destek" } },
 };
 
@@ -16,10 +17,11 @@ describe("buildAccessTable", () => {
   it("makine okunur alanlardan kural çıkarır", () => {
     const table = buildAccessTable(openapi({
       security: [{ bearer: [] }], "x-realm": "organization",
-      "x-kres-roles": ["ADMIN", "TEACHER"], "x-kres-feature": "ATTENDANCE",
+      "x-kres-roles": ["ADMIN", "TEACHER"], "x-kres-feature": "ATTENDANCE", "x-kres-module": "ATTENDANCE",
     }));
     expect(table["GET /api/x"]).toEqual({
-      authenticated: true, realm: "organization", roles: ["ADMIN", "TEACHER"], permission: null, feature: "ATTENDANCE", platformRoles: null,
+      authenticated: true, realm: "organization", roles: ["ADMIN", "TEACHER"], permission: null, feature: "ATTENDANCE",
+      module: "ATTENDANCE", platformRoles: null,
     });
   });
 

@@ -338,6 +338,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organization/health-scope": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Öğretmen sağlık ve ilaç verisini yalnız kendi sınıfında görsün (varsayılan kapalı)
+         * @description İzin: SETTINGS
+         */
+        put: operations["putOrganizationHealthScope"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * İşlem kaydı: yoklama, aidat, ilaç ve çocuk kaydı değişiklikleri; kim, ne, ne zaman (yeniden eskiye)
+         * @description Roller: ADMIN
+         */
+        get: operations["getAudit"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organization/notices": {
         parameters: {
             query?: never;
@@ -462,6 +502,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/staff/{userId}/modules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kişiye özel modül izni: yalnız muhasebe / yalnız servis olan kişide gizli modülleri tek tek aç
+         * @description Roller: ADMIN · İzin: STAFF
+         */
+        put: operations["putStaffUserIdModules"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/staff/access-log": {
         parameters: {
             query?: never;
@@ -534,7 +594,11 @@ export interface paths {
          */
         put: operations["putParticipantsParticipantId"];
         post?: never;
-        delete?: never;
+        /**
+         * Çocuk kaydını sil: 30 gün içinde geri alınabilir, sonra kalıcı silinir (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        delete: operations["deleteParticipantsParticipantId"];
         options?: never;
         head?: never;
         patch?: never;
@@ -554,6 +618,46 @@ export interface paths {
          * @description Roller: ADMIN
          */
         post: operations["postParticipants"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/deleted": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Silinen ve henüz geri alınabilen çocuk kayıtları
+         * @description Roller: ADMIN
+         */
+        get: operations["getParticipantsDeleted"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/{participantId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Silinen çocuk kaydını geri al (30 gün içinde)
+         * @description Roller: ADMIN
+         */
+        post: operations["postParticipantsParticipantIdRestore"];
         delete?: never;
         options?: never;
         head?: never;
@@ -607,10 +711,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /**
-         * Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN
-         */
+        /** Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir) */
         get: operations["getParticipantsParticipantIdToday"];
         put?: never;
         post?: never;
@@ -629,12 +730,12 @@ export interface paths {
         };
         /**
          * Grubun günlük yoklaması
-         * @description Roller: ADMIN, TEACHER, DRIVER · Modül: ATTENDANCE
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ATTENDANCE
          */
         get: operations["getGroupsGroupIdAttendance"];
         /**
          * Toplu yoklama kaydı
-         * @description Roller: ADMIN, TEACHER · Modül: ATTENDANCE
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ATTENDANCE
          */
         put: operations["putGroupsGroupIdAttendance"];
         post?: never;
@@ -655,7 +756,7 @@ export interface paths {
         put?: never;
         /**
          * Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli)
-         * @description Roller: ADMIN, TEACHER · Modül: ATTENDANCE
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ATTENDANCE
          */
         post: operations["postSyncAttendance"];
         delete?: never;
@@ -717,15 +818,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Çocuk fotoğrafı için yükleme linki (veli ya da sınıf personeli)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN
-         */
+        /** Çocuk fotoğrafı için yükleme linki (veli ya da personel, velinin fotoğraf izniyle) */
         post: operations["postParticipantsParticipantIdPhoto"];
-        /**
-         * Çocuk fotoğrafını kaldır
-         * @description Roller: ADMIN, TEACHER, GUARDIAN
-         */
+        /** Çocuk fotoğrafını kaldır */
         delete: operations["deleteParticipantsParticipantIdPhoto"];
         options?: never;
         head?: never;
@@ -742,17 +837,17 @@ export interface paths {
         get?: never;
         /**
          * Hazır kapak setinden seç (yüklenen kapak kaldırılır)
-         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS
          */
         put: operations["putEventsEventIdCover"];
         /**
          * Etkinlik kapağı için yükleme linki
-         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS
          */
         post: operations["postEventsEventIdCover"];
         /**
          * Kapağı kaldır
-         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS
          */
         delete: operations["deleteEventsEventIdCover"];
         options?: never;
@@ -771,7 +866,7 @@ export interface paths {
         put?: never;
         /**
          * Video küçük resmi için yükleme linki
-         * @description Roller: ADMIN, TEACHER · Modül: MEDIA
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
          */
         post: operations["postMediaMediaIdThumbnail"];
         delete?: never;
@@ -809,12 +904,12 @@ export interface paths {
         };
         /**
          * Grubun günlük raporları
-         * @description Roller: ADMIN, TEACHER · Modül: DAILY_REPORT
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DAILY_REPORT
          */
         get: operations["getGroupsGroupIdDailyReports"];
         /**
          * Toplu giriş: varsayılan + istisnalar
-         * @description Roller: ADMIN, TEACHER · Modül: DAILY_REPORT
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DAILY_REPORT
          */
         put: operations["putGroupsGroupIdDailyReports"];
         post?: never;
@@ -833,7 +928,7 @@ export interface paths {
         };
         /**
          * Çocuğun rapor geçmişi
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: DAILY_REPORT
+         * @description Modül: DAILY_REPORT
          */
         get: operations["getParticipantsParticipantIdDailyReports"];
         put?: never;
@@ -853,13 +948,13 @@ export interface paths {
         };
         /**
          * Çocuğun ilaç talimatları
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION
+         * @description Modül: MEDICATION
          */
         get: operations["getParticipantsParticipantIdMedications"];
         put?: never;
         /**
-         * Veli ilaç talimatı girer (sağlık rızası gerekir)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION
+         * Veli ilaç talimatı girer (sağlık rızası gerekir); talimatı yalnız veli verir
+         * @description Roller: GUARDIAN · Modül: MEDICATION
          */
         post: operations["postParticipantsParticipantIdMedications"];
         delete?: never;
@@ -877,16 +972,32 @@ export interface paths {
         };
         get?: never;
         /**
-         * Talimatı düzelt ya da erken bitir (giren veli veya yönetici)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION
+         * Talimatı düzelt ya da erken bitir (yalnız talimatı veren veli)
+         * @description Roller: GUARDIAN · Modül: MEDICATION
          */
         put: operations["putMedicationsMedicationId"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/medications/{medicationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         /**
-         * Henüz doz verilmemiş talimatı sil (giren veli veya yönetici)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION
+         * Talimatı iptal et (silinmez; veli ya da personel, gerekçeyle)
+         * @description Modül: MEDICATION
          */
-        delete: operations["deleteMedicationsMedicationId"];
+        post: operations["postMedicationsMedicationIdCancel"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -901,7 +1012,7 @@ export interface paths {
         };
         /**
          * Grubun o günkü verilecek ilaçları
-         * @description Roller: ADMIN, TEACHER · Modül: MEDICATION
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDICATION
          */
         get: operations["getGroupsGroupIdMedicationDoses"];
         put?: never;
@@ -923,7 +1034,7 @@ export interface paths {
         put?: never;
         /**
          * Öğretmen 'verildi' işaretler, veliye bildirim gider
-         * @description Roller: ADMIN, TEACHER · Modül: MEDICATION
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDICATION
          */
         post: operations["postMedicationsMedicationIdDoses"];
         delete?: never;
@@ -941,13 +1052,13 @@ export interface paths {
         };
         /**
          * Çocuğun aşı kayıtları ve planı
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION
+         * @description Modül: VACCINATION
          */
         get: operations["getParticipantsParticipantIdVaccinations"];
         put?: never;
         /**
          * Aşı kaydı ekle (sağlık rızası gerekir)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION
+         * @description Modül: VACCINATION
          */
         post: operations["postParticipantsParticipantIdVaccinations"];
         delete?: never;
@@ -966,13 +1077,13 @@ export interface paths {
         get?: never;
         /**
          * Aşı kaydını düzelt
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION
+         * @description Modül: VACCINATION
          */
         put: operations["putVaccinationsVaccinationId"];
         post?: never;
         /**
          * Aşı kaydını sil
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION
+         * @description Modül: VACCINATION
          */
         delete: operations["deleteVaccinationsVaccinationId"];
         options?: never;
@@ -991,7 +1102,7 @@ export interface paths {
         put?: never;
         /**
          * Yükleme için süreli link alır
-         * @description Roller: ADMIN, TEACHER · Modül: MEDIA
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
          */
         post: operations["postMediaUploads"];
         delete?: never;
@@ -1011,7 +1122,7 @@ export interface paths {
         put?: never;
         /**
          * Yükleme bitti; etiketli çocukların velilerine bildirim
-         * @description Roller: ADMIN, TEACHER · Modül: MEDIA
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
          */
         post: operations["postMediaMediaIdComplete"];
         delete?: never;
@@ -1032,7 +1143,7 @@ export interface paths {
         post?: never;
         /**
          * Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir
-         * @description Roller: ADMIN, TEACHER · Modül: MEDIA
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
          */
         delete: operations["deleteMediaMediaId"];
         options?: never;
@@ -1049,7 +1160,7 @@ export interface paths {
         };
         /**
          * Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDIA
+         * @description Modül: MEDIA
          */
         get: operations["getMedia"];
         put?: never;
@@ -1075,7 +1186,7 @@ export interface paths {
         put?: never;
         /**
          * Duyuru yayınla (kurum geneli için ORG_BROADCAST izni)
-         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
          */
         post: operations["postAnnouncements"];
         delete?: never;
@@ -1094,13 +1205,13 @@ export interface paths {
         get?: never;
         /**
          * Duyuruyu düzelt (yazan ya da yönetici)
-         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
          */
         put: operations["putAnnouncementsAnnouncementId"];
         post?: never;
         /**
          * Duyuruyu sil (yazan ya da yönetici)
-         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
          */
         delete: operations["deleteAnnouncementsAnnouncementId"];
         options?: never;
@@ -1123,7 +1234,7 @@ export interface paths {
         put?: never;
         /**
          * Etkinlik oluştur (kurum geneli için ORG_BROADCAST izni)
-         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS
          */
         post: operations["postEvents"];
         delete?: never;
@@ -1142,13 +1253,13 @@ export interface paths {
         get?: never;
         /**
          * Etkinliği düzelt (oluşturan ya da yönetici)
-         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS
          */
         put: operations["putEventsEventId"];
         post?: never;
         /**
          * Etkinliği sil; izin formları da silinir
-         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS
          */
         delete: operations["deleteEventsEventId"];
         options?: never;
@@ -1165,7 +1276,7 @@ export interface paths {
         };
         /**
          * İzin formu durumu
-         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: EVENTS
          */
         get: operations["getEventsEventIdConsents"];
         put?: never;
@@ -1213,7 +1324,7 @@ export interface paths {
         };
         /**
          * Grubun teslim kayıtları
-         * @description Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER
          */
         get: operations["getGroupsGroupIdHandovers"];
         put?: never;
@@ -1233,13 +1344,13 @@ export interface paths {
         };
         /**
          * Çocuğun teslim zinciri
-         * @description Roller: ADMIN, TEACHER, DRIVER, GUARDIAN · Modül: HANDOVER
+         * @description Modül: HANDOVER
          */
         get: operations["getParticipantsParticipantIdHandovers"];
         put?: never;
         /**
          * Okula ulaştı / veliye teslim edildi
-         * @description Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER
          */
         post: operations["postParticipantsParticipantIdHandovers"];
         delete?: never;
@@ -1260,7 +1371,7 @@ export interface paths {
         post?: never;
         /**
          * Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)
-         * @description Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER
          */
         delete: operations["deleteHandoversHandoverId"];
         options?: never;
@@ -1277,7 +1388,7 @@ export interface paths {
         };
         /**
          * Rotalar (servis görevlisi yalnızca kendi rotalarını görür)
-         * @description İzin: TRANSPORT · Modül: HANDOVER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER
          */
         get: operations["getTransportRoutes"];
         put?: never;
@@ -1325,7 +1436,7 @@ export interface paths {
         };
         /**
          * Rotanın günü: duraklar, yoklama durumu, teslim zinciri
-         * @description İzin: TRANSPORT · Modül: HANDOVER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER
          */
         get: operations["getTransportRoutesRouteIdDay"];
         put?: never;
@@ -1345,13 +1456,13 @@ export interface paths {
         };
         /**
          * Çocuğu teslim alabilecek kişiler: veliler ve yetkili kişiler
-         * @description Roller: ADMIN, TEACHER, DRIVER, GUARDIAN · Modül: HANDOVER
+         * @description Modül: HANDOVER
          */
         get: operations["getParticipantsParticipantIdPickupPeople"];
         put?: never;
         /**
          * Yetkili kişi ekle (veli ya da sınıf personeli)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER
+         * @description Modül: HANDOVER
          */
         post: operations["postParticipantsParticipantIdPickupPeople"];
         delete?: never;
@@ -1370,13 +1481,13 @@ export interface paths {
         get?: never;
         /**
          * Yetkili kişiyi düzelt
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER
+         * @description Modül: HANDOVER
          */
         put: operations["putPickupPeoplePickupPersonId"];
         post?: never;
         /**
          * Yetkili kişiyi listeden çıkar (geçmiş teslim kayıtları kalır)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER
+         * @description Modül: HANDOVER
          */
         delete: operations["deletePickupPeoplePickupPersonId"];
         options?: never;
@@ -1393,12 +1504,12 @@ export interface paths {
         };
         /**
          * Alerjiler, kronik durumlar, acil durum kişileri
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD
+         * @description Modül: HEALTH_CARD
          */
         get: operations["getParticipantsParticipantIdHealthCard"];
         /**
          * Kartı kaydet (sağlık rızası gerekir)
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD
+         * @description Modül: HEALTH_CARD
          */
         put: operations["putParticipantsParticipantIdHealthCard"];
         post?: never;
@@ -1417,7 +1528,7 @@ export interface paths {
         };
         /**
          * Sınıfın o günkü uyku kayıtları
-         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP
          */
         get: operations["getGroupsGroupIdSleep"];
         put?: never;
@@ -1439,7 +1550,7 @@ export interface paths {
         put?: never;
         /**
          * Seçilen çocuklar uyudu (zaten uyuyanlar atlanır)
-         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP
          */
         post: operations["postGroupsGroupIdSleepStart"];
         delete?: never;
@@ -1459,7 +1570,7 @@ export interface paths {
         put?: never;
         /**
          * Seçilen çocuklar uyandı
-         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP
          */
         post: operations["postGroupsGroupIdSleepEnd"];
         delete?: never;
@@ -1478,13 +1589,13 @@ export interface paths {
         get?: never;
         /**
          * Uyku kaydını düzelt
-         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP
          */
         put: operations["putSleepSleepId"];
         post?: never;
         /**
          * Uyku kaydını sil
-         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: SLEEP
          */
         delete: operations["deleteSleepSleepId"];
         options?: never;
@@ -1501,7 +1612,7 @@ export interface paths {
         };
         /**
          * Çocuğun uyku geçmişi
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: SLEEP
+         * @description Modül: SLEEP
          */
         get: operations["getParticipantsParticipantIdSleep"];
         put?: never;
@@ -1605,7 +1716,7 @@ export interface paths {
         put?: never;
         /**
          * Anket oluştur (kurum geneli için ORG_BROADCAST izni)
-         * @description Roller: ADMIN, TEACHER · Modül: POLLS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: POLLS
          */
         post: operations["postPolls"];
         delete?: never;
@@ -1626,7 +1737,7 @@ export interface paths {
         post?: never;
         /**
          * Anketi sil (oluşturan ya da yönetici)
-         * @description Roller: ADMIN, TEACHER · Modül: POLLS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: POLLS
          */
         delete: operations["deletePollsPollId"];
         options?: never;
@@ -1663,13 +1774,13 @@ export interface paths {
         };
         /**
          * Konuşmalar
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES
+         * @description Modül: MESSAGES
          */
         get: operations["getThreads"];
         put?: never;
         /**
          * Konuşmayı aç ya da var olanı getir
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES
+         * @description Modül: MESSAGES
          */
         post: operations["postThreads"];
         delete?: never;
@@ -1687,13 +1798,13 @@ export interface paths {
         };
         /**
          * Mesajlar, eskiden yeniye; okundu işaretlenir
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES
+         * @description Modül: MESSAGES
          */
         get: operations["getThreadsThreadIdMessages"];
         put?: never;
         /**
          * Mesaj gönder
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MESSAGES
+         * @description Modül: MESSAGES
          */
         post: operations["postThreadsThreadIdMessages"];
         delete?: never;
@@ -1847,7 +1958,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/fees/payments/{paymentId}": {
+    "/api/fees/payments/{paymentId}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -1856,12 +1967,12 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post?: never;
         /**
-         * Yanlış girilen ödemeyi sil
+         * Yanlış girilen ödemeyi iptal et (silinmez, işlem kaydında kalır)
          * @description İzin: FEES · Modül: FEES
          */
-        delete: operations["deleteFeesPaymentsPaymentId"];
+        post: operations["postFeesPaymentsPaymentIdCancel"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1960,12 +2071,12 @@ export interface paths {
         };
         /**
          * Çocuğun gelişim değerlendirmeleri, yeniden eskiye
-         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: DEVELOPMENT
+         * @description Modül: DEVELOPMENT
          */
         get: operations["getParticipantsParticipantIdDevelopment"];
         /**
          * Değerlendirmeyi kaydet (aynı gün yeniden kaydedilirse yenilenir)
-         * @description Roller: ADMIN, TEACHER · Modül: DEVELOPMENT
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DEVELOPMENT
          */
         put: operations["putParticipantsParticipantIdDevelopment"];
         post?: never;
@@ -1987,7 +2098,7 @@ export interface paths {
         post?: never;
         /**
          * Değerlendirmeyi sil
-         * @description Roller: ADMIN, TEACHER · Modül: DEVELOPMENT
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DEVELOPMENT
          */
         delete: operations["deleteDevelopmentAssessmentId"];
         options?: never;
@@ -2044,7 +2155,7 @@ export interface paths {
         };
         /**
          * Gelişim raporu: alan ortalamaları ve çocuk başına son seviye
-         * @description Roller: ADMIN, TEACHER · İzin: REPORTS · Modül: DEVELOPMENT
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: REPORTS · Modül: DEVELOPMENT
          */
         get: operations["getReportsDevelopment"];
         put?: never;
@@ -2194,7 +2305,7 @@ export interface paths {
         put?: never;
         /**
          * Taslak bülten (kurum geneli için ORG_BROADCAST izni)
-         * @description Roller: ADMIN, TEACHER · Modül: BULLETIN
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN
          */
         post: operations["postBulletins"];
         delete?: never;
@@ -2217,13 +2328,13 @@ export interface paths {
         get: operations["getBulletinsBulletinId"];
         /**
          * Bülteni düzelt
-         * @description Roller: ADMIN, TEACHER · Modül: BULLETIN
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN
          */
         put: operations["putBulletinsBulletinId"];
         post?: never;
         /**
          * Bülteni sil
-         * @description Roller: ADMIN, TEACHER · Modül: BULLETIN
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN
          */
         delete: operations["deleteBulletinsBulletinId"];
         options?: never;
@@ -2242,7 +2353,7 @@ export interface paths {
         put?: never;
         /**
          * Yayınla; veliler bildirim alır
-         * @description Roller: ADMIN, TEACHER · Modül: BULLETIN
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: BULLETIN
          */
         post: operations["postBulletinsBulletinIdPublish"];
         delete?: never;
@@ -2266,7 +2377,7 @@ export interface paths {
         put?: never;
         /**
          * Belge kaydı aç ve süreli yükleme linki al (kitle: kurum, sınıf ya da tek çocuk)
-         * @description Roller: ADMIN, TEACHER · Modül: DOCUMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DOCUMENTS
          */
         post: operations["postDocuments"];
         delete?: never;
@@ -2286,7 +2397,7 @@ export interface paths {
         put?: never;
         /**
          * Yükleme bitti: belgeyi yayınla, velilere bildir
-         * @description Roller: ADMIN, TEACHER · Modül: DOCUMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DOCUMENTS
          */
         post: operations["postDocumentsDocumentIdComplete"];
         delete?: never;
@@ -2327,7 +2438,7 @@ export interface paths {
         post?: never;
         /**
          * Belgeyi sil (dosya da silinir)
-         * @description Roller: ADMIN, TEACHER · Modül: DOCUMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: DOCUMENTS
          */
         delete: operations["deleteDocumentsDocumentId"];
         options?: never;
@@ -2350,7 +2461,7 @@ export interface paths {
         put?: never;
         /**
          * Onay formu gönder (gezi, fotoğraf izni ...)
-         * @description Roller: ADMIN, TEACHER · Modül: APPROVALS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: APPROVALS
          */
         post: operations["postApprovals"];
         delete?: never;
@@ -2371,7 +2482,7 @@ export interface paths {
         post?: never;
         /**
          * Onay formunu sil (yanıtlar da silinir)
-         * @description Roller: ADMIN, TEACHER · Modül: APPROVALS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: APPROVALS
          */
         delete: operations["deleteApprovalsApprovalId"];
         options?: never;
@@ -2388,7 +2499,7 @@ export interface paths {
         };
         /**
          * Çocuk başına yanıt durumu
-         * @description Roller: ADMIN, TEACHER · Modül: APPROVALS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: APPROVALS
          */
         get: operations["getApprovalsApprovalIdResponses"];
         put?: never;
@@ -2412,13 +2523,13 @@ export interface paths {
         };
         /**
          * Kurumun hazır metinleri
-         * @description Roller: ADMIN, TEACHER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
          */
         get: operations["getMessageTemplates"];
         put?: never;
         /**
          * Şablon ekle
-         * @description Roller: ADMIN, TEACHER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
          */
         post: operations["postMessageTemplates"];
         delete?: never;
@@ -2437,13 +2548,13 @@ export interface paths {
         get?: never;
         /**
          * Şablonu düzelt
-         * @description Roller: ADMIN, TEACHER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
          */
         put: operations["putMessageTemplatesTemplateId"];
         post?: never;
         /**
          * Şablonu sil
-         * @description Roller: ADMIN, TEACHER
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
          */
         delete: operations["deleteMessageTemplatesTemplateId"];
         options?: never;
@@ -2460,7 +2571,7 @@ export interface paths {
         };
         /**
          * Yer tutucular ve açık kanallar (SMS yalnızca sağlayıcı tanımlıysa)
-         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
          */
         get: operations["getComposeOptions"];
         put?: never;
@@ -2482,7 +2593,7 @@ export interface paths {
         put?: never;
         /**
          * Kişiye özel metinlerin önizlemesi; gönderilmez
-         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
          */
         post: operations["postComposePreview"];
         delete?: never;
@@ -2502,7 +2613,7 @@ export interface paths {
         put?: never;
         /**
          * Velilere kişiye özel mesaj gönder
-         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
          */
         post: operations["postComposeSend"];
         delete?: never;
@@ -3259,6 +3370,10 @@ export interface components {
             conflicts?: string[];
             error?: string | null;
         };
+        /** @enum {string} */
+        AuditAction: "CREATED" | "UPDATED" | "CANCELLED" | "DELETED" | "RESTORED";
+        /** @enum {string} */
+        AuditEntity: "ATTENDANCE" | "FEE_PAYMENT" | "FEE_PLAN" | "MEDICATION" | "MEDICATION_DOSE" | "PARTICIPANT";
         AuditEntryDto: {
             id: string;
             /** Format: date-time */
@@ -3324,6 +3439,9 @@ export interface components {
         };
         /** @enum {string} */
         BulletinStatus: "DRAFT" | "PUBLISHED";
+        CancelRecordRequest: {
+            reason: string;
+        };
         ChildTodayDto: {
             participant: components["schemas"]["ParticipantDto"];
             /** Format: date */
@@ -3516,6 +3634,7 @@ export interface components {
             closesAt?: string | null;
             kind?: components["schemas"]["PollKind"] | null;
             allowComment?: boolean;
+            anonymous?: boolean;
         };
         CreateStaffRequest: {
             displayName: string;
@@ -3557,6 +3676,18 @@ export interface components {
         };
         DeleteOrganizationRequest: {
             confirmName: string;
+        };
+        DeletedParticipantDto: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            groupId: string;
+            birthDate?: string | null;
+            /** Format: date-time */
+            deletedAt: string;
+            deletedByName?: string | null;
+            /** Format: date-time */
+            restorableUntil: string;
         };
         /** @enum {string} */
         DeletionMode: "SCHEDULED" | "IMMEDIATE";
@@ -3724,6 +3855,9 @@ export interface components {
             recordedByName?: string | null;
             /** Format: date-time */
             recordedAt: string;
+            cancelledAt?: string | null;
+            cancelledByName?: string | null;
+            cancelReason?: string | null;
         };
         FeePeriodDto: {
             id: string;
@@ -3960,6 +4094,9 @@ export interface components {
             /** Format: date */
             endDate: string;
             createdByName: string;
+            cancelledAt?: string | null;
+            cancelledByName?: string | null;
+            cancelReason?: string | null;
         };
         MenuDayDto: {
             /** Format: date */
@@ -4043,6 +4180,7 @@ export interface components {
         OpenThreadRequest: {
             participantId: string;
             guardianId?: string | null;
+            staffId?: string | null;
         };
         OrganizationClosureDto: {
             /** Format: date-time */
@@ -4092,6 +4230,7 @@ export interface components {
             organization: components["schemas"]["OrganizationDto"];
             enabledFeatures: components["schemas"]["Feature"][];
             availableFeatures?: components["schemas"]["Feature"][];
+            teacherHealthOwnClassOnly?: boolean;
         };
         /** @enum {string} */
         OrganizationStatus: "TRIAL" | "ACTIVE" | "SUSPENDED" | "CANCELLED";
@@ -4117,6 +4256,7 @@ export interface components {
             participant: components["schemas"]["ParticipantDto"];
             groupName: string;
             guardians: components["schemas"]["GuardianLinkDto"][];
+            emergencyContacts?: components["schemas"]["EmergencyContactDto"][];
         };
         ParticipantDto: {
             id: string;
@@ -4236,7 +4376,7 @@ export interface components {
             role: components["schemas"]["PlatformRole"];
         };
         PollCommentDto: {
-            userName: string;
+            userName?: string | null;
             text: string;
             /** Format: date-time */
             createdAt: string;
@@ -4258,6 +4398,7 @@ export interface components {
             allowComment?: boolean;
             myComment?: string | null;
             comments?: components["schemas"]["PollCommentDto"][];
+            anonymous?: boolean;
         };
         /** @enum {string} */
         PollKind: "SINGLE" | "MULTIPLE" | "TEXT";
@@ -4313,6 +4454,18 @@ export interface components {
             purpose: components["schemas"]["ConsentPurpose"];
             title: string;
             body: string;
+        };
+        RecordAuditDto: {
+            id: string;
+            entity: components["schemas"]["AuditEntity"];
+            entityId: string;
+            action: components["schemas"]["AuditAction"];
+            detail?: string | null;
+            participantId?: string | null;
+            participantName?: string | null;
+            actorName: string;
+            /** Format: date-time */
+            at: string;
         };
         RecordDoseRequest: {
             /** Format: date */
@@ -4417,6 +4570,9 @@ export interface components {
             conditions?: components["schemas"]["ChronicConditionDto"][];
             emergencyContacts?: components["schemas"]["EmergencyContactDto"][];
         };
+        SaveHealthScopeRequest: {
+            teacherOwnClassOnly: boolean;
+        };
         SaveMessageTemplateRequest: {
             title: string;
             body: string;
@@ -4444,6 +4600,10 @@ export interface components {
             name: string;
             driverIds: string[];
             stops: components["schemas"]["RouteStopInput"][];
+        };
+        SaveStaffModulesRequest: {
+            modules: components["schemas"]["StaffModule"][];
+            reason?: string | null;
         };
         SaveVaccinationRequest: {
             vaccine: string;
@@ -4495,7 +4655,7 @@ export interface components {
             recordedByName: string;
         };
         /** @enum {string} */
-        StaffAccessAction: "CREATED" | "ROLE_CHANGED" | "PERMISSION_GRANTED" | "PERMISSION_REVOKED" | "DEACTIVATED" | "REACTIVATED";
+        StaffAccessAction: "CREATED" | "ROLE_CHANGED" | "PERMISSION_GRANTED" | "PERMISSION_REVOKED" | "MODULE_GRANTED" | "MODULE_REVOKED" | "DEACTIVATED" | "REACTIVATED";
         StaffAccessEventDto: {
             id: string;
             userId: string;
@@ -4528,7 +4688,11 @@ export interface components {
             passwordSet: boolean;
             lastLoginAt?: string | null;
             lastStatusChange?: components["schemas"]["StaffStatusChangeDto"] | null;
+            modules?: components["schemas"]["StaffModule"][];
+            grantedModules?: components["schemas"]["StaffModule"][];
         };
+        /** @enum {string} */
+        StaffModule: "ATTENDANCE" | "DAILY_CARE" | "HEALTH" | "MEDIA" | "POLLS" | "APPROVALS" | "PICKUP" | "ANNOUNCEMENTS" | "MENU" | "BULLETIN" | "DOCUMENTS" | "MESSAGES" | "FEES" | "REPORTS" | "PRE_REGISTRATION";
         StaffStatusChangeDto: {
             active: boolean;
             by: string;
@@ -4586,6 +4750,8 @@ export interface components {
             lastMessageAt?: string | null;
             /** Format: int32 */
             unreadCount: number;
+            staffId?: string | null;
+            staffName?: string | null;
         };
         TransportRouteDto: {
             id: string;
@@ -4697,6 +4863,7 @@ export interface components {
             permissions?: components["schemas"]["Permission"][];
             roles?: components["schemas"]["Role"][];
             photoUrl?: string | null;
+            modules?: components["schemas"]["StaffModule"][];
         };
         VaccinationDto: {
             id: string;
@@ -4744,6 +4911,8 @@ export type AttendanceStatus = components['schemas']['AttendanceStatus'];
 export type AttendanceSyncOp = components['schemas']['AttendanceSyncOp'];
 export type AttendanceSyncRequest = components['schemas']['AttendanceSyncRequest'];
 export type AttendanceSyncResultDto = components['schemas']['AttendanceSyncResultDto'];
+export type AuditAction = components['schemas']['AuditAction'];
+export type AuditEntity = components['schemas']['AuditEntity'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
 export type BrandPalette = components['schemas']['BrandPalette'];
@@ -4752,6 +4921,7 @@ export type BulkAttendanceRequest = components['schemas']['BulkAttendanceRequest
 export type BulkDailyReportRequest = components['schemas']['BulkDailyReportRequest'];
 export type BulletinDto = components['schemas']['BulletinDto'];
 export type BulletinStatus = components['schemas']['BulletinStatus'];
+export type CancelRecordRequest = components['schemas']['CancelRecordRequest'];
 export type ChildTodayDto = components['schemas']['ChildTodayDto'];
 export type ChronicConditionDto = components['schemas']['ChronicConditionDto'];
 export type CloseOrganizationRequest = components['schemas']['CloseOrganizationRequest'];
@@ -4788,6 +4958,7 @@ export type DailyReportDto = components['schemas']['DailyReportDto'];
 export type DailyReportFields = components['schemas']['DailyReportFields'];
 export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
 export type DeleteOrganizationRequest = components['schemas']['DeleteOrganizationRequest'];
+export type DeletedParticipantDto = components['schemas']['DeletedParticipantDto'];
 export type DeletionMode = components['schemas']['DeletionMode'];
 export type DevelopmentAssessmentDto = components['schemas']['DevelopmentAssessmentDto'];
 export type DevelopmentDomain = components['schemas']['DevelopmentDomain'];
@@ -4889,6 +5060,7 @@ export type PreRegistrationGroupDto = components['schemas']['PreRegistrationGrou
 export type PreRegistrationReceiptDto = components['schemas']['PreRegistrationReceiptDto'];
 export type PreRegistrationStatus = components['schemas']['PreRegistrationStatus'];
 export type PublishLegalDocumentRequest = components['schemas']['PublishLegalDocumentRequest'];
+export type RecordAuditDto = components['schemas']['RecordAuditDto'];
 export type RecordDoseRequest = components['schemas']['RecordDoseRequest'];
 export type RecordHandoverRequest = components['schemas']['RecordHandoverRequest'];
 export type RecordPaymentRequest = components['schemas']['RecordPaymentRequest'];
@@ -4907,11 +5079,13 @@ export type SaveBulletinRequest = components['schemas']['SaveBulletinRequest'];
 export type SaveDevelopmentRequest = components['schemas']['SaveDevelopmentRequest'];
 export type SaveFeePlanRequest = components['schemas']['SaveFeePlanRequest'];
 export type SaveHealthCardRequest = components['schemas']['SaveHealthCardRequest'];
+export type SaveHealthScopeRequest = components['schemas']['SaveHealthScopeRequest'];
 export type SaveMessageTemplateRequest = components['schemas']['SaveMessageTemplateRequest'];
 export type SaveNotificationPreferencesRequest = components['schemas']['SaveNotificationPreferencesRequest'];
 export type SavePickupPersonRequest = components['schemas']['SavePickupPersonRequest'];
 export type SavePlanRequest = components['schemas']['SavePlanRequest'];
 export type SaveRouteRequest = components['schemas']['SaveRouteRequest'];
+export type SaveStaffModulesRequest = components['schemas']['SaveStaffModulesRequest'];
 export type SaveVaccinationRequest = components['schemas']['SaveVaccinationRequest'];
 export type SendFeeReminderRequest = components['schemas']['SendFeeReminderRequest'];
 export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResponse'];
@@ -4926,6 +5100,7 @@ export type StaffAccessEventDto = components['schemas']['StaffAccessEventDto'];
 export type StaffAccessRequest = components['schemas']['StaffAccessRequest'];
 export type StaffAccountResponse = components['schemas']['StaffAccountResponse'];
 export type StaffMemberDto = components['schemas']['StaffMemberDto'];
+export type StaffModule = components['schemas']['StaffModule'];
 export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto'];
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
@@ -5559,6 +5734,75 @@ export interface operations {
             };
         };
     };
+    putOrganizationHealthScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveHealthScopeRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationSettingsDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getAudit: {
+        parameters: {
+            query?: {
+                /** @description AuditEntity */
+                entity?: string;
+                participantId?: string;
+                /** @description Sayfalama: önceki sayfanın son kaydının zamanı */
+                before?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordAuditDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getOrganizationNotices: {
         parameters: {
             query?: never;
@@ -5790,6 +6034,41 @@ export interface operations {
             };
         };
     };
+    putStaffUserIdModules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStaffModulesRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getStaffAccessLog: {
         parameters: {
             query?: never;
@@ -5948,6 +6227,37 @@ export interface operations {
             };
         };
     };
+    deleteParticipantsParticipantId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     postParticipants: {
         parameters: {
             query?: never;
@@ -5958,6 +6268,70 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateParticipantRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getParticipantsDeleted: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedParticipantDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postParticipantsParticipantIdRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
             };
         };
         responses: {
@@ -6719,7 +7093,7 @@ export interface operations {
             };
         };
     };
-    deleteMedicationsMedicationId: {
+    postMedicationsMedicationIdCancel: {
         parameters: {
             query?: never;
             header?: never;
@@ -6728,7 +7102,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelRecordRequest"];
+            };
+        };
         responses: {
             /** @description Başarılı */
             200: {
@@ -6736,7 +7114,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OkResponse"];
+                    "application/json": components["schemas"]["MedicationDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -8855,7 +9233,7 @@ export interface operations {
             };
         };
     };
-    deleteFeesPaymentsPaymentId: {
+    postFeesPaymentsPaymentIdCancel: {
         parameters: {
             query?: never;
             header?: never;
@@ -8864,7 +9242,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CancelRecordRequest"];
+            };
+        };
         responses: {
             /** @description Başarılı */
             200: {
@@ -8872,7 +9254,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["OkResponse"];
+                    "application/json": components["schemas"]["FeeChargeDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -11480,6 +11862,8 @@ type ReadonlyArray<T> = [
 export const allergySeverityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AllergySeverity"]> = ["MILD", "MODERATE", "SEVERE"];
 export const approvalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalKind"]> = ["TRIP", "PHOTO", "OTHER"];
 export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttendanceStatus"]> = ["PRESENT", "ABSENT", "REPORTED_ABSENT", "UNKNOWN"];
+export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED"];
+export const auditEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEntity"]> = ["ATTENDANCE", "FEE_PAYMENT", "FEE_PLAN", "MEDICATION", "MEDICATION_DOSE", "PARTICIPANT"];
 export const bulletinStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BulletinStatus"]> = ["DRAFT", "PUBLISHED"];
 export const composeChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ComposeChannel"]> = ["IN_APP", "SMS"];
 export const consentDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentDecision"]> = ["APPROVED", "DECLINED"];
@@ -11508,7 +11892,8 @@ export const platformRoleValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const pollKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PollKind"]> = ["SINGLE", "MULTIPLE", "TEXT"];
 export const preRegistrationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreRegistrationStatus"]> = ["PENDING", "APPROVED", "REJECTED"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["ADMIN", "TEACHER", "STAFF", "DRIVER", "GUARDIAN"];
-export const staffAccessActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StaffAccessAction"]> = ["CREATED", "ROLE_CHANGED", "PERMISSION_GRANTED", "PERMISSION_REVOKED", "DEACTIVATED", "REACTIVATED"];
+export const staffAccessActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StaffAccessAction"]> = ["CREATED", "ROLE_CHANGED", "PERMISSION_GRANTED", "PERMISSION_REVOKED", "MODULE_GRANTED", "MODULE_REVOKED", "DEACTIVATED", "REACTIVATED"];
+export const staffModuleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StaffModule"]> = ["ATTENDANCE", "DAILY_CARE", "HEALTH", "MEDIA", "POLLS", "APPROVALS", "PICKUP", "ANNOUNCEMENTS", "MENU", "BULLETIN", "DOCUMENTS", "MESSAGES", "FEES", "REPORTS", "PRE_REGISTRATION"];
 export const syncOpStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SyncOpStatus"]> = ["APPLIED", "PARTIAL", "DUPLICATE", "REJECTED"];
 export const templateCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TemplateCategory"]> = ["GENERAL", "FEE"];
 export const vaccinationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VaccinationStatus"]> = ["DONE", "PLANNED", "OVERDUE"];

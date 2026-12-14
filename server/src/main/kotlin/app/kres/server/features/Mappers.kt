@@ -1,7 +1,9 @@
 package app.kres.server.features
 
 import app.kres.server.core.Branding
+import app.kres.server.core.Access
 import app.kres.server.core.Policy
+import app.kres.server.core.UserContext
 import app.kres.server.db.*
 import app.kres.server.storage.ObjectStorage
 import app.kres.shared.model.*
@@ -15,7 +17,8 @@ import java.util.UUID
 /** Kullanıcı satırı → DTO. İzinler ayrı tablodan okunur (bkz. [Policy.permissionsOf]). */
 fun ResultRow.toUserDto(storage: ObjectStorage): UserDto {
     val role = Role.valueOf(this[Users.role])
-    val permissions = Policy.permissionsOf(this[Users.id], role)
+    val access = Policy.accessOf(this[Users.id], role)
+    val permissions = access.permissions
     return UserDto(
         id = this[Users.id].toString(),
         displayName = this[Users.displayName],
@@ -25,6 +28,7 @@ fun ResultRow.toUserDto(storage: ObjectStorage): UserDto {
         permissions = permissions.sorted(),
         roles = effectiveRoles(role, permissions).sorted(),
         photoUrl = this[Users.photoKey]?.let { storage.presignDownload(it) },
+        modules = if (role == Role.GUARDIAN) emptyList() else access.modules.sorted(),
     )
 }
 
@@ -40,15 +44,21 @@ fun ResultRow.toOrganizationDto(storage: ObjectStorage) = OrganizationDto(
 
 /**
  * Birden çok çocuk satırını, fotoğraf rızalarıyla birlikte tek seferde dönüştürür.
- * Alerji ve not gibi sağlık alanları yalnızca [AccessRules.canSeeHealth] izin veren role gönderilir.
+ * Alerji ve not gibi sağlık alanları yalnızca [AccessRules.canSeeHealth] izin veren kişiye ve onun sağlık kapsamındaki
+ * çocuklar için gönderilir (bkz. [Access.healthScope]).
  */
-fun participantDtos(rows: List<ResultRow>, storage: ObjectStorage, viewer: Role): List<ParticipantDto> {
+fun participantDtos(rows: List<ResultRow>, storage: ObjectStorage, viewer: UserContext): List<ParticipantDto> {
     if (rows.isEmpty()) return emptyList()
-    val consent = Policy.mediaConsent(rows.first()[Participants.orgId], rows.map { it[Participants.id] })
-    val health = AccessRules.canSeeHealth(viewer)
-    // Alerji özeti sağlık kartından türetilir (tek doğru kaynak); sağlık verisini göremeyen role hiç sorgulanmaz.
-    val allergies = if (health) HealthCard.allergySummaries(rows.map { it[Participants.id] }) else emptyMap()
-    return rows.map { it.toParticipantDto(storage, consent[it[Participants.id]] ?: false, health, allergies[it[Participants.id]]) }
+    val ids = rows.map { it[Participants.id] }
+    val consent = Policy.mediaConsent(rows.first()[Participants.orgId], ids)
+    val scope = if (AccessRules.canSeeHealth(viewer.principal.role, viewer.modules)) Access.healthScope(viewer) else emptySet()
+    val healthIds = if (scope == null) ids.toSet() else ids.filter { it in scope }.toSet()
+    // Alerji özeti sağlık kartından türetilir (tek doğru kaynak); sağlık verisini göremeyen kişi için hiç sorgulanmaz.
+    val allergies = if (healthIds.isEmpty()) emptyMap() else HealthCard.allergySummaries(healthIds)
+    return rows.map {
+        val id = it[Participants.id]
+        it.toParticipantDto(storage, consent[id] ?: false, id in healthIds, allergies[id])
+    }
 }
 
 private fun ResultRow.toParticipantDto(storage: ObjectStorage, mediaConsent: Boolean, includeHealth: Boolean, allergies: String?) = ParticipantDto(

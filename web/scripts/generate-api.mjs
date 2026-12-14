@@ -36,7 +36,7 @@ writeFileSync(
  * Bu dosya scripts/generate-api.mjs tarafından ../api/openapi.json'dan üretilir. Elle düzenlenmez.
  * Arayüz bu tabloyu yalnızca neyin gösterileceğine karar vermek için kullanır; yetkiyi sunucu denetler.
  */
-import type { Feature, Permission, PlatformRole, Role } from "./schema";
+import type { Feature, Permission, PlatformRole, Role, StaffModule } from "./schema";
 
 export interface EndpointRule {
   authenticated: boolean;
@@ -45,6 +45,8 @@ export interface EndpointRule {
   roles: readonly Role[] | null;
   permission: Permission | null;
   feature: Feature | null;
+  /** Personelin bu uç nokta için açık olması gereken modülü (veliye uygulanmaz). */
+  module: StaffModule | null;
   platformRoles: readonly PlatformRole[] | null;
 }
 

@@ -38,10 +38,11 @@ class NotificationTargetTest {
     }
 
     @Test
-    fun driverAndAccountantDoNotSeeMessages() {
+    fun everyStaffMemberMessagesGuardians() {
+        // Muhasebe ve servis veliyle birebir yazışır (sınıf konuşmasını sunucu kapatır).
         assertTrue(Access(Fixtures.me(Role.TEACHER)).showMessages)
         assertTrue(Access(Fixtures.me(Role.GUARDIAN)).canStartThread)
-        assertFalse(Access(Fixtures.me(Role.DRIVER)).showMessages)
-        assertFalse(Access(Fixtures.me(Role.STAFF)).showMessages)
+        assertTrue(Access(Fixtures.me(Role.DRIVER)).showMessages)
+        assertTrue(Access(Fixtures.me(Role.STAFF)).showMessages)
     }
 }

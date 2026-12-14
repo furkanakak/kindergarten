@@ -77,6 +77,22 @@ fun ApiRegistry.settingsFeature(s: Services) {
 
     handle(Api.settings) { dbQuery { settingsOf(s, user.orgId) } }
 
+    handle(Api.saveHealthScope) {
+        val req = body
+        dbQuery {
+            Organizations.update({ Organizations.id eq user.orgId }) { it[teacherHealthOwnClass] = req.teacherOwnClassOnly }
+            settingsOf(s, user.orgId)
+        }
+    }
+
+    handle(Api.recordAudit) {
+        val entity = query("entity")?.let { name -> AuditEntity.entries.find { it.name == name } ?: badRequest("Geçersiz kayıt türü: $name") }
+        val participantId = queryId("participantId")
+        val before = query("before")?.let { runCatching { kotlinx.datetime.Instant.parse(it) }.getOrElse { badRequest("before geçerli bir zaman olmalı") } }
+        val limit = query("limit")?.toIntOrNull() ?: 100
+        dbQuery { RecordAuditLog.history(user.orgId, entity, participantId, before, limit) }
+    }
+
     handle(Api.updateFeatures) {
         val enabled = body.enabled.toSet()
         dbQuery {
@@ -98,6 +114,7 @@ private fun settingsOf(s: Services, orgId: UUID) = OrganizationSettingsDto(
     organization = Organizations.selectAll().where { Organizations.id eq orgId }.single().toOrganizationDto(s.storage),
     enabledFeatures = Policy.enabledFeatures(orgId).sorted(),
     availableFeatures = Policy.entitledFeatures(orgId).sorted(),
+    teacherHealthOwnClassOnly = Access.teacherHealthOwnClassOnly(orgId),
 )
 
 private fun ResultRow.toLegalDto(decision: ResultRow?) = LegalDocumentDto(

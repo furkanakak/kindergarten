@@ -131,7 +131,7 @@ fun ApiRegistry.authFeature(s: Services) {
             val children = if (u.isGuardian) {
                 val ids = Access.childIds(u)
                 if (ids.isEmpty()) emptyList()
-                else participantDtos(Participants.selectAll().where { Participants.id inList ids }.orderBy(Participants.firstName).toList(), s.storage, u.role)
+                else participantDtos(Participants.selectAll().where { Participants.id inList ids }.orderBy(Participants.firstName).toList(), s.storage, context)
             } else emptyList()
             val unread = Notifications.selectAll()
                 .where { (Notifications.userId eq u.userId) and Notifications.readAt.isNull() }.count().toInt()
@@ -176,14 +176,14 @@ fun ApiRegistry.authFeature(s: Services) {
         dbQuery {
             Access.requireStaffGroup(context, groupId)
             val rows = Access.visibleChildrenOf(context, groupId, includeInactive)
-            participantDtos(rows, s.storage, user.role)
+            participantDtos(rows, s.storage, context)
         }
     }
 
     handle(Api.participant) {
         val id = pathId("participantId")
         if (!AccessRules.canOpenParticipant(user.role, context.permissions)) forbidden()
-        val showPhone = AccessRules.canSeeGuardianContact(user.role, context.permissions)
+        val showPhone = AccessRules.canSeeGuardianContact(user.role)
         dbQuery {
             val row = Access.requireParticipant(context, id)
             val guardians = Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id)
@@ -196,7 +196,12 @@ fun ApiRegistry.authFeature(s: Services) {
                         phone = if (showPhone) it[Users.phone] else null,
                     )
                 }
-            ParticipantDetailDto(participantDtos(listOf(row), s.storage, user.role).single(), groupNames(listOf(row[Participants.groupId])).values.first(), guardians)
+            ParticipantDetailDto(
+                participant = participantDtos(listOf(row), s.storage, context).single(),
+                groupName = groupNames(listOf(row[Participants.groupId])).values.first(),
+                guardians = guardians,
+                emergencyContacts = if (showPhone) HealthCard.emergencyContacts(id) else emptyList(),
+            )
         }
     }
 
@@ -221,7 +226,67 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[active] = true
                 it[createdAt] = s.clock.now()
             }
-            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, user.role).single()
+            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single()
+        }
+    }
+
+    /*
+     * Çocuk kaydını silme (yalnızca müdür): kayıt hemen herkesten gizlenir, 30 gün içinde geri alınabilir; sonra bakım
+     * işi kaydı ve bütün verisini (yoklama, rapor, aidat, dosyalar) kalıcı siler. Ayrılan çocuk için arşivleme ayrıdır:
+     * arşivlenen çocuğun geçmişi kalır.
+     */
+    handle(Api.deleteParticipant) {
+        val id = pathId("participantId")
+        dbQuery {
+            val row = Access.requireParticipant(context, id)
+            val now = s.clock.now()
+            Participants.update({ Participants.id eq id }) {
+                it[deletedAt] = now
+                it[deletedBy] = user.userId
+                it[active] = false
+            }
+            RecordAuditLog.write(context, AuditEntity.PARTICIPANT, id, AuditAction.DELETED, now, id, row.participantName)
+        }
+        OkResponse()
+    }
+
+    handle(Api.deletedParticipants) {
+        dbQuery {
+            val rows = Participants.selectAll()
+                .where { (Participants.orgId eq user.orgId) and Participants.deletedAt.isNotNull() }
+                .orderBy(Participants.deletedAt, SortOrder.DESC).toList()
+            val names = userNames(rows.map { it[Participants.deletedBy] })
+            rows.map {
+                val deletedAt = it[Participants.deletedAt]!!
+                DeletedParticipantDto(
+                    id = it[Participants.id].toString(),
+                    firstName = it[Participants.firstName],
+                    lastName = it[Participants.lastName],
+                    groupId = it[Participants.groupId].toString(),
+                    birthDate = it[Participants.birthDate],
+                    deletedAt = deletedAt,
+                    deletedByName = it[Participants.deletedBy]?.let { u -> names[u] },
+                    restorableUntil = deletedAt + MaintenanceJob.PARTICIPANT_RESTORE_WINDOW,
+                )
+            }
+        }
+    }
+
+    handle(Api.restoreParticipant) {
+        val id = pathId("participantId")
+        dbQuery {
+            val row = Participants.selectAll()
+                .where { (Participants.id eq id) and (Participants.orgId eq user.orgId) and Participants.deletedAt.isNotNull() }
+                .singleOrNull() ?: notFound("Silinen kayıt bulunamadı")
+            val now = s.clock.now()
+            // Silinme anından 30 gün sonra bakım işi kaydı kalıcı siler; o ana kadar geri alınabilir.
+            Participants.update({ Participants.id eq id }) {
+                it[deletedAt] = null
+                it[deletedBy] = null
+                it[active] = true
+            }
+            RecordAuditLog.write(context, AuditEntity.PARTICIPANT, id, AuditAction.RESTORED, now, id, row.participantName)
+            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single()
         }
     }
 
@@ -239,7 +304,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 forbidden("Çocuğu sınıfa atama ve kaydı arşivleme yalnızca müdürün yetkisindedir")
             }
             // Sağlık alanlarını göremeyen personel (ör. muhasebe) onları istemeden silmesin: gönderilmezse eski değer kalır.
-            val health = AccessRules.canSeeHealth(user.role)
+            val health = AccessRules.canSeeHealth(user.role, context.modules) && Access.healthScope(context)?.contains(id) != false
             if (!health && req.allergies != null) forbidden("Alerji bilgisini yalnızca sınıf personeli ve veli değiştirebilir")
             if (health) {
                 // Alerjiler sağlık kartında tutulur; değişiyorsa velinin sağlık rızası gerekir.
@@ -257,7 +322,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 if (health || req.notes != null) it[notes] = req.notes?.trim()?.ifBlank { null }
                 it[active] = req.active
             }
-            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, user.role).single()
+            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single()
         }
     }
 

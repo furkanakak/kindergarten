@@ -71,10 +71,11 @@ class RoleModelTest {
         assertEquals(403, send("PUT", "/api/participants/$childId", elif, body(other, active = false)).status.value)
         assertEquals(403, send("POST", "/api/participants", elif, """{"groupId":"$own","firstName":"Yeni","lastName":"Kayıt"}""").status.value)
 
-        // Personel, kurum ayarları ve rotalar müdürde.
+        // Personel ve kurum ayarları müdürde; rotaları görür ama kuramaz.
         assertEquals(403, get("/api/staff", elif).status.value)
         assertEquals(403, get("/api/organization/settings", elif).status.value)
-        assertEquals(403, get("/api/transport/routes", elif).status.value)
+        assertEquals(403, send("DELETE", "/api/participants/$childId", elif, "").status.value)
+        assertEquals(200, get("/api/transport/routes", elif).status.value)
         assertEquals(403, send("POST", "/api/transport/routes", elif, """{"name":"X","driverIds":[],"stops":[]}""").status.value)
     }
 
@@ -104,10 +105,16 @@ class RoleModelTest {
         roster.forEach { assertNull(it.optStr("allergies")); assertNull(it.optStr("notes")) }
         assertEquals(200, get("/api/participants/$child", muhasebe).status.value)
 
+        // Açık: yoklama, mesajlar, bülten, menü, raporlar, ön kayıt.
+        for (path in listOf(
+            "/api/groups/$group/attendance", "/api/threads", "/api/bulletins", "/api/reports/attendance", "/api/pre-registrations",
+        )) assertEquals(200, get(path, muhasebe).status.value, path)
+        // Kapalı: sağlık, ilaç, aşı, günlük bakım, fotoğraf, anket, veli onayı, teslim, rotalar, personel.
         for (path in listOf(
             "/api/participants/$child/today", "/api/participants/$child/medications", "/api/participants/$child/vaccinations",
-            "/api/participants/$child/daily-reports", "/api/groups/$group/attendance", "/api/groups/$group/daily-reports",
-            "/api/media", "/api/threads", "/api/transport/routes", "/api/staff",
+            "/api/participants/$child/health-card", "/api/participants/$child/daily-reports", "/api/groups/$group/daily-reports",
+            "/api/media", "/api/polls", "/api/approvals", "/api/participants/$child/pickup-people", "/api/participants/$child/handovers",
+            "/api/transport/routes", "/api/staff",
         )) assertEquals(403, get(path, muhasebe).status.value, path)
     }
 
@@ -133,9 +140,16 @@ class RoleModelTest {
         assertEquals(404, get("/api/participants/$offRoute", driver).status.value)
         assertEquals(404, send("POST", "/api/participants/$offRoute/handovers", driver, """{"type":"ARRIVED"}""").status.value)
 
+        // Açık: teslim, teslim alacak kişiler, mesajlar, duyurular, belgeler.
+        for (path in listOf(
+            "/api/participants/$routeChild/handovers", "/api/participants/$routeChild/pickup-people", "/api/threads",
+            "/api/announcements", "/api/documents",
+        )) assertEquals(200, get(path, driver).status.value, path)
+        // Kapalı: aidat, sağlık, ilaç, aşı, günlük bakım, fotoğraf, bülten, anket, onay, raporlar, ön kayıt, personel.
         for (path in listOf(
             "/api/fees/charges", "/api/participants/$routeChild/today", "/api/participants/$routeChild/medications",
-            "/api/media", "/api/threads", "/api/staff",
+            "/api/participants/$routeChild/vaccinations", "/api/participants/$routeChild/health-card", "/api/media",
+            "/api/bulletins", "/api/polls", "/api/approvals", "/api/reports/attendance", "/api/pre-registrations", "/api/staff",
         )) assertEquals(403, get(path, driver).status.value, path)
     }
 
@@ -148,16 +162,17 @@ class RoleModelTest {
         // Muhasebe paketi aidatı ve kayıt bilgisini açar (rota dışındaki çocuk dahil)...
         assertEquals(200, get("/api/fees/charges", driverAndAccountant).status.value)
         assertEquals(200, get("/api/participants/$offRoute", driverAndAccountant).status.value)
-        // ...ama yoklama ve teslim yalnızca rotasındaki çocuklar için (yeni hesabın rotası yok).
-        groups(admin).forEach { g -> assertEquals(403, get("/api/groups/$g/attendance", driverAndAccountant).status.value) }
+        // ...ve yoklamayı (muhasebe bütün çocukların yoklamasını görür); teslim yine yalnızca rotasındaki çocuklar için
+        // (yeni hesabın rotası yok).
+        groups(admin).forEach { g -> assertEquals(200, get("/api/groups/$g/attendance", driverAndAccountant).status.value) }
         assertEquals(404, send("POST", "/api/participants/$offRoute/handovers", driverAndAccountant, """{"type":"ARRIVED"}""").status.value)
 
-        // Servis paketli öğretmen: öğretmen kapsamı + rotalar.
+        // Servis paketli öğretmen: öğretmen kapsamı + bütün rotalar (öğretmen her modülü görür).
         val teacherDriver = newStaff("TEACHER", """["TRANSPORT"]""")
         val roles = json(get("/api/me", teacherDriver)).jsonObject.getValue("user").jsonObject.getValue("roles").jsonArray.map { it.jsonPrimitive.content }
         assertEquals(setOf("TEACHER", "DRIVER"), roles.toSet())
         assertEquals(200, get("/api/participants/$offRoute", teacherDriver).status.value)
-        assertTrue(json(get("/api/transport/routes", teacherDriver)).jsonArray.isEmpty())
+        assertEquals(json(get("/api/transport/routes", admin)).jsonArray.size, json(get("/api/transport/routes", teacherDriver)).jsonArray.size)
         assertTrue(onRoute.isNotEmpty())
     }
 

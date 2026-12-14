@@ -64,7 +64,7 @@ class AuthorizationTest {
     }
 
     @Test
-    fun `ogretmen butun siniflari gorur ama muhasebe paketi olmadan aidati goremez`() = TestServer.run {
+    fun `ogretmen butun siniflari ve aidati gorur`() = TestServer.run {
         val elif = login("elif@papatya.test")
         val me = json(get("/api/me", elif)).obj
         val ownGroup = me.getValue("assignedGroupIds").arr.single().jsonPrimitive.content
@@ -75,14 +75,17 @@ class AuthorizationTest {
 
         assertEquals(200, get("/api/groups/$ownGroup/attendance", elif).status.value)
         assertEquals(200, get("/api/groups/$otherGroup/attendance", elif).status.value)
-        assertEquals(403, get("/api/fees/charges", elif).status.value)
+        assertEquals(200, get("/api/fees/charges", elif).status.value)
     }
 
     @Test
     fun `aidat ekranlari aidat iznine baglidir, izin sinif verisi acmaz`() = TestServer.run {
         val muhasebe = login("muhasebe@papatya.test")
         val me = json(get("/api/me", muhasebe))
-        assertEquals(listOf("FEES", "ENROLLMENT", "REPORTS"), me.obj.getValue("user").obj.getValue("permissions").arr.map { it.jsonPrimitive.content })
+        assertEquals(
+            setOf("FEES", "ENROLLMENT", "ORG_BROADCAST", "MENU", "REPORTS"),
+            me.obj.getValue("user").obj.getValue("permissions").arr.map { it.jsonPrimitive.content }.toSet(),
+        )
         assertEquals(200, get("/api/fees/charges", muhasebe).status.value)
 
         val admin = login("mudur@papatya.test")

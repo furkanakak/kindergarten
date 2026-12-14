@@ -28,57 +28,77 @@ fotoğraf, ilaç, mesaj, aidat...) tek yerde toplar. Tek sunucu, tek API sözle�
 | **Platform Yönetimi** | Bizim ekip | Web (`/platform`) |
 
 Ürün dilinde **yalnızca iki giriş** vardır: **veli** ve **personel**. Veli Uygulaması ile Kurum Paneli aynı
-uygulamadır; müdür, muhasebe ya da servis için ayrı uygulama yoktur. Kimin hangi ekranı göreceğini üç şey belirler:
+uygulamadır; müdür, muhasebe ya da servis için ayrı uygulama yoktur. Kimin hangi ekranı göreceğini dört şey belirler:
 
 1. **Rol** (`Role`, `Models.kt`)
 2. **Paket** (`Permission`, `Platform.kt`; müdürün personele verdiği muhasebe ya da servis paketi)
-3. **Kurumun açtığı modüller** (`Feature`, `Platform.kt`)
+3. **Kişinin açık modülleri** (`StaffModule`, `Modules.kt`; rol + paket + müdürün kişiye özel açtıkları)
+4. **Kurumun açtığı özellikler** (`Feature`, `Platform.kt`)
 
-Kuralların hepsi `shared/.../model/AccessRules.kt` ve `Platform.kt` › `effectivePermissions` / `effectiveRoles`
-içindedir. Sunucu her uç noktada bunları zorunlu kılar (`ApiRouting` + `server/.../core/Access.kt`); uygulama ve web
-aynı kuralla yalnızca ekranları gizler. Platform Yönetimi ayrı bir girişle (`/platform/giris`) ve ayrı oturumla
-çalışır; çocuk verisine hiç erişemez (yalnızca çocuk sayısı ve depolama toplamı görür).
+Kuralların hepsi `shared/.../model/` altındadır: `AccessRules.kt`, `Modules.kt` › `staffModules` ve `Platform.kt` ›
+`effectivePermissions` / `effectiveRoles`. Her uç nokta rolünü, iznini, özelliğini ve modülünü `Api.kt` içinde taşır;
+sunucu her istekte bunları sırayla denetler (`ApiRouting`: rol → izin → özellik → modül, sonra
+`server/.../core/Access.kt` ile çocuk kapsamı). Uygulama ve web aynı tanımla yalnızca ekranları gizler. Kapalı
+modüle gelen istek `403 module_hidden` alır. Platform Yönetimi ayrı bir girişle (`/platform/giris`) ve ayrı oturumla
+çalışır; çocuk, veli, sağlık, fotoğraf ve mesaj içeriğine hiç erişemez (yalnızca sayılar ve depolama toplamı).
 
 ### Kurum rolleri
 
 | Rol (kod) | Ürün adı | Ne yapar |
 | --- | --- | --- |
-| `TEACHER` | Öğretmen | **Temel rol.** Bütün sınıflar ve modüller, bütün işlemler (sınıf kısıtı yok). Aidat ve servis ancak paketle |
-| `ADMIN` | Müdür | Öğretmen + yalnız müdüre ait işler: çocuk kaydı açma ve sınıfa atama, sınıf değiştirme, kaydı arşivleme (silme), öğretmeni sınıfa atama, personel ekleme / düzenleme / sistemden çıkarma, ön kayıt onayı, kurum ayarları, servis rotaları |
-| `STAFF` | Paket personeli | Yalnızca verilen paketin ekranları (ör. yalnız muhasebe) |
+| `TEACHER` | Öğretmen | **Temel rol.** Bütün sınıflar ve bütün modüller (aidat ve raporlar dahil); görür, ekler, düzenler, siler |
+| `ADMIN` | Müdür | Öğretmen + yalnız müdüre ait işler: çocuk kaydını silme (30 gün geri alınabilir), öğretmen / personel kaydını kapatma, çocuğu ve öğretmeni sınıfa atama, personel ekleme ve rol verme, ön kayıt onayı / reddi, kurum ayarları ve modül açma / kapatma, servis rotalarını kurma, kişiye özel modül açma |
+| `STAFF` | Paket personeli | Yalnızca verilen paketin modülleri (ör. yalnız muhasebe) |
 | `DRIVER` | Servis görevlisi | Servis paketi rolüne dahildir: yalnızca kendi rotası |
-| `GUARDIAN` | Veli | Yalnızca kendi çocuğu |
+| `GUARDIAN` | Veli | Yalnızca kendi çocuğu. İlaç talimatını ve onayları yalnız veli verir; teslim alacak kişiyi veli ekler |
 
-### Paketler ve rolden gelen yetkiler (`Permission`)
+Öğretmen olan kişide hiçbir şey gizlenmez: paketler öğretmen rolüne eklenir ve roller birleşir.
 
-Müdür personele yalnızca iki **paket** verir; öğretmene eklenebilir ya da tek başına verilir ve **roller birleşir**
-(servis paketli öğretmen hem öğretmen hem servis ekranlarını görür):
+### Paketler ve modüller
 
-| Paket | Açtığı | Kapalı kalan |
-| --- | --- | --- |
-| `FEES` Muhasebe | Aidat ekranları, ödeme, hatırlatma; kayıt bilgisi (çocuk, veli iletişimi); raporlar | Sağlık, ilaç, aşı, günlük bakım, fotoğraf/video, mesajlaşma |
-| `TRANSPORT` Servis | Kendi rotasındaki çocuklar, o günkü yoklama durumu, teslim zinciri | Yukarıdakilere ek olarak aidat ve raporlar |
+| Modül (`StaffModule`) | Öğretmen, müdür | Yalnız muhasebe (`FEES`) | Yalnız servis (`TRANSPORT`) |
+| --- | --- | --- | --- |
+| Duyuru, etkinlik ve takvim; belgeler; mesajlar; bildirimler | ✅ | ✅ | ✅ |
+| Yoklama | ✅ | ✅ (bütün çocuklar) | ✅ (rotasındaki çocuklar) |
+| Aylık menü, bülten | ✅ | ✅ | — |
+| Aidat ve muhasebe özeti, raporlar, ön kayıt | ✅ | ✅ | — |
+| Teslim durumu ve teslim alacak kişiler | ✅ | — | ✅ |
+| Sağlık kartı, ilaç, aşı | ✅ | — | — |
+| Günlük yemek / uyku / gelişim, fotoğraf-video, anket, veli onayları | ✅ | — | — |
+
+- Muhasebe çocuk listesini ve veli iletişimini görür; servis rotasındaki çocukları, velinin ve acil durum kişisinin
+  telefonunu görür. Sağlık ayrıntısı ikisine de kapalıdır.
+- **Kişiye özel modül:** müdür gizli bir modülü tek kişiye açar (`PUT /api/staff/{userId}/modules`, gerekçeli, kayda
+  geçer). Öğretmen ve müdür zaten her modülü gördüğü için yalnız muhasebe ve servise uygulanır.
+- **Mesajlar:** öğretmen ve müdür çocuğun sınıf konuşmasında yazar. Muhasebe ve servis veliyle **birebir** konuşma açar;
+  sınıf konuşmasındaki bakım içeriğini görmez. Müdür birebir konuşmaları da görür.
+- Muhasebe paketli servis yoklamayı bütün çocuklar için görür, teslimi ise yine yalnızca rotasındaki çocuklar için yapar
+  (`Access.staffChildScope` ve `Access.pickup`).
 
 Diğer yetkiler kimseye ayrıca verilmez, rolden hesaplanır:
 
 | Yetki | Kimde |
 | --- | --- |
 | `ENROLLMENT` Kayıt bilgisi ve davet | Öğretmen, müdür, muhasebe paketi |
-| `ORG_BROADCAST` Kurum geneli paylaşım | Öğretmen, müdür |
-| `MENU` Yemek listesi | Öğretmen, müdür |
+| `ORG_BROADCAST` Kurum geneli paylaşım | Öğretmen, müdür; muhasebe ve servis duyuru modülüyle |
+| `MENU` Yemek listesi | Öğretmen, müdür, muhasebe paketi |
 | `REPORTS` Raporlar | Öğretmen, müdür, muhasebe paketi |
+| `FEES` Aidat | Öğretmen, müdür, muhasebe paketi |
 | `SETTINGS` Kurum ayarları | Yalnızca müdür |
 | `STAFF` Personel yönetimi | Yalnızca müdür |
 
-Kurallar:
+### Her rolde geçerli kurallar
 
-- Muhasebe paketli servis aidatı ve kayıt bilgisini görür ama yoklama ve teslimde yine yalnızca kendi rotasını
-  (kayıt kapsamı ile bakım kapsamı ayrıdır: `Access.staffChildScope` ve `UserContext.care`).
-- Başkasının girdiği kaydı (duyuru, ilaç, aşı) müdür ve öğretmen düzeltebilir; veli yalnızca kendi girdiğini.
-- Her yetki değişikliği kayda geçer: `GET /api/staff/access-log`.
-- **İleride:** hukuki görüşe göre "öğretmen yalnızca kendi sınıfı" kurum ayarı gerekebilir. Kapsamın tek noktası
-  `Access.teacherScope` (şimdilik herkes için `TeacherScope.ALL_CLASSES`); ayar eklenince yalnızca bu değer kurum
-  ayarından okunur, uç noktalar değişmez.
+- **Silinmez, iptal edilir:** aidat ödemesi (`POST /api/fees/payments/{id}/cancel`), yoklama (değişiklik kayda geçer)
+  ve ilaç talimatı (`POST /api/medications/{id}/cancel`) gerekçeyle iptal edilir; geçmişte kalır.
+- **İşlem kaydı:** ödeme, aidat planı, yoklama değişikliği, ilaç talimatı ve dozu, çocuk kaydı silme / geri alma kimin,
+  ne zaman yaptığıyla yazılır (`GET /api/audit`, yalnız müdür). Yetki değişiklikleri ayrıca
+  `GET /api/staff/access-log`.
+- Fotoğraf izni olmayan çocuğun göründüğü medya velilerle paylaşılmaz.
+- Anonim ankette (`anonymous: true`) kimin yanıtladığı öğretmen ve müdür dahil kimseye görünmez.
+- Başkasının girdiği kaydı (duyuru, aşı) müdür ve öğretmen düzeltebilir; veli yalnızca kendi girdiğini.
+- **Kurum ayarı:** "Öğretmen sağlık ve ilaç verisini yalnız kendi sınıfında görsün" (`PUT /api/organization/health-scope`,
+  varsayılan kapalı). Açıkken öğretmen başka sınıfın sağlık kartını, ilacını ve aşısını göremez; müdür etkilenmez.
 
 ### Platform rolleri (`PlatformRole`)
 
@@ -335,6 +355,11 @@ biri diğerinde `401` alır. Kapalı modül `403`, eksik KVKK onayı `403 consen
 | POST | `/invites` | Veli davet kodu üret (`ENROLLMENT`) |
 | GET | `/participants/{participantId}/invites` | Çocuğun davet kodları (`ENROLLMENT`) |
 | GET | `/participants/{participantId}/today` | Çocuğun günü tek ekranda |
+| DELETE | `/participants/{participantId}` | Çocuk kaydını sil (müdür; 30 gün geri alınabilir, sonra kalıcı silinir) |
+| GET | `/participants/deleted` | Silinen ve hâlâ geri alınabilen kayıtlar (müdür) |
+| POST | `/participants/{participantId}/restore` | Silinen kaydı geri al (müdür) |
+| GET | `/audit` | İşlem kaydı: ödeme, yoklama, ilaç, çocuk kaydı (müdür) |
+| PUT | `/organization/health-scope` | "Öğretmen sağlık verisini yalnız kendi sınıfında görsün" ayarı (müdür) |
 
 ### Personel
 
@@ -346,6 +371,7 @@ biri diğerinde `401` alır. Kapalı modül `403`, eksik KVKK onayı `403 consen
 | POST | `/staff/{userId}/password-reset` | Şifre sıfırlama linki |
 | POST | `/staff/{userId}/deactivate` | Sistemden çıkar (oturumlar düşer) |
 | POST | `/staff/{userId}/reactivate` | Geri aç |
+| PUT | `/staff/{userId}/modules` | Kişiye özel modül aç / kapat (yalnız muhasebe ve servis) |
 | GET | `/staff/access-log` | Yetki değişiklik kaydı |
 
 Hepsi `STAFF` izni ister.
@@ -373,8 +399,8 @@ Hepsi `STAFF` izni ister.
 | --- | --- | --- |
 | GET | `/participants/{participantId}/medications` | İlaç talimatları |
 | POST | `/participants/{participantId}/medications` | Veli talimat girer (sağlık rızası gerekir) |
-| PUT | `/medications/{medicationId}` | Düzelt / erken bitir |
-| DELETE | `/medications/{medicationId}` | Doz verilmemiş talimatı sil |
+| PUT | `/medications/{medicationId}` | Veli düzeltir / erken bitirir |
+| POST | `/medications/{medicationId}/cancel` | Gerekçeyle iptal (silinmez; dozlarla birlikte geçmişte kalır) |
 | GET | `/groups/{groupId}/medication-doses` | Sınıfın o günkü ilaçları |
 | POST | `/medications/{medicationId}/doses` | "Verildi" işaretle; veliye bildirim |
 
@@ -499,7 +525,7 @@ Görsel değişince eskisi depolamadan silinir.
 | POST | `/fees/months/{YYYY-AA}/generate` | Ayı oluştur: planı süren çocuklara borç yaz (tekrar çağrılabilir) |
 | GET | `/fees/charges` | Borçlar (ödemeleri, ödenen ve kalan tutarla) |
 | POST | `/fees/charges/{chargeId}/payments` | Ödeme kaydet: tutar, tarih, yöntem, not (kısmi olur) |
-| DELETE | `/fees/payments/{paymentId}` | Yanlış girilen ödemeyi sil |
+| POST | `/fees/payments/{paymentId}/cancel` | Yanlış girilen ödemeyi gerekçeyle iptal et (silinmez) |
 | POST | `/fees/charges/{chargeId}/payment` | *Eski:* ödendi / ödenmedi işareti (kalanı tek ödeme yazar) |
 | GET | `/fees/templates` | Hatırlatma şablonları |
 | POST | `/fees/reminders` | Toplu ya da kişiye özel hatırlatma |

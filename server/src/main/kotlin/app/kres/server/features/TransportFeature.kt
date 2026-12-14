@@ -95,7 +95,8 @@ private fun SaveRouteRequest.validName(): String {
 /** Müdür kurumun bütün rotalarını, diğerleri yalnızca sürdükleri rotaları görür. */
 private fun visibleRouteIds(context: UserContext): List<UUID> {
     val user = context.principal
-    return if (user.role == Role.ADMIN) {
+    // Müdür ve öğretmen bütün rotaları görür; servis görevlisi (öğretmen olmayan) yalnızca sürdüğü rotaları.
+    return if (user.role == Role.ADMIN || user.role == Role.TEACHER) {
         TransportRoutes.select(TransportRoutes.id).where { TransportRoutes.orgId eq user.orgId }.map { it[TransportRoutes.id] }
     } else {
         RouteDrivers.select(RouteDrivers.routeId).where { RouteDrivers.userId eq user.userId }.map { it[RouteDrivers.routeId] }

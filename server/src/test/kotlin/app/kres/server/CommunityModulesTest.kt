@@ -75,7 +75,8 @@ class CommunityModulesTest {
         assertEquals("Kış etkinlikleri ve kar.", json(get("/api/bulletins/${draft.str("id")}", veli)).str("body"))
         assertTrue(json(get("/api/notifications?category=COMMUNITY", veli)).arr.any { it.str("type") == "bulletin" && it.jsonObject.getValue("data").jsonObject["bulletinId"]?.jsonPrimitive?.content == draft.str("id") })
         assertEquals(403, send("POST", "/api/bulletins", veli, """{"title":"x","body":"y"}""").status.value)
-        assertEquals(403, send("POST", "/api/bulletins", login("muhasebe@papatya.test"), """{"title":"x","body":"y"}""").status.value)
+        // Bülten muhasebeye açık, servise kapalı.
+        assertEquals(403, send("POST", "/api/bulletins", login("servis@papatya.test"), """{"title":"x","body":"y"}""").status.value)
     }
 
     // ---------- Belge ----------
@@ -223,7 +224,8 @@ class CommunityModulesTest {
 
         // Başka sınıf / veli / paket personeli gönderemez.
         assertEquals(403, send("POST", "/api/compose/preview", veli, ok).status.value)
-        assertEquals(403, send("POST", "/api/compose/preview", login("servis@papatya.test"), ok).status.value)
+        // Mesajlar her personele açık; alıcılar kişinin gördüğü çocuklarla sınırlı (servis: rotası).
+        assertEquals(200, send("POST", "/api/compose/preview", login("servis@papatya.test"), ok).status.value)
         assertEquals(400, send("POST", "/api/compose/preview", elif, """{"title":"x","body":"y"}""").status.value)
 
         // Şablon ekle, düzelt, sil.

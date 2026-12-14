@@ -18,11 +18,14 @@ import java.util.UUID
  *
  * - Müdür ve öğretmen: kurumdaki bütün sınıflar ve çocuklar. "Öğretmen yalnızca kendi sınıfı" kurum ayarı
  *   gelirse kapsam [teacherScope]'tan okunur; burada atanmış sınıflara daralır, başka hiçbir yer değişmez.
- * - Paket personeli (muhasebe): bütün sınıflar; hangi uç noktaları çağırabileceğini rol ve paket sınırlar
+ * - Paket personeli (muhasebe): bütün sınıflar; hangi modülleri kullanabileceğini [UserContext.modules] sınırlar
  *   (ör. günlük bakım ve fotoğraflar muhasebeye kapalıdır).
  * - Servis (servis görevlisi ya da servis paketli personel): yalnızca kendi rotalarındaki çocuklar ve onların sınıfları.
  *   Servis paketli öğretmen öğretmen kapsamında kalır (roller birleşir, kapsam genişler).
  * - Veli: yalnızca kendi çocukları (fotoğraf dahil: yalnızca çocuğunun etiketli olduğu medya).
+ * - Müdürün sildiği çocuk (30 gün geri alınabilir) hiç kimseye görünmez; yalnızca silinenler listesinde durur.
+ * - Sağlık verisi: kurum "öğretmen yalnız kendi sınıfında" ayarını açtıysa öğretmen başka sınıfın sağlık ve ilaç
+ *   verisini görmez ([requireHealthScope]).
  *
  * Bu fonksiyonlar bir `dbQuery` içinden çağrılır.
  */
@@ -85,17 +88,43 @@ object Access {
             .map { it[RouteStops.participantId] }.toSet()
 
     fun childIds(user: UserPrincipal): Set<UUID> =
-        Guardianships.select(Guardianships.participantId).where { Guardianships.userId eq user.userId }
+        Guardianships.join(Participants, JoinType.INNER, Guardianships.participantId, Participants.id)
+            .select(Guardianships.participantId)
+            .where { (Guardianships.userId eq user.userId) and Participants.deletedAt.isNull() }
             .map { it[Guardianships.participantId] }.toSet()
 
     /**
-     * Bakım kapsamı: yoklama, teslim zinciri, günlük bakım. Muhasebe paketi kayıt bilgisini açar ama çocuğun günlük
-     * bakımını açmaz; paket personeli (servis + muhasebe) burada yalnızca kendi rotasını görür. Müdür ve öğretmen için
-     * kayıt kapsamıyla aynıdır.
+     * Teslim işlerinin (servis teslimi, teslim alacak kişiler) kapsamı. Servis görevlisi olan kişi, öğretmen değilse,
+     * yalnızca rotasındaki çocuklar için çalışır: muhasebe paketi kayıt bilgisini (bütün çocuklar) açsa da teslim
+     * kapsamını genişletmez. Müdür, öğretmen ve veli için değişmez.
      */
-    val UserContext.care: UserContext
-        get() = if (principal.role == Role.ADMIN || principal.role == Role.TEACHER) this
+    val UserContext.pickup: UserContext
+        get() = if (principal.role == Role.ADMIN || principal.role == Role.TEACHER || Role.DRIVER !in roles) this
         else copy(permissions = permissions - Permission.ENROLLMENT)
+
+    /** Kurum öğretmenin sağlık ve ilaç verisini yalnız kendi sınıfında görmesini istiyor mu? (KVKK ölçülülük) */
+    fun teacherHealthOwnClassOnly(orgId: UUID): Boolean =
+        Organizations.select(Organizations.teacherHealthOwnClass).where { Organizations.id eq orgId }.single()[Organizations.teacherHealthOwnClass]
+
+    /**
+     * Sağlık verisini (sağlık kartı, ilaç, aşı, alerji) görebileceği çocuklar: null = kapsamındaki hepsi. Kurum ayarı
+     * açıksa öğretmen yalnız atandığı sınıfların çocuklarını görür; müdür, veli ve sağlık modülü açılmış diğer personel
+     * etkilenmez.
+     */
+    fun healthScope(ctx: UserContext): Set<UUID>? {
+        val user = ctx.principal
+        if (user.role != Role.TEACHER || !teacherHealthOwnClassOnly(user.orgId)) return null
+        val groups = assignedGroupIds(user.userId)
+        return if (groups.isEmpty()) emptySet()
+        else Participants.select(Participants.id).where { Participants.groupId inList groups }.map { it[Participants.id] }.toSet()
+    }
+
+    /** Sağlık verisi okuma / yazma: [requireParticipant] + [healthScope]. Kapsam dışıysa 403. */
+    fun requireHealthScope(ctx: UserContext, participantId: UUID): ResultRow {
+        val row = requireParticipant(ctx, participantId)
+        if (healthScope(ctx)?.contains(participantId) == false) forbidden("Bu çocuğun sağlık verisini yalnızca sınıfının öğretmenleri görebilir")
+        return row
+    }
 
     /** Personelin bir grup üzerinde çalışma yetkisi. Veliye her zaman kapalı. */
     fun requireStaffGroup(ctx: UserContext, groupId: UUID): ResultRow {
@@ -114,7 +143,7 @@ object Access {
         val scope = staffChildScope(ctx)
         return Participants.selectAll()
             .where {
-                var op = Participants.groupId eq groupId
+                var op = (Participants.groupId eq groupId) and Participants.deletedAt.isNull()
                 if (!includeInactive) op = op and (Participants.active eq true)
                 if (scope != null) op = op and (Participants.id inList scope)
                 op
@@ -126,7 +155,7 @@ object Access {
     fun requireParticipant(ctx: UserContext, participantId: UUID): ResultRow {
         val user = ctx.principal
         val row = Participants.selectAll()
-            .where { (Participants.id eq participantId) and (Participants.orgId eq user.orgId) }
+            .where { (Participants.id eq participantId) and (Participants.orgId eq user.orgId) and Participants.deletedAt.isNull() }
             .singleOrNull() ?: notFound("Çocuk bulunamadı")
         val allowed = if (user.role == Role.GUARDIAN) isGuardianOf(user, participantId)
         else staffChildScope(ctx)?.contains(participantId) ?: true

@@ -4,6 +4,7 @@ import app.kres.app.data.network.ApiClient
 import app.kres.shared.api.Api
 import app.kres.shared.model.AttendanceEntryDto
 import app.kres.shared.model.ChildTodayDto
+import app.kres.shared.model.CancelRecordRequest
 import app.kres.shared.model.CreateMedicationRequest
 import app.kres.shared.model.FeeChargeDto
 import app.kres.shared.model.MedicationDto
@@ -20,8 +21,8 @@ interface ChildRepository {
     suspend fun medications(participantId: String): List<MedicationDto>
     suspend fun createMedication(participantId: String, request: CreateMedicationRequest): MedicationDto
 
-    /** Henüz doz verilmemiş talimatı siler; doz verildiyse sunucu `409 medication_has_doses` döner. */
-    suspend fun deleteMedication(medicationId: String)
+    /** Talimat silinmez, gerekçeyle iptal edilir; verilmiş dozlarla birlikte geçmişte kalır. */
+    suspend fun cancelMedication(medicationId: String, reason: String): MedicationDto
     suspend fun vaccinations(participantId: String): List<VaccinationDto>
     suspend fun createVaccination(participantId: String, request: SaveVaccinationRequest): VaccinationDto
     suspend fun updateVaccination(vaccinationId: String, request: SaveVaccinationRequest): VaccinationDto
@@ -44,9 +45,8 @@ class RemoteChildRepository(private val api: ApiClient) : ChildRepository {
     override suspend fun createMedication(participantId: String, request: CreateMedicationRequest) =
         api.send(Api.createMedication, request, path = child(participantId))
 
-    override suspend fun deleteMedication(medicationId: String) {
-        api.delete(Api.deleteMedication, path = mapOf("medicationId" to medicationId))
-    }
+    override suspend fun cancelMedication(medicationId: String, reason: String) =
+        api.send(Api.cancelMedication, CancelRecordRequest(reason), path = mapOf("medicationId" to medicationId))
 
     override suspend fun vaccinations(participantId: String) =
         api.get(Api.participantVaccinations, path = child(participantId))

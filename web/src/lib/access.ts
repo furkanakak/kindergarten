@@ -1,5 +1,5 @@
 import { endpointAccess, type Endpoint } from "@/api/access.generated";
-import type { Feature, MeResponse, Permission, PlatformRole, Role } from "@/api/schema";
+import type { Feature, MeResponse, Permission, PlatformRole, Role, StaffModule } from "@/api/schema";
 
 /**
  * Arayüzün "bunu göstermeli miyim?" sorusu. Kurallar sunucu sözleşmesinden üretilen tablodan gelir;
@@ -11,10 +11,18 @@ export interface Viewer {
   roles?: readonly Role[];
   permissions: readonly Permission[];
   features: readonly Feature[];
+  /** Personelin açık modülleri (rol, paket ve müdürün kişiye özel açtıkları). Veli için boş: velide modül denetimi yok. */
+  modules?: readonly StaffModule[];
 }
 
 export function viewerOf(me: MeResponse): Viewer {
-  return { role: me.user.role, roles: me.user.roles ?? [me.user.role], permissions: me.user.permissions ?? [], features: me.enabledFeatures };
+  return {
+    role: me.user.role,
+    roles: me.user.roles ?? [me.user.role],
+    permissions: me.user.permissions ?? [],
+    features: me.enabledFeatures,
+    modules: me.user.modules ?? [],
+  };
 }
 
 /** Kullanıcı bu uç noktayı çağırabilir mi (rol, izin ve kurumun açtığı modül)? */
@@ -25,6 +33,7 @@ export function can(viewer: Viewer, endpoint: Endpoint): boolean {
   if (rule.roles && !roles.some((r) => (rule.roles as readonly Role[]).includes(r))) return false;
   if (rule.permission && !viewer.permissions.includes(rule.permission)) return false;
   if (rule.feature && !viewer.features.includes(rule.feature)) return false;
+  if (rule.module && !isGuardian(viewer) && !(viewer.modules ?? []).includes(rule.module)) return false;
   return true;
 }
 

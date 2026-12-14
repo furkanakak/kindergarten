@@ -9,8 +9,10 @@ import org.jetbrains.exposed.sql.*
 import java.util.UUID
 
 /*
- * Öğretmen ↔ veli birebir mesajlaşma. Konuşma bir çocuk ve bir veli için açılır;
- * çocuğun sınıfındaki öğretmenler ve yönetici aynı konuşmayı görür (öğretmen değişse de geçmiş kaybolmaz).
+ * Personel ↔ veli mesajlaşma. Konuşma bir çocuk ve bir veli için açılır:
+ * - Sınıf konuşması: çocuğun sınıfındaki öğretmenler ve müdür aynı konuşmayı görür (öğretmen değişse de geçmiş kalır).
+ * - Birebir konuşma: muhasebe ya da servis görevlisi ile veli arasında. Sınıf konuşmasının bakım içeriği bu kişilere
+ *   açılmaz; müdür birebir konuşmaları da görür.
  * Veliler arası mesajlaşma bilinçli olarak yok.
  */
 fun ApiRegistry.messagesFeature(s: Services) {
@@ -27,6 +29,7 @@ fun ApiRegistry.messagesFeature(s: Services) {
         dbQuery {
             val participantId = parseUuid(req.participantId, "participantId")
             Access.requireParticipant(context, participantId)
+            val staffId = channelStaffId(context, req.staffId, participantId)
             val guardianId = if (user.isGuardian) user.userId else {
                 val guardians = Guardianships.select(Guardianships.userId).where { Guardianships.participantId eq participantId }
                     .map { it[Guardianships.userId] }
@@ -35,7 +38,10 @@ fun ApiRegistry.messagesFeature(s: Services) {
                     ?: guardians.first()
             }
             val existing = Threads.selectAll()
-                .where { (Threads.participantId eq participantId) and (Threads.guardianId eq guardianId) }.singleOrNull()
+                .where {
+                    (Threads.participantId eq participantId) and (Threads.guardianId eq guardianId) and
+                        (if (staffId == null) Threads.staffUserId.isNull() else Threads.staffUserId eq staffId)
+                }.singleOrNull()
             val row = existing ?: run {
                 val id = UUID.randomUUID()
                 Threads.insert {
@@ -43,6 +49,7 @@ fun ApiRegistry.messagesFeature(s: Services) {
                     it[orgId] = user.orgId
                     it[Threads.participantId] = participantId
                     it[Threads.guardianId] = guardianId
+                    it[staffUserId] = staffId
                     it[createdAt] = s.clock.now()
                 }
                 Threads.selectAll().where { Threads.id eq id }.single()
@@ -79,9 +86,12 @@ fun ApiRegistry.messagesFeature(s: Services) {
             }
             markRead(threadId, user.userId, now)
             val child = Participants.selectAll().where { Participants.id eq thread[Threads.participantId] }.single()
-            // Veli yazarsa sınıfın öğretmenlerine, personel yazarsa veliye bildirim gider.
-            val recipients = if (user.isGuardian) Access.teacherIdsOf(child[Participants.groupId])
-            else setOf(thread[Threads.guardianId])
+            // Veli yazarsa sınıfın öğretmenlerine (birebir konuşmada o personele), personel yazarsa veliye bildirim gider.
+            val recipients = when {
+                !user.isGuardian -> setOf(thread[Threads.guardianId])
+                thread[Threads.staffUserId] != null -> setOf(thread[Threads.staffUserId]!!)
+                else -> Access.teacherIdsOf(child[Participants.groupId])
+            }
             Triple(messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single(), recipients - user.userId, child.participantName)
         }
         s.notifier.notify(
@@ -92,13 +102,41 @@ fun ApiRegistry.messagesFeature(s: Services) {
     }
 }
 
-/** Veli kendi konuşmalarını, personel kapsamındaki çocukların konuşmalarını görür (öğretmen ve müdür: hepsi). */
+/**
+ * Veli kendi konuşmalarını görür. Öğretmen kapsamındaki çocukların sınıf konuşmalarını, müdür bunlara ek olarak
+ * birebir konuşmaları da görür; diğer personel yalnızca kendi birebir konuşmalarını.
+ */
 private fun SqlExpressionBuilder.visibleThreads(context: UserContext): Op<Boolean> {
     val user = context.principal
     val base = Threads.orgId eq user.orgId
     if (user.isGuardian) return base and (Threads.guardianId eq user.userId)
-    val scope = Access.staffChildScope(context) ?: return base
-    return base and (Threads.participantId inList scope)
+    val channel = when (user.role) {
+        Role.ADMIN -> Op.TRUE
+        Role.TEACHER -> Threads.staffUserId.isNull() or (Threads.staffUserId eq user.userId)
+        else -> Threads.staffUserId eq user.userId
+    }
+    val scope = Access.staffChildScope(context) ?: return base and channel
+    return base and channel and (Threads.participantId inList scope)
+}
+
+/**
+ * Konuşmanın kanalı: null = sınıf konuşması, dolu = o personelle birebir. Müdür ve öğretmen sınıf konuşmasında yazar;
+ * diğer personel kendi birebir konuşmasında. Veli birebir konuşma için kurumun etkin bir personelini seçer.
+ */
+private fun channelStaffId(context: UserContext, requested: String?, participantId: UUID): UUID? {
+    val user = context.principal
+    if (!user.isGuardian) return if (user.role in AccessRules.CLASSROOM) null else user.userId
+    val staffId = requested?.let { parseUuid(it, "staffId") } ?: return null
+    val staff = Users.select(Users.role).where {
+        (Users.id eq staffId) and (Users.orgId eq user.orgId) and (Users.active eq true) and (Users.role neq Role.GUARDIAN.name)
+    }.singleOrNull() ?: notFound("Personel bulunamadı")
+    val role = Role.valueOf(staff[Users.role])
+    // Müdür ve öğretmenle sınıf konuşmasında yazışılır.
+    if (role in AccessRules.CLASSROOM) return null
+    // Kayıt bilgisi açık olmayan personel (servis) yalnızca rotasındaki çocuğun velisiyle yazışır.
+    val wide = Permission.ENROLLMENT in Policy.permissionsOf(staffId, role)
+    if (!wide && participantId !in Access.routeChildIds(staffId)) notFound("Personel bulunamadı")
+    return staffId
 }
 
 private fun requireThread(context: UserContext, threadId: UUID): ResultRow =
@@ -118,6 +156,7 @@ private fun threadDtos(user: UserPrincipal, rows: List<ResultRow>): List<ThreadD
     val ids = rows.map { it[Threads.id] }
     val children = participantNames(rows.map { it[Threads.participantId] })
     val guardians = userNames(rows.map { it[Threads.guardianId] })
+    val staff = userNames(rows.mapNotNull { it[Threads.staffUserId] })
     // Konuşma başına yalnızca son mesaj ve okunmamış sayısı okunur; bütün mesajlar belleğe alınmaz.
     val lastAt = Messages.createdAt.max()
     val latestAt = Messages.select(Messages.threadId, lastAt).where { Messages.threadId inList ids }
@@ -147,6 +186,8 @@ private fun threadDtos(user: UserPrincipal, rows: List<ResultRow>): List<ThreadD
             lastMessage = last?.get(Messages.body)?.take(120),
             lastMessageAt = last?.get(Messages.createdAt),
             unreadCount = unread[id] ?: 0,
+            staffId = t[Threads.staffUserId]?.toString(),
+            staffName = t[Threads.staffUserId]?.let { staff[it] },
         )
     }
 }

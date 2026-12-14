@@ -270,10 +270,14 @@ object AppText {
     val healthSonTarih2 = TextKey("health.son_tarih_2", "Son tarih")
     val healthTalimat = TextKey("health.talimat", "Talimat")
     val healthTalimatOgretmeneIletildi = TextKey("health.talimat_ogretmene_iletildi", "Talimat öğretmene iletildi")
-    val healthTalimatSilinsinMi = TextKey("health.talimat_silinsin_mi", "Talimat silinsin mi?")
-    val healthTalimatiSil = TextKey("health.talimati_sil", "Talimatı sil")
-    val healthTalimatiSilindi = TextKey("health.talimati_silindi", "{0} talimatı silindi")
-    val healthTalimatiSilinecekDozVerildiyseSilinemez = TextKey("health.talimati_silinecek_doz_verildiyse_silinemez_o", "{0} ({1}) talimatı silinecek. Doz verildiyse silinemez; o durumda öğretmenle görüşün.")
+    val healthTalimatIptalEdilsinMi = TextKey("health.talimat_iptal_edilsin_mi", "Talimat iptal edilsin mi?")
+    val healthTalimatiIptalEt = TextKey("health.talimati_iptal_et", "Talimatı iptal et")
+    val healthTalimatiIptalEdildi = TextKey("health.talimati_iptal_edildi", "{0} talimatı iptal edildi")
+    val healthTalimatIptalAciklama = TextKey("health.talimat_iptal_aciklama", "{0} ({1}) talimatı iptal edilecek. Kayıt silinmez; verilmiş dozlarla birlikte geçmişte kalır.")
+    val healthIptalGerekcesi = TextKey("health.iptal_gerekcesi", "İptal gerekçesi")
+    val healthIptalEt = TextKey("health.iptal_et", "İptal et")
+    val healthIptalEdildi = TextKey("health.iptal_edildi", "İptal edildi")
+    val healthIptalEden = TextKey("health.iptal_eden", "{0} iptal etti: {1}")
     val healthYapilanAsiIcinYapildigiGunu = TextKey("health.yapilan_asi_icin_yapildigi_gunu_yaklasan", "Yapılan aşı için yapıldığı günü, yaklaşan aşı için son tarihi yazın.")
     val healthYapildi = TextKey("health.yapildi", "Yapıldı: {0}")
     val healthYapildigiGun = TextKey("health.yapildigi_gun", "Yapıldığı gün")
@@ -611,10 +615,14 @@ object AppText {
             healthSonTarih2,
             healthTalimat,
             healthTalimatOgretmeneIletildi,
-            healthTalimatSilinsinMi,
-            healthTalimatiSil,
-            healthTalimatiSilindi,
-            healthTalimatiSilinecekDozVerildiyseSilinemez,
+            healthTalimatIptalEdilsinMi,
+            healthTalimatiIptalEt,
+            healthTalimatiIptalEdildi,
+            healthTalimatIptalAciklama,
+            healthIptalGerekcesi,
+            healthIptalEt,
+            healthIptalEdildi,
+            healthIptalEden,
             healthYapilanAsiIcinYapildigiGunu,
             healthYapildi,
             healthYapildigiGun,

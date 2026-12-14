@@ -323,7 +323,8 @@ private object SharingAccess {
 
     /**
      * Belgenin kitlesi: kurum geneli, kişinin sınıflarından biri ya da kişinin çocuğu. Tek çocuğa gönderilen belgeyi
-     * veli (kendi çocuğu), müdür ve öğretmen görür; paket personeli (muhasebe, servis) görmez.
+     * veli (kendi çocuğu), müdür ve öğretmen görür; diğer personel (muhasebe, servis) yalnızca kendi gönderdiğini görür
+     * (kişisel belge sağlık raporu gibi hassas içerik taşıyabilir).
      */
     fun documentAudience(context: UserContext): Op<Boolean> {
         val user = context.principal
@@ -335,7 +336,7 @@ private object SharingAccess {
             user.role in AccessRules.CLASSROOM -> Access.staffChildScope(context)
                 ?.let { scope -> if (scope.isEmpty()) Op.FALSE else Documents.participantId inList scope }
                 ?: Documents.participantId.isNotNull()
-            else -> Op.FALSE
+            else -> (Documents.participantId.isNotNull()) and (Documents.createdBy eq user.userId)
         }
         return shared or personal
     }

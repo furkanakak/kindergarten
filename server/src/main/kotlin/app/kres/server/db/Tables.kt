@@ -29,6 +29,7 @@ object Organizations : Table("organizations") {
     val closedReason = text("closed_reason").nullable()
     /** Kapatılan kurumun verilerinin kalıcı silineceği an. */
     val deletionDueAt = timestamp("deletion_due_at").nullable()
+    val teacherHealthOwnClass = bool("teacher_health_own_class")
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -110,6 +111,8 @@ object Participants : Table("participants") {
     val photoKey = text("photo_key").nullable()
     val active = bool("active")
     val createdAt = timestamp("created_at")
+    val deletedAt = timestamp("deleted_at").nullable()
+    val deletedBy = uuid("deleted_by").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -170,6 +173,9 @@ object Medications : Table("medications") {
     val endDate = date("end_date")
     val createdBy = uuid("created_by")
     val createdAt = timestamp("created_at")
+    val cancelledAt = timestamp("cancelled_at").nullable()
+    val cancelledBy = uuid("cancelled_by").nullable()
+    val cancelReason = text("cancel_reason").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -278,6 +284,7 @@ object Polls : Table("polls") {
     val closesAt = timestamp("closes_at").nullable()
     val createdBy = uuid("created_by")
     val createdAt = timestamp("created_at")
+    val anonymous = bool("anonymous")
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -303,6 +310,8 @@ object Threads : Table("threads") {
     val participantId = uuid("participant_id")
     val guardianId = uuid("guardian_id")
     val createdAt = timestamp("created_at")
+    /** Boşsa sınıf konuşması; doluysa o personelle veli arasında birebir (muhasebe, servis). */
+    val staffUserId = uuid("staff_user_id").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -694,6 +703,9 @@ object FeePayments : Table("fee_payments") {
     val note = text("note").nullable()
     val recordedBy = uuid("recorded_by").nullable()
     val recordedAt = timestamp("recorded_at")
+    val cancelledAt = timestamp("cancelled_at").nullable()
+    val cancelledBy = uuid("cancelled_by").nullable()
+    val cancelReason = text("cancel_reason").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -821,4 +833,28 @@ object SyncOps : Table("sync_ops") {
     val conflicts = text("conflicts")
     val appliedAt = timestamp("applied_at")
     override val primaryKey = PrimaryKey(userId, opId)
+}
+
+// ---------- V13: modül erişimi, işlem kaydı ----------
+
+object UserModules : Table("user_modules") {
+    val userId = uuid("user_id")
+    val module = text("module")
+    val grantedBy = uuid("granted_by").nullable()
+    val grantedAt = timestamp("granted_at")
+    override val primaryKey = PrimaryKey(userId, module)
+}
+
+object RecordAudit : Table("record_audit") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val entity = text("entity")
+    val entityId = uuid("entity_id")
+    val action = text("action")
+    val detail = text("detail").nullable()
+    val participantId = uuid("participant_id").nullable()
+    val actorId = uuid("actor_id").nullable()
+    val actorName = text("actor_name")
+    val at = timestamp("at")
+    override val primaryKey = PrimaryKey(id)
 }
