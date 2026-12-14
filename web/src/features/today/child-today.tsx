@@ -4,13 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import type { AttendanceStatus, ChildTodayDto, DailyReportFields, MealAmount, ParticipantDto } from "@/api/schema";
-import { DayPicker } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
 import { can, hasFeature } from "@/lib/access";
 import { api, unwrap } from "@/lib/api/client";
 import { addDays, formatTime, formatWeekday, fullName } from "@/lib/format";
 import { attendanceLabel, handoverLabel, mealLabel, moodLabel } from "@/lib/labels";
 import { MediaGrid } from "@/features/media/media-grid";
+import { MealSections } from "@/features/menu/meal-sections";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, Empty, QueryView, SuccessNotice } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
@@ -36,8 +36,8 @@ export function ageOf(birthDate: string | null | undefined, today: string): numb
 }
 
 /**
- * Velinin ana ekranı: çocuğun günü tek bakışta (prototip `home`). Başlıkta çocuk kartı, altında gün şeridi, günün
- * özeti, kısayollar, bulut yolu ve ayrıntılar. Kurumda kapalı modüllerin alanları sunucudan boş gelir; kartları da
+ * Velinin ana ekranı: çocuğun bugünü tek bakışta (prototip `home`; ana sayfada gün seçici yok, hep bugün). Başlıkta
+ * çocuk kartı, altında günün özeti, kısayollar, bulut yolu ve ayrıntılar. Kurumda kapalı modüllerin alanları sunucudan boş gelir; kartları da
  * modüle göre gösteririz. `shortcuts` özetin altına, `after` sayfanın sonuna konur (ana sayfanın kısayolları, etkinlikler).
  */
 export function ChildToday({
@@ -56,8 +56,7 @@ export function ChildToday({
   shortcuts?: ReactNode;
   after?: ReactNode;
 }) {
-  const { today } = useSession();
-  const [date, setDate] = useState(today);
+  const { today: date } = useSession();
   const participantId = child.id;
   const query = useQuery({
     queryKey: ["child-today", participantId, date],
@@ -67,7 +66,7 @@ export function ChildToday({
   return (
     <>
       <PageHeader
-        title={date === today ? `${child.firstName} bugün` : child.firstName}
+        title={`${child.firstName} bugün`}
         description={greeting}
         actions={actions}
         extra={
@@ -77,7 +76,6 @@ export function ChildToday({
           </div>
         }
       />
-      <DayPicker value={date} onChange={setDate} />
       <QueryView query={query}>{(day) => <DayView day={day} shortcuts={shortcuts} />}</QueryView>
       {after}
     </>
@@ -134,6 +132,9 @@ function DayView({ day, shortcuts }: { day: ChildTodayDto; shortcuts?: ReactNode
   const menus = hasFeature(viewer, "MENU");
   const nap = sleepMinutes(day);
   const ate = reports && report && (report.fields.breakfast || report.fields.lunch || report.fields.snack);
+  const canReportAbsence = can(viewer, "POST /api/participants/{participantId}/absence");
+  // Yoklama henüz alınmadıysa dostça bir "henüz alınmadı" kartı; veli gelmeyecekse buradan bildirir.
+  const notMarked = hasFeature(viewer, "ATTENDANCE") && attendance.status === "UNKNOWN";
 
   return (
     <>
@@ -148,8 +149,8 @@ function DayView({ day, shortcuts }: { day: ChildTodayDto; shortcuts?: ReactNode
       {shortcuts}
 
       {participant.allergies && (
-        <div className="card tint row" style={{ display: "flex", "--cx": moduleColor("health"), gap: 12, flexWrap: "nowrap" } as CSSProperties}>
-          <Icon name="health" size={32} />
+        <div className="card row" style={{ display: "flex", gap: 12, flexWrap: "nowrap" }}>
+          <IconBubble icon="health" />
           <span>
             <b style={{ fontFamily: "var(--fh)" }}>Alerji</b>
             <br />
@@ -158,8 +159,14 @@ function DayView({ day, shortcuts }: { day: ChildTodayDto; shortcuts?: ReactNode
         </div>
       )}
 
-      {can(viewer, "POST /api/participants/{participantId}/absence") && attendance.status !== "PRESENT" && (
-        <AbsenceCard participantId={participant.id} defaultDate={day.date} alreadyReported={attendance.status === "REPORTED_ABSENT"} />
+      {(notMarked || (canReportAbsence && attendance.status !== "PRESENT")) && (
+        <AbsenceCard
+          participantId={participant.id}
+          defaultDate={day.date}
+          alreadyReported={attendance.status === "REPORTED_ABSENT"}
+          notMarked={notMarked}
+          canReport={canReportAbsence}
+        />
       )}
 
       {(hasFeature(viewer, "ATTENDANCE") || hasFeature(viewer, "HANDOVER")) && (
@@ -174,18 +181,14 @@ function DayView({ day, shortcuts }: { day: ChildTodayDto; shortcuts?: ReactNode
             <h3>{reports ? "Günlük rapor" : "Yemek"}</h3>
             {menus ? (
               <Link href="/yemek-listesi" className="link">
-                Aylık liste
+                Yemek listesi
               </Link>
             ) : (
               <Icon name="meal" size={28} />
             )}
           </div>
           {(menus && menu) || ate ? (
-            <>
-              <MealRow label="Kahvaltı" menu={menus ? menu?.breakfast : null} amount={reports ? report?.fields.breakfast : null} />
-              <MealRow label="Öğle" menu={menus ? menu?.lunch : null} amount={reports ? report?.fields.lunch : null} />
-              <MealRow label="İkindi" menu={menus ? menu?.snack : null} amount={reports ? report?.fields.snack : null} />
-            </>
+            <MealSections menu={menus ? menu : null} end={(meal) => (reports ? <MealAmountDots amount={report?.fields[meal]} /> : null)} />
           ) : (
             <p className="muted">{reports && !report ? "Öğretmen bu gün için henüz rapor girmedi." : "Bu gün için yemek listesi girilmemiş."}</p>
           )}
@@ -250,31 +253,27 @@ function DayView({ day, shortcuts }: { day: ChildTodayDto; shortcuts?: ReactNode
 /** Yenen miktarın dolu daire sayısı (prototip `.meal`, dört daire). */
 const MEAL_DOTS: Record<MealAmount, number> = { ALL: 4, MOST: 3, HALF: 2, LITTLE: 1, NONE: 0 };
 
-/** Yemek satırı (prototip `daily`): öğün ve menü solda, yenen miktar dairelerle sağda. */
-function MealRow({ label, menu, amount }: { label: string; menu?: string | null; amount?: MealAmount | null }) {
-  if (!menu && !amount) return null;
+/** Yenen miktar (prototip `.meal`): dört daire ve altında adı; girilmediyse hiçbir şey. */
+function MealAmountDots({ amount }: { amount?: MealAmount | null }) {
+  if (!amount) return null;
   return (
-    <div className="row between" style={{ padding: "6px 0", borderTop: "1.5px solid var(--line)", flexWrap: "nowrap" }}>
-      <span style={{ flex: "1 1 150px" }}>
-        <b style={{ fontFamily: "var(--fh)" }}>{label}</b>
-        {menu && (
-          <>
-            <br />
-            <small className="muted">{menu}</small>
-          </>
-        )}
+    <span style={{ display: "grid", justifyItems: "end", gap: 2 }}>
+      <span className="meal" aria-hidden>
+        {[0, 1, 2, 3].map((i) => (
+          <i key={i} className={i < MEAL_DOTS[amount] ? "f" : undefined} />
+        ))}
       </span>
-      {amount && (
-        <span style={{ display: "grid", justifyItems: "end", gap: 2 }}>
-          <span className="meal" aria-hidden>
-            {[0, 1, 2, 3].map((i) => (
-              <i key={i} className={i < MEAL_DOTS[amount] ? "f" : undefined} />
-            ))}
-          </span>
-          <small className="muted">{mealLabel[amount]}</small>
-        </span>
-      )}
-    </div>
+      <small className="muted">{mealLabel[amount]}</small>
+    </span>
+  );
+}
+
+/** Kartın solundaki ikon (`.tile-ic`): modül renginin açık tonunda kutu; kartın zemini her zaman yüzey rengidir. */
+function IconBubble({ icon }: { icon: IconName }) {
+  return (
+    <span className="tile-ic" style={{ "--cx": moduleColor(icon) } as CSSProperties}>
+      <Icon name={icon} />
+    </span>
   );
 }
 
@@ -293,8 +292,23 @@ export function ReportFields({ fields, updatedBy }: { fields: DailyReportFields;
   );
 }
 
-/** "Gelmeyecek mi?" kartı (prototip `absence`): dokununca alttan form açılır. */
-function AbsenceCard({ participantId, defaultDate, alreadyReported }: { participantId: string; defaultDate: string; alreadyReported: boolean }) {
+/**
+ * Yoklama / "Gelmeyecek mi?" kartı (ortak kart standardı, renkli zemin yok). Yoklama henüz alınmadıysa ([notMarked])
+ * dostça bir "henüz alınmadı" kartı; veli bildirebiliyorsa ([canReport]) alttan açılan formla gelmeyeceğini bildirir.
+ */
+function AbsenceCard({
+  participantId,
+  defaultDate,
+  alreadyReported,
+  notMarked,
+  canReport,
+}: {
+  participantId: string;
+  defaultDate: string;
+  alreadyReported: boolean;
+  notMarked: boolean;
+  canReport: boolean;
+}) {
   const { today } = useSession();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -313,12 +327,12 @@ function AbsenceCard({ participantId, defaultDate, alreadyReported }: { particip
     event.preventDefault();
     report.mutate();
   };
-  const style = { display: "flex", "--cx": moduleColor("cal"), gap: 12, flexWrap: "nowrap", textAlign: "left", width: "100%" } as CSSProperties;
+  const row = { display: "flex", gap: 12, flexWrap: "nowrap", textAlign: "left", width: "100%" } as CSSProperties;
 
   if (alreadyReported) {
     return (
-      <div className="card tint row" style={style}>
-        <Icon name="okay" size={38} />
+      <div className="card row" style={row}>
+        <IconBubble icon="okay" />
         <span className="flex-1">
           <b style={{ fontFamily: "var(--fh)" }}>Gelmeyecek mi?</b>
           <br />
@@ -329,15 +343,33 @@ function AbsenceCard({ participantId, defaultDate, alreadyReported }: { particip
   }
   return (
     <>
-      <button type="button" className="card tint row" style={style} onClick={() => setOpen(true)}>
-        <Icon name="cal" size={38} />
-        <span className="flex-1">
-          <b style={{ fontFamily: "var(--fh)" }}>Gelmeyecek mi?</b>
-          <br />
-          <small>Öğretmene önceden bildirin.</small>
-        </span>
-        <Icon name="chev" size={20} />
-      </button>
+      {notMarked ? (
+        <section className="card" aria-label="Yoklama">
+          <div className="row" style={row}>
+            <IconBubble icon="clock" />
+            <span className="flex-1">
+              <b style={{ fontFamily: "var(--fh)" }}>Yoklama henüz alınmadı</b>
+              <br />
+              <small className="muted">Öğretmen yoklamayı işaretleyince burada görünecek.</small>
+            </span>
+          </div>
+          {canReport && (
+            <Button variant="secondary" size="sm" icon="cal" onClick={() => setOpen(true)} style={{ justifySelf: "start" }}>
+              Bu gün gelmeyecek
+            </Button>
+          )}
+        </section>
+      ) : (
+        <button type="button" className="card row" style={row} onClick={() => setOpen(true)}>
+          <IconBubble icon="cal" />
+          <span className="flex-1">
+            <b style={{ fontFamily: "var(--fh)" }}>Gelmeyecek mi?</b>
+            <br />
+            <small>Öğretmene önceden bildirin.</small>
+          </span>
+          <Icon name="chev" size={20} />
+        </button>
+      )}
       {report.isSuccess && <SuccessNotice>Bildiriminiz öğretmene iletildi.</SuccessNotice>}
       <Sheet open={open} onClose={() => setOpen(false)} title="Gelmeyecek mi?">
         <form onSubmit={submit} className="grid gap-3">

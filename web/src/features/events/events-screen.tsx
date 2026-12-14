@@ -20,10 +20,12 @@ import { Sheet } from "@/components/ui/sheet";
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 export function EventsScreen() {
-  const { viewer, today } = useSession();
+  const { viewer, today, timeZone } = useSession();
   const [month, setMonth] = useState(monthOf(today));
   const [composing, setComposing] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
+  // Takvimde dokunulan gün: o günün etkinlikleri listede vurgulanır ve ilkine kaydırılır.
+  const [picked, setPicked] = useState<string | null>(null);
   const days = daysOfMonth(month);
   const query = useQuery({
     queryKey: ["events", month],
@@ -46,7 +48,15 @@ export function EventsScreen() {
           <h3>{formatMonth(month)}</h3>
           <Button variant="ghost" size="sm" icon="chev" aria-label="Sonraki ay" onClick={() => setMonth(addMonths(month, 1))} />
         </div>
-        <MonthGrid days={days} events={query.data ?? []} onOpen={setOpenId} />
+        <MonthGrid
+          days={days}
+          events={query.data ?? []}
+          picked={picked}
+          onPick={(day, first) => {
+            setPicked(day);
+            document.getElementById(`event-${first}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }}
+        />
       </section>
       <QueryView query={query}>
         {(events) =>
@@ -55,8 +65,15 @@ export function EventsScreen() {
           ) : (
             <ul className="list">
               {events.map((e) => (
-                <li key={e.id}>
-                  <EventRow event={e} onOpen={() => setOpenId(e.id)} />
+                <li key={e.id} id={`event-${e.id}`}>
+                  <EventRow
+                    event={e}
+                    highlighted={picked === dateIn(e.startsAt, timeZone)}
+                    onOpen={() => {
+                      setPicked(dateIn(e.startsAt, timeZone));
+                      setOpenId(e.id);
+                    }}
+                  />
                 </li>
               ))}
             </ul>
@@ -80,8 +97,21 @@ export function EventsScreen() {
   );
 }
 
-/** Ay takvimi (`.cal`): etkinlik olan günlerde nokta; bugün seçili. Etkinlikli güne dokununca ilk etkinliği açılır. */
-function MonthGrid({ days, events, onOpen }: { days: string[]; events: EventDto[]; onOpen: (id: string) => void }) {
+/**
+ * Ay takvimi (`.cal`): etkinlik olan günlerde nokta; bugün seçili. Etkinlikli güne dokununca o gün işaretlenir ve
+ * listedeki etkinlikleri vurgulanır (ilkine kaydırılır).
+ */
+function MonthGrid({
+  days,
+  events,
+  picked,
+  onPick,
+}: {
+  days: string[];
+  events: EventDto[];
+  picked: string | null;
+  onPick: (day: string, firstEventId: string) => void;
+}) {
   const { timeZone, today } = useSession();
   const byDay = groupBy(events, (e) => dateIn(e.startsAt, timeZone));
   const leading = weekdayIndex(days[0]);
@@ -103,10 +133,12 @@ function MonthGrid({ days, events, onOpen }: { days: string[]; events: EventDto[
             key={day}
             type="button"
             className={`${day === today ? "on" : ""}${list ? " ev" : ""}`.trim() || undefined}
+            aria-pressed={list ? day === picked : undefined}
+            style={day === picked && day !== today ? { background: "var(--brand-soft)", boxShadow: "inset 0 0 0 2px var(--brand)" } : undefined}
             aria-label={`${formatDate(day, { day: "numeric", month: "long" })}${list ? `, ${list.length} etkinlik` : ""}`}
             aria-current={day === today ? "date" : undefined}
             disabled={!list}
-            onClick={() => list && onOpen(list[0].id)}
+            onClick={() => list && onPick(day, list[0].id)}
           >
             {Number(day.slice(8))}
           </button>
@@ -135,11 +167,17 @@ function when(e: EventDto, timeZone: string) {
   return `${formatDate(day, { weekday: "long", day: "numeric", month: "long" })} · ${formatTime(e.startsAt, timeZone)}${e.endsAt ? `–${formatTime(e.endsAt, timeZone)}` : ""}`;
 }
 
-/** Yaklaşan etkinlik satırı (`.evr`): kapak, ad, gün ve saat, yer. */
-function EventRow({ event: e, onOpen }: { event: EventDto; onOpen: () => void }) {
+/** Etkinlik satırı (`.evr`): kapak, ad, gün ve saat, yer; takvimde günü seçilen etkinlik vurgulanır. */
+function EventRow({ event: e, highlighted, onOpen }: { event: EventDto; highlighted: boolean; onOpen: () => void }) {
   const { timeZone } = useSession();
   return (
-    <button type="button" className="evr" onClick={onOpen}>
+    <button
+      type="button"
+      className="evr"
+      onClick={onOpen}
+      aria-current={highlighted || undefined}
+      style={highlighted ? { background: "var(--brand-soft)", boxShadow: "inset 0 0 0 2.5px var(--brand), var(--sh)" } : undefined}
+    >
       <span className="evr-m">
         <Cover event={e} />
       </span>

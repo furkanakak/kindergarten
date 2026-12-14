@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import type { GroupDto, ParticipantDto } from "@/api/schema";
 import { addDays, formatDate, formatWeekday, fullName } from "@/lib/format";
 import { Icon } from "@/components/ui/icon";
+import { Field, Input } from "@/components/ui/form";
+import { Sheet } from "@/components/ui/sheet";
 import { useSession } from "./session-context";
 
 /**
@@ -36,17 +38,85 @@ export function useSelectedChild() {
   return { children: me.children, child, setChildId };
 }
 
-/** Sınıf seçici (`.chips`): birden çok sınıf varsa çip, tek sınıfta yalnızca adı. Başlığın altına (`extra`) konur. */
+/** Bu sayıdan çok sınıf varsa şeridin sonunda aramalı seçiciyi açan "Tüm sınıflar" çipi durur. */
+export const GROUP_SEARCH_THRESHOLD = 5;
+
+/** Aramada eşleşen sınıflar: ad büyük / küçük harfe bakmadan (Türkçe kurallarla) aranır; boş arama hepsini verir. */
+export function filterGroups<T extends { name: string }>(groups: T[], query: string): T[] {
+  const q = query.trim().toLocaleLowerCase("tr");
+  return q ? groups.filter((g) => g.name.toLocaleLowerCase("tr").includes(q)) : groups;
+}
+
+/**
+ * Sınıf seçici (`.chips`): birden çok sınıf varsa tek satırda yana kayan çipler (alt satıra kaymaz), seçili çip
+ * görünür alana getirilir; tek sınıfta yalnızca adı. 8–10 sınıflı kurumlar için [GROUP_SEARCH_THRESHOLD]'dan çok sınıf
+ * varsa sonda "Tüm sınıflar" çipi alttan aramalı bir liste açar. Başlığın altına (`extra`) konur.
+ */
 export function GroupSelect({ groups, value, onChange }: { groups: GroupDto[]; value?: string; onChange: (id: string) => void }) {
+  const strip = useRef<HTMLDivElement>(null);
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const el = strip.current;
+    const on = el?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (el && on) el.scrollLeft = on.offsetLeft - el.offsetLeft - (el.clientWidth - on.offsetWidth) / 2;
+  }, [value]);
   if (groups.length <= 1) return groups[0] ? <span className="badge info">{groups[0].name}</span> : null;
+  const shown = filterGroups(groups, query);
+  const close = () => {
+    setSearching(false);
+    setQuery("");
+  };
   return (
-    <div className="chips" role="group" aria-label="Sınıf">
-      {groups.map((g) => (
-        <button key={g.id} type="button" className="chip" aria-pressed={g.id === value} onClick={() => onChange(g.id)}>
-          {g.name}
-        </button>
-      ))}
-    </div>
+    <>
+      <div ref={strip} className="chips" role="group" aria-label="Sınıf" style={{ flexWrap: "nowrap" }}>
+        {groups.map((g) => (
+          <button key={g.id} type="button" className="chip" style={{ flex: "none" }} aria-pressed={g.id === value} onClick={() => onChange(g.id)}>
+            {g.name}
+          </button>
+        ))}
+        {groups.length > GROUP_SEARCH_THRESHOLD && (
+          <button type="button" className="chip" style={{ flex: "none" }} onClick={() => setSearching(true)}>
+            <Icon name="search" size={18} /> Tüm sınıflar
+          </button>
+        )}
+      </div>
+      <Sheet open={searching} onClose={close} title="Tüm sınıflar">
+        <div className="grid gap-3">
+          <Field label="Sınıf ara">{(id) => <Input id={id} type="search" value={query} onChange={(e) => setQuery(e.target.value)} />}</Field>
+          {shown.length === 0 && <p className="note">Bu adla bir sınıf yok.</p>}
+          <ul className="list">
+            {shown.map((g) => (
+              <li key={g.id}>
+                <button
+                  type="button"
+                  className="tile"
+                  style={{ width: "100%", textAlign: "left" }}
+                  aria-pressed={g.id === value}
+                  onClick={() => {
+                    onChange(g.id);
+                    close();
+                  }}
+                >
+                  <span className="tile-ic">
+                    <Icon name="users" />
+                  </span>
+                  <span className="tile-tx">
+                    <b>{g.name}</b>
+                    {(g.ageRange || g.teacherNames?.length) && <small>{[g.ageRange, g.teacherNames?.join(", ")].filter(Boolean).join(" · ")}</small>}
+                  </span>
+                  {g.id === value && (
+                    <span className="tile-end">
+                      <Icon name="check" />
+                    </span>
+                  )}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </Sheet>
+    </>
   );
 }
 
