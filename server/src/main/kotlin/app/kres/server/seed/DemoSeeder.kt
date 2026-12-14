@@ -469,7 +469,7 @@ class DemoSeeder(private val s: Services) {
                     it[id] = eventId; it[Events.orgId] = orgId; it[groupId] = if (e.orgWide) null else groupIds[groupIndex]
                     it[title] = e.title; it[description] = e.description
                     it[startsAt] = at(day, e.hour, 0); it[endsAt] = at(day, e.hour + e.durationHours, 0)
-                    it[location] = e.location; it[requiresConsent] = e.consent
+                    it[location] = e.location; it[requiresConsent] = e.consent; it[coverPreset] = e.cover?.name
                     it[createdBy] = if (e.orgWide) adminId else teacherIds[groupIndex]; it[createdAt] = now.minus(48, DateTimeUnit.HOUR)
                 }
                 if (e.consent) {

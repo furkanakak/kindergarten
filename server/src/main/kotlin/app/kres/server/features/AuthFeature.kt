@@ -25,7 +25,7 @@ fun openUserSession(s: Services, row: ResultRow, userAgent: String?): AuthRespon
     Policy.requireOrganizationOpen(orgStatus, role)
     val issued = Sessions.open(s, { sid -> UserPrincipal(row[Users.id], row[Users.orgId], role, sid) }, userAgent)
     Users.update({ Users.id eq row[Users.id] }) { it[lastLoginAt] = s.clock.now() }
-    return AuthResponse(issued.token, issued.expiresAt, row.toUserDto())
+    return AuthResponse(issued.token, issued.expiresAt, row.toUserDto(s.storage))
 }
 
 fun ApiRegistry.authFeature(s: Services) {
@@ -136,7 +136,7 @@ fun ApiRegistry.authFeature(s: Services) {
             val unread = Notifications.selectAll()
                 .where { (Notifications.userId eq u.userId) and Notifications.readAt.isNull() }.count().toInt()
             MeResponse(
-                user = userRow.toUserDto(),
+                user = userRow.toUserDto(s.storage),
                 organization = org.toOrganizationDto(s.storage),
                 groups = groupsFor(context),
                 assignedGroupIds = Access.assignedGroupIds(u.userId).map { it.toString() }.sorted(),

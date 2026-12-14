@@ -102,7 +102,7 @@ fun ApiRegistry.communityFeature(s: Services) {
             val rows = Events.selectAll()
                 .where { (Events.orgId eq user.orgId) and audience(Events.groupId, groups) and (Events.startsAt greaterEq from) and (Events.startsAt less to) }
                 .orderBy(Events.startsAt).toList()
-            eventDtos(context, rows)
+            eventDtos(context, s, rows)
         }
     }
 
@@ -124,10 +124,11 @@ fun ApiRegistry.communityFeature(s: Services) {
                 it[endsAt] = req.endsAt
                 it[location] = req.location?.trim()?.ifBlank { null }
                 it[requiresConsent] = req.requiresConsent
+                it[coverPreset] = req.coverPreset?.name
                 it[createdBy] = user.userId
                 it[createdAt] = s.clock.now()
             }
-            eventDtos(context, Events.selectAll().where { Events.id eq id }.toList()).single() to guardiansOfAudience(user, groupId)
+            eventDtos(context, s, Events.selectAll().where { Events.id eq id }.toList()).single() to guardiansOfAudience(user, groupId)
         }
         val suffix = if (dto.requiresConsent) " İzin formunu onaylamayı unutmayın." else ""
         s.notifier.notify(recipients, NotificationType.EVENT, "Yeni etkinlik: ${dto.title}", dto.description.take(120) + suffix, mapOf("eventId" to dto.id))
@@ -148,16 +149,18 @@ fun ApiRegistry.communityFeature(s: Services) {
                 it[endsAt] = req.endsAt
                 it[location] = req.location?.trim()?.ifBlank { null }
             }
-            eventDtos(context, Events.selectAll().where { Events.id eq id }.toList()).single()
+            eventDtos(context, s, Events.selectAll().where { Events.id eq id }.toList()).single()
         }
     }
 
     handle(Api.deleteEvent) {
         val id = pathId("eventId")
-        dbQuery {
-            requireEditable(context, Events, id, Events.orgId, Events.groupId, Events.createdBy)
+        val cover = dbQuery {
+            val row = requireEditable(context, Events, id, Events.orgId, Events.groupId, Events.createdBy)
             Events.deleteWhere { Events.id eq id } // İzin formları ON DELETE CASCADE ile silinir.
+            row[Events.coverKey]
         }
+        cover?.let { runCatching { s.storage.delete(it) } }
         OkResponse()
     }
 
@@ -399,7 +402,7 @@ private fun consentsFor(eventId: UUID, children: List<ResultRow>): List<ConsentD
     }
 }
 
-private fun eventDtos(context: UserContext, rows: List<ResultRow>): List<EventDto> {
+internal fun eventDtos(context: UserContext, s: Services, rows: List<ResultRow>): List<EventDto> {
     val user = context.principal
     val groupNames = groupNames(rows.map { it[Events.groupId] })
     return rows.map { e ->
@@ -414,6 +417,8 @@ private fun eventDtos(context: UserContext, rows: List<ResultRow>): List<EventDt
             endsAt = e[Events.endsAt],
             location = e[Events.location],
             requiresConsent = e[Events.requiresConsent],
+            coverUrl = e[Events.coverKey]?.let { s.storage.presignDownload(it) },
+            coverPreset = e[Events.coverPreset]?.let(EventCoverPreset::valueOf),
             myConsents = if (user.isGuardian) consents else emptyList(),
             approvedCount = consents.count { it.decision == ConsentDecision.APPROVED },
             declinedCount = consents.count { it.decision == ConsentDecision.DECLINED },

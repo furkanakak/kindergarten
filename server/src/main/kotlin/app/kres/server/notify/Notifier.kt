@@ -18,7 +18,8 @@ import org.jetbrains.exposed.sql.selectAll
 import org.slf4j.LoggerFactory
 import java.util.UUID
 
-data class PushMessage(val token: String, val title: String, val body: String, val data: Map<String, String>)
+/** [platform]: cihazın kaydettiği platform (android, ios, desktop, web); sağlayıcı seçimi için. */
+data class PushMessage(val token: String, val title: String, val body: String, val data: Map<String, String>, val platform: String = "android")
 
 /** Anlık bildirim sağlayıcısı. Dönüş: artık geçersiz olan cihaz token'ları (silinir). */
 interface PushSender {
@@ -65,11 +66,12 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
                 .map { it[NotificationPreferences.userId] }.toSet()
             val pushTo = recipients - muted
             if (pushTo.isEmpty()) emptyList()
-            else DeviceTokens.select(DeviceTokens.token).where { DeviceTokens.userId inList pushTo }.map { it[DeviceTokens.token] }
+            else DeviceTokens.select(DeviceTokens.token, DeviceTokens.platform).where { DeviceTokens.userId inList pushTo }
+                .map { it[DeviceTokens.token] to it[DeviceTokens.platform] }
         }
         if (tokens.isEmpty()) return
         try {
-            val invalid = push.send(tokens.map { PushMessage(it, title, body, data + ("type" to type.wire)) })
+            val invalid = push.send(tokens.map { (token, platform) -> PushMessage(token, title, body, data + ("type" to type.wire), platform) })
             if (invalid.isNotEmpty()) dbQuery { DeviceTokens.deleteWhere { token inList invalid } }
         } catch (e: Exception) {
             // Anlık bildirim düşse bile uygulama içi bildirim kaydedildi; işlemi bozmayalım.

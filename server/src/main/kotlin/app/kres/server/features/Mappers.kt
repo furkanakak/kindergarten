@@ -13,7 +13,7 @@ import java.util.UUID
 // Satır → DTO dönüşümleri ve sık kullanılan küçük sorgular. Hepsi bir dbQuery içinde çağrılır.
 
 /** Kullanıcı satırı → DTO. İzinler ayrı tablodan okunur (bkz. [Policy.permissionsOf]). */
-fun ResultRow.toUserDto(): UserDto {
+fun ResultRow.toUserDto(storage: ObjectStorage): UserDto {
     val role = Role.valueOf(this[Users.role])
     val permissions = Policy.permissionsOf(this[Users.id], role)
     return UserDto(
@@ -24,6 +24,7 @@ fun ResultRow.toUserDto(): UserDto {
         phone = this[Users.phone],
         permissions = permissions.sorted(),
         roles = effectiveRoles(role, permissions).sorted(),
+        photoUrl = this[Users.photoKey]?.let { storage.presignDownload(it) },
     )
 }
 

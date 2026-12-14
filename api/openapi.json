@@ -1852,6 +1852,63 @@
                 }
             }
         },
+        "/api/sync/attendance": {
+            "post": {
+                "operationId": "postSyncAttendance",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ATTENDANCE",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli)",
+                "tags": [
+                    "Yoklama"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: ATTENDANCE",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AttendanceSyncRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AttendanceSyncResultDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/participants/{participantId}/absence": {
             "post": {
                 "operationId": "postParticipantsParticipantIdAbsence",
@@ -1898,6 +1955,509 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/AttendanceEntryDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/photo": {
+            "post": {
+                "operationId": "postMePhoto",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Profil fotoğrafı için yükleme linki",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImageUploadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteMePhoto",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Profil fotoğrafını kaldır",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/photo": {
+            "post": {
+                "operationId": "postParticipantsParticipantIdPhoto",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çocuk fotoğrafı için yükleme linki (veli ya da sınıf personeli)",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImageUploadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteParticipantsParticipantIdPhoto",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çocuk fotoğrafını kaldır",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/events/{eventId}/cover": {
+            "post": {
+                "operationId": "postEventsEventIdCover",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Etkinlik kapağı için yükleme linki",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "eventId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImageUploadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putEventsEventIdCover",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Hazır kapak setinden seç (yüklenen kapak kaldırılır)",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "eventId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetEventCoverRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteEventsEventIdCover",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kapağı kaldır",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "eventId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/media/{mediaId}/thumbnail": {
+            "post": {
+                "operationId": "postMediaMediaIdThumbnail",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDIA",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Video küçük resmi için yükleme linki",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEDIA",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "mediaId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImageUploadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/uploads/{uploadId}/complete": {
+            "post": {
+                "operationId": "postUploadsUploadIdComplete",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yükleme bitti: görseli yerine koy",
+                "tags": [
+                    "Görsel"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "uploadId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ImageDto"
                                 }
                             }
                         }
@@ -10930,6 +11490,83 @@
                     "UNKNOWN": "İşaretlenmedi"
                 }
             },
+            "AttendanceSyncOp": {
+                "type": "object",
+                "properties": {
+                    "opId": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "recordedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "marks": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceMark"
+                        }
+                    }
+                },
+                "required": [
+                    "opId",
+                    "groupId",
+                    "date",
+                    "recordedAt",
+                    "marks"
+                ]
+            },
+            "AttendanceSyncRequest": {
+                "type": "object",
+                "properties": {
+                    "ops": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceSyncOp"
+                        }
+                    }
+                },
+                "required": [
+                    "ops"
+                ]
+            },
+            "AttendanceSyncResultDto": {
+                "type": "object",
+                "properties": {
+                    "opId": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/SyncOpStatus"
+                    },
+                    "conflicts": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "error": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "opId",
+                    "status"
+                ]
+            },
             "AuditEntryDto": {
                 "type": "object",
                 "properties": {
@@ -11762,6 +12399,16 @@
                     },
                     "requiresConsent": {
                         "type": "boolean"
+                    },
+                    "coverPreset": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/EventCoverPreset"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -12670,6 +13317,35 @@
                     "phone"
                 ]
             },
+            "EventCoverPreset": {
+                "type": "string",
+                "enum": [
+                    "CELEBRATION",
+                    "BIRTHDAY",
+                    "TRIP",
+                    "NATURE",
+                    "SPORTS",
+                    "ART",
+                    "MUSIC",
+                    "THEATER",
+                    "SCIENCE",
+                    "MEETING",
+                    "HOLIDAY"
+                ],
+                "x-enum-labels": {
+                    "CELEBRATION": "Kutlama",
+                    "BIRTHDAY": "Doğum günü",
+                    "TRIP": "Gezi",
+                    "NATURE": "Doğa",
+                    "SPORTS": "Spor",
+                    "ART": "Sanat",
+                    "MUSIC": "Müzik",
+                    "THEATER": "Tiyatro",
+                    "SCIENCE": "Bilim",
+                    "MEETING": "Veli toplantısı",
+                    "HOLIDAY": "Bayram ve tatil"
+                }
+            },
             "EventDto": {
                 "type": "object",
                 "properties": {
@@ -12729,6 +13405,26 @@
                     },
                     "requiresConsent": {
                         "type": "boolean"
+                    },
+                    "coverUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "coverPreset": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/EventCoverPreset"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "myConsents": {
                         "type": "array",
@@ -13431,6 +14127,87 @@
                     "participantId"
                 ]
             },
+            "ImageDto": {
+                "type": "object",
+                "properties": {
+                    "purpose": {
+                        "$ref": "#/components/schemas/ImageUploadPurpose"
+                    },
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "purpose",
+                    "url"
+                ]
+            },
+            "ImageUploadPurpose": {
+                "type": "string",
+                "enum": [
+                    "USER_PHOTO",
+                    "PARTICIPANT_PHOTO",
+                    "EVENT_COVER",
+                    "VIDEO_THUMBNAIL"
+                ],
+                "x-enum-labels": {
+                    "USER_PHOTO": "Profil fotoğrafı",
+                    "PARTICIPANT_PHOTO": "Çocuk fotoğrafı",
+                    "EVENT_COVER": "Etkinlik kapağı",
+                    "VIDEO_THUMBNAIL": "Video küçük resmi"
+                }
+            },
+            "ImageUploadRequest": {
+                "type": "object",
+                "properties": {
+                    "contentType": {
+                        "type": "string"
+                    },
+                    "sizeBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "contentType",
+                    "sizeBytes"
+                ]
+            },
+            "ImageUploadTicket": {
+                "type": "object",
+                "properties": {
+                    "uploadId": {
+                        "type": "string"
+                    },
+                    "purpose": {
+                        "$ref": "#/components/schemas/ImageUploadPurpose"
+                    },
+                    "uploadUrl": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "uploadId",
+                    "purpose",
+                    "uploadUrl",
+                    "method",
+                    "headers",
+                    "expiresAt"
+                ]
+            },
             "InstitutionAdminDto": {
                 "type": "object",
                 "properties": {
@@ -13900,6 +14677,16 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "thumbnailUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -16447,6 +17234,17 @@
                     "body"
                 ]
             },
+            "SetEventCoverRequest": {
+                "type": "object",
+                "properties": {
+                    "preset": {
+                        "$ref": "#/components/schemas/EventCoverPreset"
+                    }
+                },
+                "required": [
+                    "preset"
+                ]
+            },
             "SetInvoicePaymentRequest": {
                 "type": "object",
                 "properties": {
@@ -16906,6 +17704,21 @@
                     "guardianPhone",
                     "privacyNoticeAccepted"
                 ]
+            },
+            "SyncOpStatus": {
+                "type": "string",
+                "enum": [
+                    "APPLIED",
+                    "PARTIAL",
+                    "DUPLICATE",
+                    "REJECTED"
+                ],
+                "x-enum-labels": {
+                    "APPLIED": "Uygulandı",
+                    "PARTIAL": "Kısmen uygulandı",
+                    "DUPLICATE": "Daha önce uygulandı",
+                    "REJECTED": "Reddedildi"
+                }
             },
             "TemplateCategory": {
                 "type": "string",
@@ -17576,6 +18389,16 @@
                         "items": {
                             "$ref": "#/components/schemas/Role"
                         }
+                    },
+                    "photoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [

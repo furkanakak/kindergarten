@@ -644,6 +644,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/sync/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli)
+         * @description Roller: ADMIN, TEACHER · Modül: ATTENDANCE
+         */
+        post: operations["postSyncAttendance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/participants/{participantId}/absence": {
         parameters: {
             query?: never;
@@ -658,6 +678,122 @@ export interface paths {
          * @description Roller: GUARDIAN · Modül: ATTENDANCE
          */
         post: operations["postParticipantsParticipantIdAbsence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Profil fotoğrafı için yükleme linki
+         * @description KVKK onayı beklenirken de çağrılabilir
+         */
+        post: operations["postMePhoto"];
+        /**
+         * Profil fotoğrafını kaldır
+         * @description KVKK onayı beklenirken de çağrılabilir
+         */
+        delete: operations["deleteMePhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/{participantId}/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Çocuk fotoğrafı için yükleme linki (veli ya da sınıf personeli)
+         * @description Roller: ADMIN, TEACHER, GUARDIAN
+         */
+        post: operations["postParticipantsParticipantIdPhoto"];
+        /**
+         * Çocuk fotoğrafını kaldır
+         * @description Roller: ADMIN, TEACHER, GUARDIAN
+         */
+        delete: operations["deleteParticipantsParticipantIdPhoto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/events/{eventId}/cover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Hazır kapak setinden seç (yüklenen kapak kaldırılır)
+         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         */
+        put: operations["putEventsEventIdCover"];
+        /**
+         * Etkinlik kapağı için yükleme linki
+         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         */
+        post: operations["postEventsEventIdCover"];
+        /**
+         * Kapağı kaldır
+         * @description Roller: ADMIN, TEACHER · Modül: EVENTS
+         */
+        delete: operations["deleteEventsEventIdCover"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/media/{mediaId}/thumbnail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Video küçük resmi için yükleme linki
+         * @description Roller: ADMIN, TEACHER · Modül: MEDIA
+         */
+        post: operations["postMediaMediaIdThumbnail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/uploads/{uploadId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Yükleme bitti: görseli yerine koy
+         * @description KVKK onayı beklenirken de çağrılabilir
+         */
+        post: operations["postUploadsUploadIdComplete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3105,6 +3241,24 @@ export interface components {
         };
         /** @enum {string} */
         AttendanceStatus: "PRESENT" | "ABSENT" | "REPORTED_ABSENT" | "UNKNOWN";
+        AttendanceSyncOp: {
+            opId: string;
+            groupId: string;
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            recordedAt: string;
+            marks: components["schemas"]["AttendanceMark"][];
+        };
+        AttendanceSyncRequest: {
+            ops: components["schemas"]["AttendanceSyncOp"][];
+        };
+        AttendanceSyncResultDto: {
+            opId: string;
+            status: components["schemas"]["SyncOpStatus"];
+            conflicts?: string[];
+            error?: string | null;
+        };
         AuditEntryDto: {
             id: string;
             /** Format: date-time */
@@ -3283,6 +3437,7 @@ export interface components {
             location?: string | null;
             groupId?: string | null;
             requiresConsent?: boolean;
+            coverPreset?: components["schemas"]["EventCoverPreset"] | null;
         };
         CreateFeePeriodRequest: {
             name: string;
@@ -3483,6 +3638,8 @@ export interface components {
             relation: string;
             phone: string;
         };
+        /** @enum {string} */
+        EventCoverPreset: "CELEBRATION" | "BIRTHDAY" | "TRIP" | "NATURE" | "SPORTS" | "ART" | "MUSIC" | "THEATER" | "SCIENCE" | "MEETING" | "HOLIDAY";
         EventDto: {
             id: string;
             groupId?: string | null;
@@ -3494,6 +3651,8 @@ export interface components {
             endsAt?: string | null;
             location?: string | null;
             requiresConsent: boolean;
+            coverUrl?: string | null;
+            coverPreset?: components["schemas"]["EventCoverPreset"] | null;
             myConsents?: components["schemas"]["ConsentDto"][];
             /** Format: int32 */
             approvedCount?: number;
@@ -3641,6 +3800,28 @@ export interface components {
             updatedAt?: string | null;
             updatedByName?: string | null;
         };
+        ImageDto: {
+            purpose: components["schemas"]["ImageUploadPurpose"];
+            url: string;
+        };
+        /** @enum {string} */
+        ImageUploadPurpose: "USER_PHOTO" | "PARTICIPANT_PHOTO" | "EVENT_COVER" | "VIDEO_THUMBNAIL";
+        ImageUploadRequest: {
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        ImageUploadTicket: {
+            uploadId: string;
+            purpose: components["schemas"]["ImageUploadPurpose"];
+            uploadUrl: string;
+            method: string;
+            headers: {
+                [key: string]: string;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
         InstitutionAdminDto: {
             id: string;
             displayName: string;
@@ -3750,6 +3931,7 @@ export interface components {
             uploadedByName: string;
             taggedParticipantIds: string[];
             taggedNames: string[];
+            thumbnailUrl?: string | null;
         };
         /** @enum {string} */
         MediaKind: "PHOTO" | "VIDEO";
@@ -4284,6 +4466,9 @@ export interface components {
         SendMessageRequest: {
             body: string;
         };
+        SetEventCoverRequest: {
+            preset: components["schemas"]["EventCoverPreset"];
+        };
         SetInvoicePaymentRequest: {
             paid: boolean;
             note?: string | null;
@@ -4371,6 +4556,8 @@ export interface components {
             note?: string | null;
             privacyNoticeAccepted: boolean;
         };
+        /** @enum {string} */
+        SyncOpStatus: "APPLIED" | "PARTIAL" | "DUPLICATE" | "REJECTED";
         /** @enum {string} */
         TemplateCategory: "GENERAL" | "FEE";
         TextEntryDto: {
@@ -4509,6 +4696,7 @@ export interface components {
             phone?: string | null;
             permissions?: components["schemas"]["Permission"][];
             roles?: components["schemas"]["Role"][];
+            photoUrl?: string | null;
         };
         VaccinationDto: {
             id: string;
@@ -4553,6 +4741,9 @@ export type AttendanceMark = components['schemas']['AttendanceMark'];
 export type AttendanceReportDto = components['schemas']['AttendanceReportDto'];
 export type AttendanceReportRowDto = components['schemas']['AttendanceReportRowDto'];
 export type AttendanceStatus = components['schemas']['AttendanceStatus'];
+export type AttendanceSyncOp = components['schemas']['AttendanceSyncOp'];
+export type AttendanceSyncRequest = components['schemas']['AttendanceSyncRequest'];
+export type AttendanceSyncResultDto = components['schemas']['AttendanceSyncResultDto'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
 export type BrandPalette = components['schemas']['BrandPalette'];
@@ -4608,6 +4799,7 @@ export type DocumentDto = components['schemas']['DocumentDto'];
 export type DocumentUploadTicket = components['schemas']['DocumentUploadTicket'];
 export type DownloadLinkDto = components['schemas']['DownloadLinkDto'];
 export type EmergencyContactDto = components['schemas']['EmergencyContactDto'];
+export type EventCoverPreset = components['schemas']['EventCoverPreset'];
 export type EventDto = components['schemas']['EventDto'];
 export type Feature = components['schemas']['Feature'];
 export type FeatureOverrideDto = components['schemas']['FeatureOverrideDto'];
@@ -4623,6 +4815,10 @@ export type GuardianLinkDto = components['schemas']['GuardianLinkDto'];
 export type HandoverDto = components['schemas']['HandoverDto'];
 export type HandoverType = components['schemas']['HandoverType'];
 export type HealthCardDto = components['schemas']['HealthCardDto'];
+export type ImageDto = components['schemas']['ImageDto'];
+export type ImageUploadPurpose = components['schemas']['ImageUploadPurpose'];
+export type ImageUploadRequest = components['schemas']['ImageUploadRequest'];
+export type ImageUploadTicket = components['schemas']['ImageUploadTicket'];
 export type InstitutionAdminDto = components['schemas']['InstitutionAdminDto'];
 export type InstitutionAdminResponse = components['schemas']['InstitutionAdminResponse'];
 export type InstitutionNoticeDto = components['schemas']['InstitutionNoticeDto'];
@@ -4720,6 +4916,7 @@ export type SaveVaccinationRequest = components['schemas']['SaveVaccinationReque
 export type SendFeeReminderRequest = components['schemas']['SendFeeReminderRequest'];
 export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResponse'];
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
+export type SetEventCoverRequest = components['schemas']['SetEventCoverRequest'];
 export type SetInvoicePaymentRequest = components['schemas']['SetInvoicePaymentRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
 export type SleepBulkRequest = components['schemas']['SleepBulkRequest'];
@@ -4733,6 +4930,7 @@ export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto']
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
 export type SubmitPreRegistrationRequest = components['schemas']['SubmitPreRegistrationRequest'];
+export type SyncOpStatus = components['schemas']['SyncOpStatus'];
 export type TemplateCategory = components['schemas']['TemplateCategory'];
 export type TextEntryDto = components['schemas']['TextEntryDto'];
 export type TextPackDto = components['schemas']['TextPackDto'];
@@ -5950,6 +6148,39 @@ export interface operations {
             };
         };
     };
+    postSyncAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceSyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceSyncResultDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     postParticipantsParticipantIdAbsence: {
         parameters: {
             query?: never;
@@ -5972,6 +6203,305 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AttendanceEntryDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postMePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageUploadTicket"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteMePhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postParticipantsParticipantIdPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageUploadTicket"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteParticipantsParticipantIdPhoto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putEventsEventIdCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetEventCoverRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EventDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postEventsEventIdCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageUploadTicket"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteEventsEventIdCover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postMediaMediaIdThumbnail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mediaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImageUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageUploadTicket"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postUploadsUploadIdComplete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                uploadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImageDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -10957,9 +11487,11 @@ export const consentPurposeValues: ReadonlyArray<FlattenedDeepRequired<component
 export const deletionModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeletionMode"]> = ["SCHEDULED", "IMMEDIATE"];
 export const developmentDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DevelopmentDomain"]> = ["MOTOR", "LANGUAGE", "COGNITIVE", "SOCIAL_EMOTIONAL", "SELF_CARE"];
 export const developmentLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DevelopmentLevel"]> = ["EMERGING", "DEVELOPING", "ACHIEVED", "ADVANCED"];
+export const eventCoverPresetValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["EventCoverPreset"]> = ["CELEBRATION", "BIRTHDAY", "TRIP", "NATURE", "SPORTS", "ART", "MUSIC", "THEATER", "SCIENCE", "MEETING", "HOLIDAY"];
 export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Feature"]> = ["ATTENDANCE", "DAILY_REPORT", "MEDICATION", "MEDIA", "ANNOUNCEMENTS", "EVENTS", "MENU", "HANDOVER", "POLLS", "MESSAGES", "FEES", "VACCINATION", "HEALTH_CARD", "SLEEP", "PRE_REGISTRATION", "DEVELOPMENT", "BULLETIN", "DOCUMENTS", "APPROVALS"];
 export const feeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeeStatus"]> = ["PAID", "UNPAID", "OVERDUE"];
 export const handoverTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HandoverType"]> = ["ARRIVED", "PICKED_UP"];
+export const imageUploadPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImageUploadPurpose"]> = ["USER_PHOTO", "PARTICIPANT_PHOTO", "EVENT_COVER", "VIDEO_THUMBNAIL"];
 export const invoiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceStatus"]> = ["PAID", "OPEN", "OVERDUE"];
 export const legalDocumentKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegalDocumentKind"]> = ["PRIVACY_NOTICE", "EXPLICIT_CONSENT"];
 export const mealAmountValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MealAmount"]> = ["ALL", "MOST", "HALF", "LITTLE", "NONE"];
@@ -10977,5 +11509,6 @@ export const pollKindValues: ReadonlyArray<FlattenedDeepRequired<components>["sc
 export const preRegistrationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreRegistrationStatus"]> = ["PENDING", "APPROVED", "REJECTED"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["ADMIN", "TEACHER", "STAFF", "DRIVER", "GUARDIAN"];
 export const staffAccessActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StaffAccessAction"]> = ["CREATED", "ROLE_CHANGED", "PERMISSION_GRANTED", "PERMISSION_REVOKED", "DEACTIVATED", "REACTIVATED"];
+export const syncOpStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["SyncOpStatus"]> = ["APPLIED", "PARTIAL", "DUPLICATE", "REJECTED"];
 export const templateCategoryValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["TemplateCategory"]> = ["GENERAL", "FEE"];
 export const vaccinationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VaccinationStatus"]> = ["DONE", "PLANNED", "OVERDUE"];

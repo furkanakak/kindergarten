@@ -110,10 +110,10 @@ fun ApiRegistry.mediaFeature(s: Services) {
             Access.requireStaffGroup(context, row[Media.groupId])
             Access.requireAuthorOrClassroom(user, row[Media.uploadedBy])
             Media.deleteWhere { Media.id eq mediaId } // Etiketler ON DELETE CASCADE ile silinir.
-            row[Media.storageKey]
+            listOfNotNull(row[Media.storageKey], row[Media.thumbnailKey])
         }
         // Kayıt silindikten sonra dosya: dosya silinemezse bile kimse ona link alamaz.
-        runCatching { s.storage.delete(key) }
+        key.forEach { runCatching { s.storage.delete(it) } }
         OkResponse()
     }
 
@@ -182,6 +182,7 @@ fun mediaDtos(s: Services, rows: List<ResultRow>, visibleChildren: Set<UUID>? = 
             uploadedByName = uploaders[r[Media.uploadedBy]].orEmpty(),
             taggedParticipantIds = tagged.map { it.toString() },
             taggedNames = tagged.mapNotNull { names[it] },
+            thumbnailUrl = r[Media.thumbnailKey]?.let { s.storage.presignDownload(it) },
         )
     }
 }

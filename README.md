@@ -144,13 +144,13 @@ Uç noktalar eklendikçe [OpenAPI şeması](#5-api-özeti) güncellenir.
 | Veli onayları (`APPROVALS`) | Gezi izni, fotoğraf izni (belirli kullanım için; uygulamadaki paylaşım KVKK rızasına bağlı kalır), diğer; çocuk başına onay / ret + not; son günden sonra değişmez | ✅ (sunucu) |
 | Gelişim takibi (`DEVELOPMENT`) | Öğretmen çocuğu beş alanda (motor, dil, bilişsel, sosyal-duygusal, öz bakım) dört seviyeyle değerlendirir; veli görür | ✅ (sunucu) |
 | Müdür raporları | Devam (çocuk başına gün ve oran), aidat (aylara göre beklenen / tahsil / kalan), gelişim (alan ortalamaları, son seviyeler) | ✅ (sunucu) |
-| Profil fotoğrafı | Kullanıcı / çocuk profil fotoğrafı | 🔧 Geliştiriliyor (sunucu) |
-| Etkinlik kapak görseli | Etkinliğe kapak görseli | 🔧 Geliştiriliyor (sunucu) |
+| Profil fotoğrafı | Kullanıcı kendi fotoğrafını; veli kendi çocuğunun, personel velinin fotoğraf izni varsa çocuğun fotoğrafını koyar | ✅ (sunucu) |
+| Etkinlik kapak görseli | Hazır setten (11 tema; çizimi istemci yapar) ya da yüklenen görsel | ✅ (sunucu) |
 | Bildirim merkezi | Sayfalı kutu, kategoriler, okunmamış sayısı, silme, kategori başına anlık bildirim tercihi | ✅ (sunucu) |
 | Mesaj oluşturucu | Şablonlar, kişiye özel yer tutucular (`{veli}`, `{cocuk}`, `{sinif}` …), önizleme, uygulama bildirimi + SMS (adaptör; sağlayıcı yok) | ✅ (sunucu) |
-| Video küçük resimleri | Videolar için önizleme görseli | 🔧 Geliştiriliyor (sunucu) |
-| Anlık bildirim adaptörleri | FCM (Android) ve APNs (iOS) | 🔧 Geliştiriliyor (sunucu) |
-| Çevrimdışı yoklama | İnternet yokken alınan yoklamanın sonradan eşitlenmesi | 🔧 Geliştiriliyor (sunucu) |
+| Video küçük resimleri | İstemci videonun bir karesini çıkarıp yükler (sunucuda video işleme yok) | ✅ (sunucu) |
+| Anlık bildirim adaptörleri | FCM ve APNs; iOS cihazları APNs ayarlıysa doğrudan APNs'e, değilse FCM'e gider | ✅ (sunucu) |
+| Çevrimdışı yoklama | Cihaz kuyruğundaki yoklamalar `opId` ile bir kez uygulanır; sonradan değişmiş kayıt ezilmez, çakışma olarak döner; en fazla 7 gün geriye | ✅ (sunucu) |
 | İstek sınırı | Uç nokta başına katman (standart, açık, hassas, toplu); 429 + `Retry-After` | ✅ |
 
 ### Yeni arayüz tasarımı
@@ -257,7 +257,7 @@ flowchart LR
   | --- | --- | --- | --- |
   | `ObjectStorage` | `LocalObjectStorage` | `S3ObjectStorage` | `STORAGE_DRIVER=local\|s3` |
   | `Mailer` | `LogMailer` (günlüğe) | `ResendMailer` | `MAIL_DRIVER=log\|resend` |
-  | `PushSender` | `LogPushSender` (günlüğe) | `FcmPushSender` | `PUSH_DRIVER=log\|fcm` |
+  | `PushSender` | `LogPushSender` (günlüğe) | `FcmPushSender`; iOS için isteğe bağlı `ApnsPushSender` | `PUSH_DRIVER=log\|fcm`, `APNS_*` |
   | `SmsSender` | `LogSmsSender` (günlüğe) | yok: SMS kapalı (sağlayıcı ücretli, canlıya geçişte) | `SMS_DRIVER=log\|none` |
 
 - **Arka plan işi:** sunucu saatte bir yaşam döngüsünü denetler (deneme bitişi, uyarı e-postaları, zamanı gelen kalıcı silmeler).
@@ -357,6 +357,7 @@ Hepsi `STAFF` izni ister.
 | GET | `/groups/{groupId}/attendance` | Sınıfın günlük yoklaması |
 | PUT | `/groups/{groupId}/attendance` | Toplu yoklama kaydı |
 | POST | `/participants/{participantId}/absence` | Veli: bugün gelmiyor |
+| POST | `/sync/attendance` | Çevrimdışı yoklama kuyruğu (işlem başına sonuç: uygulandı, kısmen, tekrar, reddedildi) |
 
 ### Günlük rapor
 
@@ -394,6 +395,19 @@ Hepsi `STAFF` izni ister.
 | POST | `/media/{mediaId}/complete` | Yükleme bitti; velilere bildirim |
 | DELETE | `/media/{mediaId}` | Fotoğraf / videoyu ve dosyayı sil |
 | GET | `/media` | Medya akışı |
+| POST | `/media/{mediaId}/thumbnail` | Video küçük resmi için yükleme linki |
+
+### Görseller
+
+Hepsi aynı akış: yükleme linki al → dosyayı linke yükle → `POST /uploads/{uploadId}/complete`. JPEG, PNG, WebP; en fazla 5 MB.
+Görsel değişince eskisi depolamadan silinir.
+
+| Metot | Yol | Ne yapar |
+| --- | --- | --- |
+| POST / DELETE | `/me/photo` | Kendi profil fotoğrafı |
+| POST / DELETE | `/participants/{participantId}/photo` | Çocuk fotoğrafı (veli kendi çocuğu; personel fotoğraf izniyle) |
+| POST / PUT / DELETE | `/events/{eventId}/cover` | Kapak yükle / hazır setten seç / kaldır |
+| POST | `/uploads/{uploadId}/complete` | Yüklemeyi tamamla; hedefe bağla |
 
 ### Duyuru, etkinlik, anket
 
@@ -746,8 +760,7 @@ Ortam değişkenleri: [`server/.env.example`](server/.env.example), [`web/.env.e
 - [ ] **Nesne depolama**: Cloudflare R2 (ya da S3) kovası, kovaya özel API token'ı, kovada CORS kuralı: `STORAGE_DRIVER=s3`, `S3_*`
 - [ ] **SMS** (isteğe bağlı): bir SMS sağlayıcısında hesap ve onaylı gönderici başlığı; `SmsSender` uygulaması ve `SMS_DRIVER` seçeneği eklenir
 - [ ] **E-posta**: Resend hesabı, gönderen alan adının doğrulanması (SPF, DKIM): `MAIL_DRIVER=resend`, `MAIL_FROM`, `RESEND_API_KEY`
-- [ ] **Anlık bildirim**: Firebase projesi (FCM) ve servis hesabı JSON'u (`PUSH_DRIVER=fcm`, `FCM_CREDENTIALS_FILE`); Apple Developer'da APNs anahtarı; uygulamaya Firebase SDK'sının eklenmesi
-- [ ] **SMS sağlayıcısı** (bildirim merkezi SMS adaptörü için)
+- [ ] **Anlık bildirim**: Firebase projesi (FCM) ve servis hesabı JSON'u (`PUSH_DRIVER=fcm`, `FCM_CREDENTIALS_FILE`); iOS'u doğrudan APNs'e göndermek için Apple Developer'da APNs anahtarı (`APNS_KEY_FILE`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`); uygulamaya Firebase SDK'sının ve cihaz kaydının eklenmesi
 - [ ] **Apple Developer** hesabı ve App Store kaydı
 - [ ] **Google Play** geliştirici hesabı ve mağaza kaydı
 - [ ] **Canlı ortam değişkenleri**: `APP_ENV=production`, `PUBLIC_BASE_URL`, `WEB_BASE_URL`, `CORS_ORIGINS`, güçlü `JWT_SECRET`, `SEED_DEMO_DATA=false`; web'de `API_BASE_URL`

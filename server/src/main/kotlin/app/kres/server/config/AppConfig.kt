@@ -66,6 +66,8 @@ data class AppConfig(
     val mail: MailConfig = MailConfig(),
     val rateLimit: RateLimitConfig = RateLimitConfig(),
     val sms: SmsDriver = SmsDriver.NONE,
+    /** Verilirse iOS cihazları doğrudan APNs'e gider; verilmezse iOS da [push] sağlayıcısından (FCM) gider. */
+    val apns: ApnsConfig? = null,
     val seedDemoData: Boolean,
 ) {
     companion object {
@@ -146,6 +148,15 @@ data class AppConfig(
                     trustedProxies = req("RATE_LIMIT_TRUSTED_PROXIES", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
                 ),
                 sms = SmsDriver.valueOf(req("SMS_DRIVER", if (local) "log" else "none").uppercase()),
+                apns = v("APNS_KEY_FILE")?.let {
+                    ApnsConfig(
+                        keyFile = Paths.get(it),
+                        keyId = req("APNS_KEY_ID", ""),
+                        teamId = req("APNS_TEAM_ID", ""),
+                        topic = req("APNS_TOPIC", ""),
+                        sandbox = req("APNS_SANDBOX", "false").toBoolean(),
+                    )
+                },
                 seedDemoData = req("SEED_DEMO_DATA", if (local) "true" else "false").toBoolean(),
             ).also { it.validate() }
         }
@@ -166,6 +177,10 @@ data class AppConfig(
             }
             if (push == PushDriver.FCM && (fcmCredentialsFile == null || !java.nio.file.Files.isReadable(fcmCredentialsFile)))
                 add("PUSH_DRIVER=fcm için okunabilir bir FCM_CREDENTIALS_FILE gerekli")
+            apns?.let { a ->
+                if (!java.nio.file.Files.isReadable(a.keyFile)) add("APNS_KEY_FILE okunamıyor: ${a.keyFile}")
+                if (a.keyId.isBlank() || a.teamId.isBlank() || a.topic.isBlank()) add("APNS_KEY_FILE için APNS_KEY_ID, APNS_TEAM_ID ve APNS_TOPIC gerekli")
+            }
             if (env == AppEnv.PRODUCTION) {
                 if (auth.jwtSecret == DEV_JWT_SECRET) add("Canlıda yerel JWT_SECRET kullanılamaz")
                 if (seedDemoData) add("Canlıda SEED_DEMO_DATA=true olamaz: demo verisi yalnızca yerelde yüklenir")
@@ -207,3 +222,6 @@ data class MailConfig(
     val from: String = "",
     val resendApiKey: String = "",
 )
+
+/** APNs belirteç (.p8) ayarları; bkz. [app.kres.server.notify.ApnsPushSender]. */
+data class ApnsConfig(val keyFile: Path, val keyId: String, val teamId: String, val topic: String, val sandbox: Boolean)
