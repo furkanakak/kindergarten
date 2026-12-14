@@ -23,7 +23,7 @@ Demo verisi göç dosyalarında değil, `server/.../seed/` altındadır; canlı 
 1. PostgreSQL 14 ya da üstü bir veritabanı aç (ör. Neon, Supabase Postgres, Hetzner'de kendi sunucun).
 2. `DATABASE_URL=jdbc:postgresql://<sunucu>:5432/<veritabanı>`, kullanıcı ve şifreyi ver.
 3. Sunucu ilk açılışta tabloları kendisi kurar (Flyway).
-4. Günlük otomatik yedeği ilk günden aç.
+4. Günlük otomatik yedeği ilk günden aç (yönetilen veritabanında sağlayıcının yedeği; kendi sunucunda `deploy/` içindeki `backup` servisi).
 
 ### 2. Cloudflare R2
 1. Cloudflare panelinde **R2 → Create bucket**: ad ör. `kres-medya`. Herkese açık erişimi **açma**.
@@ -43,11 +43,22 @@ Demo verisi göç dosyalarında değil, `server/.../seed/` altındadır; canlı 
 3. iOS için Apple Developer hesabında APNs anahtarı oluşturup Firebase'e yükle.
 
 ### 4. Sunucuyu çalıştır
+Önerilen yol tek sunucuda Docker (`deploy/`): API, PostgreSQL, HTTPS (Caddy) ve günlük yedek birlikte gelir.
 ```bash
-./gradlew :server:buildFatJar          # server/build/libs/kres-server.jar
-java -jar kres-server.jar              # ortam değişkenleriyle
+cd deploy
+cp ../server/.env.example .env         # doldur (DATABASE_USER, DATABASE_PASSWORD, JWT_SECRET, S3_*, adresler)
+mkdir -p secrets && cp <indirilen-firebase.json> secrets/firebase-service-account.json
+# Caddyfile'daki alan adını değiştir, DNS'te bu sunucuyu göster
+docker compose up -d --build
+curl https://api.<alan-adın>/health    # {"status":"ok"}; veritabanına ulaşılamıyorsa 503
 ```
-Önüne HTTPS sağlayan bir ters vekil (Caddy, Nginx ya da Cloudflare Tunnel) koy. `PUBLIC_BASE_URL` bu adres olmalı.
+- İmaj (`server/Dockerfile`) Android SDK ve Xcode olmadan derlenir (`-Pkres.jvmOnly=true`), root olmayan kullanıcıyla
+  çalışır ve içinde hiçbir sır yoktur. `Sunucu imajı` iş akışı her PR'da imajı Linux'ta derleyip doğrular.
+- Docker kullanılmayacaksa: `./gradlew -Pkres.jvmOnly=true :server:buildFatJar` → `java -jar server/build/libs/kres-server.jar`,
+  önüne HTTPS sağlayan bir ters vekil. `PUBLIC_BASE_URL` o adres olmalı.
+- **Yedek:** `backup` servisi günde bir `pg_dump` alır, 14 günü tutar (`deploy/backup.sh`). Yedekler aynı diskte durur;
+  `deploy/backups` klasörünü başka bir yere (ör. ayrı bir R2 kovası) kopyalayan bir iş ekle ve geri yüklemeyi dene.
+- **Günlük:** Şifre linki token'ı ve davet kodu adreste taşındığı için günlüğe `***` olarak yazılır.
 
 ### 5. İstemciler
 - **Web:** Next.js sunucusunda `API_BASE_URL` sunucu adresi olur (tarayıcı API'ye doğrudan değil, web'in BFF'si üzerinden gider;

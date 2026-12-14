@@ -1,0 +1,6 @@
+# Alan adı DNS'te bu sunucuyu gösterince Caddy HTTPS sertifikasını kendisi alır ve yeniler.
+# Adresi kendi alan adınla değiştir; PUBLIC_BASE_URL bu adresle aynı olmalı.
+api.ornek-kres.com.tr {
+    encode gzip
+    reverse_proxy api:8080
+}
