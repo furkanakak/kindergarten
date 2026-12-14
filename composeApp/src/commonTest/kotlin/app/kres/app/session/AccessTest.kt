@@ -106,6 +106,14 @@ class AccessTest {
     }
 
     @Test
+    fun mealListLivesOutsideCalendar() {
+        // Yemek listesi kendi ekranında: yalnız yemek listesi açık kurumda takvim sekmesi yok, Menü'den açılır.
+        val access = Access(Fixtures.me(Role.GUARDIAN, features = Feature.entries - Feature.EVENTS))
+        assertTrue(access.showMenu)
+        assertFalse(Tab.CALENDAR in tabsFor(access))
+    }
+
+    @Test
     fun staffScreenIsAdminOnly() {
         assertTrue(Access(Fixtures.me(Role.ADMIN)).showStaff)
         assertFalse(Access(Fixtures.me(Role.TEACHER)).showStaff)

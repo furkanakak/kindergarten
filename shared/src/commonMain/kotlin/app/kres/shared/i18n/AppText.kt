@@ -393,6 +393,11 @@ object AppText {
 
     /** Bütün anahtarlar: sunucu ve Platform Yönetimi düzenleyicisi bu listeyi kullanır. */
     // ---- design ----
+    val v2homeYoklamaHenuzAlinmadi = TextKey("v2home.yoklama_henuz_alinmadi", "Yoklama henüz alınmadı")
+    val v2homeYoklamaIsaretleninceGorunur = TextKey("v2home.yoklama_isaretlenince_gorunur", "Öğretmen yoklamayı işaretleyince burada görünecek.")
+    val v2homeTumSiniflar = TextKey("v2home.tum_siniflar", "Tüm sınıflar")
+    val v2homeSinifAra = TextKey("v2home.sinif_ara", "Sınıf ara")
+    val v2homeSinifBulunamadi = TextKey("v2home.sinif_bulunamadi", "Bu adla bir sınıf yok.")
     val designTamam = TextKey("design.tamam", "Tamam")
     val designTemizle = TextKey("design.temizle", "Temizle")
     val authGiris = TextKey("auth.giris", "Giriş")
@@ -434,6 +439,11 @@ object AppText {
 
     val all: List<TextKey> by lazy {
         listOf(
+            v2homeYoklamaHenuzAlinmadi,
+            v2homeYoklamaIsaretleninceGorunur,
+            v2homeTumSiniflar,
+            v2homeSinifAra,
+            v2homeSinifBulunamadi,
             designTamam,
             designTemizle,
             authGiris,

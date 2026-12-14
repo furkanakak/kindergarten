@@ -400,6 +400,11 @@ object EmbeddedTexts {
             "design.gecersiz_deger" to "This value is not valid",
             "design.tamam" to "OK",
             "design.temizle" to "Clear",
+            "v2home.yoklama_henuz_alinmadi" to "Attendance not taken yet",
+            "v2home.yoklama_isaretlenince_gorunur" to "It will appear here once the teacher marks attendance.",
+            "v2home.tum_siniflar" to "All classes",
+            "v2home.sinif_ara" to "Search classes",
+            "v2home.sinif_bulunamadi" to "No class matches this name.",
         )
     }
 }

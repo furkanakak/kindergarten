@@ -1,5 +1,6 @@
 package app.kres.app.screenshots
 
+import app.kres.app.ui.main.MealListRoute
 import app.kres.app.ui.main.Tab
 import app.kres.app.ui.main.LanguageRoute
 import app.kres.app.ui.main.StaffRoute
@@ -133,6 +134,7 @@ class ScreenshotTour {
         if (access.showOwnFees) add(SubScreen("aidat", "Aidat", OwnFeesRoute))
         if (access.showFeesAdmin && access.showClassroom) add(SubScreen("aidat-yonetimi", "Aidat yönetimi", FeesAdminRoute))
         if (access.showStaff) add(SubScreen("personel", "Personel", StaffRoute))
+        if (access.showMenu) add(SubScreen("yemek-listesi", "Yemek listesi", MealListRoute))
         add(SubScreen("kvkk", "KVKK ve gizlilik", PrivacyRoute))
         add(SubScreen("dil", "Dil seçimi", LanguageRoute))
     }

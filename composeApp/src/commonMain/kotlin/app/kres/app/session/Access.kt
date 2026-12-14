@@ -94,7 +94,8 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
 
     val showEvents: Boolean get() = can(Api.events)
     val showMenu: Boolean get() = can(Api.menus)
-    val showCalendar: Boolean get() = showEvents || showMenu
+    /** Takvim sekmesi yalnız etkinlikleri gösterir; yemek listesi kendi ekranındadır (Menü'den açılır). */
+    val showCalendar: Boolean get() = showEvents
 
     val showPolls: Boolean get() = can(Api.polls)
 

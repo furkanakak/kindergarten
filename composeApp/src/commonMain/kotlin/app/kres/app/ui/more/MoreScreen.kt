@@ -37,6 +37,7 @@ import app.kres.app.ui.main.ChildMedicationsRoute
 import app.kres.app.ui.main.ChildVaccinationsRoute
 import app.kres.app.ui.main.FeesAdminRoute
 import app.kres.app.ui.main.LanguageRoute
+import app.kres.app.ui.main.MealListRoute
 import app.kres.app.ui.main.MessagesRoute
 import app.kres.app.ui.main.NotificationsRoute
 import app.kres.app.ui.main.OwnFeesRoute
@@ -67,6 +68,7 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                 add(Mod(KI.Bell, AppText.commonBildirimler(), NotificationsRoute, me.unreadNotifications))
                 if (access.showPolls) add(Mod(KI.Poll, AppText.commonAnketler(), PollsRoute))
                 if (access.showOwnFees) add(Mod(KI.Fee, AppText.commonAidat(), OwnFeesRoute))
+                if (access.showMenu) add(Mod(KI.Meal, AppText.calendarYemekListesi(), MealListRoute))
             },
             AppText.moreGrupGuncelle() to buildList {
                 if (access.showChildMedications) add(Mod(KI.Med, AppText.commonIlacTalimatlari(), ChildMedicationsRoute))
@@ -82,6 +84,7 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                 add(Mod(KI.Bell, AppText.commonBildirimler(), NotificationsRoute, me.unreadNotifications))
             },
             AppText.moreGrupSinif() to buildList {
+                if (access.showMenu) add(Mod(KI.Meal, AppText.calendarYemekListesi(), MealListRoute))
                 if (access.showFeesAdmin && access.showClassroom) add(Mod(KI.Fee, AppText.commonAidatYonetimi(), FeesAdminRoute))
             },
             AppText.moreGrupYonetim() to buildList {
