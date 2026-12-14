@@ -5,6 +5,7 @@ import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.toLocalDateTime
 
 /*
@@ -19,15 +20,10 @@ object Format {
 
     fun monthName(month: Int): String = months[month - 1]
 
-    fun dayName(day: DayOfWeek): String = when (day) {
-        DayOfWeek.MONDAY -> "Pazartesi"
-        DayOfWeek.TUESDAY -> "Salı"
-        DayOfWeek.WEDNESDAY -> "Çarşamba"
-        DayOfWeek.THURSDAY -> "Perşembe"
-        DayOfWeek.FRIDAY -> "Cuma"
-        DayOfWeek.SATURDAY -> "Cumartesi"
-        DayOfWeek.SUNDAY -> "Pazar"
-    }
+    /** ISO sırası: Pazartesi 1, Pazar 7. (DayOfWeek ortak kodda `expect` enum olduğu için `when` ile eşlenmez.) */
+    private val days = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+
+    fun dayName(day: DayOfWeek): String = days[day.isoDayNumber - 1]
 
     /** 14 Aralık 2026 */
     fun date(date: LocalDate): String = "${date.dayOfMonth} ${monthName(date.monthNumber)} ${date.year}"
