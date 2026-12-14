@@ -1,13 +1,12 @@
 package app.kres.app.ui.feed
 
+import app.kres.app.ui.design.PillTabs
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,11 +40,7 @@ fun FeedScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto) 
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             // Sekmeler ve içerik aynı genişlikte; fotoğraf ızgarası geniş ekranda daha çok sütun alsın diye 960dp.
             if (parts.size > 1) {
-                SecondaryTabRow(selectedTabIndex = parts.indexOf(part), modifier = Modifier.widthIn(max = 960.dp)) {
-                    parts.forEachIndexed { index, p ->
-                        Tab(selected = p == part, onClick = { selected = index }, text = { Text(p.title) })
-                    }
-                }
+                PillTabs(parts.map { it.title }, parts.indexOf(part), onSelect = { selected = it }, modifier = Modifier.widthIn(max = 960.dp))
             }
             Column(Modifier.weight(1f).widthIn(max = 960.dp)) {
                 when (part) {

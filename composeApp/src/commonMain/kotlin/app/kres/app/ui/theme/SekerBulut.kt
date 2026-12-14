@@ -29,7 +29,7 @@ data class SekerBulutTokens(
 
 object SekerBulut {
     val light = SekerBulutTokens(
-        paper = Color(0xFFFFFBFD),
+        paper = Color(0xFFFFF5F8),
         surface = Color(0xFFFFFFFF),
         surface2 = Color(0xFFFFF0F5),
         ink = Color(0xFF3B2D52),

@@ -1,5 +1,6 @@
 package app.kres.app.ui.classroom
 
+import app.kres.app.ui.design.PillTabs
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -8,8 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.SecondaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -57,11 +56,7 @@ fun ClassroomScreen(container: AppContainer, access: Access) {
             }
             DateSwitcher(date, today, onChange = { dateText = it.toString() }, modifier = Modifier.widthIn(max = 720.dp))
             if (sections.size > 1) {
-                SecondaryTabRow(selectedTabIndex = sections.indexOf(section), modifier = Modifier.widthIn(max = 720.dp)) {
-                    sections.forEachIndexed { index, s ->
-                        Tab(selected = s == section, onClick = { sectionIndex = index }, text = { Text(s.title) })
-                    }
-                }
+                PillTabs(sections.map { it.title }, sections.indexOf(section), onSelect = { sectionIndex = it }, modifier = Modifier.widthIn(max = 720.dp))
             }
             Spacer(Modifier.height(4.dp))
             Column(Modifier.weight(1f).widthIn(max = 720.dp)) {

@@ -26,7 +26,7 @@ fun KresTheme(palette: BrandPalette?, content: @Composable () -> Unit) {
     val brand = animated(parseHexColor(p.primary) ?: DefaultBrand)
     val onBrand = animated(parseHexColor(p.onPrimary) ?: Color.White)
     val tokens = SekerBulut.light
-    val background = brand.copy(alpha = 0.05f).compositeOver(tokens.paper)
+    val background = brand.copy(alpha = 0.035f).compositeOver(tokens.paper)
     val colors = lightColorScheme(
         primary = brand,
         onPrimary = onBrand,
