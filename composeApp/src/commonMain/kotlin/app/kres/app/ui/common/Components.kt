@@ -3,6 +3,10 @@ package app.kres.app.ui.common
 import androidx.compose.ui.draw.shadow
 import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.app.ui.design.CloudBackdrop
+import app.kres.app.ui.design.LocalBottomBarInset
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.calculateEndPadding
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -80,6 +84,7 @@ fun Page(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val snackbar = remember { SnackbarHostState() }
+    val bottomInset = LocalBottomBarInset.current
     LaunchedEffect(message) {
         if (message != null) {
             snackbar.showSnackbar(message)
@@ -105,11 +110,21 @@ fun Page(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = floatingActionButton,
+        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = bottomInset)) },
+        // FAB, yüzen cam alt menünün hemen üstünde, sağ altta durur.
+        floatingActionButton = { Box(Modifier.padding(bottom = bottomInset)) { floatingActionButton() } },
         containerColor = MaterialTheme.colorScheme.background,
-        content = content,
-    )
+    ) { inner ->
+        val direction = LocalLayoutDirection.current
+        content(
+            PaddingValues(
+                start = inner.calculateStartPadding(direction),
+                top = inner.calculateTopPadding(),
+                end = inner.calculateEndPadding(direction),
+                bottom = inner.calculateBottomPadding() + bottomInset,
+            ),
+        )
+    }
 }
 
 /** [LoadState]'in üç hâlini aynı biçimde gösterir. */
@@ -162,10 +177,10 @@ fun SectionCard(
     trailing: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    // Yastık gibi kart: büyük köşe, yumuşak pembe-mor gölge (Şeker Bulut).
+    // Yastık gibi kart: büyük köşe, çok yumuşak pembe-mor gölge (Şeker Bulut).
     val shadow = LocalSekerBulut.current.shadow
     Card(
-        modifier = modifier.fillMaxWidth().shadow(10.dp, MaterialTheme.shapes.large, ambientColor = shadow, spotColor = shadow),
+        modifier = modifier.fillMaxWidth().shadow(6.dp, MaterialTheme.shapes.large, ambientColor = shadow.copy(alpha = 0.3f), spotColor = shadow.copy(alpha = 0.3f)),
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),

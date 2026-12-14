@@ -1,5 +1,8 @@
 package app.kres.app.ui.today
 
+import app.kres.app.ui.design.CloudPath
+import app.kres.app.ui.design.PathStep
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -178,7 +181,16 @@ fun TodayScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto)
                             )
                         }
                     }
-                    if (access.has(Feature.HANDOVER)) item { HandoverCard(day, access.timeZone) }
+                    if (access.has(Feature.ATTENDANCE) || access.has(Feature.HANDOVER)) {
+                        item {
+                            DayPathCard(
+                                day = day,
+                                zone = access.timeZone,
+                                showHandovers = access.has(Feature.HANDOVER),
+                                showMedications = access.has(Feature.MEDICATION),
+                            )
+                        }
+                    }
                     if (access.has(Feature.DAILY_REPORT)) item { ReportCard(day) }
                     if (access.has(Feature.MEDICATION) && day.medications.isNotEmpty()) item { MedicationCard(day, access.timeZone) }
                     if (access.has(Feature.MENU)) item { MenuCard(day) }
@@ -238,26 +250,32 @@ private fun AttendanceCard(
     }
 }
 
+/**
+ * Günün bulut yolu: geliş, servis ve teslim kayıtları ve verilen ilaçlar saat sırasıyla tek bir zaman çizelgesinde.
+ */
 @Composable
-private fun HandoverCard(day: ChildTodayDto, zone: TimeZone) {
-    SectionCard(title = AppText.todayServisVeTeslim()) {
-        if (day.handovers.isEmpty()) {
-            Text(AppText.commonHenuzKayitYok(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        day.handovers.sortedBy { it.at }.forEach { h ->
-            Column(Modifier.padding(vertical = 4.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(Format.time(h.at, zone), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
-                    Text(h.type.title, style = MaterialTheme.typography.bodyLarge)
-                }
+private fun DayPathCard(day: ChildTodayDto, zone: TimeZone, showHandovers: Boolean, showMedications: Boolean) {
+    val tokens = LocalSekerBulut.current
+    val steps = buildList {
+        day.attendance.checkInAt?.let { add(it to PathStep(Format.time(it, zone), AppText.todayKreseGeldi(), day.attendance.guardianNote, tokens.c1)) }
+        if (showHandovers) {
+            day.handovers.forEach { h ->
                 val who = listOfNotNull(h.personName, h.relation?.let { "($it)" }).joinToString(" ")
-                Text(
-                    listOfNotNull(who.ifBlank { null }, AppText.todayKaydeden(h.recordedByName), h.note).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 56.dp),
-                )
+                val detail = listOfNotNull(who.ifBlank { null }, AppText.todayKaydeden(h.recordedByName), h.note).joinToString(" · ")
+                add(h.at to PathStep(Format.time(h.at, zone), h.type.title, detail, tokens.c4))
             }
+        }
+        if (showMedications) {
+            day.medications.forEach { dose ->
+                dose.givenAt?.let { add(it to PathStep(Format.time(it, zone), dose.medication.name, dose.medication.dosage, tokens.c5)) }
+            }
+        }
+    }.sortedBy { it.first }.map { it.second }
+    SectionCard(title = AppText.todayBulutYolu()) {
+        if (steps.isEmpty()) {
+            Text(AppText.commonHenuzKayitYok(), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else {
+            CloudPath(steps)
         }
     }
 }

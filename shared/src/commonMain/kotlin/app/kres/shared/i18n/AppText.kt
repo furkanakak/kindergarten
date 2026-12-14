@@ -372,8 +372,10 @@ object AppText {
     val todayBildir = TextKey("today.bildir", "Bildir")
     val todayBuGunGelmeyecek = TextKey("today.bu_gun_gelmeyecek", "Bu gün gelmeyecek")
     val todayBuGunIcinMenuGirilmemis = TextKey("today.bu_gun_icin_menu_girilmemis", "Bu gün için menü girilmemiş")
+    val todayBulutYolu = TextKey("today.bulut_yolu", "Günün bulut yolu")
     val todayGelisSaati = TextKey("today.gelis_saati", "Geliş saati")
     val todayGelmeyecek = TextKey("today.gelmeyecek", "{0}: gelmeyecek")
+    val todayKreseGeldi = TextKey("today.krese_geldi", "Kreşe geldi")
     val todayGununMenusu = TextKey("today.gunun_menusu", "Günün menüsü")
     val todayIlaclar = TextKey("today.ilaclar", "İlaçlar")
     val todayKaydeden = TextKey("today.kaydeden", "Kaydeden: {0}")
@@ -721,8 +723,10 @@ object AppText {
             todayBildir,
             todayBuGunGelmeyecek,
             todayBuGunIcinMenuGirilmemis,
+            todayBulutYolu,
             todayGelisSaati,
             todayGelmeyecek,
+            todayKreseGeldi,
             todayGununMenusu,
             todayIlaclar,
             todayKaydeden,

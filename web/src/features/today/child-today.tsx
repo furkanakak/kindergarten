@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import type { AttendanceStatus, ChildTodayDto, DailyReportFields } from "@/api/schema";
 import { DayPicker } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
@@ -46,7 +46,7 @@ export function ChildToday({ participantId }: { participantId: string }) {
 
 function DayView({ day }: { day: ChildTodayDto }) {
   const { viewer, timeZone } = useSession();
-  const { participant, attendance, report, menu, medications, handovers, latestMedia } = day;
+  const { participant, attendance, report, menu, medications, latestMedia } = day;
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -116,25 +116,9 @@ function DayView({ day }: { day: ChildTodayDto }) {
         </Card>
       )}
 
-      {hasFeature(viewer, "HANDOVER") && (
-        <Card title="Teslim ve servis">
-          {handovers.length === 0 ? (
-            <Empty>Bu gün için teslim kaydı yok.</Empty>
-          ) : (
-            <ol className="space-y-2">
-              {handovers.map((h) => (
-                <li key={h.id} className="flex gap-3 text-sm">
-                  <span className="w-12 shrink-0 font-mono text-stone-500">{formatTime(h.at, timeZone)}</span>
-                  <span>
-                    <strong>{handoverLabel[h.type]}</strong>
-                    {h.personName && ` · ${h.personName}${h.relation ? ` (${h.relation})` : ""}`}
-                    <span className="text-stone-500"> · kaydeden {h.recordedByName}</span>
-                    {h.note && <span className="block text-stone-600">{h.note}</span>}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
+      {(hasFeature(viewer, "ATTENDANCE") || hasFeature(viewer, "HANDOVER")) && (
+        <Card title="Günün bulut yolu">
+          <DayPath day={day} />
         </Card>
       )}
 
@@ -199,5 +183,44 @@ function AbsenceCard({ participantId, defaultDate, alreadyReported }: { particip
         </form>
       )}
     </Card>
+  );
+}
+
+/** Bulut yolu duraklarının renkleri: geliş, teslim/servis, ilaç. */
+const PATH_COLORS = { arrival: "#4fcfae", handover: "#5dbbff", medication: "#ff8a65" } as const;
+
+/** Günün bulut yolu: geliş, teslim ve servis kayıtları, verilen ilaçlar saat sırasıyla tek zaman çizelgesinde. */
+function DayPath({ day }: { day: ChildTodayDto }) {
+  const { viewer, timeZone } = useSession();
+  const steps: { at: string; key: string; title: string; detail?: string; color: string }[] = [];
+  if (hasFeature(viewer, "ATTENDANCE") && day.attendance.checkInAt) {
+    steps.push({ at: day.attendance.checkInAt, key: "arrival", title: "Kreşe geldi", detail: day.attendance.guardianNote ?? undefined, color: PATH_COLORS.arrival });
+  }
+  if (hasFeature(viewer, "HANDOVER")) {
+    for (const h of day.handovers) {
+      const who = h.personName ? `${h.personName}${h.relation ? ` (${h.relation})` : ""}` : undefined;
+      const detail = [who, `kaydeden ${h.recordedByName}`, h.note].filter(Boolean).join(" · ");
+      steps.push({ at: h.at, key: h.id, title: handoverLabel[h.type], detail, color: PATH_COLORS.handover });
+    }
+  }
+  if (hasFeature(viewer, "MEDICATION")) {
+    for (const dose of day.medications) {
+      if (dose.givenAt) {
+        steps.push({ at: dose.givenAt, key: `med-${dose.medication.id}`, title: dose.medication.name, detail: dose.medication.dosage, color: PATH_COLORS.medication });
+      }
+    }
+  }
+  steps.sort((a, b) => a.at.localeCompare(b.at));
+  if (steps.length === 0) return <Empty>Bu gün için henüz kayıt yok.</Empty>;
+  return (
+    <ol className="cloud-path text-sm">
+      {steps.map((step) => (
+        <li key={step.key} style={{ "--step": step.color } as CSSProperties}>
+          <span className="absolute left-0 top-0 w-12 font-semibold text-stone-500">{formatTime(step.at, timeZone)}</span>
+          <strong className="block">{step.title}</strong>
+          {step.detail && <span className="block text-stone-500">{step.detail}</span>}
+        </li>
+      ))}
+    </ol>
   );
 }
