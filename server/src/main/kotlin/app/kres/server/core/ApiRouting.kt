@@ -138,7 +138,8 @@ class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter,
         val accountId = dbQuery {
             val session = Sessions.activeAccount(principal.sessionId, clock.now())
             val owner = Users.select(Users.accountId).where { Users.id eq principal.userId }.singleOrNull()?.get(Users.accountId)
-            session?.takeIf { it == owner }
+            // Üyelik silinmişse (kurum kalıcı silindi) imzalı oturum hesabın kendisidir: kişi öbür bağlamına geçebilir.
+            session?.takeIf { owner == null || it == owner }
         } ?: unauthorized("Oturumunuz kapanmış, yeniden giriş yapın")
         return AccountScope(accountId, principal)
     }

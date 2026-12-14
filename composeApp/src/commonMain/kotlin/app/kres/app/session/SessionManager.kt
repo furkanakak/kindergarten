@@ -162,7 +162,8 @@ class SessionManager(
             _notice.value = notice
             refresh()
         } catch (e: ApiException) {
-            endLocally(notice)
+            // Sunucuya ulaşılamadıysa anahtar silinmez (yeniden denenebilir); oturum gerçekten bittiyse çıkılır.
+            if (e.status == 401 || e.status == 403) endLocally(notice) else _state.value = SessionState.Unreachable(e.message)
         } finally {
             _switching.value = false
         }

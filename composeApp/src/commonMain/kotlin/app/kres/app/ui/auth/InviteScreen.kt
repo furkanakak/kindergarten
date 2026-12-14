@@ -83,7 +83,8 @@ class InviteViewModel(
     private val _state = MutableStateFlow(UiState(signedIn = signedIn))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    fun onCodeChange(value: String) = _state.update { it.copy(code = value.uppercase(), preview = null, error = null) }
+    fun onCodeChange(value: String) =
+        _state.update { it.copy(code = value.uppercase(), preview = null, phoneCode = "", codeSentTo = null, error = null) }
     fun onNameChange(value: String) = _state.update { it.copy(displayName = value, error = null) }
     fun onEmailChange(value: String) = _state.update { it.copy(email = value, error = null) }
     fun onPasswordChange(value: String) = _state.update { it.copy(password = value, error = null) }

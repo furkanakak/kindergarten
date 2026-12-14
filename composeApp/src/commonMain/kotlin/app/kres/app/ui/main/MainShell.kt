@@ -44,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.kres.app.AppContainer
 import app.kres.app.session.Access
+import app.kres.app.session.SessionState
 import app.kres.app.ui.calendar.CalendarScreen
 import app.kres.app.ui.classroom.ClassroomScreen
 import app.kres.app.ui.consent.ConsentScreen
@@ -183,9 +184,10 @@ fun MainShell(container: AppContainer, access: Access) {
     val notice by container.session.notice.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(notice) {
-        notice?.let {
+        // Oturum kapanırken bırakılan not (ör. kurum askıya alındı) giriş ekranınındır; burada tüketilmez.
+        if (notice != null && container.session.state.value is SessionState.SignedIn) {
             container.session.noticeShown()
-            snackbar.showSnackbar(it)
+            snackbar.showSnackbar(notice!!)
         }
     }
 

@@ -19,12 +19,18 @@ interface SmsSender {
     suspend fun send(messages: List<SmsMessage>): Set<String>
 }
 
-class LogSmsSender : SmsSender {
+/**
+ * [showText]: yalnızca yerel geliştirmede (APP_ENV=local) metin de günlüğe yazılır; böylece doğrulama kodu ve davet
+ * linki gerçek SMS olmadan denenebilir. Diğer ortamlarda numara ve metin yazılmaz: kişisel veri.
+ */
+class LogSmsSender(private val showText: Boolean = false) : SmsSender {
     private val log = LoggerFactory.getLogger(LogSmsSender::class.java)
 
-    // Numara ve metin günlüğe yazılmaz: kişisel veri.
     override suspend fun send(messages: List<SmsMessage>): Set<String> {
-        messages.forEach { log.info("SMS (gönderilmedi, SMS_DRIVER=log): ***{} · {} karakter", it.to.takeLast(2), it.text.length) }
+        messages.forEach {
+            if (showText) log.info("SMS (gönderilmedi, yerel): ***{} · {}", it.to.takeLast(2), it.text)
+            else log.info("SMS (gönderilmedi, SMS_DRIVER=log): ***{} · {} karakter", it.to.takeLast(2), it.text.length)
+        }
         return emptySet()
     }
 }

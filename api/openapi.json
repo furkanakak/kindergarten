@@ -16017,6 +16017,9 @@
                     },
                     "smsSent": {
                         "type": "boolean"
+                    },
+                    "requiresPhoneCode": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -18564,6 +18567,16 @@
                 "properties": {
                     "sendSms": {
                         "type": "boolean"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 }
             },

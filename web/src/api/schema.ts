@@ -4319,6 +4319,7 @@ export interface components {
             canceledAt?: string | null;
             status?: components["schemas"]["InviteStatus"];
             smsSent?: boolean;
+            requiresPhoneCode?: boolean;
         };
         InvitePreviewResponse: {
             organizationName: string;
@@ -4856,6 +4857,7 @@ export interface components {
         };
         ResendInviteRequest: {
             sendSms?: boolean;
+            phone?: string | null;
         };
         RespondApprovalRequest: {
             participantId: string;

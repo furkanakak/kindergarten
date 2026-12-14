@@ -1,6 +1,6 @@
 /**
- * Davet linkini paylaşma: veliye gidecek kısa metin ve WhatsApp bağlantısı. Link tek kullanımlıktır; veli açınca
- * kendi numarasına gelen kodla çocuğa bağlanır, bu yüzden linkin yanlış kişiye gitmesi tek başına çocuğu açmaz.
+ * Davet linkini paylaşma: veliye gidecek kısa metin ve WhatsApp bağlantısı. Link tek kullanımlıktır. SMS kanalı açıksa
+ * veli kendi numarasına gelen kodla bağlanır; kapalıysa link tek başına yeter (panel bunu davetin yanında belirtir).
  */
 export function inviteMessage(organizationName: string, childName: string, link: string): string {
   return `${organizationName}: ${childName} için veli davetiniz. Uygulamayı açmak için: ${link}`;

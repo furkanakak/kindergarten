@@ -1,13 +1,17 @@
 package app.kres.server
 
 import app.kres.server.db.Invites
+import app.kres.server.db.PhoneCodesTable
 import app.kres.server.db.dbQuery
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.update
+import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.select
 import kotlin.test.*
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Bir çocuğun birden çok velisi: her veliye müdür kendi numarasına bağlı ayrı bir davet açar; her veli kendi hesabıyla
@@ -123,6 +127,42 @@ class GuardianInvitesTest {
         // Hesaba doğrulanmış numara yazılır.
         val token = loginWith(email, "GizliSifre1")
         assertEquals(phone, json(get("/api/me", token)).jsonObject.getValue("user").str("phone"))
+    }
+
+    @Test
+    fun `kod tahmini davet basina sinirlidir, eski numarasiz davet numarasiz yenilenmez`() = TestServer.run {
+        val admin = login("mudur@papatya.test")
+        val child = newChild(admin, System.nanoTime(), "Sinir")
+        val code = invite(admin, child, "Anne")
+        val email = "sinir.${System.nanoTime()}@ornek.test"
+        // Her kodda 5 yanlış deneme; bir dakikalık bekleme veritabanında geri alınarak hızlandırılır.
+        repeat(3) {
+            assertEquals(200, send("POST", "/api/auth/invites/$code/phone-code", "", "{}").status.value)
+            val wrong = if (lastSmsCode() == "000000") "111111" else "000000"
+            repeat(5) { redeem(code, wrong, email) }
+            dbQuery { PhoneCodesTable.update({ PhoneCodesTable.subject eq code }) { it[createdAt] = Clock.System.now() - 2.minutes } }
+        }
+        // Toplam 15 yanlıştan sonra yeni kod verilmez; müdür daveti yeniden gönderince açılır.
+        assertEquals("phone_code_limit", json(send("POST", "/api/auth/invites/$code/phone-code", "", "{}")).str("code"))
+        val fresh = json(send("POST", "/api/invites/$code/resend", admin, "{}")).str("code")
+        assertEquals(200, redeem(fresh, phoneCode(fresh), email).status.value)
+
+        // Numarasız eski davet: yeniden gönderirken numara istenir.
+        val legacy = "ESKI${System.nanoTime() % 10000}".padEnd(8, 'X').take(8)
+        val adminUser = java.util.UUID.fromString(json(get("/api/me", admin)).jsonObject.getValue("user").str("id"))
+        dbQuery {
+            Invites.insert {
+                it[Invites.code] = legacy; it[orgId] = Invites.select(Invites.orgId).where { Invites.code eq fresh }.single()[Invites.orgId]
+                it[participantId] = java.util.UUID.fromString(child); it[relation] = "Baba"
+                it[createdBy] = adminUser
+                it[createdAt] = Clock.System.now(); it[expiresAt] = Clock.System.now() + 1.days
+            }
+        }
+        assertFalse(json(get("/api/participants/$child/invites", admin)).arr.first { it.str("code") == legacy }.jsonObject.getValue("requiresPhoneCode").jsonPrimitive.boolean)
+        assertEquals(400, send("POST", "/api/invites/$legacy/resend", admin, "{}").status.value)
+        val renewed = json(send("POST", "/api/invites/$legacy/resend", admin, """{"phone":"0533 222 33 44"}"""))
+        assertEquals("+905332223344", renewed.str("phone"))
+        assertTrue(renewed.jsonObject.getValue("requiresPhoneCode").jsonPrimitive.boolean)
     }
 
     @Test

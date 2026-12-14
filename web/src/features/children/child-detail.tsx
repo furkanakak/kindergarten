@@ -142,6 +142,8 @@ function Invites({ participantId, childName }: { participantId: string; childNam
   const [guardianName, setGuardianName] = useState("");
   const [phone, setPhone] = useState("");
   const [sendSms, setSendSms] = useState(false);
+  /** Son işlemin SMS sonucu (oluşturma ya da yeniden gönderme); yalnızca SMS istendiyse gösterilir. */
+  const [smsResult, setSmsResult] = useState<boolean | null>(null);
   const queryKey = ["invites", participantId];
   const invites = useQuery({
     queryKey,
@@ -155,16 +157,20 @@ function Invites({ participantId, childName }: { participantId: string; childNam
           body: { participantId, relation: relation.trim(), phone: phone.trim(), guardianName: guardianName.trim() || undefined, sendSms },
         }),
       ),
-    onSuccess: () => {
+    onSuccess: (invite) => {
       setRelation("");
       setGuardianName("");
       setPhone("");
+      setSmsResult(sendSms ? (invite.smsSent ?? false) : null);
       void refresh();
     },
   });
   const resend = useMutation({
     mutationFn: (code: string) => unwrap(api.POST("/api/invites/{code}/resend", { params: { path: { code } }, body: { sendSms } })),
-    onSuccess: refresh,
+    onSuccess: (invite) => {
+      setSmsResult(sendSms ? (invite.smsSent ?? false) : null);
+      void refresh();
+    },
   });
   const cancel = useMutation({
     mutationFn: (code: string) => unwrap(api.POST("/api/invites/{code}/cancel", { params: { path: { code } }, body: {} })),
@@ -195,9 +201,9 @@ function Invites({ participantId, childName }: { participantId: string; childNam
         </form>
       )}
       {[create, resend, cancel].map((m, i) => m.isError && <ErrorNotice key={i} error={m.error} />)}
-      {sendSms && (create.data ?? resend.data) && (
+      {smsResult !== null && (
         <p className="mb-2 text-sm text-stone-600">
-          {(create.data ?? resend.data)?.smsSent ? "Link velinin numarasına SMS ile gönderildi." : "SMS gönderilemedi; linki kopyalayıp ya da WhatsApp ile paylaşın."}
+          {smsResult ? "Link velinin numarasına SMS ile gönderildi." : "SMS gönderilemedi; linki kopyalayıp ya da WhatsApp ile paylaşın."}
         </p>
       )}
       <QueryView query={invites}>
@@ -255,6 +261,9 @@ function InviteRow(props: {
         <span className="ml-2">
           <Badge tone={inviteStatusTone[status]}>{enumLabels.InviteStatus[status]}</Badge>
         </span>
+        {open && !inv.requiresPhoneCode && (
+          <span className="block text-xs text-amber-700">Bu link kod sorulmadan çocuğu bağlar; yalnızca velinin kendisine gönderin.</span>
+        )}
         <span className="block text-xs text-stone-500">
           {inv.usedAt ? `Kabul ${formatDateTime(inv.usedAt, timeZone)}` : `Son geçerlilik ${formatDateTime(inv.expiresAt, timeZone)}`} · kod <code>{inv.code}</code>
         </span>
@@ -276,7 +285,7 @@ function InviteRow(props: {
             WhatsApp
           </a>
         )}
-        {manage && status !== "USED" && (
+        {manage && status !== "USED" && inv.phone && (
           <Button size="sm" variant="ghost" disabled={busy} onClick={onResend}>
             Yeniden gönder
           </Button>

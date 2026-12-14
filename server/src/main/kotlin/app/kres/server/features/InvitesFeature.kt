@@ -42,9 +42,13 @@ fun ApiRegistry.invitesFeature(s: Services) {
             val old = GuardianInvites.requireInOrg(user.orgId, code)
             if (old[Invites.usedAt] != null) conflict("Bu davet kabul edilmiş", "invite_used")
             Access.requireActiveParticipant(context, old[Invites.participantId])
+            // Numarasız eski davet numarasız yenilenmez: yeni link velinin numarasına bağlanır.
+            val phone = body.phone?.let { SmsText.normalizeTurkishMobile(it) ?: badRequest("Geçerli bir cep numarası yazın", "invalid_phone") }
+                ?: old[Invites.phone]
+                ?: badRequest("Bu eski davette numara yok; velinin cep numarasını yazın", "invalid_phone")
             Invites.update({ (Invites.code eq code) and Invites.canceledAt.isNull() }) { it[canceledAt] = s.clock.now() }
             GuardianInvites.create(
-                s, user.orgId, old[Invites.participantId], old[Invites.relation], old[Invites.phone], old[Invites.guardianName], createdBy = user.userId,
+                s, user.orgId, old[Invites.participantId], old[Invites.relation], phone, old[Invites.guardianName], createdBy = user.userId,
             )
         }
         if (body.sendSms) GuardianInvites.sendLink(s, invite) else invite
@@ -90,7 +94,11 @@ fun ApiRegistry.invitesFeature(s: Services) {
         val phone = SmsText.normalizeTurkishMobile(body.phone) ?: badRequest("Geçerli bir cep numarası yazın (ör. 0532 111 22 33)", "invalid_phone")
         if (s.sms == null) conflict("SMS gönderimi bu kurulumda kapalı", "sms_unavailable")
         val now = s.clock.now()
-        val sent = dbQuery { PhoneCodes.issue(PhoneCodes.Purpose.PHONE_CHANGE, accountId.toString(), phone, now) }
+        val sent = dbQuery {
+            // Aynı hesabın eşzamanlı iki isteği iki kod göndermesin: hesap satırı kilitlenir.
+            Accounts.selectAll().where { Accounts.id eq accountId }.forUpdate().single()
+            PhoneCodes.issue(PhoneCodes.Purpose.PHONE_CHANGE, accountId.toString(), phone, now)
+        }
         PhoneCodes.deliver(s, phone, sent.first)
         PhoneCodeSentResponse(PhoneCodes.mask(phone), sent.second)
     }
@@ -162,6 +170,7 @@ object GuardianInvites {
         guardianName = row[Invites.guardianName],
         canceledAt = row[Invites.canceledAt],
         status = status(row, s.clock.now()),
+        requiresPhoneCode = row[Invites.phone] != null && s.sms != null,
     )
 
     /** Linki davetteki numaraya SMS ile gönderir; SMS kapalıysa ya da gönderilemezse `smsSent = false` (link yine paylaşılabilir). */

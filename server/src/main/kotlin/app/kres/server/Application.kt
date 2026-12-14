@@ -2,6 +2,7 @@ package app.kres.server
 
 import app.kres.server.auth.JwtService
 import app.kres.server.config.AppConfig
+import app.kres.server.config.AppEnv
 import app.kres.server.config.MailDriver
 import app.kres.server.config.PushDriver
 import app.kres.server.config.SmsDriver
@@ -140,7 +141,7 @@ fun createServices(
     }
     val sms = smsSender ?: when (config.sms) {
         SmsDriver.NONE -> null
-        SmsDriver.LOG -> LogSmsSender()
+        SmsDriver.LOG -> LogSmsSender(showText = config.env == AppEnv.LOCAL)
     }
     return Services(config, clock, storage, Notifier(push, clock), JwtService(config.auth), mail = MailOutbox(mail, mailScope), sms = sms)
 }

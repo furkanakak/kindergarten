@@ -21,6 +21,12 @@ export function switchContext(membershipId: string) {
 
 let moving: Promise<boolean> | null = null;
 
+/** Geçiş yapılamadı: oturum sunucuda da kapatılır, önbellek boşaltılır (giriş ekranına dönülür). */
+async function leave(queryClient: QueryClient) {
+  await logout().catch(() => undefined);
+  queryClient.clear();
+}
+
 /**
  * Bulunulan kurumdaki erişim kapandı: hesabın en son kullanılan açık kurumuna geçilir ve önbellek boşaltılır.
  * Aynı anda düşen birden çok istek tek geçiş yapar. Açık kurum yoksa false (giriş ekranına dönülür).
@@ -30,23 +36,22 @@ export function moveToOpenContext(queryClient: QueryClient): Promise<boolean> {
     try {
       const contexts = await unwrap(api.GET("/api/me/contexts"));
       const next = contexts[0];
-      if (!next) return false;
+      if (!next) {
+        await leave(queryClient);
+        return false;
+      }
       await switchContext(next.membershipId);
       // Önceki kurumun verisi atılır; açık sorgular yeni kurumla yeniden yüklenir.
       void queryClient.resetQueries();
       return true;
     } catch {
+      await leave(queryClient);
       return false;
     } finally {
       moving = null;
     }
   })();
   return moving;
-}
-
-/** Girişli hesapla davet kodu: çocuk hesaba eklenir ve onun kurumuna geçilir. */
-export function acceptInvite(code: string) {
-  return postSession<{ user: UserDto }>("/session/accept", { code: code.trim() });
 }
 
 /** Çıkış: oturum sunucuda da kapatılır. */

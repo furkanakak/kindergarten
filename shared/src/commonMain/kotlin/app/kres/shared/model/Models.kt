@@ -276,7 +276,11 @@ data class CreateInviteRequest(
 
 /** Daveti yeniden gönder: eski link geçersiz olur, aynı veliye yeni link üretilir. */
 @Serializable
-data class ResendInviteRequest(val sendSms: Boolean = false)
+data class ResendInviteRequest(
+    val sendSms: Boolean = false,
+    /** Numarasız eski davet yenilenirken velinin numarası; numaralı davette boş bırakılır (aynı numara kalır). */
+    val phone: String? = null,
+)
 
 @Serializable
 enum class InviteStatus(val title: String) {
@@ -301,6 +305,11 @@ data class InviteDto(
     val status: InviteStatus = InviteStatus.OPEN,
     /** Bu işlemde link SMS ile gönderildi mi (SMS kanalı kapalıysa false; link paylaşılır). */
     val smsSent: Boolean = false,
+    /**
+     * Kabulde numaraya gelen kod istenecek mi. false ise (SMS kanalı kapalı ya da numarasız eski davet) link tek
+     * başına çocuğu bağlar: yalnızca velinin kendisine gönderilmelidir.
+     */
+    val requiresPhoneCode: Boolean = false,
 )
 
 @Serializable

@@ -15,6 +15,7 @@ import org.jetbrains.exposed.sql.update
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.UUID
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 
@@ -26,6 +27,9 @@ import kotlin.time.Duration.Companion.seconds
  *
  * Kod 6 hanedir, 10 dakika geçerlidir, en çok 5 kez denenebilir ve bir kez kullanılır. Veritabanında yalnızca özeti durur.
  * Yeni kod istenince öncekiler geçersiz olur; iki istek arasında en az 60 saniye beklenir.
+ *
+ * Tahmine karşı konu başına toplam sınır da vardır: 24 saatte en çok [DAILY_CODES] kod ve toplam [MAX_TOTAL_FAILURES]
+ * yanlış deneme. Davet bu sınıra takılırsa kilitlenir; müdür daveti yeniden gönderince (yeni link, yeni konu) açılır.
  */
 object PhoneCodes {
     enum class Purpose { INVITE, PHONE_CHANGE }
@@ -33,6 +37,8 @@ object PhoneCodes {
     val VALIDITY = 10.minutes
     val RESEND_AFTER = 60.seconds
     const val MAX_ATTEMPTS = 5
+    const val DAILY_CODES = 5
+    const val MAX_TOTAL_FAILURES = 15
 
     private val random = SecureRandom()
 
@@ -46,6 +52,12 @@ object PhoneCodes {
             .orderBy(PhoneCodesTable.createdAt, SortOrder.DESC).limit(1).singleOrNull()
         if (last != null && last[PhoneCodesTable.createdAt] + RESEND_AFTER > now) {
             conflict("Yeni kod istemeden önce bir dakika bekleyin", "phone_code_too_soon")
+        }
+        val subjectRows = PhoneCodesTable.selectAll().where { (PhoneCodesTable.purpose eq purpose.name) and (PhoneCodesTable.subject eq subject) }.toList()
+        if (subjectRows.count { it[PhoneCodesTable.createdAt] > now - 1.days } >= DAILY_CODES ||
+            subjectRows.sumOf { it[PhoneCodesTable.attempts] } >= MAX_TOTAL_FAILURES
+        ) {
+            conflict("Çok fazla kod istendi; kurumdan yeni davet isteyin ya da yarın yeniden deneyin", "phone_code_limit")
         }
         // Önceki kodlar geçersiz olur: aynı anda yalnızca en son gönderilen kod çalışır.
         PhoneCodesTable.update({
@@ -91,6 +103,7 @@ object PhoneCodes {
             when {
                 row == null || row[PhoneCodesTable.expiresAt] < now -> "expired"
                 row[PhoneCodesTable.attempts] >= MAX_ATTEMPTS -> "locked"
+                totalFailures(purpose, subject) >= MAX_TOTAL_FAILURES -> "locked"
                 else -> {
                     val ok = MessageDigest.isEqual(Codes.sha256(digits).toByteArray(), row[PhoneCodesTable.codeHash].toByteArray())
                     if (ok) Verified(row[PhoneCodesTable.id], row[PhoneCodesTable.phone])
@@ -108,6 +121,11 @@ object PhoneCodes {
             else -> conflict("Kodun süresi doldu; yeni kod isteyin", "phone_code_expired")
         }
     }
+
+    private fun totalFailures(purpose: Purpose, subject: String): Int =
+        PhoneCodesTable.select(PhoneCodesTable.attempts)
+            .where { (PhoneCodesTable.purpose eq purpose.name) and (PhoneCodesTable.subject eq subject) }
+            .sumOf { it[PhoneCodesTable.attempts] }
 
     /** Doğrulanmış kodu harcar (asıl işlemle aynı `dbQuery` içinde). İkinci kez harcanamaz. */
     fun consume(verified: Verified, now: Instant) {
