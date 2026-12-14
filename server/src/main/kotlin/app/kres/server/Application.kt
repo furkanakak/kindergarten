@@ -193,6 +193,7 @@ fun Application.kresModule(s: Services) {
         transportFeature(s)
         childCareFeature(s)
         preRegistrationFeature(s)
+        developmentReportsFeature(s)
         textsFeature(s)
         platformFeature(s)
         lifecycleFeature(s)

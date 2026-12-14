@@ -324,6 +324,8 @@ object FeePeriods : Table("fee_periods") {
     val amountKurus = long("amount_kurus")
     val dueDate = date("due_date")
     val createdAt = timestamp("created_at")
+    /** Aylık plandan üretilen dönemde ayın ilk günü; tek seferlik dönemde boş. */
+    val month = date("month").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -332,9 +334,7 @@ object FeeCharges : Table("fee_charges") {
     val periodId = uuid("period_id")
     val participantId = uuid("participant_id")
     val amountKurus = long("amount_kurus")
-    val paidAt = timestamp("paid_at").nullable()
-    val paymentNote = text("payment_note").nullable()
-    val recordedBy = uuid("recorded_by").nullable()
+    val dueDate = date("due_date")
     val lastReminderAt = timestamp("last_reminder_at").nullable()
     override val primaryKey = PrimaryKey(id)
 }
@@ -663,4 +663,46 @@ object PreRegistrations : Table("pre_registrations") {
     val participantId = uuid("participant_id").nullable()
     val inviteCode = text("invite_code").nullable()
     override val primaryKey = PrimaryKey(id)
+}
+
+// ---------- V10: aylık aidat planı, ödemeler, gelişim ----------
+
+object FeePlans : Table("fee_plans") {
+    val participantId = uuid("participant_id")
+    val amountKurus = long("amount_kurus")
+    val dueDay = integer("due_day")
+    val startMonth = date("start_month")
+    val note = text("note").nullable()
+    val updatedBy = uuid("updated_by").nullable()
+    val updatedAt = timestamp("updated_at")
+    override val primaryKey = PrimaryKey(participantId)
+}
+
+object FeePayments : Table("fee_payments") {
+    val id = uuid("id")
+    val chargeId = uuid("charge_id")
+    val amountKurus = long("amount_kurus")
+    val paidOn = date("paid_on")
+    val method = text("method").nullable()
+    val note = text("note").nullable()
+    val recordedBy = uuid("recorded_by").nullable()
+    val recordedAt = timestamp("recorded_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object DevelopmentAssessments : Table("development_assessments") {
+    val id = uuid("id")
+    val participantId = uuid("participant_id")
+    val assessedOn = date("assessed_on")
+    val assessedBy = uuid("assessed_by").nullable()
+    val updatedAt = timestamp("updated_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object DevelopmentItems : Table("development_items") {
+    val assessmentId = uuid("assessment_id")
+    val domain = text("domain")
+    val level = text("level")
+    val note = text("note").nullable()
+    override val primaryKey = PrimaryKey(assessmentId, domain)
 }

@@ -33,6 +33,7 @@ enum class Feature(val title: String) {
     HEALTH_CARD("Sağlık kartı"),
     SLEEP("Uyku takibi"),
     PRE_REGISTRATION("Ön kayıt"),
+    DEVELOPMENT("Gelişim takibi"),
 }
 
 /**

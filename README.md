@@ -137,12 +137,13 @@ Uç noktalar eklendikçe [OpenAPI şeması](#5-api-özeti) güncellenir.
 | Döküman paylaşımı | Velilerle belge paylaşma | 🔧 Geliştiriliyor (sunucu) |
 | Uyku takibi (`SLEEP`) | Sınıfta toplu "uyudu / uyandı", düzeltme, çocuğun gününde ve geçmişinde uyku kayıtları | ✅ (sunucu) |
 | Anket türleri | Tek seçmeli, çok seçmeli, yorumlu soru türleri | 🔧 Geliştiriliyor (sunucu) |
-| Aidat takibi (genişletilmiş) | Çocuk başına aylık plan, ödeme günü; Bekliyor / Ödendi / Gecikti; nakit / havale / kart; kısmi ödeme; "Hatırlat"; aylık muhasebe özeti. **Ödeme entegrasyonu yok** (tahsilat uygulama dışında) | 🔧 Geliştiriliyor (sunucu) |
+| Aidat takibi (genişletilmiş) | Çocuk başına aylık plan ve ödeme günü; "ayı oluştur"; Bekliyor / Ödendi / Gecikti; ödeme tarihi, yöntemi (nakit / havale / kart) ve notu; kısmi ödeme; "Hatırlat" (`{kalan}` dahil); aylık muhasebe özeti. **Ödeme entegrasyonu yok** (tahsilat uygulama dışında) | ✅ (sunucu) |
 | Teslim alacak kişiler (`HANDOVER`) | Veliler + yetkili kişiler listesi; teslimde listeden seçilen kişi doğrulanır, listede olmayan teslim velilere ayrıca bildirilir | ✅ (sunucu) |
 | Sağlık kartı (`HEALTH_CARD`) | Kan grubu, doktor, alerjiler (şiddet, tepki), kronik durumlar, sıralı acil durum kişileri; sağlık rızası ister; çocuk kaydındaki alerji özeti buradan gelir | ✅ (sunucu) |
 | Ön kayıt (`PRE_REGISTRATION`) | Kurum bağlantısından oturumsuz başvuru (aydınlatma onayı zorunlu), liste, müdür onayı → çocuk kaydı + veli daveti e-postası; ret; 180/365 gün saklama | ✅ (sunucu) |
 | Veli onayları | Gezi izni, fotoğraf izni vb. onay formları | 🔧 Geliştiriliyor (sunucu) |
-| Müdür raporları | Devam, aidat, gelişim raporları | 🔧 Geliştiriliyor (sunucu) |
+| Gelişim takibi (`DEVELOPMENT`) | Öğretmen çocuğu beş alanda (motor, dil, bilişsel, sosyal-duygusal, öz bakım) dört seviyeyle değerlendirir; veli görür | ✅ (sunucu) |
+| Müdür raporları | Devam (çocuk başına gün ve oran), aidat (aylara göre beklenen / tahsil / kalan), gelişim (alan ortalamaları, son seviyeler) | ✅ (sunucu) |
 | Profil fotoğrafı | Kullanıcı / çocuk profil fotoğrafı | 🔧 Geliştiriliyor (sunucu) |
 | Etkinlik kapak görseli | Etkinliğe kapak görseli | 🔧 Geliştiriliyor (sunucu) |
 | Bildirim merkezi | Öğretmen mesaj oluşturucu: şablon, kişiye özel alanlar, önizleme; SMS adaptörü | 🔧 Geliştiriliyor (sunucu) |
@@ -465,14 +466,31 @@ Hepsi `STAFF` izni ister.
 
 | Metot | Yol | Ne yapar |
 | --- | --- | --- |
-| GET / POST | `/fees/periods` | Dönemler / dönem aç (borçlar yazılır) |
-| GET | `/fees/charges` | Borçlar |
-| POST | `/fees/charges/{chargeId}/payment` | Ödendi / ödenmedi |
+| GET / POST | `/fees/periods` | Dönemler / tek seferlik dönem aç (ör. kayıt ücreti; bütün aktif çocuklara yazılır) |
+| GET | `/fees/plans` | Aktif çocukların aylık planları |
+| PUT / DELETE | `/participants/{participantId}/fee-plan` | Aylık tutar ve ödeme günü (1-28) / planı kaldır |
+| GET | `/fees/months/{YYYY-AA}` | Ayın muhasebe özeti (beklenen, tahsil, kalan, yönteme göre tahsilat) |
+| POST | `/fees/months/{YYYY-AA}/generate` | Ayı oluştur: planı süren çocuklara borç yaz (tekrar çağrılabilir) |
+| GET | `/fees/charges` | Borçlar (ödemeleri, ödenen ve kalan tutarla) |
+| POST | `/fees/charges/{chargeId}/payments` | Ödeme kaydet: tutar, tarih, yöntem, not (kısmi olur) |
+| DELETE | `/fees/payments/{paymentId}` | Yanlış girilen ödemeyi sil |
+| POST | `/fees/charges/{chargeId}/payment` | *Eski:* ödendi / ödenmedi işareti (kalanı tek ödeme yazar) |
 | GET | `/fees/templates` | Hatırlatma şablonları |
 | POST | `/fees/reminders` | Toplu ya da kişiye özel hatırlatma |
 | GET | `/participants/{participantId}/fees` | Veli: kendi çocuğunun aidatı |
 
-Veli dışındakiler `FEES` izni ister.
+Veli dışındakiler `FEES` izni ister. Durum ayrıca saklanmaz, ödemelerden hesaplanır: ödenen ≥ tutar → Ödendi,
+değilse son ödeme günü geçtiyse Gecikti, geçmediyse Bekliyor.
+
+### Gelişim ve raporlar
+
+| Metot | Yol | Ne yapar |
+| --- | --- | --- |
+| GET / PUT | `/participants/{participantId}/development` | Değerlendirmeler / kaydet (aynı gün yeniden kaydedilirse yenilenir) |
+| DELETE | `/development/{assessmentId}` | Değerlendirmeyi sil |
+| GET | `/reports/attendance?from&to&groupId` | Devam raporu (`REPORTS`) |
+| GET | `/reports/fees?from&to` | Aidat raporu, aylar `YYYY-AA` (`FEES`) |
+| GET | `/reports/development?from&to&groupId` | Gelişim raporu (müdür, öğretmen) |
 
 ### Bildirim
 
