@@ -1,5 +1,6 @@
 package app.kres.app.ui.today
 
+import app.kres.app.ui.classroom.label
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -395,7 +396,7 @@ private fun DayPath(day: ChildTodayDto, zone: TimeZone, showHandovers: Boolean, 
                 val who = listOfNotNull(h.personName, h.relation?.let { "($it)" }).joinToString(" ")
                 val detail = listOfNotNull(who.ifBlank { null }, h.note).joinToString(" · ").ifBlank { AppText.todayKaydeden(h.recordedByName) }
                 val icon = if (h.type == HandoverType.PICKED_UP) KI.Pick else KI.Bus
-                add(h.at to PathStep(Format.time(h.at, zone), h.type.title, detail, moduleColor(icon), icon))
+                add(h.at to PathStep(Format.time(h.at, zone), h.type.label(), detail, moduleColor(icon), icon))
             }
         }
         if (showMedications) {

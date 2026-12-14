@@ -122,7 +122,7 @@ class HandoverViewModel(
                 .onSuccess { saved ->
                     val rows = _state.value.rows.valueOrNull.orEmpty()
                         .map { if (it.child.id == child.id) it.copy(handovers = it.handovers + saved) else it }
-                    _state.update { it.copy(rows = LoadState.Ready(rows), busy = false, message = "${child.firstName}: ${saved.type.title}") }
+                    _state.update { it.copy(rows = LoadState.Ready(rows), busy = false, message = "${child.firstName}: ${saved.type.label()}") }
                 }
                 .onFailure { e -> _state.update { it.copy(busy = false, message = e.userMessage()) } }
         }
@@ -243,14 +243,14 @@ private fun HandoverCard(
             Column(Modifier.weight(1f)) {
                 Text(name, style = MaterialTheme.typography.titleSmall, color = t.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
-                    if (last == null) AppText.classroomKayitYok() else "${last.type.title} · ${Format.time(last.at, access.timeZone)}" +
+                    if (last == null) AppText.classroomKayitYok() else "${last.type.label()} · ${Format.time(last.at, access.timeZone)}" +
                         (last.personName?.let { " · $it" } ?: ""),
                     style = KresType.tileSub,
                     color = t.muted,
                 )
             }
             if (last != null) {
-                Badge(last.type.title, if (last.type == HandoverType.PICKED_UP) BadgeKind.Ok else BadgeKind.Info)
+                Badge(last.type.label(), if (last.type == HandoverType.PICKED_UP) BadgeKind.Ok else BadgeKind.Info)
             }
         }
         if (editable) {
@@ -340,4 +340,10 @@ private fun PickupForm(
         enabled = chosen != null || person.isNotBlank() || relation.isNotBlank(),
     )
     KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Text, fill = true)
+}
+
+/** Teslim türünün kullanıcının dilindeki adı (modeldeki [HandoverType.title] yalnızca Türkçedir). */
+internal fun HandoverType.label(): String = when (this) {
+    HandoverType.ARRIVED -> AppText.classroomOkulaUlasti()
+    HandoverType.PICKED_UP -> AppText.classroomTeslimEdildi()
 }

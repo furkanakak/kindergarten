@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -44,7 +45,8 @@ import app.kres.shared.model.PhoneNumbers.Country
 /**
  * Telefon numarası girişi: solda bayraklı ülke kodu (dokununca aramalı ülke listesi alttan açılır), sağda ulusal
  * numara. Numara yalnızca hane olarak tutulur ([digits]); ekranda ülkenin gruplamasıyla boşluklu görünür. Hata
- * numaranın hemen altında yazar; [showError] çağıranın kararıdır (ör. alan bırakılınca ya da gönderirken).
+ * numaranın hemen altında yazar: yazılan numara geçersizse, alan yarım bırakılınca ya da çağıran [showError] dediğinde
+ * (ör. gönderirken).
  * Yer tutucuda belirli bir ülkenin örneği yoktur.
  */
 @Composable
@@ -56,10 +58,14 @@ fun PhoneNumberField(
     locale: String,
     modifier: Modifier = Modifier,
     label: String = AppText.v2peopleTelefonNumarasi(),
-    showError: Boolean = digits.isNotEmpty() && digits.length >= country.minDigits,
+    showError: Boolean = false,
 ) {
     var picking by remember { mutableStateOf(false) }
+    // Alan bir kez odaklanıp bırakıldıysa yarım numara da hata sayılır; yazarken erkenden uyarmayız.
+    var focused by remember { mutableStateOf(false) }
+    var left by remember { mutableStateOf(false) }
     val valid = PhoneNumbers.isValid(country, digits)
+    val complain = digits.isNotEmpty() && (showError || (left && !focused) || digits.length >= country.minDigits)
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
         CountryButton(country, onClick = { picking = true })
         KField(
@@ -67,10 +73,13 @@ fun PhoneNumberField(
             onValueChange = { onDigitsChange(PhoneNumbers.nationalDigits(country, it).take(country.maxDigits)) },
             label = label,
             icon = KI.Phone,
-            error = if (showError && !valid) AppText.v2peopleGecerliTelefon() else null,
+            error = if (complain && !valid) AppText.v2peopleGecerliTelefon() else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             visualTransformation = remember(country) { PhoneVisualTransformation(country) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).onFocusChanged {
+                if (focused && !it.hasFocus) left = true
+                focused = it.hasFocus
+            },
         )
     }
     CountryPicker(
