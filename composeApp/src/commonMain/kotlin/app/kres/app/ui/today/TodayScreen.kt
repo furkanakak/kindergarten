@@ -74,6 +74,8 @@ import app.kres.app.ui.design.Section
 import app.kres.app.ui.design.Stat
 import app.kres.app.ui.design.Tile
 import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.design.motion.CloudRefreshBox
+import app.kres.app.ui.design.topInset
 import app.kres.app.ui.calendar.MealSections
 import app.kres.app.ui.media.MediaThumbnail
 import app.kres.app.ui.theme.KresType
@@ -118,6 +120,8 @@ class TodayViewModel(
         val extras: Extras = Extras(),
         val reportingAbsence: Boolean = false,
         val message: String? = null,
+        /** Çekip yenile sürüyor: içerik ekranda kalır. */
+        val refreshing: Boolean = false,
     )
 
     private val _state = MutableStateFlow(UiState(childId = firstChildId, date = today))
@@ -142,6 +146,22 @@ class TodayViewModel(
             val result = loadState { children.today(childId, date) }
             _state.update { it.copy(content = result) }
         }
+    }
+
+    /** Çekip yenile: eski gün görünür kalır, yenisi gelince yerine konur (başarısızsa eskisi korunur). */
+    fun refresh() {
+        val s = _state.value
+        if (s.refreshing) return
+        _state.update { it.copy(refreshing = true) }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val result = loadState { children.today(s.childId, s.date) }
+            _state.update {
+                val keep = result !is LoadState.Ready && it.content is LoadState.Ready
+                it.copy(content = if (keep) it.content else result, refreshing = false)
+            }
+        }
+        loadExtras()
     }
 
     private fun loadExtras() {
@@ -206,32 +226,34 @@ fun TodayScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Un
     val child = access.children.firstOrNull { it.id == state.childId } ?: access.selectedChild ?: access.children.first()
     val loaded = (state.content as? LoadState.Ready)?.value
 
-    Page(
-        title = AppText.todayCocukBugun(child.firstName),
-        subtitle = greeting(access),
-        message = state.message,
-        onMessageShown = vm::messageShown,
-        header = { KidCard(child, access, loaded) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LoadStateView(state.content, onRetry = vm::load, modifier = Modifier.padding(padding)) { day ->
-                LazyColumn(
-                    Modifier.widthIn(max = 720.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = KresDims.screen,
-                        end = KresDims.screen,
-                        top = padding.calculateTopPadding() + 8.dp,
-                        bottom = padding.calculateBottomPadding() + 40.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(KresDims.gap),
-                ) {
-                    val cards = guardianCards(access, day, state.extras)
-                    if (cards.isNotEmpty()) item { HomeCardGrid(cards, onNavigate) }
-                    val news = guardianNews(access, day, state.extras)
-                    if (news.isNotEmpty()) {
-                        item {
-                            Section(AppText.akisYeni()) {
-                                news.forEach { n -> Tile(n.title, icon = n.icon, subtitle = n.subtitle, onClick = { onNavigate(n.route) }) }
+    CloudRefreshBox(state.refreshing, onRefresh = vm::refresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
+        Page(
+            title = AppText.todayCocukBugun(child.firstName),
+            subtitle = greeting(access),
+            message = state.message,
+            onMessageShown = vm::messageShown,
+            header = { KidCard(child, access, loaded) },
+        ) { padding ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LoadStateView(state.content, onRetry = vm::load, modifier = Modifier.padding(padding)) { day ->
+                    LazyColumn(
+                        Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = KresDims.screen,
+                            end = KresDims.screen,
+                            top = padding.calculateTopPadding() + 8.dp,
+                            bottom = padding.calculateBottomPadding() + 40.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(KresDims.gap),
+                    ) {
+                        val cards = guardianCards(access, day, state.extras)
+                        if (cards.isNotEmpty()) item { HomeCardGrid(cards, onNavigate) }
+                        val news = guardianNews(access, day, state.extras)
+                        if (news.isNotEmpty()) {
+                            item {
+                                Section(AppText.akisYeni()) {
+                                    news.forEach { n -> Tile(n.title, icon = n.icon, subtitle = n.subtitle, onClick = { onNavigate(n.route) }) }
+                                }
                             }
                         }
                     }
@@ -280,7 +302,7 @@ internal fun guardianCards(access: Access, day: ChildTodayDto, extras: TodayView
             day.pickupPlan != null -> day.pickupPlan!!.describe()
             else -> AppText.akisKimAlacakSec()
         }
-        add(HomeCard(KI.Pick, AppText.classroomTeslim(), value, AppText.akisDegistir().takeIf { picked == null && access.canSetPickupPlan }, ChildPickupRoute))
+        add(HomeCard(KI.Pick, AppText.classroomTeslim(), value, AppText.akisDegistir().takeIf { picked == null && access.canSetPickupPlan }, ChildPickupRoute, home = picked != null))
     }
     if (access.showEvents) {
         val e = extras.nextEvent

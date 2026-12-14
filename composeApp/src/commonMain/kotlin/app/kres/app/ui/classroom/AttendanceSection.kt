@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -55,6 +56,10 @@ import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.motion.CloudHop
+import app.kres.app.ui.design.motion.CountUpText
+import app.kres.app.ui.design.motion.TickPop
+import app.kres.app.ui.design.motion.bounceOnce
 import app.kres.app.ui.theme.KresType
 import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.app.ui.theme.mix
@@ -172,13 +177,19 @@ internal fun AttendanceSection(
             ) {
                 item {
                     val present = entries.count { state.statusOf(it) == AttendanceStatus.PRESENT }
+                    val allHere = entries.isNotEmpty() && present == entries.size
                     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            AppText.classroomGeldi(present, entries.size),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = LocalSekerBulut.current.ink,
-                            modifier = Modifier.weight(1f),
-                        )
+                        // Sayaç sayarak artar; herkes gelince bir kez seker ve yanında küçük bulut belirir.
+                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            CountUpText(
+                                present,
+                                entries.size,
+                                Modifier.bounceOnce(allHere),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = LocalSekerBulut.current.ink,
+                            ) { n, all -> AppText.classroomGeldi(n, all) }
+                            CloudHop(allHere, size = 34.dp)
+                        }
                         if (editable) KButton(AppText.classroomKalanlarGeldi(), vm::markRestPresent, kind = ButtonKind.Secondary, icon = KI.Check, small = true)
                     }
                 }
@@ -216,7 +227,11 @@ private fun AttendanceRow(
     val t = LocalSekerBulut.current
     Card(padding = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), spacing = 8.dp) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Avatar(entry.participantName, null, size = 46)
+            // "Geldi" işaretlenince yüzün köşesinde tik patlar.
+            Box {
+                Avatar(entry.participantName, null, size = 46)
+                TickPop(status == AttendanceStatus.PRESENT, Modifier.align(Alignment.BottomEnd).offset(x = 4.dp, y = 4.dp), size = 20.dp)
+            }
             Column(Modifier.weight(1f).heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
                 Text(
                     entry.participantName,

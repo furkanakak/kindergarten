@@ -78,9 +78,9 @@ fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: In
     val dash by march.animateFloat(0f, -24f, infiniteRepeatable(tween(2400, easing = LinearEasing)))
     val bob by march.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse))
     val reduce = rememberReduceMotion()
-    val fillTarget = if (n > 1) nowIndex.coerceIn(0, n - 1) / (n - 1f) else 1f
-    val fill = remember { Animatable(fillTarget) }
-    LaunchedEffect(fillTarget, reduce) { fill.animateTo(fillTarget, motionSpec(reduce, MotionDurations.Long)) }
+    // Dolgu durak sırasıyla tutulur: yola yeni durak eklenince (n büyür) dolgu eski duraktan yenisine uzar.
+    val fillStop = remember { Animatable(nowIndex.toFloat()) }
+    LaunchedEffect(nowIndex, reduce) { fillStop.animateTo(nowIndex.toFloat(), motionSpec(reduce, MotionDurations.Long)) }
     val fillColor = mix(brand.brand, 0.45f, brand.cloudLine)
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 0.dp).height(height)) {
         val w = maxWidth + 8.dp
@@ -102,7 +102,8 @@ fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: In
                 if (animateFill) {
                     val measure = PathMeasure().apply { setPath(path, false) }
                     val done = Path()
-                    measure.getSegment(0f, measure.length * fill.value.coerceIn(0f, 1f), done, true)
+                    val f = if (n > 1) (fillStop.value / (n - 1)).coerceIn(0f, 1f) else 1f
+                    measure.getSegment(0f, measure.length * f, done, true)
                     drawPath(done, fillColor, style = Stroke(18 * u, cap = StrokeCap.Round))
                 }
                 drawPath(

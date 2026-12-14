@@ -43,6 +43,7 @@ import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
 import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.motion.HomeBadge
 import app.kres.app.ui.design.BadgeKind
 import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.Card
@@ -275,6 +276,8 @@ private fun HandoverCard(
                     Text(AppText.akisVeliPlani(plan.describe()), style = KresType.tileSub, color = t.ink)
                 }
             }
+            // Teslim edilince satırda küçük ev belirir.
+            HomeBadge(last?.type == HandoverType.PICKED_UP, size = 28.dp)
             if (last != null) {
                 Badge(last.type.label(), if (last.type == HandoverType.PICKED_UP) BadgeKind.Ok else BadgeKind.Info)
             }

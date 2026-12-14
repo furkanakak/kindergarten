@@ -48,6 +48,11 @@ import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.motion.PulseDot
+import app.kres.app.ui.design.motion.motionItem
+import app.kres.app.ui.design.motion.rememberArrivals
+import app.kres.app.ui.design.motion.rememberIsNew
+import app.kres.app.ui.design.motion.springInFromTop
 import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.AnnouncementDto
 import app.kres.shared.model.CreateAnnouncementRequest
@@ -62,6 +67,8 @@ class AnnouncementsViewModel(private val community: CommunityRepository) : ViewM
         val items: LoadState<List<AnnouncementDto>> = LoadState.Loading,
         val publishing: Boolean = false,
         val message: String? = null,
+        /** Çekip yenile sürüyor: liste ekranda kalır. */
+        val refreshing: Boolean = false,
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -76,6 +83,19 @@ class AnnouncementsViewModel(private val community: CommunityRepository) : ViewM
         viewModelScope.launch {
             val result = loadState { community.announcements() }
             _state.update { it.copy(items = result) }
+        }
+    }
+
+    /** Çekip yenile: liste görünür kalır, yeni gelenler başa eklenmiş olarak yerine konur. */
+    fun refresh() {
+        if (_state.value.refreshing) return
+        _state.update { it.copy(refreshing = true) }
+        viewModelScope.launch {
+            val result = loadState { community.announcements() }
+            _state.update {
+                val keep = result !is LoadState.Ready && it.items is LoadState.Ready
+                it.copy(items = if (keep) it.items else result, refreshing = false)
+            }
         }
     }
 
@@ -116,10 +136,15 @@ internal fun AnnouncementsPart(
         onDispose { setFab(null) }
     }
 
+    // Açıkken gelen duyuru (yayınlanan ya da yenilemeyle gelen) üstten yaylanarak girer, noktası bir kez nabız atar.
+    val arrivals = rememberArrivals(state.items.valueOrNull?.map { it.id })
     LoadStateView(state.items, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { items ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = feedListPadding(padding), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             if (items.isEmpty()) item { EmptyState(AppText.feedHenuzDuyuruYok()) }
-            items(items, key = { it.id }) { item -> AnnouncementPost(item, access) }
+            items(items, key = { it.id }) { item ->
+                val fresh = arrivals.rememberIsNew(item.id)
+                AnnouncementPost(item, access, fresh, motionItem().springInFromTop(fresh))
+            }
         }
     }
 
@@ -134,9 +159,9 @@ internal fun AnnouncementsPart(
 
 /** Duyuru kartı (`.card.post`): yazan ve zaman satırı, başlık, metin, kime gittiği. */
 @Composable
-private fun AnnouncementPost(item: AnnouncementDto, access: Access) {
+private fun AnnouncementPost(item: AnnouncementDto, access: Access, fresh: Boolean = false, modifier: Modifier = Modifier) {
     val t = LocalSekerBulut.current
-    Card(padding = PaddingValues(0.dp), spacing = 0.dp) {
+    Card(modifier, padding = PaddingValues(0.dp), spacing = 0.dp) {
         // `.post-h`: 40'lık yüz, ad (Baloo 15) ve soluk zaman.
         Row(
             Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
@@ -148,6 +173,7 @@ private fun AnnouncementPost(item: AnnouncementDto, access: Access) {
                 Text(item.createdByName, style = MaterialTheme.typography.titleSmall, color = t.ink)
                 Text(Format.dateTime(item.createdAt, access.timeZone), style = MaterialTheme.typography.bodySmall, color = t.muted)
             }
+            if (fresh) PulseDot()
             Badge(item.groupName ?: AppText.commonTumKurum(), BadgeKind.Info)
         }
         Column(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

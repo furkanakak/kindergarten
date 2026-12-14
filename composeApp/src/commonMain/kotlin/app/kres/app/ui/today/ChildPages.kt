@@ -50,6 +50,8 @@ import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.Section
 import app.kres.app.ui.design.Tile
 import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.design.motion.CloudRefreshBox
+import app.kres.app.ui.design.topInset
 import app.kres.shared.i18n.AppText
 import app.kres.shared.model.Feature
 import app.kres.shared.model.HandoverType
@@ -79,27 +81,29 @@ private fun ChildDayPage(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val child = access.children.firstOrNull { it.id == state.childId } ?: access.children.first()
-    Page(
-        title = title,
-        subtitle = "${child.firstName} ${child.lastName} · ${AppText.commonBugun()}",
-        onBack = onBack,
-        headerColor = moduleColor(icon),
-        message = state.message ?: message,
-        onMessageShown = { vm.messageShown(); onMessageShown() },
-        floatingActionButton = { fab?.invoke() },
-    ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LoadStateView(state.content, onRetry = vm::load, modifier = Modifier.padding(padding)) { day ->
-                LazyColumn(
-                    Modifier.widthIn(max = 720.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = KresDims.screen,
-                        end = KresDims.screen,
-                        top = padding.calculateTopPadding() + KresDims.screen,
-                        bottom = padding.calculateBottomPadding() + 96.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(KresDims.gap),
-                ) { content(day) }
+    CloudRefreshBox(state.refreshing, onRefresh = vm::refresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
+        Page(
+            title = title,
+            subtitle = "${child.firstName} ${child.lastName} · ${AppText.commonBugun()}",
+            onBack = onBack,
+            headerColor = moduleColor(icon),
+            message = state.message ?: message,
+            onMessageShown = { vm.messageShown(); onMessageShown() },
+            floatingActionButton = { fab?.invoke() },
+        ) { padding ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LoadStateView(state.content, onRetry = vm::load, modifier = Modifier.padding(padding)) { day ->
+                    LazyColumn(
+                        Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = KresDims.screen,
+                            end = KresDims.screen,
+                            top = padding.calculateTopPadding() + KresDims.screen,
+                            bottom = padding.calculateBottomPadding() + 96.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(KresDims.gap),
+                    ) { content(day) }
+                }
             }
         }
     }
@@ -141,8 +145,9 @@ fun ChildAttendanceScreen(container: AppContainer, access: Access, onBack: () ->
 fun ChildReportScreen(container: AppContainer, access: Access, onBack: () -> Unit, onOpenMealList: () -> Unit) {
     val vm = rememberChildDay(container, access, key = "child-report")
     ChildDayPage(AppText.akisGunlukRapor(), KI.Sleep, vm, access, onBack) { day ->
-        dayStats(day)?.let { stats -> item { StatsRow(stats) } }
-        item { ReportCard(day) }
+        val stats = dayStats(day)
+        stats?.let { item { StatsRow(it) } }
+        item { ReportCard(day, staggerFrom = stats?.size ?: 0) }
         if (access.showMenu) item { MenuSection(day, onOpenList = onOpenMealList) }
     }
 }

@@ -99,7 +99,7 @@ fun MorphTickButton(
  * Satırın sol kenarında yeşil şerit: [done] `true` olunca yukarıdan aşağı uzar (450 ms). "Kapanan" satırı gösterir.
  * Bağlanacağı yer: İlaç satırı (verildi), istenirse Teslim satırı.
  */
-fun Modifier.doneStripe(done: Boolean, color: Color? = null, width: Dp = 5.dp): Modifier = composed {
+fun Modifier.doneStripe(done: Boolean, color: Color? = null, width: Dp = 5.dp, verticalInset: Dp = 0.dp): Modifier = composed {
     val t = LocalSekerBulut.current
     val reduce = rememberReduceMotion()
     val f = remember { Animatable(if (done) 1f else 0f) }
@@ -110,7 +110,8 @@ fun Modifier.doneStripe(done: Boolean, color: Color? = null, width: Dp = 5.dp): 
         val p = f.value.coerceIn(0f, 1f)
         if (p > 0f) {
             val w = width.toPx()
-            drawRoundRect(c, Offset.Zero, Size(w, size.height * p), CornerRadius(w / 2, w / 2))
+            val inset = verticalInset.toPx()
+            drawRoundRect(c, Offset(0f, inset), Size(w, (size.height - 2 * inset) * p), CornerRadius(w / 2, w / 2))
         }
     }
 }

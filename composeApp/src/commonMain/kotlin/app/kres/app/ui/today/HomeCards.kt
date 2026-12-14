@@ -19,6 +19,10 @@ import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.design.motion.CloudHop
+import app.kres.app.ui.design.motion.CountUpText
+import app.kres.app.ui.design.motion.HomeBadge
+import app.kres.app.ui.design.motion.bounceOnce
 import app.kres.app.ui.theme.KresType
 import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.app.ui.theme.mix
@@ -27,7 +31,22 @@ import app.kres.app.ui.theme.mix
  * Ana sayfanın konu kartı: ikon, konu adı, bugünkü durum ve kısa alt satır. Dokununca konunun KENDİ sayfası açılır
  * (bir kart, bir konu). [route] kabuğa verilen hedeftir (sekme ya da sayfa).
  */
-data class HomeCard(val icon: KI, val label: String, val value: String, val sub: String?, val route: Any)
+data class HomeCard(
+    val icon: KI,
+    val label: String,
+    val value: String,
+    val sub: String?,
+    val route: Any,
+    /** Verilirse değer satırı bu sayaçla sayarak artar (ör. "12/13 geldi"); [value] ekran okuyucu metnidir. */
+    val count: CardCount? = null,
+    /** Konu bugün tamamlandı (herkes geldi): kart bir kez seker, köşede bulut belirir. */
+    val complete: Boolean = false,
+    /** Teslim kartı: en az bir çocuk evde ise küçük ev rozeti. */
+    val home: Boolean = false,
+)
+
+/** Kart sayacı: [value] / [total] ve yazısı. */
+class CardCount(val value: Int, val total: Int, val text: (Int, Int) -> String)
 
 /** Kartlar ikişerli satırlarda; tek kalan kart satırın yarısını kaplar. */
 @Composable
@@ -45,15 +64,23 @@ fun HomeCardGrid(cards: List<HomeCard>, onOpen: (Any) -> Unit) {
 @Composable
 private fun HomeCardView(card: HomeCard, modifier: Modifier, onClick: () -> Unit) {
     val t = LocalSekerBulut.current
-    Card(modifier, padding = PaddingValues(14.dp), spacing = 8.dp, onClick = onClick) {
+    Card(modifier.bounceOnce(card.complete), padding = PaddingValues(14.dp), spacing = 8.dp, onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Box(
                 Modifier.size(36.dp).background(mix(moduleColor(card.icon), 0.16f, t.surface), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) { KIcon(card.icon, size = 22.dp) }
-            Text(card.label, style = KresType.tileSub, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(card.label, style = KresType.tileSub, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            Box(Modifier.weight(1f))
+            CloudHop(card.complete, size = 30.dp)
+            HomeBadge(card.home, size = 26.dp)
         }
-        Text(card.value, style = MaterialTheme.typography.titleSmall, color = t.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        val count = card.count
+        if (count != null) {
+            CountUpText(count.value, count.total, style = MaterialTheme.typography.titleSmall, color = t.ink, maxLines = 2, format = count.text)
+        } else {
+            Text(card.value, style = MaterialTheme.typography.titleSmall, color = t.ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
         card.sub?.let { Text(it, style = KresType.tileSub, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }

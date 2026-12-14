@@ -16,3 +16,5 @@ internal actual fun rememberPlatformReduceMotion(): Boolean {
         scale == 0f
     }
 }
+
+internal actual val platformPullToRefresh: Boolean = true

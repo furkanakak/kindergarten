@@ -1,5 +1,6 @@
 package app.kres.app.ui.notifications
 
+import app.kres.app.ui.design.motion.PulseDot
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -196,7 +196,8 @@ private fun NotificationTile(item: NotificationDto, time: String, onClick: () ->
             .pressScale(0.98f, onClick),
     ) {
         if (unread) {
-            Box(Modifier.align(Alignment.CenterStart).offset(x = 5.dp).size(8.dp).background(b.brand, CircleShape))
+            // Okunmamış noktası çizildiğinde bir kez nabız atar (kutu halka için noktanın 2.4 katı; merkez yine 9 dp'de).
+            PulseDot(Modifier.align(Alignment.CenterStart).offset(x = (-0.6).dp), size = 8.dp, color = b.brand)
         }
         Row(
             Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),

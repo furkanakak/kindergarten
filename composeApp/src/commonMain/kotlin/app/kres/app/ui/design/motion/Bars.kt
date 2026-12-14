@@ -3,7 +3,6 @@ package app.kres.app.ui.design.motion
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -12,6 +11,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.progressBarRangeInfo
@@ -40,24 +43,35 @@ fun GrowBar(
     trackColor: Color? = null,
     height: Dp = 12.dp,
     delayMillis: Int = 0,
+    animateOnAppear: Boolean = false,
 ) {
     val t = LocalSekerBulut.current
     val reduce = rememberReduceMotion()
     val target = if (revealed) fraction.coerceIn(0f, 1f) else 0f
-    val a = remember { Animatable(target) }
+    val a = remember { Animatable(if (animateOnAppear && !reduce) 0f else target) }
     LaunchedEffect(target, reduce) {
         if (a.value != target) a.animateTo(target, motionSpec(reduce, MotionDurations.Long, delayMillis))
     }
+    FillTrack({ a.value }, target, modifier.height(height), trackColor ?: t.surface2, color ?: LocalBrand.current.brand)
+}
+
+/**
+ * Çubuğun kendisi: dolgu yalnızca çizim aşamasında okunur ([fill]), böylece uzarken liste yeniden oluşturulmaz
+ * (kaydırma akıcı kalır).
+ */
+@Composable
+private fun FillTrack(fill: () -> Float, target: Float, modifier: Modifier, track: Color, color: Color) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(height)
             .semantics { progressBarRangeInfo = ProgressBarRangeInfo(target, 0f..1f) }
             .clip(Pill)
-            .background(trackColor ?: t.surface2),
-    ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(a.value.coerceIn(0f, 1f)).clip(Pill).background(color ?: LocalBrand.current.brand))
-    }
+            .background(track)
+            .drawBehind {
+                val w = size.width * fill().coerceIn(0f, 1f)
+                if (w > 0f) drawRoundRect(color, Offset.Zero, Size(w, size.height), CornerRadius(size.height / 2, size.height / 2))
+            },
+    )
 }
 
 /**
@@ -70,14 +84,5 @@ fun MotionProgress(fraction: Float, modifier: Modifier = Modifier, color: Color?
     val target = fraction.coerceIn(0f, 1f)
     val a = remember { Animatable(if (reduce) target else 0f) }
     LaunchedEffect(target, reduce) { a.animateTo(target, motionSpec(reduce, MotionDurations.Long)) }
-    Box(
-        modifier
-            .fillMaxWidth()
-            .height(12.dp)
-            .semantics { progressBarRangeInfo = ProgressBarRangeInfo(target, 0f..1f) }
-            .clip(Pill)
-            .background(LocalSekerBulut.current.surface2),
-    ) {
-        Box(Modifier.fillMaxHeight().fillMaxWidth(a.value.coerceIn(0f, 1f)).clip(Pill).background(color ?: LocalBrand.current.brand))
-    }
+    FillTrack({ a.value }, target, modifier.height(12.dp), LocalSekerBulut.current.surface2, color ?: LocalBrand.current.brand)
 }

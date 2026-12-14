@@ -1,5 +1,7 @@
 package app.kres.app.ui.common
 
+import androidx.compose.foundation.layout.offset
+import app.kres.app.ui.design.motion.DriftingCloud
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -166,7 +168,11 @@ fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifi
 
 @Composable
 fun EmptyState(text: String, modifier: Modifier = Modifier) {
-    StateMessage(Illustration.Empty, text, modifier = modifier)
+    // Boş ekran ölü görünmesin: çizimin sağ üstünde küçük bir bulut yavaşça süzülür (hareket azaltılmışsa durur).
+    Box(modifier.fillMaxWidth()) {
+        StateMessage(Illustration.Empty, text)
+        DriftingCloud(Modifier.align(Alignment.TopCenter).offset(x = 70.dp, y = 6.dp), width = 52.dp)
+    }
 }
 
 /** Başlıklı kart (`.card` + `h2`). Ekranlar içeriği bu kartlarla bölümlere ayırır. */

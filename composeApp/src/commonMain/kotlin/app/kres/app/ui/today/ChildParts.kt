@@ -66,6 +66,11 @@ import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KLink
 import app.kres.app.ui.design.KSheet
 import app.kres.app.ui.design.KeyValues
+import app.kres.app.ui.design.motion.FullPlate
+import app.kres.app.ui.design.motion.staggerIn
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import app.kres.shared.model.MealAmount
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.PathStep
@@ -112,8 +117,9 @@ internal fun dayStats(day: ChildTodayDto): List<DayStat>? {
 
 @Composable
 internal fun StatsRow(stats: List<DayStat>) {
+    // Kutular sırayla (50 ms arayla) belirir.
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        stats.forEach { s -> Stat(s.value, s.label, color = moduleColor(s.icon), icon = s.icon, modifier = Modifier.weight(1f)) }
+        stats.forEachIndexed { i, s -> Stat(s.value, s.label, color = moduleColor(s.icon), icon = s.icon, modifier = Modifier.weight(1f).staggerIn(i)) }
         repeat(3 - stats.size) { Box(Modifier.weight(1f)) }
     }
 }
@@ -204,13 +210,14 @@ internal fun DayPath(day: ChildTodayDto, zone: TimeZone, showHandovers: Boolean,
         if (steps.isEmpty()) {
             Note(AppText.commonHenuzKayitYok())
         } else {
-            CloudPath(steps)
+            // Yeni durak (ör. teslim) eklenince şerit yeni durağa kadar dolar.
+            CloudPath(steps, animateFill = true)
         }
     }
 }
 
 @Composable
-internal fun ReportCard(day: ChildTodayDto) {
+internal fun ReportCard(day: ChildTodayDto, staggerFrom: Int = 0) {
     val fields = day.report?.fields
     Section(AppText.todayYemekVeUyku()) {
         Card {
@@ -218,15 +225,30 @@ internal fun ReportCard(day: ChildTodayDto) {
                 Note(AppText.todayOgretmenHenuzGirmedi())
                 return@Card
             }
-            KeyValues(
-                listOfNotNull(
-                    fields.breakfast?.let { AppText.commonKahvalti2() to it.title },
-                    fields.lunch?.let { AppText.commonOgleYemegi() to it.title },
-                    fields.snack?.let { AppText.commonIkindi2() to it.title },
-                    fields.napMinutes?.let { AppText.todayUyku() to Format.napMinutes(it) },
-                    fields.mood?.let { AppText.commonRuhHali() to it.title },
-                ),
+            // Satırlar sırayla belirir; öğünü "hepsini yedi" ise yanında dolu tabak çizilir.
+            val rows = listOfNotNull(
+                fields.breakfast?.let { Triple(AppText.commonKahvalti2(), it.title, it == MealAmount.ALL) },
+                fields.lunch?.let { Triple(AppText.commonOgleYemegi(), it.title, it == MealAmount.ALL) },
+                fields.snack?.let { Triple(AppText.commonIkindi2(), it.title, it == MealAmount.ALL) },
+                fields.napMinutes?.let { Triple(AppText.todayUyku(), Format.napMinutes(it), false) },
+                fields.mood?.let { Triple(AppText.commonRuhHali(), it.title, false) },
             )
+            val t = LocalSekerBulut.current
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                rows.forEachIndexed { i, (k, v, full) ->
+                    Row(Modifier.staggerIn(staggerFrom + i), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Text(k, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), color = t.muted)
+                        Text(
+                            v,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
+                            color = t.ink,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (full) FullPlate(full = true, size = 24.dp)
+                    }
+                }
+            }
             fields.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalSekerBulut.current.ink) }
             day.report?.updatedBy?.let { Note(AppText.commonGiren(it)) }
         }

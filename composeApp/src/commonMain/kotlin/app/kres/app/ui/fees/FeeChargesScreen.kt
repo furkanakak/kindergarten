@@ -1,5 +1,7 @@
 package app.kres.app.ui.fees
 
+import app.kres.app.ui.design.motion.MotionProgress
+import app.kres.app.ui.design.motion.TickPop
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -158,11 +160,16 @@ fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: Stri
         // Sayılar yalnızca süzgeçsiz listede dönemin tamamını gösterir.
         header = if (state.status == null && !charges.isNullOrEmpty()) {
             @Composable {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Badge(AppText.feesOdendi4(charges.count { it.status == FeeStatus.PAID }), BadgeKind.Ok)
-                    Badge(AppText.feesOdenmedi(charges.count { it.status == FeeStatus.UNPAID }), BadgeKind.Warn)
-                    val overdue = charges.count { it.status == FeeStatus.OVERDUE }
-                    if (overdue > 0) Badge(AppText.feesGecikmis(overdue), BadgeKind.Bad)
+                val paidCount = charges.count { it.status == FeeStatus.PAID }
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Badge(AppText.feesOdendi4(paidCount), BadgeKind.Ok)
+                        Badge(AppText.feesOdenmedi(charges.count { it.status == FeeStatus.UNPAID }), BadgeKind.Warn)
+                        val overdue = charges.count { it.status == FeeStatus.OVERDUE }
+                        if (overdue > 0) Badge(AppText.feesGecikmis(overdue), BadgeKind.Bad)
+                    }
+                    // Ödenen oranı: açılışta dolar, "Ödendi" işaretlendikçe uzar.
+                    MotionProgress(paidCount.toFloat() / charges.size, color = LocalSekerBulut.current.ok)
                 }
             }
         } else null,
@@ -261,6 +268,8 @@ private fun ChargeCard(
                 Text(charge.participantName, style = MaterialTheme.typography.titleSmall, color = t.ink)
                 Text("${charge.groupName} · ${Format.money(charge.amountKurus)}", style = KresType.tileSub, color = t.muted)
             }
+            // "Ödendi" işaretlenince rozetin yanında tik yaylanır.
+            TickPop(charge.status == FeeStatus.PAID, size = 22.dp)
             Badge(charge.status.title, charge.status.badgeKind())
         }
         val details = listOfNotNull(

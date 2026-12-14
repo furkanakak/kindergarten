@@ -36,6 +36,9 @@ val LocalReduceMotion: ProvidableCompositionLocal<Boolean?> = compositionLocalOf
 @Composable
 internal expect fun rememberPlatformReduceMotion(): Boolean
 
+/** Dokunarak çekip yenileme bu platformda var mı (masaüstünde fare/tekerlek: yok). */
+internal expect val platformPullToRefresh: Boolean
+
 /** Hareketler kapalı mı: önce [LocalReduceMotion], yoksa sistem ayarı. */
 @Composable
 fun rememberReduceMotion(): Boolean = LocalReduceMotion.current ?: rememberPlatformReduceMotion()

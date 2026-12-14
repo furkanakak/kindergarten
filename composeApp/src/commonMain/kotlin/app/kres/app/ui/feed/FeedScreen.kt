@@ -24,6 +24,10 @@ import app.kres.app.ui.common.PageFab
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.design.motion.CloudRefreshBox
+import app.kres.app.ui.design.topInset
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.shared.model.MediaDto
 
 
@@ -48,27 +52,32 @@ fun FeedScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto) 
     var album by rememberSaveable { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var fab by remember { mutableStateOf<FeedFab?>(null) }
+    // MediaPart ile aynı ViewModel (aynı sahip, aynı tür): yenileme sayfanın dışından çekilir, başlık kaydırması bozulmaz.
+    val media = viewModel { MediaFeedViewModel(container.mediaRepository, container.classroomRepository) }
+    val mediaState by media.state.collectAsStateWithLifecycle()
 
-    Page(
-        title = AppText.feedAkis(),
-        subtitle = access.className(),
-        headerColor = moduleColor(KI.Feed),
-        message = message,
-        onMessageShown = { message = null },
-        header = {
-            ChipRow {
-                KChip(AppText.akisGonderiler(), selected = !albums, onClick = { albums = false; album = null }, role = Role.RadioButton)
-                KChip(AppText.akisAlbumler(), selected = albums, onClick = { albums = true; album = null }, role = Role.RadioButton)
-            }
-        },
-        floatingActionButton = { fab?.let { PageFab(it.label, it.onClick) } },
-    ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                MediaPart(
-                    container, access, padding, onOpenMedia, setFab = { fab = it }, showMessage = { message = it },
-                    albums = albums, album = album, onAlbum = { album = it },
-                )
+    CloudRefreshBox(mediaState.pullRefreshing, onRefresh = media::pullRefresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
+        Page(
+            title = AppText.feedAkis(),
+            subtitle = access.className(),
+            headerColor = moduleColor(KI.Feed),
+            message = message,
+            onMessageShown = { message = null },
+            header = {
+                ChipRow {
+                    KChip(AppText.akisGonderiler(), selected = !albums, onClick = { albums = false; album = null }, role = Role.RadioButton)
+                    KChip(AppText.akisAlbumler(), selected = albums, onClick = { albums = true; album = null }, role = Role.RadioButton)
+                }
+            },
+            floatingActionButton = { fab?.let { PageFab(it.label, it.onClick) } },
+        ) { padding ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+                    MediaPart(
+                        container, access, padding, onOpenMedia, setFab = { fab = it }, showMessage = { message = it },
+                        albums = albums, album = album, onAlbum = { album = it },
+                    )
+                }
             }
         }
     }
@@ -79,18 +88,23 @@ fun FeedScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto) 
 fun AnnouncementsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var fab by remember { mutableStateOf<FeedFab?>(null) }
-    Page(
-        title = AppText.feedDuyurular(),
-        subtitle = access.className(),
-        onBack = onBack,
-        headerColor = moduleColor(KI.Ann),
-        message = message,
-        onMessageShown = { message = null },
-        floatingActionButton = { fab?.let { PageFab(AppText.akisDuyuruYap(), it.onClick) } },
-    ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                AnnouncementsPart(container, access, padding, setFab = { fab = it }, showMessage = { message = it })
+    // AnnouncementsPart ile aynı ViewModel; yenileme sayfanın dışından çekilir.
+    val announcements = viewModel { AnnouncementsViewModel(container.communityRepository) }
+    val annState by announcements.state.collectAsStateWithLifecycle()
+    CloudRefreshBox(annState.refreshing, onRefresh = announcements::refresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
+        Page(
+            title = AppText.feedDuyurular(),
+            subtitle = access.className(),
+            onBack = onBack,
+            headerColor = moduleColor(KI.Ann),
+            message = message,
+            onMessageShown = { message = null },
+            floatingActionButton = { fab?.let { PageFab(AppText.akisDuyuruYap(), it.onClick) } },
+        ) { padding ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
+                    AnnouncementsPart(container, access, padding, setFab = { fab = it }, showMessage = { message = it })
+                }
             }
         }
     }

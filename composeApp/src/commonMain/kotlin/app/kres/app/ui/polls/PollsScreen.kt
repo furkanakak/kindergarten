@@ -1,5 +1,7 @@
 package app.kres.app.ui.polls
 
+import app.kres.app.ui.design.motion.GrowBar
+import app.kres.app.ui.design.motion.staggerDelay
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -62,7 +64,6 @@ import app.kres.app.ui.design.KTimeField
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.OptionBox
-import app.kres.app.ui.design.Progress
 import app.kres.app.ui.design.moduleColor
 import app.kres.app.ui.theme.LocalBrand
 import app.kres.app.ui.theme.LocalSekerBulut
@@ -179,6 +180,8 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
     var selection by remember(poll.myOptionIds) { mutableStateOf(poll.myOptionIds.toSet()) }
     val showResults = !access.isGuardian || poll.myOptionIds.isNotEmpty() || closed
     val totalVotes = poll.options.sumOf { it.votes }.coerceAtLeast(1)
+    // Sonuçlar bu kart açıkken ilk kez görünürse (veli oy verince) çubuklar 0'dan yüzdelerine uzar.
+    val resultsHiddenAtStart = remember(poll.id) { !showResults }
 
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -203,7 +206,7 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
             ).joinToString(" · "),
         )
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            poll.options.forEach { option ->
+            poll.options.forEachIndexed { index, option ->
                 val checked = option.id in selection
                 val toggle = {
                     selection = when {
@@ -230,7 +233,12 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
                             if (showResults) Text("${option.votes}", style = MaterialTheme.typography.labelLarge, color = t.ink)
                         }
                         if (showResults) {
-                            Progress(option.votes.toFloat() / totalVotes, Modifier.padding(bottom = 6.dp))
+                            GrowBar(
+                                option.votes.toFloat() / totalVotes,
+                                Modifier.padding(bottom = 6.dp),
+                                delayMillis = staggerDelay(index),
+                                animateOnAppear = resultsHiddenAtStart,
+                            )
                         }
                     }
                 }

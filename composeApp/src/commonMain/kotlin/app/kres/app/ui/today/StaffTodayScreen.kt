@@ -38,6 +38,9 @@ import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.Section
 import app.kres.app.ui.design.Tile
+import app.kres.app.ui.design.motion.CloudRefreshBox
+import app.kres.app.ui.design.motion.motionItem
+import app.kres.app.ui.design.topInset
 import app.kres.app.ui.main.AttendanceRoute
 import app.kres.app.ui.main.ClassTopicRoute
 import app.kres.app.ui.main.ConversationRoute
@@ -101,14 +104,32 @@ class StaffTodayViewModel(
     private val _state = MutableStateFlow<LoadState<Summary>>(LoadState.Loading)
     val state: StateFlow<LoadState<Summary>> = _state.asStateFlow()
 
+    /** Çekip yenile sürüyor: içerik ekranda kalır, yeni veri gelince yerine konur. */
+    private val _refreshing = MutableStateFlow(false)
+    val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
+
     init {
         load()
     }
 
     fun load() {
         _state.value = LoadState.Loading
+        viewModelScope.launch { _state.update { fetch() } }
+    }
+
+    /** Çekip yenile: eski içerik görünür kalır; yenileme başarısızsa eskisi korunur. */
+    fun refresh() {
+        if (_refreshing.value) return
+        _refreshing.value = true
         viewModelScope.launch {
-            val result = loadState {
+            val result = fetch()
+            _state.update { old -> if (result is LoadState.Ready || old !is LoadState.Ready) result else old }
+            _refreshing.value = false
+        }
+    }
+
+    private suspend fun fetch(): LoadState<Summary> =
+            loadState {
                 coroutineScope {
                     suspend fun <T> perGroup(on: Boolean, fetch: suspend (String) -> List<T>): List<T>? =
                         if (!on) null else groupIds.map { id -> async { fetch(id) } }.awaitAll().flatten()
@@ -130,9 +151,6 @@ class StaffTodayViewModel(
                     Summary(children.await(), attendance.await(), reports.await(), doses.await(), handovers.await(), event.await(), unread.await())
                 }
             }
-            _state.update { result }
-        }
-    }
 }
 
 /**
@@ -157,46 +175,50 @@ fun StaffTodayScreen(container: AppContainer, access: Access, onNavigate: (Any) 
         StaffTodayViewModel(container.classroomRepository, container.communityRepository, container.messagesRepository, groupIds, today, parts)
     }
     val state by vm.state.collectAsStateWithLifecycle()
+    val refreshing by vm.refreshing.collectAsStateWithLifecycle()
 
-    Page(
-        title = AppText.commonBugun(),
-        subtitle = Format.dayWithName(today),
-        header = {
-            if (access.pickerGroups.isNotEmpty()) ClassPickerRow(access, selected, allowAll = true, onSelect = select)
-        },
-    ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            if (groupIds.isEmpty()) {
-                Note(AppText.akisSinifYok(), Modifier.padding(top = padding.calculateTopPadding() + 24.dp))
-                return@Page
-            }
-            LoadStateView(state, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { s ->
-                val cards = staffCards(access, s)
-                val waiting = staffWaiting(access, s)
-                LazyColumn(
-                    Modifier.widthIn(max = 720.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = KresDims.screen,
-                        end = KresDims.screen,
-                        top = padding.calculateTopPadding() + KresDims.screen,
-                        bottom = padding.calculateBottomPadding() + 40.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(KresDims.gap),
-                ) {
-                    item { HomeCardGrid(cards, onNavigate) }
-                    item {
-                        Section(AppText.akisBekleyenler()) {
-                            if (waiting.isEmpty()) Note(AppText.akisBekleyenYok())
+    CloudRefreshBox(refreshing, onRefresh = vm::refresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
+        Page(
+            title = AppText.commonBugun(),
+            subtitle = Format.dayWithName(today),
+            header = {
+                if (access.pickerGroups.isNotEmpty()) ClassPickerRow(access, selected, allowAll = true, onSelect = select)
+            },
+        ) { padding ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                if (groupIds.isEmpty()) {
+                    Note(AppText.akisSinifYok(), Modifier.padding(top = padding.calculateTopPadding() + 24.dp))
+                    return@Page
+                }
+                LoadStateView(state, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { s ->
+                    val cards = staffCards(access, s)
+                    val waiting = staffWaiting(access, s)
+                    LazyColumn(
+                        Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = KresDims.screen,
+                            end = KresDims.screen,
+                            top = padding.calculateTopPadding() + KresDims.screen,
+                            bottom = padding.calculateBottomPadding() + 40.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(KresDims.gap),
+                    ) {
+                        item { HomeCardGrid(cards, onNavigate) }
+                        item {
+                            Section(AppText.akisBekleyenler()) {
+                                if (waiting.isEmpty()) Note(AppText.akisBekleyenYok())
+                            }
                         }
-                    }
-                    items(waiting, key = { it.key }) { w ->
-                        Tile(
-                            w.title,
-                            icon = w.icon,
-                            subtitle = w.subtitle,
-                            end = w.badge?.let { b -> { Badge(b, BadgeKind.Warn) } },
-                            onClick = { onNavigate(w.route) },
-                        )
+                        items(waiting, key = { it.key }) { w ->
+                            Tile(
+                                w.title,
+                                motionItem(),
+                                icon = w.icon,
+                                subtitle = w.subtitle,
+                                end = w.badge?.let { b -> { Badge(b, BadgeKind.Warn) } },
+                                onClick = { onNavigate(w.route) },
+                            )
+                        }
                     }
                 }
             }
@@ -208,7 +230,13 @@ fun StaffTodayScreen(container: AppContainer, access: Access, onNavigate: (Any) 
 internal fun staffCards(access: Access, s: StaffTodayViewModel.Summary): List<HomeCard> = buildList {
     s.attendance?.let { list ->
         val came = list.count { it.status == AttendanceStatus.PRESENT }
-        add(HomeCard(KI.Att, AppText.classroomYoklama(), AppText.akisGeldiSayisi(came, s.children), AppText.akisYoklamayiAc(), AttendanceRoute))
+        add(
+            HomeCard(
+                KI.Att, AppText.classroomYoklama(), AppText.akisGeldiSayisi(came, s.children), AppText.akisYoklamayiAc(), AttendanceRoute,
+                count = CardCount(came, s.children) { n, all -> AppText.akisGeldiSayisi(n, all) },
+                complete = s.children > 0 && came >= s.children,
+            ),
+        )
     }
     s.reports?.let { list ->
         val entered = list.count { it.updatedAt != null }
@@ -227,7 +255,13 @@ internal fun staffCards(access: Access, s: StaffTodayViewModel.Summary): List<Ho
     }
     s.handovers?.let { list ->
         val picked = list.filter { it.type == HandoverType.PICKED_UP }.map { it.participantId }.toSet().size
-        add(HomeCard(KI.Pick, AppText.classroomTeslim(), AppText.akisTeslimSayisi(picked, s.children), AppText.akisCikislar(), ClassTopicRoute(ClassroomSection.HANDOVER.name)))
+        add(
+            HomeCard(
+                KI.Pick, AppText.classroomTeslim(), AppText.akisTeslimSayisi(picked, s.children), AppText.akisCikislar(), ClassTopicRoute(ClassroomSection.HANDOVER.name),
+                count = CardCount(picked, s.children) { n, all -> AppText.akisTeslimSayisi(n, all) },
+                home = picked > 0,
+            ),
+        )
     }
     if (access.showEvents) {
         val e = s.nextEvent

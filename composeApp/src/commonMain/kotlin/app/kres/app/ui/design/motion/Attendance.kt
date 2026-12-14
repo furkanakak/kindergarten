@@ -124,11 +124,12 @@ fun CountUpText(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     color: Color = Color.Unspecified,
+    maxLines: Int = Int.MAX_VALUE,
     format: (shown: Int, total: Int) -> String,
 ) {
     val shown by rememberCountUp(value)
     val final = format(value, total)
-    Text(format(shown, total), modifier.semantics { contentDescription = final }, style = style, color = color)
+    Text(format(shown, total), modifier.semantics { contentDescription = final }, style = style, color = color, maxLines = maxLines)
 }
 
 /**

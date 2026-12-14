@@ -13,11 +13,11 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.pullToRefresh
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.pulltorefresh.PullToRefreshState
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -49,12 +49,12 @@ internal fun DrawScope.drawMotionCloud(width: Float, color: Color) {
 fun DriftingCloud(modifier: Modifier = Modifier, width: Dp = 96.dp, color: Color? = null) {
     val c = color ?: LocalBrand.current.soft
     val reduce = rememberReduceMotion()
-    val drift = if (reduce) 0.5f else {
-        val tr = rememberInfiniteTransition()
-        val v by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-        v
+    // Değer yalnızca çizimde okunur: süzülürken yeniden oluşturma yok.
+    val driftState = if (reduce) null else {
+        rememberInfiniteTransition().animateFloat(0f, 1f, infiniteRepeatable(tween(4000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
     }
     Canvas(modifier.size(width + 16.dp, width * (CloudH / CloudW) + 6.dp)) {
+        val drift = driftState?.value ?: 0.5f
         val dx = (drift - 0.5f) * 16.dp.toPx()
         val dy = kotlin.math.sin(drift * kotlin.math.PI.toFloat()) * -3.dp.toPx()
         translate(8.dp.toPx() + dx, 3.dp.toPx() + dy) { drawMotionCloud(width.toPx(), c) }
@@ -77,11 +77,9 @@ fun CloudRefreshIndicator(
     val brand = LocalBrand.current
     val c = color ?: brand.brand
     val reduce = rememberReduceMotion()
-    val spin = if (isRefreshing && !reduce) {
-        val tr = rememberInfiniteTransition()
-        val v by tr.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)))
-        v
-    } else 0f
+    val spinState = if (isRefreshing && !reduce) {
+        rememberInfiniteTransition().animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)))
+    } else null
     val sem = if (contentDescription != null && isRefreshing) Modifier.semantics { this.contentDescription = contentDescription } else Modifier
     Box(
         modifier
@@ -95,6 +93,7 @@ fun CloudRefreshIndicator(
     ) {
         Canvas(Modifier.fillMaxSize()) {
             // Beyaz zemin üstünde marka renkli bulut; dönerken merkezden döner.
+            val spin = spinState?.value ?: 0f
             drawCircle(brand.tokens.surface, size.minDimension / 2)
             val w = size.width * 0.62f
             val h = w * CloudH / CloudW
@@ -106,10 +105,12 @@ fun CloudRefreshIndicator(
 }
 
 /**
- * Çekip yenile kabı (malzeme `PullToRefreshBox` + [CloudRefreshIndicator]). İçerik kaydırılabilir olmalı
- * (LazyColumn ya da verticalScroll).
+ * Çekip yenile kabı ([pullToRefresh] + [CloudRefreshIndicator]). Bulutlu başlıklı sayfada **sayfanın dışına** sarılır
+ * (`CloudRefreshBox(...) { Page(...) }`): böylece aşağı çekişte önce liste başa döner, sonra başlık açılır, en son
+ * yenileme çekilir; başlığın iç içe kaydırması bozulmaz. Göstergeyi [indicatorTop] kadar aşağıda (durum çubuğunun
+ * altında) gösterir. Fareyle kullanılan masaüstünde kapalıdır (tekerlek adımları yenileme çekmez).
  *
- * Bağlanacağı yer: Bugün (veli/personel), Duyurular, Galeri listeleri.
+ * Bağlanacağı yer: Bugün (veli/personel), Duyurular, Akış.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,18 +118,15 @@ fun CloudRefreshBox(
     isRefreshing: Boolean,
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
+    indicatorTop: Dp = 0.dp,
     contentDescription: String? = null,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val state = rememberPullToRefreshState()
-    PullToRefreshBox(
-        isRefreshing = isRefreshing,
-        onRefresh = onRefresh,
-        modifier = modifier,
-        state = state,
-        indicator = {
-            CloudRefreshIndicator(state, isRefreshing, Modifier.align(Alignment.TopCenter), contentDescription = contentDescription)
-        },
-        content = content,
-    )
+    Box(modifier.pullToRefresh(isRefreshing, state, enabled = platformPullToRefresh, onRefresh = onRefresh)) {
+        content()
+        if (platformPullToRefresh) {
+            CloudRefreshIndicator(state, isRefreshing, Modifier.align(Alignment.TopCenter).padding(top = indicatorTop), contentDescription = contentDescription)
+        }
+    }
 }
