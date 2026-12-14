@@ -105,7 +105,6 @@ object Participants : Table("participants") {
     val firstName = text("first_name")
     val lastName = text("last_name")
     val birthDate = date("birth_date").nullable()
-    val allergies = text("allergies").nullable()
     val notes = text("notes").nullable()
     val photoKey = text("photo_key").nullable()
     val active = bool("active")
@@ -257,6 +256,11 @@ object Handovers : Table("handovers") {
     val relation = text("relation").nullable()
     val note = text("note").nullable()
     val recordedBy = uuid("recorded_by")
+    /** Teslim alan veli (PICKED_UP). */
+    val guardianUserId = uuid("guardian_user_id").nullable()
+    /** Teslim alan yetkili kişi (PICKED_UP). */
+    val pickupPersonId = uuid("pickup_person_id").nullable()
+    val verified = bool("verified").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -569,4 +573,94 @@ object RouteStops : Table("route_stops") {
     val position = integer("position")
     val stopName = text("stop_name").nullable()
     override val primaryKey = PrimaryKey(routeId, participantId)
+}
+
+// ---------- V9: sağlık kartı, teslim alacak kişiler, uyku, ön kayıt ----------
+
+object HealthCards : Table("health_cards") {
+    val participantId = uuid("participant_id")
+    val bloodType = text("blood_type").nullable()
+    val doctorName = text("doctor_name").nullable()
+    val doctorPhone = text("doctor_phone").nullable()
+    val updatedBy = uuid("updated_by").nullable()
+    val updatedAt = timestamp("updated_at")
+    override val primaryKey = PrimaryKey(participantId)
+}
+
+object HealthAllergies : Table("health_allergies") {
+    val id = uuid("id")
+    val participantId = uuid("participant_id")
+    val position = integer("position")
+    val name = text("name")
+    val severity = text("severity")
+    val reaction = text("reaction").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object HealthConditions : Table("health_conditions") {
+    val id = uuid("id")
+    val participantId = uuid("participant_id")
+    val position = integer("position")
+    val name = text("name")
+    val note = text("note").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object EmergencyContacts : Table("emergency_contacts") {
+    val id = uuid("id")
+    val participantId = uuid("participant_id")
+    val position = integer("position")
+    val name = text("name")
+    val relation = text("relation")
+    val phone = text("phone")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PickupPeople : Table("pickup_people") {
+    val id = uuid("id")
+    val participantId = uuid("participant_id")
+    val name = text("name")
+    val relation = text("relation")
+    val phone = text("phone").nullable()
+    val note = text("note").nullable()
+    val active = bool("active")
+    val createdBy = uuid("created_by")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object SleepRecords : Table("sleep_records") {
+    val id = uuid("id")
+    val participantId = uuid("participant_id")
+    val day = date("day")
+    val startedAt = timestamp("started_at")
+    val endedAt = timestamp("ended_at").nullable()
+    val note = text("note").nullable()
+    val recordedBy = uuid("recorded_by")
+    val updatedAt = timestamp("updated_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PreRegistrations : Table("pre_registrations") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val status = text("status")
+    val childFirstName = text("child_first_name")
+    val childLastName = text("child_last_name")
+    val childBirthDate = date("child_birth_date")
+    val desiredGroupId = uuid("desired_group_id").nullable()
+    val desiredStartDate = date("desired_start_date").nullable()
+    val guardianName = text("guardian_name")
+    val guardianRelation = text("guardian_relation")
+    val guardianPhone = text("guardian_phone")
+    val guardianEmail = text("guardian_email").nullable()
+    val note = text("note").nullable()
+    val privacyAcceptedAt = timestamp("privacy_accepted_at")
+    val createdAt = timestamp("created_at")
+    val decidedBy = uuid("decided_by").nullable()
+    val decidedAt = timestamp("decided_at").nullable()
+    val decisionNote = text("decision_note").nullable()
+    val participantId = uuid("participant_id").nullable()
+    val inviteCode = text("invite_code").nullable()
+    override val primaryKey = PrimaryKey(id)
 }

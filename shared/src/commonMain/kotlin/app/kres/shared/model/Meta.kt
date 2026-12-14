@@ -26,6 +26,8 @@ enum class NotificationType(val wire: String, val title: String, val dataKeys: L
     MESSAGE("message", "Yeni mesaj", listOf("threadId")),
     FEE_REMINDER("fee_reminder", "Aidat hatırlatması", listOf("participantId", "chargeId")),
     INSTITUTION_NOTICE("institution_notice", "Platform duyurusu", listOf("noticeId")),
+    PRE_REGISTRATION("pre_registration", "Yeni ön kayıt başvurusu", listOf("preRegistrationId")),
+    HEALTH_CARD("health_card", "Sağlık kartı güncellendi", listOf("participantId")),
     ;
 
     companion object {
@@ -84,6 +86,9 @@ object EnumLabels {
         "Role" to Role.entries.associate { it.name to it.title },
         "Permission" to Permission.entries.associate { it.name to it.title },
         "Feature" to Feature.entries.associate { it.name to it.title },
+        "AllergySeverity" to AllergySeverity.entries.associate { it.name to it.title },
+        "PickupPersonKind" to PickupPersonKind.entries.associate { it.name to it.title },
+        "PreRegistrationStatus" to PreRegistrationStatus.entries.associate { it.name to it.title },
         "AttendanceStatus" to AttendanceStatus.entries.associate { it.name to it.title },
         "MealAmount" to MealAmount.entries.associate { it.name to it.title },
         "Mood" to Mood.entries.associate { it.name to it.title },

@@ -183,6 +183,39 @@ object Api {
     val recordHandover = send<RecordHandoverRequest, HandoverDto>(HttpVerb.POST, "/api/participants/{participantId}/handovers", "Teslim", "Okula ulaştı / veliye teslim edildi", CLASSROOM_AND_DRIVER, feature = HANDOVER)
     val deleteHandover = delete("/api/handovers/{handoverId}", "Teslim", "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)", CLASSROOM_AND_DRIVER, feature = HANDOVER)
 
+    // ---- Teslim alacak kişiler ----
+    val pickupPeople = get<List<PickupPersonDto>>("/api/participants/{participantId}/pickup-people", "Teslim zinciri", "Çocuğu teslim alabilecek kişiler: veliler ve yetkili kişiler", HANDOVER_READERS, feature = HANDOVER)
+    val addPickupPerson = send<SavePickupPersonRequest, PickupPersonDto>(HttpVerb.POST, "/api/participants/{participantId}/pickup-people", "Teslim zinciri", "Yetkili kişi ekle (veli ya da sınıf personeli)", CHILD_CARE_READERS, feature = HANDOVER)
+    val updatePickupPerson = send<SavePickupPersonRequest, PickupPersonDto>(HttpVerb.PUT, "/api/pickup-people/{pickupPersonId}", "Teslim zinciri", "Yetkili kişiyi düzelt", CHILD_CARE_READERS, feature = HANDOVER)
+    val removePickupPerson = delete("/api/pickup-people/{pickupPersonId}", "Teslim zinciri", "Yetkili kişiyi listeden çıkar (geçmiş teslim kayıtları kalır)", CHILD_CARE_READERS, feature = HANDOVER)
+
+    // ---- Sağlık kartı ----
+    val healthCard = get<HealthCardDto>("/api/participants/{participantId}/health-card", "Sağlık kartı", "Alerjiler, kronik durumlar, acil durum kişileri", CHILD_CARE_READERS, feature = HEALTH_CARD)
+    val saveHealthCard = send<SaveHealthCardRequest, HealthCardDto>(HttpVerb.PUT, "/api/participants/{participantId}/health-card", "Sağlık kartı", "Kartı kaydet (sağlık rızası gerekir)", CHILD_CARE_READERS, feature = HEALTH_CARD)
+
+    // ---- Uyku ----
+    val groupSleep = get<List<SleepRecordDto>>("/api/groups/{groupId}/sleep", "Uyku", "Sınıfın o günkü uyku kayıtları", CLASSROOM, feature = SLEEP, query = listOf(date()))
+    val startSleep = send<SleepBulkRequest, List<SleepRecordDto>>(HttpVerb.POST, "/api/groups/{groupId}/sleep/start", "Uyku", "Seçilen çocuklar uyudu (zaten uyuyanlar atlanır)", CLASSROOM, feature = SLEEP)
+    val endSleep = send<SleepBulkRequest, List<SleepRecordDto>>(HttpVerb.POST, "/api/groups/{groupId}/sleep/end", "Uyku", "Seçilen çocuklar uyandı", CLASSROOM, feature = SLEEP)
+    val updateSleep = send<UpdateSleepRequest, SleepRecordDto>(HttpVerb.PUT, "/api/sleep/{sleepId}", "Uyku", "Uyku kaydını düzelt", CLASSROOM, feature = SLEEP)
+    val deleteSleep = delete("/api/sleep/{sleepId}", "Uyku", "Uyku kaydını sil", CLASSROOM, feature = SLEEP)
+    val participantSleep = get<List<SleepRecordDto>>(
+        "/api/participants/{participantId}/sleep", "Uyku", "Çocuğun uyku geçmişi", CHILD_CARE_READERS, feature = SLEEP,
+        query = listOf(QueryParam("from", ParamType.DATE), QueryParam("to", ParamType.DATE)),
+    )
+
+    // ---- Ön kayıt ----
+    val preRegistrationForm = get<PreRegistrationFormDto>("/api/public/{slug}/pre-registration", "Ön kayıt", "Başvuru formu için kurum bilgisi ve aydınlatma metni (oturumsuz)", authenticated = false)
+    val submitPreRegistration = send<SubmitPreRegistrationRequest, PreRegistrationReceiptDto>(
+        HttpVerb.POST, "/api/public/{slug}/pre-registration", "Ön kayıt", "Ön kayıt başvurusu (oturumsuz)", authenticated = false, rateLimit = RateLimit.SENSITIVE,
+    )
+    val preRegistrations = get<List<PreRegistrationDto>>(
+        "/api/pre-registrations", "Ön kayıt", "Başvurular, yeniden eskiye", permission = Permission.ENROLLMENT, feature = PRE_REGISTRATION,
+        query = listOf(QueryParam("status", description = "PENDING, APPROVED veya REJECTED")),
+    )
+    val approvePreRegistration = send<ApprovePreRegistrationRequest, PreRegistrationDto>(HttpVerb.POST, "/api/pre-registrations/{preRegistrationId}/approve", "Ön kayıt", "Onayla: çocuk kaydı açılır, veliye davet gider (yalnızca müdür)", ADMIN_ONLY, feature = PRE_REGISTRATION)
+    val rejectPreRegistration = send<RejectPreRegistrationRequest, PreRegistrationDto>(HttpVerb.POST, "/api/pre-registrations/{preRegistrationId}/reject", "Ön kayıt", "Reddet (yalnızca müdür)", ADMIN_ONLY, feature = PRE_REGISTRATION)
+
     // ---- Servis rotaları (servis paketi; rotayı müdür kurar) ----
     val transportRoutes = get<List<TransportRouteDto>>("/api/transport/routes", "Servis", "Rotalar (servis görevlisi yalnızca kendi rotalarını görür)", permission = Permission.TRANSPORT, feature = HANDOVER)
     val createRoute = send<SaveRouteRequest, TransportRouteDto>(HttpVerb.POST, "/api/transport/routes", "Servis", "Rota oluştur: görevli ve duraklar (yalnızca müdür)", ADMIN_ONLY, feature = HANDOVER)
@@ -236,6 +269,10 @@ object Api {
         menus, upsertMenus,
         groupHandovers, participantHandovers, recordHandover, deleteHandover,
         transportRoutes, createRoute, updateRoute, deleteRoute, routeDay,
+        pickupPeople, addPickupPerson, updatePickupPerson, removePickupPerson,
+        healthCard, saveHealthCard,
+        groupSleep, startSleep, endSleep, updateSleep, deleteSleep, participantSleep,
+        preRegistrationForm, submitPreRegistration, preRegistrations, approvePreRegistration, rejectPreRegistration,
         polls, createPoll, deletePoll, vote,
         threads, openThread, threadMessages, sendMessage,
         feePeriods, createFeePeriod, feeCharges, setPayment, feeTemplates, sendFeeReminder, participantFees,

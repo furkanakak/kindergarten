@@ -4175,6 +4175,1032 @@
                 }
             }
         },
+        "/api/participants/{participantId}/pickup-people": {
+            "get": {
+                "operationId": "getParticipantsParticipantIdPickupPeople",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çocuğu teslim alabilecek kişiler: veliler ve yetkili kişiler",
+                "tags": [
+                    "Teslim zinciri"
+                ],
+                "description": "Roller: ADMIN, TEACHER, DRIVER, GUARDIAN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PickupPersonDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postParticipantsParticipantIdPickupPeople",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yetkili kişi ekle (veli ya da sınıf personeli)",
+                "tags": [
+                    "Teslim zinciri"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SavePickupPersonRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PickupPersonDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/pickup-people/{pickupPersonId}": {
+            "put": {
+                "operationId": "putPickupPeoplePickupPersonId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yetkili kişiyi düzelt",
+                "tags": [
+                    "Teslim zinciri"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "pickupPersonId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SavePickupPersonRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PickupPersonDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deletePickupPeoplePickupPersonId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yetkili kişiyi listeden çıkar (geçmiş teslim kayıtları kalır)",
+                "tags": [
+                    "Teslim zinciri"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "pickupPersonId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/health-card": {
+            "get": {
+                "operationId": "getParticipantsParticipantIdHealthCard",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HEALTH_CARD",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Alerjiler, kronik durumlar, acil durum kişileri",
+                "tags": [
+                    "Sağlık kartı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HealthCardDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putParticipantsParticipantIdHealthCard",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HEALTH_CARD",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kartı kaydet (sağlık rızası gerekir)",
+                "tags": [
+                    "Sağlık kartı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveHealthCardRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HealthCardDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/groups/{groupId}/sleep": {
+            "get": {
+                "operationId": "getGroupsGroupIdSleep",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "SLEEP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Sınıfın o günkü uyku kayıtları",
+                "tags": [
+                    "Uyku"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "required": false,
+                        "description": "YYYY-AA-GG; verilmezse kurumun bugünü",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/SleepRecordDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/groups/{groupId}/sleep/start": {
+            "post": {
+                "operationId": "postGroupsGroupIdSleepStart",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "SLEEP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Seçilen çocuklar uyudu (zaten uyuyanlar atlanır)",
+                "tags": [
+                    "Uyku"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SleepBulkRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/SleepRecordDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/groups/{groupId}/sleep/end": {
+            "post": {
+                "operationId": "postGroupsGroupIdSleepEnd",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "SLEEP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Seçilen çocuklar uyandı",
+                "tags": [
+                    "Uyku"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SleepBulkRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/SleepRecordDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/sleep/{sleepId}": {
+            "put": {
+                "operationId": "putSleepSleepId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "SLEEP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Uyku kaydını düzelt",
+                "tags": [
+                    "Uyku"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "sleepId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateSleepRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/SleepRecordDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteSleepSleepId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "SLEEP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Uyku kaydını sil",
+                "tags": [
+                    "Uyku"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: SLEEP",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "sleepId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/sleep": {
+            "get": {
+                "operationId": "getParticipantsParticipantIdSleep",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "SLEEP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çocuğun uyku geçmişi",
+                "tags": [
+                    "Uyku"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: SLEEP",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/SleepRecordDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/public/{slug}/pre-registration": {
+            "get": {
+                "operationId": "getPublicSlugIdPreRegistration",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "PUBLIC",
+                "summary": "Başvuru formu için kurum bilgisi ve aydınlatma metni (oturumsuz)",
+                "tags": [
+                    "Ön kayıt"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PreRegistrationFormDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPublicSlugIdPreRegistration",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Ön kayıt başvurusu (oturumsuz)",
+                "tags": [
+                    "Ön kayıt"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SubmitPreRegistrationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PreRegistrationReceiptDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/pre-registrations": {
+            "get": {
+                "operationId": "getPreRegistrations",
+                "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
+                "x-kres-feature": "PRE_REGISTRATION",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Başvurular, yeniden eskiye",
+                "tags": [
+                    "Ön kayıt"
+                ],
+                "description": "İzin: ENROLLMENT · Modül: PRE_REGISTRATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "description": "PENDING, APPROVED veya REJECTED",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PreRegistrationDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/pre-registrations/{preRegistrationId}/approve": {
+            "post": {
+                "operationId": "postPreRegistrationsPreRegistrationIdApprove",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-feature": "PRE_REGISTRATION",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Onayla: çocuk kaydı açılır, veliye davet gider (yalnızca müdür)",
+                "tags": [
+                    "Ön kayıt"
+                ],
+                "description": "Roller: ADMIN · Modül: PRE_REGISTRATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "preRegistrationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApprovePreRegistrationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PreRegistrationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/pre-registrations/{preRegistrationId}/reject": {
+            "post": {
+                "operationId": "postPreRegistrationsPreRegistrationIdReject",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-feature": "PRE_REGISTRATION",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Reddet (yalnızca müdür)",
+                "tags": [
+                    "Ön kayıt"
+                ],
+                "description": "Roller: ADMIN · Modül: PRE_REGISTRATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "preRegistrationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RejectPreRegistrationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PreRegistrationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/polls": {
             "get": {
                 "operationId": "getPolls",
@@ -7220,6 +8246,43 @@
                     "body"
                 ]
             },
+            "AllergyDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "severity": {
+                        "$ref": "#/components/schemas/AllergySeverity"
+                    },
+                    "reaction": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "name"
+                ]
+            },
+            "AllergySeverity": {
+                "type": "string",
+                "enum": [
+                    "MILD",
+                    "MODERATE",
+                    "SEVERE"
+                ],
+                "x-enum-labels": {
+                    "MILD": "Hafif",
+                    "MODERATE": "Orta",
+                    "SEVERE": "Ağır (acil müdahale)"
+                }
+            },
             "AnnouncementDto": {
                 "type": "object",
                 "properties": {
@@ -7266,6 +8329,17 @@
                     "body",
                     "createdAt",
                     "createdByName"
+                ]
+            },
+            "ApprovePreRegistrationRequest": {
+                "type": "object",
+                "properties": {
+                    "groupId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "groupId"
                 ]
             },
             "AttendanceEntryDto": {
@@ -7613,6 +8687,12 @@
                         "items": {
                             "$ref": "#/components/schemas/MediaDto"
                         }
+                    },
+                    "sleep": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SleepRecordDto"
+                        }
                     }
                 },
                 "required": [
@@ -7622,6 +8702,27 @@
                     "handovers",
                     "medications",
                     "latestMedia"
+                ]
+            },
+            "ChronicConditionDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "name"
                 ]
             },
             "CloseOrganizationRequest": {
@@ -8390,6 +9491,25 @@
                     "IMMEDIATE": "Platform yöneticisi hemen sildi"
                 }
             },
+            "EmergencyContactDto": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "relation": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name",
+                    "relation",
+                    "phone"
+                ]
+            },
             "EventDto": {
                 "type": "object",
                 "properties": {
@@ -8491,7 +9611,10 @@
                     "POLLS",
                     "MESSAGES",
                     "FEES",
-                    "VACCINATION"
+                    "VACCINATION",
+                    "HEALTH_CARD",
+                    "SLEEP",
+                    "PRE_REGISTRATION"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -8505,7 +9628,10 @@
                     "POLLS": "Anket",
                     "MESSAGES": "Mesajlaşma",
                     "FEES": "Aidat takibi",
-                    "VACCINATION": "Aşı takibi"
+                    "VACCINATION": "Aşı takibi",
+                    "HEALTH_CARD": "Sağlık kartı",
+                    "SLEEP": "Uyku takibi",
+                    "PRE_REGISTRATION": "Ön kayıt"
                 }
             },
             "FeatureOverrideDto": {
@@ -8784,6 +9910,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "verified": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -8805,6 +9941,86 @@
                     "ARRIVED": "Okula ulaştı",
                     "PICKED_UP": "Teslim edildi"
                 }
+            },
+            "HealthCardDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "bloodType": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "doctorName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "doctorPhone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "allergies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AllergyDto"
+                        }
+                    },
+                    "conditions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ChronicConditionDto"
+                        }
+                    },
+                    "emergencyContacts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EmergencyContactDto"
+                        }
+                    },
+                    "updatedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "updatedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId"
+                ]
             },
             "InstitutionAdminDto": {
                 "type": "object",
@@ -10106,6 +11322,70 @@
                     "STAFF": "Personel yönetimi"
                 }
             },
+            "PickupPersonDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/PickupPersonKind"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "relation": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "photoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "name",
+                    "relation"
+                ]
+            },
+            "PickupPersonKind": {
+                "type": "string",
+                "enum": [
+                    "GUARDIAN",
+                    "AUTHORIZED"
+                ],
+                "x-enum-labels": {
+                    "GUARDIAN": "Veli",
+                    "AUTHORIZED": "Yetkili kişi"
+                }
+            },
             "PlanDto": {
                 "type": "object",
                 "properties": {
@@ -10565,6 +11845,245 @@
                     "votes"
                 ]
             },
+            "PreRegistrationDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PreRegistrationStatus"
+                    },
+                    "childFirstName": {
+                        "type": "string"
+                    },
+                    "childLastName": {
+                        "type": "string"
+                    },
+                    "childBirthDate": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "desiredGroupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "desiredGroupName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "desiredStartDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "guardianName": {
+                        "type": "string"
+                    },
+                    "guardianRelation": {
+                        "type": "string"
+                    },
+                    "guardianPhone": {
+                        "type": "string"
+                    },
+                    "guardianEmail": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "decidedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "decidedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "decisionNote": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "invite": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/InviteDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "childFirstName",
+                    "childLastName",
+                    "childBirthDate",
+                    "guardianName",
+                    "guardianRelation",
+                    "guardianPhone",
+                    "createdAt"
+                ]
+            },
+            "PreRegistrationFormDto": {
+                "type": "object",
+                "properties": {
+                    "organizationName": {
+                        "type": "string"
+                    },
+                    "groups": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PreRegistrationGroupDto"
+                        }
+                    },
+                    "privacyNoticeTitle": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "privacyNoticeBody": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "organizationName",
+                    "groups"
+                ]
+            },
+            "PreRegistrationGroupDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "ageRange": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name"
+                ]
+            },
+            "PreRegistrationReceiptDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "createdAt"
+                ]
+            },
+            "PreRegistrationStatus": {
+                "type": "string",
+                "enum": [
+                    "PENDING",
+                    "APPROVED",
+                    "REJECTED"
+                ],
+                "x-enum-labels": {
+                    "PENDING": "Bekliyor",
+                    "APPROVED": "Onaylandı",
+                    "REJECTED": "Reddedildi"
+                }
+            },
             "PublishLegalDocumentRequest": {
                 "type": "object",
                 "properties": {
@@ -10645,6 +12164,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "pickupPersonId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -10688,6 +12217,21 @@
                     "token",
                     "platform"
                 ]
+            },
+            "RejectPreRegistrationRequest": {
+                "type": "object",
+                "properties": {
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
             },
             "ReportAbsenceRequest": {
                 "type": "object",
@@ -10865,6 +12409,94 @@
                 },
                 "required": [
                     "participantId"
+                ]
+            },
+            "SaveHealthCardRequest": {
+                "type": "object",
+                "properties": {
+                    "bloodType": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "doctorName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "doctorPhone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "allergies": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AllergyDto"
+                        }
+                    },
+                    "conditions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ChronicConditionDto"
+                        }
+                    },
+                    "emergencyContacts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EmergencyContactDto"
+                        }
+                    }
+                }
+            },
+            "SavePickupPersonRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "relation": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "name",
+                    "relation"
                 ]
             },
             "SavePlanRequest": {
@@ -11074,6 +12706,96 @@
                 },
                 "required": [
                     "paid"
+                ]
+            },
+            "SleepBulkRequest": {
+                "type": "object",
+                "properties": {
+                    "participantIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "at": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantIds"
+                ]
+            },
+            "SleepRecordDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "startedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "minutes": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "recordedByName": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "participantId",
+                    "participantName",
+                    "date",
+                    "startedAt",
+                    "recordedByName"
                 ]
             },
             "StaffAccessAction": {
@@ -11325,6 +13047,83 @@
                 },
                 "required": [
                     "email"
+                ]
+            },
+            "SubmitPreRegistrationRequest": {
+                "type": "object",
+                "properties": {
+                    "childFirstName": {
+                        "type": "string"
+                    },
+                    "childLastName": {
+                        "type": "string"
+                    },
+                    "childBirthDate": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "desiredGroupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "desiredStartDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "guardianName": {
+                        "type": "string"
+                    },
+                    "guardianRelation": {
+                        "type": "string"
+                    },
+                    "guardianPhone": {
+                        "type": "string"
+                    },
+                    "guardianEmail": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "privacyNoticeAccepted": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "childFirstName",
+                    "childLastName",
+                    "childBirthDate",
+                    "guardianName",
+                    "guardianRelation",
+                    "guardianPhone",
+                    "privacyNoticeAccepted"
                 ]
             },
             "TextEntryDto": {
@@ -11773,6 +13572,39 @@
                     "groupId",
                     "firstName",
                     "lastName"
+                ]
+            },
+            "UpdateSleepRequest": {
+                "type": "object",
+                "properties": {
+                    "startedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "startedAt"
                 ]
             },
             "UpdateStaffRequest": {

@@ -289,12 +289,16 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.recordHandover) {
         val participantId = pathId("participantId")
         val req = body
-        if (req.type == HandoverType.PICKED_UP) {
-            ensure(!req.personName.isNullOrBlank()) { "Teslim alan kişinin adı gerekli" }
+        val pickedUp = req.type == HandoverType.PICKED_UP
+        if (pickedUp && req.pickupPersonId == null) {
+            ensure(!req.personName.isNullOrBlank()) { "Teslim alan kişiyi listeden seçin ya da adını yazın" }
         }
+        ensure(pickedUp || req.pickupPersonId == null) { "Teslim alacak kişi yalnızca teslimde seçilir" }
         val dto = dbQuery {
             val child = Access.requireActiveParticipant(context.care, participantId)
             Access.requireStaffGroup(context.care, child[Participants.groupId])
+            // Listeden seçilen kişi (veli ya da yetkili kişi) doğrulanmış sayılır; elle yazılan ad doğrulanmamış.
+            val person = req.pickupPersonId?.let { PickupList.resolve(participantId, parseUuid(it, "pickupPersonId")) }
             val today = s.clock.today(orgTimezone(user))
             val id = UUID.randomUUID()
             Handovers.insert {
@@ -303,10 +307,13 @@ fun ApiRegistry.dailyFeature(s: Services) {
                 it[day] = today
                 it[type] = req.type.name
                 it[at] = s.clock.now()
-                it[personName] = req.personName?.trim()?.ifBlank { null }
-                it[relation] = req.relation?.trim()?.ifBlank { null }
+                it[personName] = person?.name ?: req.personName?.trim()?.ifBlank { null }
+                it[relation] = person?.relation ?: req.relation?.trim()?.ifBlank { null }
                 it[note] = req.note?.trim()?.ifBlank { null }
                 it[recordedBy] = user.userId
+                it[guardianUserId] = person?.takeIf { p -> p.kind == PickupPersonKind.GUARDIAN }?.let { p -> UUID.fromString(p.id) }
+                it[pickupPersonId] = person?.takeIf { p -> p.kind == PickupPersonKind.AUTHORIZED }?.let { p -> UUID.fromString(p.id) }
+                it[verified] = if (pickedUp) person != null else null
             }
             // Okula ulaşan çocuk yoklamada da "geldi" görünür; öğretmen ikinci kez işaretlemez.
             if (req.type == HandoverType.ARRIVED) {
@@ -328,7 +335,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val (title, text) = when (req.type) {
             HandoverType.ARRIVED -> "${dto.participantName} okula ulaştı" to "Teslim alan: ${dto.recordedByName}"
             HandoverType.PICKED_UP -> "${dto.participantName} teslim edildi" to
-                "Teslim alan: ${dto.personName}${dto.relation?.let { " ($it)" } ?: ""}"
+                "Teslim alan: ${dto.personName}${dto.relation?.let { " ($it)" } ?: ""}" +
+                (if (dto.verified == false) ". Dikkat: bu kişi teslim alabilecekler listesinde yok." else "")
         }
         s.notifier.notify(guardians, NotificationType.HANDOVER, title, text, mapOf("participantId" to dto.participantId))
         dto
@@ -366,6 +374,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
                 medications = if (on(Feature.MEDICATION)) dosesFor(listOf(row), day) else emptyList(),
                 menu = if (on(Feature.MENU)) menu?.toMenuDto() else null,
                 latestMedia = if (on(Feature.MEDIA)) mediaPage(s, context, groupId = null, participantId = participantId, cursor = null, limit = 6).items else emptyList(),
+                sleep = if (on(Feature.SLEEP)) Sleep.records(listOf(participantId), day, day) else emptyList(),
             )
         }
     }
@@ -497,6 +506,7 @@ fun handoversFor(participantIds: List<UUID>, day: LocalDate): List<HandoverDto> 
             relation = it[Handovers.relation],
             recordedByName = users[it[Handovers.recordedBy]].orEmpty(),
             note = it[Handovers.note],
+            verified = it[Handovers.verified],
         )
     }
 }

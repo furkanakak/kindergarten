@@ -1200,6 +1200,260 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/participants/{participantId}/pickup-people": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Çocuğu teslim alabilecek kişiler: veliler ve yetkili kişiler
+         * @description Roller: ADMIN, TEACHER, DRIVER, GUARDIAN · Modül: HANDOVER
+         */
+        get: operations["getParticipantsParticipantIdPickupPeople"];
+        put?: never;
+        /**
+         * Yetkili kişi ekle (veli ya da sınıf personeli)
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER
+         */
+        post: operations["postParticipantsParticipantIdPickupPeople"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pickup-people/{pickupPersonId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Yetkili kişiyi düzelt
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER
+         */
+        put: operations["putPickupPeoplePickupPersonId"];
+        post?: never;
+        /**
+         * Yetkili kişiyi listeden çıkar (geçmiş teslim kayıtları kalır)
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HANDOVER
+         */
+        delete: operations["deletePickupPeoplePickupPersonId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/{participantId}/health-card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Alerjiler, kronik durumlar, acil durum kişileri
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD
+         */
+        get: operations["getParticipantsParticipantIdHealthCard"];
+        /**
+         * Kartı kaydet (sağlık rızası gerekir)
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: HEALTH_CARD
+         */
+        put: operations["putParticipantsParticipantIdHealthCard"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/{groupId}/sleep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sınıfın o günkü uyku kayıtları
+         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         */
+        get: operations["getGroupsGroupIdSleep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/{groupId}/sleep/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seçilen çocuklar uyudu (zaten uyuyanlar atlanır)
+         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         */
+        post: operations["postGroupsGroupIdSleepStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/{groupId}/sleep/end": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seçilen çocuklar uyandı
+         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         */
+        post: operations["postGroupsGroupIdSleepEnd"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sleep/{sleepId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Uyku kaydını düzelt
+         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         */
+        put: operations["putSleepSleepId"];
+        post?: never;
+        /**
+         * Uyku kaydını sil
+         * @description Roller: ADMIN, TEACHER · Modül: SLEEP
+         */
+        delete: operations["deleteSleepSleepId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/{participantId}/sleep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Çocuğun uyku geçmişi
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: SLEEP
+         */
+        get: operations["getParticipantsParticipantIdSleep"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/{slug}/pre-registration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Başvuru formu için kurum bilgisi ve aydınlatma metni (oturumsuz) */
+        get: operations["getPublicSlugIdPreRegistration"];
+        put?: never;
+        /** Ön kayıt başvurusu (oturumsuz) */
+        post: operations["postPublicSlugIdPreRegistration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pre-registrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Başvurular, yeniden eskiye
+         * @description İzin: ENROLLMENT · Modül: PRE_REGISTRATION
+         */
+        get: operations["getPreRegistrations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pre-registrations/{preRegistrationId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Onayla: çocuk kaydı açılır, veliye davet gider (yalnızca müdür)
+         * @description Roller: ADMIN · Modül: PRE_REGISTRATION
+         */
+        post: operations["postPreRegistrationsPreRegistrationIdApprove"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/pre-registrations/{preRegistrationId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reddet (yalnızca müdür)
+         * @description Roller: ADMIN · Modül: PRE_REGISTRATION
+         */
+        post: operations["postPreRegistrationsPreRegistrationIdReject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/polls": {
         parameters: {
             query?: never;
@@ -2115,6 +2369,13 @@ export interface components {
         AddNoteRequest: {
             body: string;
         };
+        AllergyDto: {
+            name: string;
+            severity?: components["schemas"]["AllergySeverity"];
+            reaction?: string | null;
+        };
+        /** @enum {string} */
+        AllergySeverity: "MILD" | "MODERATE" | "SEVERE";
         AnnouncementDto: {
             id: string;
             groupId?: string | null;
@@ -2124,6 +2385,9 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             createdByName: string;
+        };
+        ApprovePreRegistrationRequest: {
+            groupId: string;
         };
         AttendanceEntryDto: {
             participantId: string;
@@ -2199,6 +2463,11 @@ export interface components {
             medications: components["schemas"]["MedicationDoseDto"][];
             menu?: components["schemas"]["MenuDayDto"] | null;
             latestMedia: components["schemas"]["MediaDto"][];
+            sleep?: components["schemas"]["SleepRecordDto"][];
+        };
+        ChronicConditionDto: {
+            name: string;
+            note?: string | null;
         };
         CloseOrganizationRequest: {
             reason: string;
@@ -2361,6 +2630,11 @@ export interface components {
         };
         /** @enum {string} */
         DeletionMode: "SCHEDULED" | "IMMEDIATE";
+        EmergencyContactDto: {
+            name: string;
+            relation: string;
+            phone: string;
+        };
         EventDto: {
             id: string;
             groupId?: string | null;
@@ -2381,7 +2655,7 @@ export interface components {
             pendingCount?: number;
         };
         /** @enum {string} */
-        Feature: "ATTENDANCE" | "DAILY_REPORT" | "MEDICATION" | "MEDIA" | "ANNOUNCEMENTS" | "EVENTS" | "MENU" | "HANDOVER" | "POLLS" | "MESSAGES" | "FEES" | "VACCINATION";
+        Feature: "ATTENDANCE" | "DAILY_REPORT" | "MEDICATION" | "MEDIA" | "ANNOUNCEMENTS" | "EVENTS" | "MENU" | "HANDOVER" | "POLLS" | "MESSAGES" | "FEES" | "VACCINATION" | "HEALTH_CARD" | "SLEEP" | "PRE_REGISTRATION";
         FeatureOverrideDto: {
             feature: components["schemas"]["Feature"];
             enabled?: boolean | null;
@@ -2444,9 +2718,21 @@ export interface components {
             relation?: string | null;
             recordedByName: string;
             note?: string | null;
+            verified?: boolean | null;
         };
         /** @enum {string} */
         HandoverType: "ARRIVED" | "PICKED_UP";
+        HealthCardDto: {
+            participantId: string;
+            bloodType?: string | null;
+            doctorName?: string | null;
+            doctorPhone?: string | null;
+            allergies?: components["schemas"]["AllergyDto"][];
+            conditions?: components["schemas"]["ChronicConditionDto"][];
+            emergencyContacts?: components["schemas"]["EmergencyContactDto"][];
+            updatedAt?: string | null;
+            updatedByName?: string | null;
+        };
         InstitutionAdminDto: {
             id: string;
             displayName: string;
@@ -2753,6 +3039,17 @@ export interface components {
         PasswordTokenPurpose: "SETUP" | "RESET";
         /** @enum {string} */
         Permission: "FEES" | "TRANSPORT" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "REPORTS" | "SETTINGS" | "STAFF";
+        PickupPersonDto: {
+            id: string;
+            kind: components["schemas"]["PickupPersonKind"];
+            name: string;
+            relation: string;
+            phone?: string | null;
+            photoUrl?: string | null;
+            note?: string | null;
+        };
+        /** @enum {string} */
+        PickupPersonKind: "GUARDIAN" | "AUTHORIZED";
         PlanDto: {
             id: string;
             code: string;
@@ -2845,6 +3142,47 @@ export interface components {
             /** Format: int32 */
             votes: number;
         };
+        PreRegistrationDto: {
+            id: string;
+            status: components["schemas"]["PreRegistrationStatus"];
+            childFirstName: string;
+            childLastName: string;
+            /** Format: date */
+            childBirthDate: string;
+            desiredGroupId?: string | null;
+            desiredGroupName?: string | null;
+            desiredStartDate?: string | null;
+            guardianName: string;
+            guardianRelation: string;
+            guardianPhone: string;
+            guardianEmail?: string | null;
+            note?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            decidedAt?: string | null;
+            decidedByName?: string | null;
+            decisionNote?: string | null;
+            participantId?: string | null;
+            invite?: components["schemas"]["InviteDto"] | null;
+        };
+        PreRegistrationFormDto: {
+            organizationName: string;
+            groups: components["schemas"]["PreRegistrationGroupDto"][];
+            privacyNoticeTitle?: string | null;
+            privacyNoticeBody?: string | null;
+        };
+        PreRegistrationGroupDto: {
+            id: string;
+            name: string;
+            ageRange?: string | null;
+        };
+        PreRegistrationReceiptDto: {
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        PreRegistrationStatus: "PENDING" | "APPROVED" | "REJECTED";
         PublishLegalDocumentRequest: {
             kind: components["schemas"]["LegalDocumentKind"];
             purpose: components["schemas"]["ConsentPurpose"];
@@ -2861,6 +3199,7 @@ export interface components {
             personName?: string | null;
             relation?: string | null;
             note?: string | null;
+            pickupPersonId?: string | null;
         };
         RedeemInviteRequest: {
             code: string;
@@ -2871,6 +3210,9 @@ export interface components {
         RegisterDeviceRequest: {
             token: string;
             platform: string;
+        };
+        RejectPreRegistrationRequest: {
+            note?: string | null;
         };
         ReportAbsenceRequest: {
             /** Format: date */
@@ -2908,6 +3250,20 @@ export interface components {
         RouteStopInput: {
             participantId: string;
             stopName?: string | null;
+        };
+        SaveHealthCardRequest: {
+            bloodType?: string | null;
+            doctorName?: string | null;
+            doctorPhone?: string | null;
+            allergies?: components["schemas"]["AllergyDto"][];
+            conditions?: components["schemas"]["ChronicConditionDto"][];
+            emergencyContacts?: components["schemas"]["EmergencyContactDto"][];
+        };
+        SavePickupPersonRequest: {
+            name: string;
+            relation: string;
+            phone?: string | null;
+            note?: string | null;
         };
         SavePlanRequest: {
             code: string;
@@ -2951,6 +3307,23 @@ export interface components {
         SetPaymentRequest: {
             paid: boolean;
             note?: string | null;
+        };
+        SleepBulkRequest: {
+            participantIds: string[];
+            at?: string | null;
+        };
+        SleepRecordDto: {
+            id: string;
+            participantId: string;
+            participantName: string;
+            /** Format: date */
+            date: string;
+            /** Format: date-time */
+            startedAt: string;
+            endedAt?: string | null;
+            minutes?: number | null;
+            note?: string | null;
+            recordedByName: string;
         };
         /** @enum {string} */
         StaffAccessAction: "CREATED" | "ROLE_CHANGED" | "PERMISSION_GRANTED" | "PERMISSION_REVOKED" | "DEACTIVATED" | "REACTIVATED";
@@ -2999,6 +3372,20 @@ export interface components {
         };
         StartPasswordResetRequest: {
             email: string;
+        };
+        SubmitPreRegistrationRequest: {
+            childFirstName: string;
+            childLastName: string;
+            /** Format: date */
+            childBirthDate: string;
+            desiredGroupId?: string | null;
+            desiredStartDate?: string | null;
+            guardianName: string;
+            guardianRelation: string;
+            guardianPhone: string;
+            guardianEmail?: string | null;
+            note?: string | null;
+            privacyNoticeAccepted: boolean;
         };
         TextEntryDto: {
             key: string;
@@ -3089,6 +3476,12 @@ export interface components {
             notes?: string | null;
             active?: boolean;
         };
+        UpdateSleepRequest: {
+            /** Format: date-time */
+            startedAt: string;
+            endedAt?: string | null;
+            note?: string | null;
+        };
         UpdateStaffRequest: {
             displayName: string;
             role: components["schemas"]["Role"];
@@ -3161,7 +3554,10 @@ export interface components {
     pathItems: never;
 }
 export type AddNoteRequest = components['schemas']['AddNoteRequest'];
+export type AllergyDto = components['schemas']['AllergyDto'];
+export type AllergySeverity = components['schemas']['AllergySeverity'];
 export type AnnouncementDto = components['schemas']['AnnouncementDto'];
+export type ApprovePreRegistrationRequest = components['schemas']['ApprovePreRegistrationRequest'];
 export type AttendanceEntryDto = components['schemas']['AttendanceEntryDto'];
 export type AttendanceMark = components['schemas']['AttendanceMark'];
 export type AttendanceStatus = components['schemas']['AttendanceStatus'];
@@ -3172,6 +3568,7 @@ export type BrandingDto = components['schemas']['BrandingDto'];
 export type BulkAttendanceRequest = components['schemas']['BulkAttendanceRequest'];
 export type BulkDailyReportRequest = components['schemas']['BulkDailyReportRequest'];
 export type ChildTodayDto = components['schemas']['ChildTodayDto'];
+export type ChronicConditionDto = components['schemas']['ChronicConditionDto'];
 export type CloseOrganizationRequest = components['schemas']['CloseOrganizationRequest'];
 export type CompletePasswordRequest = components['schemas']['CompletePasswordRequest'];
 export type ConsentDecision = components['schemas']['ConsentDecision'];
@@ -3199,6 +3596,7 @@ export type DailyReportFields = components['schemas']['DailyReportFields'];
 export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
 export type DeleteOrganizationRequest = components['schemas']['DeleteOrganizationRequest'];
 export type DeletionMode = components['schemas']['DeletionMode'];
+export type EmergencyContactDto = components['schemas']['EmergencyContactDto'];
 export type EventDto = components['schemas']['EventDto'];
 export type Feature = components['schemas']['Feature'];
 export type FeatureOverrideDto = components['schemas']['FeatureOverrideDto'];
@@ -3209,6 +3607,7 @@ export type GroupDto = components['schemas']['GroupDto'];
 export type GuardianLinkDto = components['schemas']['GuardianLinkDto'];
 export type HandoverDto = components['schemas']['HandoverDto'];
 export type HandoverType = components['schemas']['HandoverType'];
+export type HealthCardDto = components['schemas']['HealthCardDto'];
 export type InstitutionAdminDto = components['schemas']['InstitutionAdminDto'];
 export type InstitutionAdminResponse = components['schemas']['InstitutionAdminResponse'];
 export type InstitutionNoticeDto = components['schemas']['InstitutionNoticeDto'];
@@ -3253,6 +3652,8 @@ export type PasswordLinkDto = components['schemas']['PasswordLinkDto'];
 export type PasswordTokenPreview = components['schemas']['PasswordTokenPreview'];
 export type PasswordTokenPurpose = components['schemas']['PasswordTokenPurpose'];
 export type Permission = components['schemas']['Permission'];
+export type PickupPersonDto = components['schemas']['PickupPersonDto'];
+export type PickupPersonKind = components['schemas']['PickupPersonKind'];
 export type PlanDto = components['schemas']['PlanDto'];
 export type PlatformAnnouncementDto = components['schemas']['PlatformAnnouncementDto'];
 export type PlatformAuthResponse = components['schemas']['PlatformAuthResponse'];
@@ -3263,11 +3664,17 @@ export type PlatformStaffMemberDto = components['schemas']['PlatformStaffMemberD
 export type PlatformUserDto = components['schemas']['PlatformUserDto'];
 export type PollDto = components['schemas']['PollDto'];
 export type PollOptionDto = components['schemas']['PollOptionDto'];
+export type PreRegistrationDto = components['schemas']['PreRegistrationDto'];
+export type PreRegistrationFormDto = components['schemas']['PreRegistrationFormDto'];
+export type PreRegistrationGroupDto = components['schemas']['PreRegistrationGroupDto'];
+export type PreRegistrationReceiptDto = components['schemas']['PreRegistrationReceiptDto'];
+export type PreRegistrationStatus = components['schemas']['PreRegistrationStatus'];
 export type PublishLegalDocumentRequest = components['schemas']['PublishLegalDocumentRequest'];
 export type RecordDoseRequest = components['schemas']['RecordDoseRequest'];
 export type RecordHandoverRequest = components['schemas']['RecordHandoverRequest'];
 export type RedeemInviteRequest = components['schemas']['RedeemInviteRequest'];
 export type RegisterDeviceRequest = components['schemas']['RegisterDeviceRequest'];
+export type RejectPreRegistrationRequest = components['schemas']['RejectPreRegistrationRequest'];
 export type ReportAbsenceRequest = components['schemas']['ReportAbsenceRequest'];
 export type Role = components['schemas']['Role'];
 export type RouteDayDto = components['schemas']['RouteDayDto'];
@@ -3275,6 +3682,8 @@ export type RouteDayStopDto = components['schemas']['RouteDayStopDto'];
 export type RouteDriverDto = components['schemas']['RouteDriverDto'];
 export type RouteStopDto = components['schemas']['RouteStopDto'];
 export type RouteStopInput = components['schemas']['RouteStopInput'];
+export type SaveHealthCardRequest = components['schemas']['SaveHealthCardRequest'];
+export type SavePickupPersonRequest = components['schemas']['SavePickupPersonRequest'];
 export type SavePlanRequest = components['schemas']['SavePlanRequest'];
 export type SaveRouteRequest = components['schemas']['SaveRouteRequest'];
 export type SaveVaccinationRequest = components['schemas']['SaveVaccinationRequest'];
@@ -3283,6 +3692,8 @@ export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResp
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
 export type SetInvoicePaymentRequest = components['schemas']['SetInvoicePaymentRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
+export type SleepBulkRequest = components['schemas']['SleepBulkRequest'];
+export type SleepRecordDto = components['schemas']['SleepRecordDto'];
 export type StaffAccessAction = components['schemas']['StaffAccessAction'];
 export type StaffAccessEventDto = components['schemas']['StaffAccessEventDto'];
 export type StaffAccessRequest = components['schemas']['StaffAccessRequest'];
@@ -3291,6 +3702,7 @@ export type StaffMemberDto = components['schemas']['StaffMemberDto'];
 export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto'];
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
+export type SubmitPreRegistrationRequest = components['schemas']['SubmitPreRegistrationRequest'];
 export type TextEntryDto = components['schemas']['TextEntryDto'];
 export type TextPackDto = components['schemas']['TextPackDto'];
 export type ThreadDto = components['schemas']['ThreadDto'];
@@ -3305,6 +3717,7 @@ export type UpdateLogoRequest = components['schemas']['UpdateLogoRequest'];
 export type UpdateMedicationRequest = components['schemas']['UpdateMedicationRequest'];
 export type UpdateOrganizationRequest = components['schemas']['UpdateOrganizationRequest'];
 export type UpdateParticipantRequest = components['schemas']['UpdateParticipantRequest'];
+export type UpdateSleepRequest = components['schemas']['UpdateSleepRequest'];
 export type UpdateStaffRequest = components['schemas']['UpdateStaffRequest'];
 export type UpdateTextsRequest = components['schemas']['UpdateTextsRequest'];
 export type UploadRulesDto = components['schemas']['UploadRulesDto'];
@@ -5797,6 +6210,576 @@ export interface operations {
             };
         };
     };
+    getParticipantsParticipantIdPickupPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPersonDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postParticipantsParticipantIdPickupPeople: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePickupPersonRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPersonDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putPickupPeoplePickupPersonId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pickupPersonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePickupPersonRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPersonDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deletePickupPeoplePickupPersonId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                pickupPersonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getParticipantsParticipantIdHealthCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCardDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putParticipantsParticipantIdHealthCard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveHealthCardRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthCardDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getGroupsGroupIdSleep: {
+        parameters: {
+            query?: {
+                /** @description YYYY-AA-GG; verilmezse kurumun bugünü */
+                date?: string;
+            };
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepRecordDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postGroupsGroupIdSleepStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SleepBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepRecordDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postGroupsGroupIdSleepEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SleepBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepRecordDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putSleepSleepId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sleepId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSleepRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepRecordDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteSleepSleepId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sleepId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getParticipantsParticipantIdSleep: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SleepRecordDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPublicSlugIdPreRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreRegistrationFormDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPublicSlugIdPreRegistration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitPreRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreRegistrationReceiptDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPreRegistrations: {
+        parameters: {
+            query?: {
+                /** @description PENDING, APPROVED veya REJECTED */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreRegistrationDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPreRegistrationsPreRegistrationIdApprove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preRegistrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovePreRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreRegistrationDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPreRegistrationsPreRegistrationIdReject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                preRegistrationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectPreRegistrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreRegistrationDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getPolls: {
         parameters: {
             query?: never;
@@ -7602,11 +8585,12 @@ type ReadonlyArray<T> = [
 ] extends [
     unknown[]
 ] ? Readonly<Exclude<T, undefined>> : Readonly<Exclude<T, undefined>[]>;
+export const allergySeverityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AllergySeverity"]> = ["MILD", "MODERATE", "SEVERE"];
 export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttendanceStatus"]> = ["PRESENT", "ABSENT", "REPORTED_ABSENT", "UNKNOWN"];
 export const consentDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentDecision"]> = ["APPROVED", "DECLINED"];
 export const consentPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentPurpose"]> = ["GENERAL", "MEDIA", "HEALTH"];
 export const deletionModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeletionMode"]> = ["SCHEDULED", "IMMEDIATE"];
-export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Feature"]> = ["ATTENDANCE", "DAILY_REPORT", "MEDICATION", "MEDIA", "ANNOUNCEMENTS", "EVENTS", "MENU", "HANDOVER", "POLLS", "MESSAGES", "FEES", "VACCINATION"];
+export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Feature"]> = ["ATTENDANCE", "DAILY_REPORT", "MEDICATION", "MEDIA", "ANNOUNCEMENTS", "EVENTS", "MENU", "HANDOVER", "POLLS", "MESSAGES", "FEES", "VACCINATION", "HEALTH_CARD", "SLEEP", "PRE_REGISTRATION"];
 export const feeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeeStatus"]> = ["PAID", "UNPAID", "OVERDUE"];
 export const handoverTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HandoverType"]> = ["ARRIVED", "PICKED_UP"];
 export const invoiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceStatus"]> = ["PAID", "OPEN", "OVERDUE"];
@@ -7617,7 +8601,9 @@ export const moodValues: ReadonlyArray<FlattenedDeepRequired<components>["schema
 export const organizationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OrganizationStatus"]> = ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"];
 export const passwordTokenPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PasswordTokenPurpose"]> = ["SETUP", "RESET"];
 export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "TRANSPORT", "ENROLLMENT", "ORG_BROADCAST", "MENU", "REPORTS", "SETTINGS", "STAFF"];
+export const pickupPersonKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PickupPersonKind"]> = ["GUARDIAN", "AUTHORIZED"];
 export const platformRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformRole"]> = ["ADMIN", "SUPPORT", "FINANCE"];
+export const preRegistrationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreRegistrationStatus"]> = ["PENDING", "APPROVED", "REJECTED"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["ADMIN", "TEACHER", "STAFF", "DRIVER", "GUARDIAN"];
 export const staffAccessActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StaffAccessAction"]> = ["CREATED", "ROLE_CHANGED", "PERMISSION_GRANTED", "PERMISSION_REVOKED", "DEACTIVATED", "REACTIVATED"];
 export const vaccinationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VaccinationStatus"]> = ["DONE", "PLANNED", "OVERDUE"];

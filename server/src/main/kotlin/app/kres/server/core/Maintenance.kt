@@ -6,6 +6,7 @@ import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
 import org.slf4j.LoggerFactory
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -17,13 +18,15 @@ import kotlin.time.Duration.Companion.hours
  * - Süresi dolan ya da kapatılan oturumlar (30 gün sonra): token zaten geçersizdir; satır gereksizdir.
  * - Kullanılmış ya da süresi dolmuş şifre linkleri (30 gün sonra).
  * - Uygulama içi bildirimler (365 gün sonra): bildirim kutusu bir yıldan eskisini göstermez.
+ * - Ön kayıt başvuruları: karara bağlananlar 180 gün, bekleyenler 365 gün sonra (çocuk kaydı açıldıysa veri artık
+ *   orada; reddedilen adayın verisi gereğinden uzun tutulmaz).
  *
  * KVKK: kişisel veri gerektiği süre kadar saklanır. Süreler burada, tek yerde durur.
  */
 class MaintenanceJob(private val s: Services) {
     private val log = LoggerFactory.getLogger(MaintenanceJob::class.java)
 
-    data class Report(val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int)
+    data class Report(val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int, val preRegistrations: Int = 0)
 
     suspend fun runOnce(now: Instant = s.clock.now()): Report {
         val abandoned = dbQuery {
@@ -43,9 +46,13 @@ class MaintenanceJob(private val s: Services) {
                 },
                 passwordTokens = PasswordTokens.deleteWhere { PasswordTokens.expiresAt less now - SESSION_RETENTION },
                 notifications = Notifications.deleteWhere { Notifications.createdAt less now - NOTIFICATION_RETENTION },
+                preRegistrations = PreRegistrations.deleteWhere {
+                    ((PreRegistrations.status neq "PENDING") and (PreRegistrations.decidedAt less now - PRE_REGISTRATION_DECIDED_RETENTION)) or
+                        ((PreRegistrations.status eq "PENDING") and (PreRegistrations.createdAt less now - PRE_REGISTRATION_PENDING_RETENTION))
+                },
             )
         }
-        if (report != Report(0, 0, 0, 0)) log.info("Bakım: {}", report)
+        if (report != Report(0, 0, 0, 0, 0)) log.info("Bakım: {}", report)
         return report
     }
 
@@ -53,5 +60,7 @@ class MaintenanceJob(private val s: Services) {
         val UPLOAD_TTL = 24.hours
         val SESSION_RETENTION = 30.days
         val NOTIFICATION_RETENTION = 365.days
+        val PRE_REGISTRATION_DECIDED_RETENTION = 180.days
+        val PRE_REGISTRATION_PENDING_RETENTION = 365.days
     }
 }
