@@ -4,10 +4,11 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@ta
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/lib/api/client";
+import { loginPathFor } from "@/lib/return-path";
 
 /**
  * Sunucu verisinin önbelleği. Oturum ve KVKK durumuyla ilgili hatalar burada, tek yerde ele alınır:
- * - 401: oturum geçersiz → önbellek boşaltılır, giriş ekranı (BFF çerezi zaten temizledi)
+ * - 401: oturum geçersiz → önbellek boşaltılır, o alanın giriş ekranı (BFF çerezi zaten temizledi)
  * - 403 consent_required: kullanıcı bilgisi yenilenir, AppShell onay ekranını açar
  */
 export function Providers({ children }: { children: ReactNode }) {
@@ -17,7 +18,7 @@ export function Providers({ children }: { children: ReactNode }) {
       if (!(error instanceof ApiError)) return;
       if (error.status === 401) {
         queryClient.clear();
-        router.replace(`/giris?donus=${encodeURIComponent(window.location.pathname)}`);
+        router.replace(loginPathFor(window.location.pathname));
       } else if (error.code === "consent_required") {
         void queryClient.invalidateQueries({ queryKey: ["me"] });
       }

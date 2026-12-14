@@ -19,6 +19,11 @@
    Web'de bu sürümde: aşı (düzelt / sil) ve ilaç talimatı (sil). Diğerleri aşağıda.
 10. **Yükleme kuralları** → `GET /api/meta` (`upload`). Web dosya seçilirken tür ve boyutu denetler (`lib/media/upload-rules.ts`).
 11. **Bildirim türleri** → `NotificationType` enum'u ve `meta.notificationTypes`. Web bildirime tıklayınca ilgili ekranı açar (`lib/notification-target.ts`).
+- **Oturum düşünce doğru giriş:** Platform Yönetimi'nde geçersiz çerezle açılınca kurum girişine gönderip sonsuz yönlendirme
+  döngüsüne giren hata düzeltildi; her alan kendi girişine gider (`lib/return-path.ts` → `loginPathFor`).
+- **Yakında bitenler:** Kurumlar sayfası denemesi ya da ödenmiş dönemi 7 gün içinde biten kurumları gösterir
+  (`features/platform/renewals.ts`). E-posta ile otomatik hatırlatma yok (e-posta altyapısı yok).
+- **Canlı imaj:** `web/Dockerfile` (standalone çıktı); bkz. `web/README.md`.
 
 ## Kalanlar
 

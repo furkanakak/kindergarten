@@ -7,13 +7,14 @@ import type { OrganizationStatus, PasswordLinkDto, PlatformOrganizationDto } fro
 import { organizationStatusValues } from "@/api/schema";
 import { PasswordLinkNotice } from "@/components/app/password-link-notice";
 import { api, unwrap } from "@/lib/api/client";
-import { formatDate, formatDateTime } from "@/lib/format";
+import { formatDate, formatDateTime, todayIn } from "@/lib/format";
 import { organizationStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
 import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
+import { RENEWAL_WARNING_DAYS, renewalAlerts } from "./renewals";
 
 export const statusTone: Record<OrganizationStatus, "success" | "warning" | "danger" | "neutral"> = {
   ACTIVE: "success",
@@ -53,11 +54,43 @@ export function OrganizationsScreen() {
       <div className="space-y-4">
         {created && <PasswordLinkNotice link={created.link} recipient={`${created.name} yöneticisi`} timeZone={PLATFORM_TIME_ZONE} />}
         <QueryView query={query}>
-          {(organizations) => (organizations.length === 0 ? <Empty>Kurum yok.</Empty> : <OrganizationTable organizations={organizations} />)}
+          {(organizations) =>
+            organizations.length === 0 ? (
+              <Empty>Kurum yok.</Empty>
+            ) : (
+              <>
+                <RenewalNotice organizations={organizations} />
+                <OrganizationTable organizations={organizations} />
+              </>
+            )
+          }
         </QueryView>
         {can("POST /api/platform/organizations") && <NewOrganization onCreated={(link, name) => setCreated({ link, name })} />}
       </div>
     </>
+  );
+}
+
+/** Denemesi ya da aboneliği bitmek üzere olan kurumlar: destek ekibi önceden arayabilsin. */
+function RenewalNotice({ organizations }: { organizations: PlatformOrganizationDto[] }) {
+  const alerts = renewalAlerts(organizations, todayIn(PLATFORM_TIME_ZONE));
+  if (alerts.length === 0) return null;
+  return (
+    <Card title="Yakında bitenler">
+      <p className="text-xs text-stone-500">Denemesi ya da ödenmiş dönemi {RENEWAL_WARNING_DAYS} gün içinde biten veya bitmiş kurumlar.</p>
+      <ul className="divide-y divide-stone-100 text-sm">
+        {alerts.map(({ organization, kind, endsOn, expired }) => (
+          <li key={organization.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <Link href={`/platform/kurumlar/${organization.id}`} className="font-medium text-stone-900 underline-offset-2 hover:underline">
+              {organization.name}
+            </Link>
+            <span className={expired ? "text-red-700" : "text-amber-800"}>
+              {kind === "trial" ? "Deneme" : "Ödenmiş dönem"} {expired ? "bitti" : "bitiyor"}: {formatDate(endsOn)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 
