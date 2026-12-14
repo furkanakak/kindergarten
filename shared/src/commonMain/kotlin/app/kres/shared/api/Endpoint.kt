@@ -108,7 +108,8 @@ class Endpoint<Req : Any, Res : Any>(
         }
     }
 
-    val pathParams: List<String> = Regex("\\{([a-zA-Z]+)}").findAll(path).map { it.groupValues[1] }.toList()
+    // Kapanan süslü parantez de kaçışlı olmalı: Android'in ICU regex motoru kaçışsız "}" görünce sınıfı yükleyemez.
+    val pathParams: List<String> = Regex("\\{([a-zA-Z]+)\\}").findAll(path).map { it.groupValues[1] }.toList()
 
     val operationId: String = buildString {
         append(method.name.lowercase())
