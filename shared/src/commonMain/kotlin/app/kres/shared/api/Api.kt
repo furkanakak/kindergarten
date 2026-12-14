@@ -1,5 +1,7 @@
 package app.kres.shared.api
 
+import app.kres.shared.i18n.LanguageDto
+import app.kres.shared.i18n.TextPackDto
 import app.kres.shared.model.*
 import app.kres.shared.model.AccessRules.ADMIN_ONLY
 import app.kres.shared.model.AccessRules.ALL_STAFF
@@ -61,6 +63,14 @@ object Api {
     val redeemInvite = send<RedeemInviteRequest, AuthResponse>(HttpVerb.POST, "/api/auth/invites/redeem", "Oturum", "Veli davet koduyla hesabını açar", authenticated = false)
     val branding = get<BrandingDto>("/api/organizations/{organizationId}/branding", "Oturum", "Giriş ekranı için kurum markası (kuruma özel uygulama derlemesi kullanır)", authenticated = false)
     val brandingBySlug = get<BrandingDto>("/api/brand/{slug}", "Oturum", "Giriş ekranı için kurum markası, kısa adla (web: /giris?kurum=papatya)", authenticated = false)
+
+    // ---- Metinler (dil paketleri) ----
+    val languages = get<List<LanguageDto>>("/api/texts/languages", "Metinler", "Etkin diller ve dil paketi sürümleri", authenticated = false, allowWithoutConsent = true)
+    val textPack = get<TextPackDto>(
+        "/api/texts/{locale}", "Metinler", "Dil paketi: sunucuda değiştirilen metinler. since verilirse yalnızca o sürümden sonra değişenler",
+        query = listOf(QueryParam("since", ParamType.INT, description = "Cihazdaki paket sürümü; 0 ya da yoksa tamamı")),
+        authenticated = false, allowWithoutConsent = true,
+    )
     val me = get<MeResponse>("/api/me", "Oturum", "Kullanıcı, kurum, izinler, açık modüller, gruplar ve çocuklar", allowWithoutConsent = true)
     val registerDevice = send<RegisterDeviceRequest, OkResponse>(HttpVerb.POST, "/api/me/devices", "Oturum", "Anlık bildirim için cihaz kaydı", allowWithoutConsent = true)
     val logout = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/auth/logout", "Oturum", "Bu oturumu kapatır; token sunucuda iptal edilir", allowWithoutConsent = true)
@@ -194,7 +204,7 @@ object Api {
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, brandingBySlug, me, registerDevice, logout, passwordTokenPreview, completePassword, meta,
+        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, staffAccessLog,

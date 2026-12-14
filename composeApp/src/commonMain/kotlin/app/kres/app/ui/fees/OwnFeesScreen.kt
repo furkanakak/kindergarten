@@ -1,5 +1,6 @@
 package app.kres.app.ui.fees
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,7 +74,7 @@ fun OwnFeesScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     val vm = viewModel { OwnFeesViewModel(container.childRepository, access.children.first().id) }
     val state by vm.state.collectAsStateWithLifecycle()
 
-    Page(title = "Aidat", onBack = onBack) { padding ->
+    Page(title = AppText.commonAidat(), onBack = onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             if (access.children.size > 1) {
                 ChoiceRow(access.children.map { it.id }, state.childId, label = { id -> access.children.first { it.id == id }.firstName }, onSelect = vm::selectChild)
@@ -81,13 +82,13 @@ fun OwnFeesScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
             Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
                 LoadStateView(state.charges, onRetry = vm::load) { charges ->
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (charges.isEmpty()) item { EmptyState("Aidat kaydı yok") }
+                        if (charges.isEmpty()) item { EmptyState(AppText.feesAidatKaydiYok()) }
                         items(charges, key = { it.id }) { charge ->
                             SectionCard(title = charge.periodName, trailing = { StatusPill(charge.status.title, charge.status.color()) }) {
                                 Text(Format.money(charge.amountKurus), style = MaterialTheme.typography.headlineSmall)
-                                Text("Son ödeme: ${Format.date(charge.dueDate)}", style = MaterialTheme.typography.bodyMedium)
+                                Text(AppText.feesSonOdeme2(Format.date(charge.dueDate)), style = MaterialTheme.typography.bodyMedium)
                                 charge.paidAt?.let {
-                                    Text("Ödeme tarihi: ${Format.dateTime(it, access.timeZone)}", style = MaterialTheme.typography.bodySmall)
+                                    Text(AppText.feesOdemeTarihi(Format.dateTime(it, access.timeZone)), style = MaterialTheme.typography.bodySmall)
                                 }
                             }
                         }

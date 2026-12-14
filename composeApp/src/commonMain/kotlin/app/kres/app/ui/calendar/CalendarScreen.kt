@@ -1,5 +1,6 @@
 package app.kres.app.ui.calendar
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -21,7 +22,7 @@ import app.kres.app.AppContainer
 import app.kres.app.session.Access
 import app.kres.app.ui.common.Page
 
-private enum class CalendarPart(val title: String) { EVENTS("Etkinlikler"), MENU("Yemek listesi") }
+private enum class CalendarPart(val title: String) { EVENTS(AppText.calendarEtkinlikler()), MENU(AppText.calendarYemekListesi()) }
 
 /** "Takvim" sekmesi: etkinlik takvimi (izin formlarıyla) ve aylık yemek listesi. */
 @OptIn(ExperimentalMaterial3Api::class) // SecondaryTabRow
@@ -35,7 +36,7 @@ fun CalendarScreen(container: AppContainer, access: Access) {
     val part = parts[selected.coerceIn(parts.indices)]
     var message by remember { mutableStateOf<String?>(null) }
 
-    Page(title = "Takvim", message = message, onMessageShown = { message = null }) { padding ->
+    Page(title = AppText.calendarTakvim(), message = message, onMessageShown = { message = null }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             if (parts.size > 1) {
                 SecondaryTabRow(selectedTabIndex = parts.indexOf(part), modifier = Modifier.widthIn(max = 720.dp)) {

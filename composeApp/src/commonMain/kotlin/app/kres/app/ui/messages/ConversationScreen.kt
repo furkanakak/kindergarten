@@ -1,5 +1,6 @@
 package app.kres.app.ui.messages
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -138,7 +139,7 @@ fun ConversationScreen(container: AppContainer, access: Access, threadId: String
                             contentPadding = PaddingValues(16.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            if (items.isEmpty()) item { EmptyState("İlk mesajı yazın") }
+                            if (items.isEmpty()) item { EmptyState(AppText.messagesIlkMesajiYazin()) }
                             itemsIndexed(items, key = { _, m -> m.id }) { index, m ->
                                 val day = m.createdAt.toLocalDateTime(access.timeZone).date
                                 val previousDay = items.getOrNull(index - 1)?.createdAt?.toLocalDateTime(access.timeZone)?.date
@@ -192,12 +193,12 @@ private fun Composer(draft: String, sending: Boolean, onChange: (String) -> Unit
             value = draft,
             onValueChange = onChange,
             modifier = Modifier.weight(1f),
-            placeholder = { Text("Mesajınızı yazın") },
+            placeholder = { Text(AppText.messagesMesajiniziYazin()) },
             maxLines = 5,
         )
         Spacer(Modifier.width(8.dp))
         FilledIconButton(onClick = onSend, enabled = draft.isNotBlank() && !sending) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Gönder")
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = AppText.commonGonder())
         }
     }
 }

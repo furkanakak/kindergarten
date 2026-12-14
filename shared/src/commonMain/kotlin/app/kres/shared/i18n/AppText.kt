@@ -1,0 +1,685 @@
+package app.kres.shared.i18n
+
+/**
+ * Uygulamadaki metinlerin anahtarları ve gömülü Türkçe hâlleri. Ekranlar metni buradan ister:
+ * `Text(AppText.commonKaydet())`. Anahtar kimliği ("common.kaydet") sunucudaki dil paketlerinde ve
+ * Platform Yönetimi metin düzenleyicisinde kullanılır; bir kez yayınlandıktan sonra değiştirilmez.
+ *
+ * Yeni metin eklemek: buraya bir satır, gerekiyorsa [EmbeddedTexts] içine çevirisi. Sunucu yeni anahtarı
+ * kendiliğinden tanır (bu listeyi okur).
+ */
+object AppText {
+    // ---- auth ----
+    val authAdinizSoyadiniz = TextKey("auth.adiniz_soyadiniz", "Adınız soyadınız")
+    val authDavetKodu = TextKey("auth.davet_kodu", "Davet kodu")
+    val authDavetKodumVar = TextKey("auth.davet_kodum_var", "Davet kodum var")
+    val authEPosta = TextKey("auth.e_posta", "E-posta")
+    val authGelistirmeSunucusu = TextKey("auth.gelistirme_sunucusu", "Geliştirme sunucusu: {0}")
+    val authGirisYap = TextKey("auth.giris_yap", "Giriş yap")
+    val authHesabimiAc = TextKey("auth.hesabimi_ac", "Hesabımı aç")
+    val authIcinDaveti = TextKey("auth.icin_daveti", "{0} için {1} daveti")
+    val authKoduKontrolEt = TextKey("auth.kodu_kontrol_et", "Kodu kontrol et")
+    val authKresinizinSizeGonderdigiDavetKodunu = TextKey("auth.kresinizin_size_gonderdigi_davet_kodunu_girin", "Kreşinizin size gönderdiği davet kodunu girin.")
+    val authSifre = TextKey("auth.sifre", "Şifre")
+    val authSifreEnAzKarakter = TextKey("auth.sifre_en_az_karakter", "Şifre (en az {0} karakter)")
+    val authVeliUygulamasiVeKurumPaneli = TextKey("auth.veli_uygulamasi_ve_kurum_paneli", "Veli Uygulaması ve Kurum Paneli")
+
+    // ---- calendar ----
+    val calendarEkle = TextKey("calendar.ekle", "Ekle")
+    val calendarEtkinlik = TextKey("calendar.etkinlik", "Etkinlik")
+    val calendarEtkinlikEklendi = TextKey("calendar.etkinlik_eklendi", "Etkinlik eklendi")
+    val calendarEtkinlikler = TextKey("calendar.etkinlikler", "Etkinlikler")
+    val calendarGirilmedi = TextKey("calendar.girilmedi", "Girilmedi")
+    val calendarIcinIzin = TextKey("calendar.icin_izin", "{0} için izin")
+    val calendarIzinFormuOnayRetBekleyen = TextKey("calendar.izin_formu_onay_ret_bekleyen", "İzin formu: {0} onay · {1} ret · {2} bekleyen")
+    val calendarIzinVerildi = TextKey("calendar.izin_verildi", "İzin verildi")
+    val calendarIzinVerilmedi = TextKey("calendar.izin_verilmedi", "İzin verilmedi")
+    val calendarIzinVeriyorum = TextKey("calendar.izin_veriyorum", "İzin veriyorum")
+    val calendarIzinVermiyorum = TextKey("calendar.izin_vermiyorum", "İzin vermiyorum")
+    val calendarKararinizIletildi = TextKey("calendar.karariniz_iletildi", "Kararınız iletildi")
+    val calendarMenuKaydedildi = TextKey("calendar.menu_kaydedildi", "Menü kaydedildi")
+    val calendarOncekiAy = TextKey("calendar.onceki_ay", "Önceki ay")
+    val calendarSonrakiAy = TextKey("calendar.sonraki_ay", "Sonraki ay")
+    val calendarTakvim = TextKey("calendar.takvim", "Takvim")
+    val calendarVelidenIzinFormuIste = TextKey("calendar.veliden_izin_formu_iste", "Veliden izin formu iste")
+    val calendarYaklasanEtkinlikYok = TextKey("calendar.yaklasan_etkinlik_yok", "Yaklaşan etkinlik yok")
+    val calendarYemekListesi = TextKey("calendar.yemek_listesi", "Yemek listesi")
+    val calendarYeniEtkinlik = TextKey("calendar.yeni_etkinlik", "Yeni etkinlik")
+    val calendarYerIstegeBagli = TextKey("calendar.yer_istege_bagli", "Yer (isteğe bağlı)")
+
+    // ---- classroom ----
+    val classroomAnne = TextKey("classroom.anne", "Anne")
+    val classroomBaba = TextKey("classroom.baba", "Baba")
+    val classroomBekleniyor = TextKey("classroom.bekleniyor", "Bekleniyor")
+    val classroomBuGunVerilecekIlacYok = TextKey("classroom.bu_gun_verilecek_ilac_yok", "Bu gün verilecek ilaç yok")
+    val classroomBuSiniftaKayitliCocukYok = TextKey("classroom.bu_sinifta_kayitli_cocuk_yok", "Bu sınıfta kayıtlı çocuk yok")
+    val classroomBugunGelenHerkeseUygulandi = TextKey("classroom.bugun_gelen_herkese_uygulandi", "Bugün gelen herkese uygulandı")
+    val classroomBuyukanne = TextKey("classroom.buyukanne", "Büyükanne")
+    val classroomBuyukbaba = TextKey("classroom.buyukbaba", "Büyükbaba")
+    val classroomGecmisGununKayitlariYeniKayit = TextKey("classroom.gecmis_gunun_kayitlari_yeni_kayit_yalnizca", "Geçmiş günün kayıtları. Yeni kayıt yalnızca bugün için yapılabilir.")
+    val classroomGeldi = TextKey("classroom.geldi", "{0} / {1} geldi")
+    val classroomGeldi2 = TextKey("classroom.geldi_2", "Geldi")
+    val classroomGelis = TextKey("classroom.gelis", "Geliş {0}")
+    val classroomGelmedi = TextKey("classroom.gelmedi", "Gelmedi")
+    val classroomHenuzGirilmediDuzenlemekIcinDokunun = TextKey("classroom.henuz_girilmedi_duzenlemek_icin_dokunun", "Henüz girilmedi · düzenlemek için dokunun")
+    val classroomHerkeseUygula = TextKey("classroom.herkese_uygula", "Herkese uygula")
+    val classroomIlac = TextKey("classroom.ilac", "İlaç")
+    val classroomKalanlarGeldi = TextKey("classroom.kalanlar_geldi", "Kalanlar geldi")
+    val classroomKaydedildi = TextKey("classroom.kaydedildi", "Kaydedildi")
+    val classroomKaydediliyor = TextKey("classroom.kaydediliyor", "Kaydediliyor…")
+    val classroomKaydet = TextKey("classroom.kaydet", "Kaydet ({0})")
+    val classroomKayitYok = TextKey("classroom.kayit_yok", "Kayıt yok")
+    val classroomKimeTeslimEdildi = TextKey("classroom.kime_teslim_edildi", "{0} kime teslim edildi?")
+    val classroomOkulaUlasti = TextKey("classroom.okula_ulasti", "Okula ulaştı")
+    val classroomServis = TextKey("classroom.servis", "Servis")
+    val classroomTeslim = TextKey("classroom.teslim", "Teslim")
+    val classroomTeslimAlaninAdi = TextKey("classroom.teslim_alanin_adi", "Teslim alanın adı")
+    val classroomTeslimEdildi = TextKey("classroom.teslim_edildi", "Teslim edildi")
+    val classroomUyku = TextKey("classroom.uyku", "Uyku: {0}")
+    val classroomUykuDakika = TextKey("classroom.uyku_dakika", "Uyku (dakika)")
+    val classroomVeliBildirdiGelmeyecek = TextKey("classroom.veli_bildirdi_gelmeyecek", "Veli bildirdi: gelmeyecek")
+    val classroomVeliyeBildirildi = TextKey("classroom.veliye_bildirildi", "Veliye bildirildi")
+    val classroomVeliyeNot = TextKey("classroom.veliye_not", "Veliye not")
+    val classroomVerildi = TextKey("classroom.verildi", "Verildi")
+    val classroomYakinligi = TextKey("classroom.yakinligi", "Yakınlığı")
+    val classroomYalnizcaBugunGeldiIsaretliCocuklara = TextKey("classroom.yalnizca_bugun_geldi_isaretli_cocuklara_yazilir", "Yalnızca bugün \"geldi\" işaretli çocuklara yazılır. Boş bıraktığınız alanlar değişmez.")
+    val classroomYemek = TextKey("classroom.yemek", "Yemek")
+    val classroomYoklama = TextKey("classroom.yoklama", "Yoklama")
+    val classroomYoklamaKaydedildi = TextKey("classroom.yoklama_kaydedildi", "Yoklama kaydedildi")
+
+    // ---- common ----
+    val commonAciklama = TextKey("common.aciklama", "Açıklama")
+    val commonAgustos = TextKey("common.agustos", "Ağustos")
+    val commonAidat = TextKey("common.aidat", "Aidat")
+    val commonAidatYonetimi = TextKey("common.aidat_yonetimi", "Aidat yönetimi")
+    val commonAnketler = TextKey("common.anketler", "Anketler")
+    val commonAralik = TextKey("common.aralik", "Aralık")
+    val commonAsiKarti = TextKey("common.asi_karti", "Aşı kartı")
+    val commonAz = TextKey("common.az", "Az")
+    val commonBaslangic = TextKey("common.baslangic", "Başlangıç")
+    val commonBaslik = TextKey("common.baslik", "Başlık")
+    val commonBeklenmeyenBirHataOlustu = TextKey("common.beklenmeyen_bir_hata_olustu", "Beklenmeyen bir hata oluştu")
+    val commonBekliyor = TextKey("common.bekliyor", "Bekliyor")
+    val commonBildirimler = TextKey("common.bildirimler", "Bildirimler")
+    val commonBitis = TextKey("common.bitis", "Bitiş")
+    val commonBugun = TextKey("common.bugun", "Bugün")
+    val commonCarsamba = TextKey("common.carsamba", "Çarşamba")
+    val commonCikisYap = TextKey("common.cikis_yap", "Çıkış yap")
+    val commonCogu = TextKey("common.cogu", "Çoğu")
+    val commonCuma = TextKey("common.cuma", "Cuma")
+    val commonCumartesi = TextKey("common.cumartesi", "Cumartesi")
+    val commonDosyaYuklenemedi = TextKey("common.dosya_yuklenemedi", "Dosya yüklenemedi ({0})")
+    val commonEkim = TextKey("common.ekim", "Ekim")
+    val commonEylul = TextKey("common.eylul", "Eylül")
+    val commonGeri = TextKey("common.geri", "Geri")
+    val commonGiren = TextKey("common.giren", "Giren: {0}")
+    val commonGonder = TextKey("common.gonder", "Gönder")
+    val commonHaziran = TextKey("common.haziran", "Haziran")
+    val commonHenuzKayitYok = TextKey("common.henuz_kayit_yok", "Henüz kayıt yok")
+    val commonHepsi = TextKey("common.hepsi", "Hepsi")
+    val commonHic = TextKey("common.hic", "Hiç")
+    val commonIkindi = TextKey("common.ikindi", "İkindi: {0}")
+    val commonIkindi2 = TextKey("common.ikindi_2", "İkindi")
+    val commonIlacTalimatlari = TextKey("common.ilac_talimatlari", "İlaç talimatları")
+    val commonIstekBasarisizOldu = TextKey("common.istek_basarisiz_oldu", "İstek başarısız oldu ({0})")
+    val commonKahvalti = TextKey("common.kahvalti", "Kahvaltı: {0}")
+    val commonKahvalti2 = TextKey("common.kahvalti_2", "Kahvaltı")
+    val commonKasim = TextKey("common.kasim", "Kasım")
+    val commonKaydet = TextKey("common.kaydet", "Kaydet")
+    val commonKime = TextKey("common.kime", "Kime")
+    val commonKvkkVeGizlilik = TextKey("common.kvkk_ve_gizlilik", "KVKK ve gizlilik")
+    val commonMart = TextKey("common.mart", "Mart")
+    val commonMayis = TextKey("common.mayis", "Mayıs")
+    val commonMesajlar = TextKey("common.mesajlar", "Mesajlar")
+    val commonNisan = TextKey("common.nisan", "Nisan")
+    val commonNotIstegeBagli = TextKey("common.not_istege_bagli", "Not (isteğe bağlı)")
+    val commonOcak = TextKey("common.ocak", "Ocak")
+    val commonOgle = TextKey("common.ogle", "Öğle: {0}")
+    val commonOgle2 = TextKey("common.ogle_2", "Öğle")
+    val commonOgleYemegi = TextKey("common.ogle_yemegi", "Öğle yemeği")
+    val commonOncekiGun = TextKey("common.onceki_gun", "Önceki gün")
+    val commonPazar = TextKey("common.pazar", "Pazar")
+    val commonPazartesi = TextKey("common.pazartesi", "Pazartesi")
+    val commonPersembe = TextKey("common.persembe", "Perşembe")
+    val commonPersonel = TextKey("common.personel", "Personel")
+    val commonRuhHali = TextKey("common.ruh_hali", "Ruh hâli")
+    val commonSaatDk = TextKey("common.saat_dk", "{0} saat {1} dk")
+    val commonSali = TextKey("common.sali", "Salı")
+    val commonSonrakiGun = TextKey("common.sonraki_gun", "Sonraki gün")
+    val commonSubat = TextKey("common.subat", "Şubat")
+    val commonSunucudanBeklenmeyenBirYanitGeldi = TextKey("common.sunucudan_beklenmeyen_bir_yanit_geldi", "Sunucudan beklenmeyen bir yanıt geldi")
+    val commonSunucuyaUlasilamadiInternetBaglantiniziKontrol = TextKey("common.sunucuya_ulasilamadi_internet_baglantinizi_kontrol_edin", "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.")
+    val commonTekrarDene = TextKey("common.tekrar_dene", "Tekrar dene")
+    val commonTemmuz = TextKey("common.temmuz", "Temmuz")
+    val commonTumKurum = TextKey("common.tum_kurum", "Tüm kurum")
+    val commonTumu = TextKey("common.tumu", "Tümü")
+    val commonUyumadi = TextKey("common.uyumadi", "Uyumadı")
+    val commonVazgec = TextKey("common.vazgec", "Vazgeç")
+    val commonYarisi = TextKey("common.yarisi", "Yarısı")
+    val commonYayinla = TextKey("common.yayinla", "Yayınla")
+
+    // ---- consent ----
+    val consentAcikRizaKararlariniziIstediginizZaman = TextKey("consent.acik_riza_kararlarinizi_istediginiz_zaman_degistirebilirsiniz", "Açık rıza kararlarınızı istediğiniz zaman değiştirebilirsiniz.")
+    val consentAcikRizaMetinleriniOnaylamakZorunda = TextKey("consent.acik_riza_metinlerini_onaylamak_zorunda_degilsiniz", "Açık rıza metinlerini onaylamak zorunda değilsiniz; onaylamazsanız yalnızca o işlem yapılmaz.")
+    val consentAcikRizaSurum = TextKey("consent.acik_riza_surum", "Açık rıza: {0} · sürüm {1}")
+    val consentAydinlatmaMetniSurum = TextKey("consent.aydinlatma_metni_surum", "Aydınlatma metni · sürüm {0}")
+    val consentCikis = TextKey("consent.cikis", "Çıkış")
+    val consentDahaAzGoster = TextKey("consent.daha_az_goster", "Daha az göster")
+    val consentDevamEt = TextKey("consent.devam_et", "Devam et")
+    val consentDevamEtmedenOnceKisiselVerilerinizin = TextKey("consent.devam_etmeden_once_kisisel_verilerinizin_nasil", "Devam etmeden önce kişisel verilerinizin nasıl işlendiğini okuyun. ")
+    val consentDevamEtmekIcinHerMetne = TextKey("consent.devam_etmek_icin_her_metne_karar", "Devam etmek için her metne karar verin")
+    val consentKararBekleniyor = TextKey("consent.karar_bekleniyor", "Karar bekleniyor")
+    val consentKararTarihi = TextKey("consent.karar_tarihi", "Karar tarihi: {0}")
+    val consentOkudumAnladim = TextKey("consent.okudum_anladim", "Okudum, anladım")
+    val consentOkundu = TextKey("consent.okundu", "Okundu")
+    val consentOnaylamiyorum = TextKey("consent.onaylamiyorum", "Onaylamıyorum")
+    val consentOnaylandi = TextKey("consent.onaylandi", "Onaylandı")
+    val consentOnaylanmadi = TextKey("consent.onaylanmadi", "Onaylanmadı")
+    val consentOnayliyorum = TextKey("consent.onayliyorum", "Onaylıyorum")
+    val consentRizamiGeriAl = TextKey("consent.rizami_geri_al", "Rızamı geri al")
+    val consentTamaminiOku = TextKey("consent.tamamini_oku", "Tamamını oku")
+
+    // ---- feed ----
+    val feedAkis = TextKey("feed.akis", "Akış")
+    val feedCocugunuzunEtiketlendigiFotografHenuzYok = TextKey("feed.cocugunuzun_etiketlendigi_fotograf_henuz_yok", "Çocuğunuzun etiketlendiği fotoğraf henüz yok")
+    val feedCocuklarYuklenemediTekrarDene = TextKey("feed.cocuklar_yuklenemedi_tekrar_dene", "Çocuklar yüklenemedi, tekrar dene")
+    val feedDuyuru = TextKey("feed.duyuru", "Duyuru")
+    val feedDuyuruYayinlandi = TextKey("feed.duyuru_yayinlandi", "Duyuru yayınlandı")
+    val feedDuyurular = TextKey("feed.duyurular", "Duyurular")
+    val feedFotografPaylas = TextKey("feed.fotograf_paylas", "Fotoğraf paylaş")
+    val feedFotografVeVideo = TextKey("feed.fotograf_ve_video", "Fotoğraf ve video")
+    val feedFotografVideo = TextKey("feed.fotograf_video", "Fotoğraf / video")
+    val feedFotografYalnizcaEtiketlenenCocuklarinVelilerine = TextKey("feed.fotograf_yalnizca_etiketlenen_cocuklarin_velilerine_gorunur", "Fotoğraf yalnızca etiketlenen çocukların velilerine görünür.")
+    val feedHenuzDuyuruYok = TextKey("feed.henuz_duyuru_yok", "Henüz duyuru yok")
+    val feedHenuzPaylasimYok = TextKey("feed.henuz_paylasim_yok", "Henüz paylaşım yok")
+    val feedIzinYok = TextKey("feed.izin_yok", "{0} (izin yok)")
+    val feedKb = TextKey("feed.kb", "{0} · {1} KB")
+    val feedKimlerVar = TextKey("feed.kimler_var", "Kimler var?")
+    val feedMetin = TextKey("feed.metin", "Metin")
+    val feedPaylas = TextKey("feed.paylas", "Paylaş")
+    val feedPaylasildiVelilereBildirimGitti = TextKey("feed.paylasildi_velilere_bildirim_gitti", "Paylaşıldı; velilere bildirim gitti")
+    val feedVideoPaylas = TextKey("feed.video_paylas", "Video paylaş")
+    val feedYeniDuyuru = TextKey("feed.yeni_duyuru", "Yeni duyuru")
+    val feedYukleniyor = TextKey("feed.yukleniyor", "Yükleniyor…")
+
+    // ---- fees ----
+    val feesAc = TextKey("fees.ac", "Aç")
+    val feesAdOrOcak2027 = TextKey("fees.ad_or_ocak_2027", "Ad (ör. Ocak 2027)")
+    val feesAidatHatirlatmasi = TextKey("fees.aidat_hatirlatmasi", "Aidat hatırlatması")
+    val feesAidatKaydiYok = TextKey("fees.aidat_kaydi_yok", "Aidat kaydı yok")
+    val feesBorcIcinHatirlatma = TextKey("fees.borc_icin_hatirlatma", "{0} borç için hatırlatma")
+    val feesBuSuzgecteBorcYok = TextKey("fees.bu_suzgecte_borc_yok", "Bu süzgeçte borç yok")
+    val feesDonemAc = TextKey("fees.donem_ac", "Dönem aç")
+    val feesDonemAcildiBorclarYazildi = TextKey("fees.donem_acildi_borclar_yazildi", "Dönem açıldı, borçlar yazıldı")
+    val feesDonemAcilincaTumAktifCocuklara = TextKey("fees.donem_acilinca_tum_aktif_cocuklara_bu", "Dönem açılınca tüm aktif çocuklara bu tutarda borç yazılır.")
+    val feesGecikmis = TextKey("fees.gecikmis", "{0} gecikmiş")
+    val feesHatirlat = TextKey("fees.hatirlat", "Hatırlat ({0})")
+    val feesHatirlat2 = TextKey("fees.hatirlat_2", "Hatırlat")
+    val feesHenuzAidatDonemiAcilmadi = TextKey("fees.henuz_aidat_donemi_acilmadi", "Henüz aidat dönemi açılmadı")
+    val feesMesaj = TextKey("fees.mesaj", "Mesaj")
+    val feesNotOrHavaleNakit = TextKey("fees.not_or_havale_nakit", "Not (ör. havale, nakit)")
+    val feesOdemeTarihi = TextKey("fees.odeme_tarihi", "Ödeme tarihi: {0}")
+    val feesOdendi = TextKey("fees.odendi", "Ödendi: {0}")
+    val feesOdendi2 = TextKey("fees.odendi_2", "Ödendi")
+    val feesOdendi3 = TextKey("fees.odendi_3", "{0}: ödendi")
+    val feesOdendi4 = TextKey("fees.odendi_4", "{0} ödendi")
+    val feesOdenmedi = TextKey("fees.odenmedi", "{0} ödenmedi")
+    val feesOdenmediYap = TextKey("fees.odenmedi_yap", "Ödenmedi yap")
+    val feesSonHatirlatma = TextKey("fees.son_hatirlatma", "Son hatırlatma: {0}")
+    val feesSonOdeme = TextKey("fees.son_odeme", "{0} · son ödeme {1}")
+    val feesSonOdeme2 = TextKey("fees.son_odeme_2", "Son ödeme: {0}")
+    val feesTutarOr1250000 = TextKey("fees.tutar_or_12_500_00", "Tutar (₺, ör. 12.500,00)")
+    val feesVelisineHatirlatma = TextKey("fees.velisine_hatirlatma", "{0} velisine hatırlatma")
+    val feesVeliyeHatirlatmaGonderildi = TextKey("fees.veliye_hatirlatma_gonderildi", "{0} veliye hatırlatma gönderildi")
+    val feesYeniAidatDonemi = TextKey("fees.yeni_aidat_donemi", "Yeni aidat dönemi")
+    val feesYerTutucularVeliCocukDonem = TextKey("fees.yer_tutucular_veli_cocuk_donem_tutar", "Yer tutucular: {veli} {cocuk} {donem} {tutar} {sonOdeme}")
+
+    // ---- health ----
+    val healthAciklamaIstegeBagli = TextKey("health.aciklama_istege_bagli", "Açıklama (isteğe bağlı)")
+    val healthAsiEkle = TextKey("health.asi_ekle", "Aşı ekle")
+    val healthAsiKaydi = TextKey("health.asi_kaydi", "Aşı kaydı")
+    val healthAsiKaydiEklendi = TextKey("health.asi_kaydi_eklendi", "Aşı kaydı eklendi")
+    val healthAsiKaydiGuncellendi = TextKey("health.asi_kaydi_guncellendi", "Aşı kaydı güncellendi")
+    val healthAsiKaydiYokYapilanYa = TextKey("health.asi_kaydi_yok_yapilan_ya_da", "Aşı kaydı yok. Yapılan ya da yaklaşan aşıları ekleyerek öğretmenin de görmesini sağlayabilirsiniz.")
+    val healthAsiKaydiniDuzelt = TextKey("health.asi_kaydini_duzelt", "Aşı kaydını düzelt")
+    val healthAsiOrKkk = TextKey("health.asi_or_kkk", "Aşı (ör. KKK)")
+    val healthAsiVeIlacKaydiIcin = TextKey("health.asi_ve_ilac_kaydi_icin_saglik", "Aşı ve ilaç kaydı için sağlık verisi açık rızası gerekiyor.")
+    val healthBaslamadi = TextKey("health.baslamadi", "Başlamadı")
+    val healthBitti = TextKey("health.bitti", "Bitti")
+    val healthDevamEdiyor = TextKey("health.devam_ediyor", "Devam ediyor")
+    val healthDoz = TextKey("health.doz", "Doz: {0}")
+    val healthDozOr2Doz = TextKey("health.doz_or_2_doz", "Doz (ör. 2. doz)")
+    val healthDozOr5Ml = TextKey("health.doz_or_5_ml", "Doz (ör. 5 ml)")
+    val healthDuzelt = TextKey("health.duzelt", "Düzelt")
+    val healthGizlilikVeIzinler = TextKey("health.gizlilik_ve_izinler", "Gizlilik ve izinler")
+    val healthGundeBirdenCokDozIcin = TextKey("health.gunde_birden_cok_doz_icin_her", "Günde birden çok doz için her saat ayrı talimat olarak girilir.")
+    val healthIlacinAdi = TextKey("health.ilacin_adi", "İlacın adı")
+    val healthKaydiSilindi = TextKey("health.kaydi_silindi", "{0} kaydı silindi")
+    val healthKaydiSilinecek = TextKey("health.kaydi_silinecek", "{0}{1} kaydı silinecek.")
+    val healthKayitSilinsinMi = TextKey("health.kayit_silinsin_mi", "Kayıt silinsin mi?")
+    val healthKayitliIlacTalimatiYok = TextKey("health.kayitli_ilac_talimati_yok", "Kayıtlı ilaç talimatı yok")
+    val healthSaatSsDd = TextKey("health.saat_ss_dd", "Saat (SS:DD)")
+    val healthSil = TextKey("health.sil", "Sil")
+    val healthSonTarih = TextKey("health.son_tarih", "Son tarih: {0}")
+    val healthSonTarih2 = TextKey("health.son_tarih_2", "Son tarih")
+    val healthTalimat = TextKey("health.talimat", "Talimat")
+    val healthTalimatOgretmeneIletildi = TextKey("health.talimat_ogretmene_iletildi", "Talimat öğretmene iletildi")
+    val healthTalimatSilinsinMi = TextKey("health.talimat_silinsin_mi", "Talimat silinsin mi?")
+    val healthTalimatiSil = TextKey("health.talimati_sil", "Talimatı sil")
+    val healthTalimatiSilindi = TextKey("health.talimati_silindi", "{0} talimatı silindi")
+    val healthTalimatiSilinecekDozVerildiyseSilinemez = TextKey("health.talimati_silinecek_doz_verildiyse_silinemez_o", "{0} ({1}) talimatı silinecek. Doz verildiyse silinemez; o durumda öğretmenle görüşün.")
+    val healthYapilanAsiIcinYapildigiGunu = TextKey("health.yapilan_asi_icin_yapildigi_gunu_yaklasan", "Yapılan aşı için yapıldığı günü, yaklaşan aşı için son tarihi yazın.")
+    val healthYapildi = TextKey("health.yapildi", "Yapıldı: {0}")
+    val healthYapildigiGun = TextKey("health.yapildigi_gun", "Yapıldığı gün")
+    val healthYeniIlacTalimati = TextKey("health.yeni_ilac_talimati", "Yeni ilaç talimatı")
+
+    // ---- main ----
+    val mainSinif = TextKey("main.sinif", "Sınıf")
+
+    // ---- media ----
+    val mediaFotograf = TextKey("media.fotograf", "Fotoğraf")
+    val mediaVideo = TextKey("media.video", "Video")
+
+    // ---- messages ----
+    val messagesBuCocugunKayitliVelisiYok = TextKey("messages.bu_cocugun_kayitli_velisi_yok", "Bu çocuğun kayıtlı velisi yok")
+    val messagesHangiCocukIcin = TextKey("messages.hangi_cocuk_icin", "Hangi çocuk için?")
+    val messagesHangiVeli = TextKey("messages.hangi_veli", "{0} · hangi veli?")
+    val messagesHenuzMesajYok = TextKey("messages.henuz_mesaj_yok", "Henüz mesaj yok")
+    val messagesIlkMesajiYazin = TextKey("messages.ilk_mesaji_yazin", "İlk mesajı yazın")
+    val messagesMesajiniziYazin = TextKey("messages.mesajinizi_yazin", "Mesajınızı yazın")
+    val messagesOgretmeneYaz = TextKey("messages.ogretmene_yaz", "Öğretmene yaz")
+    val messagesSecilecekKimseYok = TextKey("messages.secilecek_kimse_yok", "Seçilecek kimse yok")
+    val messagesVeliyeYaz = TextKey("messages.veliye_yaz", "Veliye yaz")
+
+    // ---- more ----
+    val moreDaha = TextKey("more.daha", "Daha")
+    val moreDil = TextKey("more.dil", "Dil")
+
+    // ---- notifications ----
+    val notificationsBildirimYok = TextKey("notifications.bildirim_yok", "Bildirim yok")
+    val notificationsTumunuOkunduSay = TextKey("notifications.tumunu_okundu_say", "Tümünü okundu say")
+
+    // ---- polls ----
+    val pollsAnket = TextKey("polls.anket", "Anket")
+    val pollsAnketYayinlandi = TextKey("polls.anket_yayinlandi", "Anket yayınlandı")
+    val pollsBirdenCokSecilebilir = TextKey("polls.birden_cok_secilebilir", "Birden çok seçilebilir")
+    val pollsBirdenCokSecilebilsin = TextKey("polls.birden_cok_secilebilsin", "Birden çok seçilebilsin")
+    val pollsHenuzAnketYok = TextKey("polls.henuz_anket_yok", "Henüz anket yok")
+    val pollsKapandi = TextKey("polls.kapandi", "Kapandı")
+    val pollsKisiOyVerdi = TextKey("polls.kisi_oy_verdi", "{0} kişi oy verdi")
+    val pollsOyVer = TextKey("polls.oy_ver", "Oy ver")
+    val pollsOyumuDegistir = TextKey("polls.oyumu_degistir", "Oyumu değiştir")
+    val pollsOyunuzKaydedildi = TextKey("polls.oyunuz_kaydedildi", "Oyunuz kaydedildi")
+    val pollsSecenek = TextKey("polls.secenek", "Seçenek {0}")
+    val pollsSecenekEkle = TextKey("polls.secenek_ekle", "Seçenek ekle")
+    val pollsSon = TextKey("polls.son", "Son: {0}")
+    val pollsSoru = TextKey("polls.soru", "Soru")
+    val pollsYeniAnket = TextKey("polls.yeni_anket", "Yeni anket")
+
+    // ---- staff ----
+    val staffDegisiklikKaydi = TextKey("staff.degisiklik_kaydi", "Değişiklik kaydı")
+    val staffGerekceIstegeBagli = TextKey("staff.gerekce_istege_bagli", "Gerekçe (isteğe bağlı)")
+    val staffGeriAc = TextKey("staff.geri_ac", "Geri aç")
+    val staffGeriAcildi = TextKey("staff.geri_acildi", "Geri açıldı: ")
+    val staffHemenOturumdanDuserVeBir = TextKey("staff.hemen_oturumdan_duser_ve_bir_daha", "{0} hemen oturumdan düşer ve bir daha giriş yapamaz. Hesap ve geçmiş kayıtları silinmez; gerekirse geri açılabilir.")
+    val staffHenuzPersonelYok = TextKey("staff.henuz_personel_yok", "Henüz personel yok")
+    val staffHesabiGeriAcildi = TextKey("staff.hesabi_geri_acildi", "{0} hesabı geri açıldı")
+    val staffHesapGeriAcilsinMi = TextKey("staff.hesap_geri_acilsin_mi", "Hesap geri açılsın mı?")
+    val staffHicGirmedi = TextKey("staff.hic_girmedi", "hiç girmedi")
+    val staffOrIstenAyrildi = TextKey("staff.or_isten_ayrildi", "Ör. işten ayrıldı")
+    val staffSifreBelirlemedi = TextKey("staff.sifre_belirlemedi", "Şifre belirlemedi")
+    val staffSistemdenCikar = TextKey("staff.sistemden_cikar", "Sistemden çıkar")
+    val staffSistemdenCikarildi = TextKey("staff.sistemden_cikarildi", "{0} sistemden çıkarıldı")
+    val staffSistemdenCikarildi2 = TextKey("staff.sistemden_cikarildi_2", "Sistemden çıkarıldı")
+    val staffSistemdenCikarildi3 = TextKey("staff.sistemden_cikarildi_3", "Sistemden çıkarıldı: ")
+    val staffSistemdenCikarilsinMi = TextKey("staff.sistemden_cikarilsin_mi", "Sistemden çıkarılsın mı?")
+    val staffSonGiris = TextKey("staff.son_giris", "Son giriş: ")
+    val staffYenidenGirisYapabilir = TextKey("staff.yeniden_giris_yapabilir", "{0} yeniden giriş yapabilir.")
+    val staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir = TextKey("staff.yonetici_hesabini_yalnizca_yonetici_degistirebilir", "Yönetici hesabını yalnızca yönetici değiştirebilir.")
+
+    // ---- today ----
+    val todayAlerji = TextKey("today.alerji", "Alerji: {0}")
+    val todayBildir = TextKey("today.bildir", "Bildir")
+    val todayBuGunGelmeyecek = TextKey("today.bu_gun_gelmeyecek", "Bu gün gelmeyecek")
+    val todayBuGunIcinMenuGirilmemis = TextKey("today.bu_gun_icin_menu_girilmemis", "Bu gün için menü girilmemiş")
+    val todayGelisSaati = TextKey("today.gelis_saati", "Geliş saati")
+    val todayGelmeyecek = TextKey("today.gelmeyecek", "{0}: gelmeyecek")
+    val todayGununMenusu = TextKey("today.gunun_menusu", "Günün menüsü")
+    val todayIlaclar = TextKey("today.ilaclar", "İlaçlar")
+    val todayKaydeden = TextKey("today.kaydeden", "Kaydeden: {0}")
+    val todayNotunuz = TextKey("today.notunuz", "Notunuz")
+    val todayOgretmenHenuzGirmedi = TextKey("today.ogretmen_henuz_girmedi", "Öğretmen henüz girmedi")
+    val todayOgretmenNotu = TextKey("today.ogretmen_notu", "Öğretmen notu")
+    val todayOgretmeneBildirildi = TextKey("today.ogretmene_bildirildi", "Öğretmene bildirildi")
+    val todayOgretmeneBildirilecekIstersenizKisaBir = TextKey("today.ogretmene_bildirilecek_isterseniz_kisa_bir_not", "Öğretmene bildirilecek. İsterseniz kısa bir not ekleyin.")
+    val todayServisVeTeslim = TextKey("today.servis_ve_teslim", "Servis ve teslim")
+    val todaySonFotograflar = TextKey("today.son_fotograflar", "Son fotoğraflar")
+    val todayUyku = TextKey("today.uyku", "Uyku")
+    val todayVerildi = TextKey("today.verildi", "Verildi {0}")
+    val todayYemekVeUyku = TextKey("today.yemek_ve_uyku", "Yemek ve uyku")
+    val todayYoklama = TextKey("today.yoklama", "Yoklama")
+
+    /** Bütün anahtarlar: sunucu ve Platform Yönetimi düzenleyicisi bu listeyi kullanır. */
+    val all: List<TextKey> by lazy {
+        listOf(
+            authAdinizSoyadiniz,
+            authDavetKodu,
+            authDavetKodumVar,
+            authEPosta,
+            authGelistirmeSunucusu,
+            authGirisYap,
+            authHesabimiAc,
+            authIcinDaveti,
+            authKoduKontrolEt,
+            authKresinizinSizeGonderdigiDavetKodunu,
+            authSifre,
+            authSifreEnAzKarakter,
+            authVeliUygulamasiVeKurumPaneli,
+            calendarEkle,
+            calendarEtkinlik,
+            calendarEtkinlikEklendi,
+            calendarEtkinlikler,
+            calendarGirilmedi,
+            calendarIcinIzin,
+            calendarIzinFormuOnayRetBekleyen,
+            calendarIzinVerildi,
+            calendarIzinVerilmedi,
+            calendarIzinVeriyorum,
+            calendarIzinVermiyorum,
+            calendarKararinizIletildi,
+            calendarMenuKaydedildi,
+            calendarOncekiAy,
+            calendarSonrakiAy,
+            calendarTakvim,
+            calendarVelidenIzinFormuIste,
+            calendarYaklasanEtkinlikYok,
+            calendarYemekListesi,
+            calendarYeniEtkinlik,
+            calendarYerIstegeBagli,
+            classroomAnne,
+            classroomBaba,
+            classroomBekleniyor,
+            classroomBuGunVerilecekIlacYok,
+            classroomBuSiniftaKayitliCocukYok,
+            classroomBugunGelenHerkeseUygulandi,
+            classroomBuyukanne,
+            classroomBuyukbaba,
+            classroomGecmisGununKayitlariYeniKayit,
+            classroomGeldi,
+            classroomGeldi2,
+            classroomGelis,
+            classroomGelmedi,
+            classroomHenuzGirilmediDuzenlemekIcinDokunun,
+            classroomHerkeseUygula,
+            classroomIlac,
+            classroomKalanlarGeldi,
+            classroomKaydedildi,
+            classroomKaydediliyor,
+            classroomKaydet,
+            classroomKayitYok,
+            classroomKimeTeslimEdildi,
+            classroomOkulaUlasti,
+            classroomServis,
+            classroomTeslim,
+            classroomTeslimAlaninAdi,
+            classroomTeslimEdildi,
+            classroomUyku,
+            classroomUykuDakika,
+            classroomVeliBildirdiGelmeyecek,
+            classroomVeliyeBildirildi,
+            classroomVeliyeNot,
+            classroomVerildi,
+            classroomYakinligi,
+            classroomYalnizcaBugunGeldiIsaretliCocuklara,
+            classroomYemek,
+            classroomYoklama,
+            classroomYoklamaKaydedildi,
+            commonAciklama,
+            commonAgustos,
+            commonAidat,
+            commonAidatYonetimi,
+            commonAnketler,
+            commonAralik,
+            commonAsiKarti,
+            commonAz,
+            commonBaslangic,
+            commonBaslik,
+            commonBeklenmeyenBirHataOlustu,
+            commonBekliyor,
+            commonBildirimler,
+            commonBitis,
+            commonBugun,
+            commonCarsamba,
+            commonCikisYap,
+            commonCogu,
+            commonCuma,
+            commonCumartesi,
+            commonDosyaYuklenemedi,
+            commonEkim,
+            commonEylul,
+            commonGeri,
+            commonGiren,
+            commonGonder,
+            commonHaziran,
+            commonHenuzKayitYok,
+            commonHepsi,
+            commonHic,
+            commonIkindi,
+            commonIkindi2,
+            commonIlacTalimatlari,
+            commonIstekBasarisizOldu,
+            commonKahvalti,
+            commonKahvalti2,
+            commonKasim,
+            commonKaydet,
+            commonKime,
+            commonKvkkVeGizlilik,
+            commonMart,
+            commonMayis,
+            commonMesajlar,
+            commonNisan,
+            commonNotIstegeBagli,
+            commonOcak,
+            commonOgle,
+            commonOgle2,
+            commonOgleYemegi,
+            commonOncekiGun,
+            commonPazar,
+            commonPazartesi,
+            commonPersembe,
+            commonPersonel,
+            commonRuhHali,
+            commonSaatDk,
+            commonSali,
+            commonSonrakiGun,
+            commonSubat,
+            commonSunucudanBeklenmeyenBirYanitGeldi,
+            commonSunucuyaUlasilamadiInternetBaglantiniziKontrol,
+            commonTekrarDene,
+            commonTemmuz,
+            commonTumKurum,
+            commonTumu,
+            commonUyumadi,
+            commonVazgec,
+            commonYarisi,
+            commonYayinla,
+            consentAcikRizaKararlariniziIstediginizZaman,
+            consentAcikRizaMetinleriniOnaylamakZorunda,
+            consentAcikRizaSurum,
+            consentAydinlatmaMetniSurum,
+            consentCikis,
+            consentDahaAzGoster,
+            consentDevamEt,
+            consentDevamEtmedenOnceKisiselVerilerinizin,
+            consentDevamEtmekIcinHerMetne,
+            consentKararBekleniyor,
+            consentKararTarihi,
+            consentOkudumAnladim,
+            consentOkundu,
+            consentOnaylamiyorum,
+            consentOnaylandi,
+            consentOnaylanmadi,
+            consentOnayliyorum,
+            consentRizamiGeriAl,
+            consentTamaminiOku,
+            feedAkis,
+            feedCocugunuzunEtiketlendigiFotografHenuzYok,
+            feedCocuklarYuklenemediTekrarDene,
+            feedDuyuru,
+            feedDuyuruYayinlandi,
+            feedDuyurular,
+            feedFotografPaylas,
+            feedFotografVeVideo,
+            feedFotografVideo,
+            feedFotografYalnizcaEtiketlenenCocuklarinVelilerine,
+            feedHenuzDuyuruYok,
+            feedHenuzPaylasimYok,
+            feedIzinYok,
+            feedKb,
+            feedKimlerVar,
+            feedMetin,
+            feedPaylas,
+            feedPaylasildiVelilereBildirimGitti,
+            feedVideoPaylas,
+            feedYeniDuyuru,
+            feedYukleniyor,
+            feesAc,
+            feesAdOrOcak2027,
+            feesAidatHatirlatmasi,
+            feesAidatKaydiYok,
+            feesBorcIcinHatirlatma,
+            feesBuSuzgecteBorcYok,
+            feesDonemAc,
+            feesDonemAcildiBorclarYazildi,
+            feesDonemAcilincaTumAktifCocuklara,
+            feesGecikmis,
+            feesHatirlat,
+            feesHatirlat2,
+            feesHenuzAidatDonemiAcilmadi,
+            feesMesaj,
+            feesNotOrHavaleNakit,
+            feesOdemeTarihi,
+            feesOdendi,
+            feesOdendi2,
+            feesOdendi3,
+            feesOdendi4,
+            feesOdenmedi,
+            feesOdenmediYap,
+            feesSonHatirlatma,
+            feesSonOdeme,
+            feesSonOdeme2,
+            feesTutarOr1250000,
+            feesVelisineHatirlatma,
+            feesVeliyeHatirlatmaGonderildi,
+            feesYeniAidatDonemi,
+            feesYerTutucularVeliCocukDonem,
+            healthAciklamaIstegeBagli,
+            healthAsiEkle,
+            healthAsiKaydi,
+            healthAsiKaydiEklendi,
+            healthAsiKaydiGuncellendi,
+            healthAsiKaydiYokYapilanYa,
+            healthAsiKaydiniDuzelt,
+            healthAsiOrKkk,
+            healthAsiVeIlacKaydiIcin,
+            healthBaslamadi,
+            healthBitti,
+            healthDevamEdiyor,
+            healthDoz,
+            healthDozOr2Doz,
+            healthDozOr5Ml,
+            healthDuzelt,
+            healthGizlilikVeIzinler,
+            healthGundeBirdenCokDozIcin,
+            healthIlacinAdi,
+            healthKaydiSilindi,
+            healthKaydiSilinecek,
+            healthKayitSilinsinMi,
+            healthKayitliIlacTalimatiYok,
+            healthSaatSsDd,
+            healthSil,
+            healthSonTarih,
+            healthSonTarih2,
+            healthTalimat,
+            healthTalimatOgretmeneIletildi,
+            healthTalimatSilinsinMi,
+            healthTalimatiSil,
+            healthTalimatiSilindi,
+            healthTalimatiSilinecekDozVerildiyseSilinemez,
+            healthYapilanAsiIcinYapildigiGunu,
+            healthYapildi,
+            healthYapildigiGun,
+            healthYeniIlacTalimati,
+            mainSinif,
+            mediaFotograf,
+            mediaVideo,
+            messagesBuCocugunKayitliVelisiYok,
+            messagesHangiCocukIcin,
+            messagesHangiVeli,
+            messagesHenuzMesajYok,
+            messagesIlkMesajiYazin,
+            messagesMesajiniziYazin,
+            messagesOgretmeneYaz,
+            messagesSecilecekKimseYok,
+            messagesVeliyeYaz,
+            moreDaha,
+            moreDil,
+            notificationsBildirimYok,
+            notificationsTumunuOkunduSay,
+            pollsAnket,
+            pollsAnketYayinlandi,
+            pollsBirdenCokSecilebilir,
+            pollsBirdenCokSecilebilsin,
+            pollsHenuzAnketYok,
+            pollsKapandi,
+            pollsKisiOyVerdi,
+            pollsOyVer,
+            pollsOyumuDegistir,
+            pollsOyunuzKaydedildi,
+            pollsSecenek,
+            pollsSecenekEkle,
+            pollsSon,
+            pollsSoru,
+            pollsYeniAnket,
+            staffDegisiklikKaydi,
+            staffGerekceIstegeBagli,
+            staffGeriAc,
+            staffGeriAcildi,
+            staffHemenOturumdanDuserVeBir,
+            staffHenuzPersonelYok,
+            staffHesabiGeriAcildi,
+            staffHesapGeriAcilsinMi,
+            staffHicGirmedi,
+            staffOrIstenAyrildi,
+            staffSifreBelirlemedi,
+            staffSistemdenCikar,
+            staffSistemdenCikarildi,
+            staffSistemdenCikarildi2,
+            staffSistemdenCikarildi3,
+            staffSistemdenCikarilsinMi,
+            staffSonGiris,
+            staffYenidenGirisYapabilir,
+            staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir,
+            todayAlerji,
+            todayBildir,
+            todayBuGunGelmeyecek,
+            todayBuGunIcinMenuGirilmemis,
+            todayGelisSaati,
+            todayGelmeyecek,
+            todayGununMenusu,
+            todayIlaclar,
+            todayKaydeden,
+            todayNotunuz,
+            todayOgretmenHenuzGirmedi,
+            todayOgretmenNotu,
+            todayOgretmeneBildirildi,
+            todayOgretmeneBildirilecekIstersenizKisaBir,
+            todayServisVeTeslim,
+            todaySonFotograflar,
+            todayUyku,
+            todayVerildi,
+            todayYemekVeUyku,
+            todayYoklama,
+        )
+    }
+}

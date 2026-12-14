@@ -1,5 +1,6 @@
 package app.kres.app.ui.feed
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -146,7 +147,7 @@ class MediaFeedViewModel(
             attempt { media.upload(groupId, file, caption.trim().ifBlank { null }, participantIds) }
                 .onSuccess { created ->
                     _state.update {
-                        it.copy(items = listOf(created) + it.items, draft = null, uploading = false, message = "Paylaşıldı; velilere bildirim gitti")
+                        it.copy(items = listOf(created) + it.items, draft = null, uploading = false, message = AppText.feedPaylasildiVelilereBildirimGitti())
                     }
                 }
                 .onFailure { e -> _state.update { it.copy(uploading = false, message = e.userMessage()) } }
@@ -193,7 +194,7 @@ internal fun MediaPart(
                         ChoiceRow(
                             options,
                             state.groupId,
-                            label = { id -> access.groups.firstOrNull { it.id == id }?.name ?: "Tümü" },
+                            label = { id -> access.groups.firstOrNull { it.id == id }?.name ?: AppText.commonTumu() },
                             onSelect = vm::selectGroup,
                             modifier = Modifier.padding(bottom = 4.dp),
                         )
@@ -212,7 +213,7 @@ internal fun MediaPart(
                             LaunchedEffect(state.items.size) { vm.loadMore() }
                         }
                         state.items.isEmpty() -> EmptyState(
-                            if (access.isGuardian) "Çocuğunuzun etiketlendiği fotoğraf henüz yok" else "Henüz paylaşım yok",
+                            if (access.isGuardian) AppText.feedCocugunuzunEtiketlendigiFotografHenuzYok() else AppText.feedHenuzPaylasimYok(),
                         )
                     }
                 }
@@ -222,7 +223,7 @@ internal fun MediaPart(
             ExtendedFloatingActionButton(
                 onClick = picker::launch,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Fotoğraf / video") },
+                text = { Text(AppText.feedFotografVideo()) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
@@ -263,10 +264,10 @@ private fun UploadDialog(
 
     AlertDialog(
         onDismissRequest = { if (!uploading) onDismiss() },
-        title = { Text(if (file.kind == MediaKind.VIDEO) "Video paylaş" else "Fotoğraf paylaş") },
+        title = { Text(if (file.kind == MediaKind.VIDEO) AppText.feedVideoPaylas() else AppText.feedFotografPaylas()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("${file.name} · ${file.bytes.size / 1024} KB", style = MaterialTheme.typography.labelMedium)
+                Text(AppText.feedKb(file.name, file.bytes.size / 1024), style = MaterialTheme.typography.labelMedium)
                 if (access.groups.size > 1) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         access.groups.forEach { group ->
@@ -282,24 +283,24 @@ private fun UploadDialog(
                         }
                     }
                 }
-                OutlinedTextField(caption, { caption = it }, label = { Text("Açıklama") }, modifier = Modifier.fillMaxWidth())
-                Text("Kimler var?", style = MaterialTheme.typography.labelLarge)
+                OutlinedTextField(caption, { caption = it }, label = { Text(AppText.commonAciklama()) }, modifier = Modifier.fillMaxWidth())
+                Text(AppText.feedKimlerVar(), style = MaterialTheme.typography.labelLarge)
                 when (children) {
                     LoadState.Loading -> CircularProgressIndicator()
-                    is LoadState.Failed -> OutlinedButton(onClick = { onGroupChange(groupId) }) { Text("Çocuklar yüklenemedi, tekrar dene") }
+                    is LoadState.Failed -> OutlinedButton(onClick = { onGroupChange(groupId) }) { Text(AppText.feedCocuklarYuklenemediTekrarDene()) }
                     is LoadState.Ready -> FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         children.value.forEach { child ->
                             FilterChip(
                                 selected = child.id in tagged,
                                 enabled = child.mediaConsent,
                                 onClick = { tagged = if (child.id in tagged) tagged - child.id else tagged + child.id },
-                                label = { Text(if (child.mediaConsent) child.firstName else "${child.firstName} (izin yok)") },
+                                label = { Text(if (child.mediaConsent) child.firstName else AppText.feedIzinYok(child.firstName)) },
                             )
                         }
                     }
                 }
                 Text(
-                    "Fotoğraf yalnızca etiketlenen çocukların velilerine görünür.",
+                    AppText.feedFotografYalnizcaEtiketlenenCocuklarinVelilerine(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -309,8 +310,8 @@ private fun UploadDialog(
             TextButton(
                 onClick = { onUpload(groupId, caption, tagged.toList()) },
                 enabled = !uploading && tagged.isNotEmpty() && children.valueOrNull != null,
-            ) { Text(if (uploading) "Yükleniyor…" else "Paylaş") }
+            ) { Text(if (uploading) AppText.feedYukleniyor() else AppText.feedPaylas()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss, enabled = !uploading) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss, enabled = !uploading) { Text(AppText.commonVazgec()) } },
     )
 }

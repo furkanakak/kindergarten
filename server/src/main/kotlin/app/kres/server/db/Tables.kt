@@ -491,3 +491,23 @@ object StaffAccessLog : Table("staff_access_log") {
     val at = timestamp("at")
     override val primaryKey = PrimaryKey(id)
 }
+
+object Languages : Table("languages") {
+    val code = text("code")
+    val name = text("name")
+    val rtl = bool("rtl").default(false)
+    val enabled = bool("enabled").default(true)
+    val version = integer("version").default(0)
+    val updatedAt = timestamp("updated_at")
+    override val primaryKey = PrimaryKey(code)
+}
+
+object TextOverrides : Table("text_overrides") {
+    val locale = text("locale")
+    val key = text("key")
+    val value = text("value").nullable()
+    val version = integer("version")
+    val updatedAt = timestamp("updated_at")
+    val updatedBy = uuid("updated_by").nullable()
+    override val primaryKey = PrimaryKey(locale, key)
+}

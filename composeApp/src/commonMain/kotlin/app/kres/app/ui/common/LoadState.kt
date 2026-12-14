@@ -1,5 +1,6 @@
 package app.kres.app.ui.common
 
+import app.kres.shared.i18n.AppText
 import app.kres.app.data.network.ApiException
 import kotlinx.coroutines.CancellationException
 
@@ -19,7 +20,7 @@ val <T> LoadState<T>.valueOrNull: T? get() = (this as? LoadState.Ready<T>)?.valu
 /** Hatayı kullanıcıya gösterilecek Türkçe metne çevirir. Sunucu mesajları zaten Türkçedir. */
 fun Throwable.userMessage(): String = when (this) {
     is ApiException -> message
-    else -> "Beklenmeyen bir hata oluştu"
+    else -> AppText.commonBeklenmeyenBirHataOlustu()
 }
 
 /**

@@ -21,6 +21,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object MessagesRoute
 @Serializable data object NotificationsRoute
 @Serializable data object PrivacyRoute
+@Serializable data object LanguageRoute
 @Serializable data object ChildMedicationsRoute
 @Serializable data object ChildVaccinationsRoute
 @Serializable data object OwnFeesRoute

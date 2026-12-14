@@ -1,5 +1,6 @@
 package app.kres.shared.api
 
+import app.kres.shared.i18n.*
 import app.kres.shared.model.*
 import app.kres.shared.model.PlatformRole.*
 import kotlinx.serialization.serializer
@@ -54,6 +55,13 @@ object PlatformApi {
     val updateBranding = psend<UpdateBrandingRequest, BrandingDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/branding", "Kurumun adını, kısa adını ve paletini değiştir (şablon ya da özel; kontrast denetlenir)", SUPPORT_DESK)
     val updateLogo = psend<UpdateLogoRequest, BrandingDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/logo", "Kurum logosunu yükle ya da kaldır (PNG, JPEG, WebP; en çok 512 KB)", SUPPORT_DESK)
 
+    // ---- Diller ve metinler ----
+    val platformLanguages = pget<List<LanguageDto>>("/api/platform/languages", "Bütün diller (kapalılar dahil)", SUPPORT_DESK)
+    val createLanguage = psend<CreateLanguageRequest, LanguageDto>(HttpVerb.POST, "/api/platform/languages", "Yeni dil ekle (ör. de, ar); metinleri boş başlar, eksikler Türkçeye düşer", setOf(ADMIN))
+    val updateLanguage = psend<UpdateLanguageRequest, LanguageDto>(HttpVerb.PUT, "/api/platform/languages/{locale}", "Dilin adını, yönünü değiştir; dili aç / kapat", setOf(ADMIN))
+    val texts = pget<List<TextEntryDto>>("/api/platform/texts/{locale}", "Bir dilin bütün metinleri: Türkçe kaynak, gömülü çeviri, sunucudaki değer", SUPPORT_DESK)
+    val updateTexts = psend<UpdateTextsRequest, LanguageDto>(HttpVerb.PUT, "/api/platform/texts/{locale}", "Metinleri değiştir ve yeni paket sürümü yayınla (yer tutucular korunmalı)", SUPPORT_DESK)
+
     // ---- Destek ----
     val createInstitutionAdmin = psend<CreateInstitutionAdminRequest, InstitutionAdminResponse>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/admins", "Kurum yöneticisi hesabı aç", SUPPORT_DESK)
     val organizationStaff = pget<List<PlatformStaffMemberDto>>("/api/platform/organizations/{organizationId}/staff", "Kurumun öğretmen ve personeli: ad, rol, son giriş, durum (çocuk verisi yok)", SUPPORT_DESK)
@@ -90,6 +98,7 @@ object PlatformApi {
         login, logout, me,
         organizations, organization, createOrganization, updateOrganization, updateFeatureOverrides, addNote,
         paletteTemplates, organizationBranding, updateBranding, updateLogo,
+        platformLanguages, createLanguage, updateLanguage, texts, updateTexts,
         createInstitutionAdmin, organizationStaff, deactivateStaff, reactivateStaff, updateStaffAccess, organizationStaffLog, startPasswordReset,
         plans, createPlan, updatePlan,
         announcements, createAnnouncement,

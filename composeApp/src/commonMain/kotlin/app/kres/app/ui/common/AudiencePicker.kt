@@ -1,5 +1,6 @@
 package app.kres.app.ui.common
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -18,10 +19,10 @@ import app.kres.app.session.Access
 @Composable
 fun AudiencePicker(access: Access, groupId: String?, onChange: (String?) -> Unit) {
     Column {
-        Text("Kime", style = MaterialTheme.typography.labelLarge)
+        Text(AppText.commonKime(), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             if (access.canBroadcastToOrganization) {
-                FilterChip(selected = groupId == null, onClick = { onChange(null) }, label = { Text("Tüm kurum") })
+                FilterChip(selected = groupId == null, onClick = { onChange(null) }, label = { Text(AppText.commonTumKurum()) })
             }
             access.groups.forEach { group ->
                 FilterChip(selected = groupId == group.id, onClick = { onChange(group.id) }, label = { Text(group.name) })

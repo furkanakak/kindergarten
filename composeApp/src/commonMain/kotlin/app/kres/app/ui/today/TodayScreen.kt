@@ -1,5 +1,6 @@
 package app.kres.app.ui.today
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -118,7 +119,7 @@ class TodayViewModel(
         viewModelScope.launch {
             attempt { children.reportAbsence(s.childId, s.date, reason.trim().ifBlank { null }) }
                 .onSuccess {
-                    _state.update { it.copy(reportingAbsence = false, message = "Öğretmene bildirildi") }
+                    _state.update { it.copy(reportingAbsence = false, message = AppText.todayOgretmeneBildirildi()) }
                     load()
                 }
                 .onFailure { e -> _state.update { it.copy(reportingAbsence = false, message = e.userMessage()) } }
@@ -203,7 +204,7 @@ private fun ChildHeader(day: ChildTodayDto) {
         Column {
             Text("${child.firstName} ${child.lastName}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
             child.allergies?.let {
-                Text("Alerji: $it", style = MaterialTheme.typography.bodySmall, color = StatusColors.negative)
+                Text(AppText.todayAlerji(it), style = MaterialTheme.typography.bodySmall, color = StatusColors.negative)
             }
         }
     }
@@ -219,24 +220,24 @@ private fun AttendanceCard(
 ) {
     val attendance = day.attendance
     SectionCard(
-        title = "Yoklama",
+        title = AppText.todayYoklama(),
         trailing = { StatusPill(attendance.status.title, attendance.status.color()) },
     ) {
-        attendance.checkInAt?.let { LabeledValue("Geliş saati", Format.time(it, zone)) }
-        attendance.guardianNote?.let { LabeledValue("Notunuz", it) }
-        attendance.note?.let { LabeledValue("Öğretmen notu", it) }
+        attendance.checkInAt?.let { LabeledValue(AppText.todayGelisSaati(), Format.time(it, zone)) }
+        attendance.guardianNote?.let { LabeledValue(AppText.todayNotunuz(), it) }
+        attendance.note?.let { LabeledValue(AppText.todayOgretmenNotu(), it) }
         if (canReportAbsence) {
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = onReportAbsence, enabled = !busy) { Text("Bu gün gelmeyecek") }
+            OutlinedButton(onClick = onReportAbsence, enabled = !busy) { Text(AppText.todayBuGunGelmeyecek()) }
         }
     }
 }
 
 @Composable
 private fun HandoverCard(day: ChildTodayDto, zone: TimeZone) {
-    SectionCard(title = "Servis ve teslim") {
+    SectionCard(title = AppText.todayServisVeTeslim()) {
         if (day.handovers.isEmpty()) {
-            Text("Henüz kayıt yok", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(AppText.commonHenuzKayitYok(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         day.handovers.sortedBy { it.at }.forEach { h ->
             Column(Modifier.padding(vertical = 4.dp)) {
@@ -246,7 +247,7 @@ private fun HandoverCard(day: ChildTodayDto, zone: TimeZone) {
                 }
                 val who = listOfNotNull(h.personName, h.relation?.let { "($it)" }).joinToString(" ")
                 Text(
-                    listOfNotNull(who.ifBlank { null }, "Kaydeden: ${h.recordedByName}", h.note).joinToString(" · "),
+                    listOfNotNull(who.ifBlank { null }, AppText.todayKaydeden(h.recordedByName), h.note).joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 56.dp),
@@ -259,30 +260,30 @@ private fun HandoverCard(day: ChildTodayDto, zone: TimeZone) {
 @Composable
 private fun ReportCard(day: ChildTodayDto) {
     val fields = day.report?.fields
-    SectionCard(title = "Yemek ve uyku") {
+    SectionCard(title = AppText.todayYemekVeUyku()) {
         if (fields == null || fields == DailyReportFields()) {
-            Text("Öğretmen henüz girmedi", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(AppText.todayOgretmenHenuzGirmedi(), color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionCard
         }
-        fields.breakfast?.let { LabeledValue("Kahvaltı", it.title) }
-        fields.lunch?.let { LabeledValue("Öğle yemeği", it.title) }
-        fields.snack?.let { LabeledValue("İkindi", it.title) }
-        fields.napMinutes?.let { LabeledValue("Uyku", Format.napMinutes(it)) }
-        fields.mood?.let { LabeledValue("Ruh hâli", it.title) }
+        fields.breakfast?.let { LabeledValue(AppText.commonKahvalti2(), it.title) }
+        fields.lunch?.let { LabeledValue(AppText.commonOgleYemegi(), it.title) }
+        fields.snack?.let { LabeledValue(AppText.commonIkindi2(), it.title) }
+        fields.napMinutes?.let { LabeledValue(AppText.todayUyku(), Format.napMinutes(it)) }
+        fields.mood?.let { LabeledValue(AppText.commonRuhHali(), it.title) }
         fields.note?.let {
             Spacer(Modifier.height(6.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium)
         }
         day.report?.updatedBy?.let {
             Spacer(Modifier.height(6.dp))
-            Text("Giren: $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(AppText.commonGiren(it), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
 
 @Composable
 private fun MedicationCard(day: ChildTodayDto, zone: TimeZone) {
-    SectionCard(title = "İlaçlar") {
+    SectionCard(title = AppText.todayIlaclar()) {
         day.medications.forEach { dose ->
             val med = dose.medication
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -292,9 +293,9 @@ private fun MedicationCard(day: ChildTodayDto, zone: TimeZone) {
                 }
                 val given = dose.givenAt
                 if (given != null) {
-                    StatusPill("Verildi ${Format.time(given, zone)}", StatusColors.positive)
+                    StatusPill(AppText.todayVerildi(Format.time(given, zone)), StatusColors.positive)
                 } else {
-                    StatusPill("Bekliyor", StatusColors.warning)
+                    StatusPill(AppText.commonBekliyor(), StatusColors.warning)
                 }
             }
         }
@@ -303,21 +304,21 @@ private fun MedicationCard(day: ChildTodayDto, zone: TimeZone) {
 
 @Composable
 private fun MenuCard(day: ChildTodayDto) {
-    SectionCard(title = "Günün menüsü") {
+    SectionCard(title = AppText.todayGununMenusu()) {
         val menu = day.menu
         if (menu == null) {
-            Text("Bu gün için menü girilmemiş", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(AppText.todayBuGunIcinMenuGirilmemis(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         } else {
-            LabeledValue("Kahvaltı", menu.breakfast)
-            LabeledValue("Öğle", menu.lunch)
-            LabeledValue("İkindi", menu.snack)
+            LabeledValue(AppText.commonKahvalti2(), menu.breakfast)
+            LabeledValue(AppText.commonOgle2(), menu.lunch)
+            LabeledValue(AppText.commonIkindi2(), menu.snack)
         }
     }
 }
 
 @Composable
 private fun MediaCard(media: List<MediaDto>, onOpen: (MediaDto) -> Unit) {
-    SectionCard(title = "Son fotoğraflar") {
+    SectionCard(title = AppText.todaySonFotograflar()) {
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(media, key = { it.id }) { item ->
                 MediaThumbnail(item, onClick = { onOpen(item) }, modifier = Modifier.size(96.dp))
@@ -331,16 +332,16 @@ private fun AbsenceDialog(date: LocalDate, onDismiss: () -> Unit, onConfirm: (St
     var reason by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${Format.dayWithName(date)}: gelmeyecek") },
+        title = { Text(AppText.todayGelmeyecek(Format.dayWithName(date))) },
         text = {
             Column {
-                Text("Öğretmene bildirilecek. İsterseniz kısa bir not ekleyin.")
+                Text(AppText.todayOgretmeneBildirilecekIstersenizKisaBir())
                 Spacer(Modifier.height(12.dp))
-                OutlinedTextField(reason, { reason = it }, label = { Text("Not (isteğe bağlı)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(reason, { reason = it }, label = { Text(AppText.commonNotIstegeBagli()) }, modifier = Modifier.fillMaxWidth())
             }
         },
-        confirmButton = { TextButton(onClick = { onConfirm(reason) }) { Text("Bildir") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        confirmButton = { TextButton(onClick = { onConfirm(reason) }) { Text(AppText.todayBildir()) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }
 

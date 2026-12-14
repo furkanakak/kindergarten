@@ -216,6 +216,92 @@
                 }
             }
         },
+        "/api/texts/languages": {
+            "get": {
+                "operationId": "getTextsLanguages",
+                "x-realm": "organization",
+                "summary": "Etkin diller ve dil paketi sürümleri",
+                "tags": [
+                    "Metinler"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/LanguageDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/texts/{locale}": {
+            "get": {
+                "operationId": "getTextsLocaleId",
+                "x-realm": "organization",
+                "summary": "Dil paketi: sunucuda değiştirilen metinler. since verilirse yalnızca o sürümden sonra değişenler",
+                "tags": [
+                    "Metinler"
+                ],
+                "parameters": [
+                    {
+                        "name": "locale",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "since",
+                        "in": "query",
+                        "required": false,
+                        "description": "Cihazdaki paket sürümü; 0 ya da yoksa tamamı",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TextPackDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/me": {
             "get": {
                 "operationId": "getMe",
@@ -5260,6 +5346,276 @@
                 }
             }
         },
+        "/api/platform/languages": {
+            "get": {
+                "operationId": "getPlatformLanguages",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Bütün diller (kapalılar dahil)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/LanguageDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPlatformLanguages",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Yeni dil ekle (ör. de, ar); metinleri boş başlar, eksikler Türkçeye düşer",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateLanguageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LanguageDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/languages/{locale}": {
+            "put": {
+                "operationId": "putPlatformLanguagesLocaleId",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Dilin adını, yönünü değiştir; dili aç / kapat",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "locale",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateLanguageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LanguageDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/texts/{locale}": {
+            "get": {
+                "operationId": "getPlatformTextsLocaleId",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Bir dilin bütün metinleri: Türkçe kaynak, gömülü çeviri, sunucudaki değer",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "locale",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TextEntryDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putPlatformTextsLocaleId",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Metinleri değiştir ve yeni paket sürümü yayınla (yer tutucular korunmalı)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "locale",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateTextsRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LanguageDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/platform/organizations/{organizationId}/admins": {
             "post": {
                 "operationId": "postPlatformOrganizationsOrganizationIdAdmins",
@@ -6896,6 +7252,24 @@
                     "dueOn"
                 ]
             },
+            "CreateLanguageRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "rtl": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "code",
+                    "name"
+                ]
+            },
             "CreateMedicationRequest": {
                 "type": "object",
                 "properties": {
@@ -7962,6 +8336,32 @@
                     "OPEN": "Bekliyor",
                     "OVERDUE": "Gecikti"
                 }
+            },
+            "LanguageDto": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "rtl": {
+                        "type": "boolean"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "code",
+                    "name",
+                    "version"
+                ]
             },
             "LegalDocumentDto": {
                 "type": "object",
@@ -9905,6 +10305,74 @@
                     "email"
                 ]
             },
+            "TextEntryDto": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string"
+                    },
+                    "source": {
+                        "type": "string"
+                    },
+                    "embedded": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "value": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "key",
+                    "source"
+                ]
+            },
+            "TextPackDto": {
+                "type": "object",
+                "properties": {
+                    "locale": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "full": {
+                        "type": "boolean"
+                    },
+                    "entries": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "removed": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "locale",
+                    "version",
+                    "full",
+                    "entries"
+                ]
+            },
             "ThreadDto": {
                 "type": "object",
                 "properties": {
@@ -10080,6 +10548,24 @@
                     }
                 },
                 "required": [
+                    "enabled"
+                ]
+            },
+            "UpdateLanguageRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "enabled": {
+                        "type": "boolean"
+                    },
+                    "rtl": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "name",
                     "enabled"
                 ]
             },
@@ -10273,6 +10759,27 @@
                 "required": [
                     "displayName",
                     "role"
+                ]
+            },
+            "UpdateTextsRequest": {
+                "type": "object",
+                "properties": {
+                    "changes": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "anyOf": [
+                                {
+                                    "type": "string"
+                                },
+                                {
+                                    "type": "null"
+                                }
+                            ]
+                        }
+                    }
+                },
+                "required": [
+                    "changes"
                 ]
             },
             "UploadRulesDto": {

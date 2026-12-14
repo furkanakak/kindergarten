@@ -1,5 +1,6 @@
 package app.kres.app.ui.fees
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -115,7 +116,7 @@ class FeeChargesViewModel(
         viewModelScope.launch {
             attempt { fees.sendReminder(SendFeeReminderRequest(chargeIds = chargeIds, body = body, title = title)) }
                 .onSuccess { result ->
-                    _state.update { it.copy(busy = false, message = "${result.notifiedGuardians} veliye hatırlatma gönderildi") }
+                    _state.update { it.copy(busy = false, message = AppText.feesVeliyeHatirlatmaGonderildi(result.notifiedGuardians)) }
                     onDone()
                     load() // "son hatırlatma" tarihleri güncellensin
                 }
@@ -143,7 +144,7 @@ fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: Stri
         onMessageShown = vm::messageShown,
         floatingActionButton = {
             if (unpaid.isNotEmpty()) {
-                ExtendedFloatingActionButton(onClick = { remindFor = unpaid }, text = { Text("Hatırlat (${unpaid.size})") }, icon = {})
+                ExtendedFloatingActionButton(onClick = { remindFor = unpaid }, text = { Text(AppText.feesHatirlat(unpaid.size)) }, icon = {})
             }
         },
     ) { padding ->
@@ -151,13 +152,13 @@ fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: Stri
             ChoiceRow(
                 items = listOf(null, FeeStatus.OVERDUE, FeeStatus.UNPAID, FeeStatus.PAID),
                 selected = state.status,
-                label = { it?.title ?: "Tümü" },
+                label = { it?.title ?: AppText.commonTumu() },
                 onSelect = vm::selectStatus,
             )
             Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
                 LoadStateView(state.charges, onRetry = vm::load) { charges ->
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
-                        if (charges.isEmpty()) item { EmptyState("Bu süzgeçte borç yok") }
+                        if (charges.isEmpty()) item { EmptyState(AppText.feesBuSuzgecteBorcYok()) }
                         items(charges, key = { it.id }) { charge ->
                             ChargeRow(
                                 charge = charge,
@@ -210,19 +211,19 @@ private fun ChargeRow(
             StatusPill(charge.status.title, charge.status.color())
         }
         val details = listOfNotNull(
-            charge.paidAt?.let { "Ödendi: ${Format.dateTime(it, zone)}" },
+            charge.paidAt?.let { AppText.feesOdendi(Format.dateTime(it, zone)) },
             charge.paymentNote,
-            charge.lastReminderAt?.let { "Son hatırlatma: ${Format.dateTime(it, zone)}" },
+            charge.lastReminderAt?.let { AppText.feesSonHatirlatma(Format.dateTime(it, zone)) },
         )
         if (details.isNotEmpty()) {
             Text(details.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
             if (charge.status == FeeStatus.PAID) {
-                OutlinedButton(onClick = onMarkUnpaid, enabled = !busy) { Text("Ödenmedi yap") }
+                OutlinedButton(onClick = onMarkUnpaid, enabled = !busy) { Text(AppText.feesOdenmediYap()) }
             } else {
-                OutlinedButton(onClick = onMarkPaid, enabled = !busy) { Text("Ödendi") }
-                OutlinedButton(onClick = onRemind, enabled = !busy) { Text("Hatırlat") }
+                OutlinedButton(onClick = onMarkPaid, enabled = !busy) { Text(AppText.feesOdendi2()) }
+                OutlinedButton(onClick = onRemind, enabled = !busy) { Text(AppText.feesHatirlat2()) }
             }
         }
     }
@@ -233,12 +234,12 @@ private fun PaymentDialog(charge: FeeChargeDto, onDismiss: () -> Unit, onConfirm
     var note by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("${charge.participantName}: ödendi") },
+        title = { Text(AppText.feesOdendi3(charge.participantName)) },
         text = {
-            OutlinedTextField(note, { note = it }, label = { Text("Not (ör. havale, nakit)") }, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(note, { note = it }, label = { Text(AppText.feesNotOrHavaleNakit()) }, modifier = Modifier.fillMaxWidth())
         },
-        confirmButton = { TextButton(onClick = { onConfirm(note.trim().ifBlank { null }) }) { Text("Kaydet") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        confirmButton = { TextButton(onClick = { onConfirm(note.trim().ifBlank { null }) }) { Text(AppText.commonKaydet()) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }
 
@@ -254,11 +255,11 @@ private fun ReminderDialog(
     onDismiss: () -> Unit,
     onSend: (title: String, body: String) -> Unit,
 ) {
-    var title by remember { mutableStateOf("Aidat hatırlatması") }
+    var title by remember { mutableStateOf(AppText.feesAidatHatirlatmasi()) }
     var body by remember { mutableStateOf(templates.firstOrNull()?.body ?: "") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (targets.size == 1) "${targets.first().participantName} velisine hatırlatma" else "${targets.size} borç için hatırlatma") },
+        title = { Text(if (targets.size == 1) AppText.feesVelisineHatirlatma(targets.first().participantName) else AppText.feesBorcIcinHatirlatma(targets.size)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (templates.isNotEmpty()) {
@@ -268,18 +269,18 @@ private fun ReminderDialog(
                         }
                     }
                 }
-                OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(body, { body = it }, label = { Text("Mesaj") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(title, { title = it }, label = { Text(AppText.commonBaslik()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(body, { body = it }, label = { Text(AppText.feesMesaj()) }, minLines = 4, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Yer tutucular: {veli} {cocuk} {donem} {tutar} {sonOdeme}",
+                    AppText.feesYerTutucularVeliCocukDonem(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSend(title.trim(), body.trim()) }, enabled = !busy && title.isNotBlank() && body.isNotBlank()) { Text("Gönder") }
+            TextButton(onClick = { onSend(title.trim(), body.trim()) }, enabled = !busy && title.isNotBlank() && body.isNotBlank()) { Text(AppText.commonGonder()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

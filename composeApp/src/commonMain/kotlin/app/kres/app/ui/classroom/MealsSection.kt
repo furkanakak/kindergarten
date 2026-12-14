@@ -1,5 +1,6 @@
 package app.kres.app.ui.classroom
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -93,10 +94,10 @@ class MealsViewModel(
     }
 
     fun applyToAll(fields: DailyReportFields) =
-        save(BulkDailyReportRequest(date = date, defaults = fields, onlyPresent = true), "Bugün gelen herkese uygulandı")
+        save(BulkDailyReportRequest(date = date, defaults = fields, onlyPresent = true), AppText.classroomBugunGelenHerkeseUygulandi())
 
     fun saveChild(participantId: String, fields: DailyReportFields) =
-        save(BulkDailyReportRequest(date = date, overrides = listOf(ParticipantFieldsOverride(participantId, fields))), "Kaydedildi")
+        save(BulkDailyReportRequest(date = date, overrides = listOf(ParticipantFieldsOverride(participantId, fields))), AppText.classroomKaydedildi())
 
     private fun save(request: BulkDailyReportRequest, successMessage: String) {
         _state.update { it.copy(saving = true) }
@@ -130,9 +131,9 @@ internal fun MealsSection(
     LoadStateView(state.reports, onRetry = vm::load) { reports ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
             item {
-                SectionCard(title = "Herkese uygula") {
+                SectionCard(title = AppText.classroomHerkeseUygula()) {
                     Text(
-                        "Yalnızca bugün \"geldi\" işaretli çocuklara yazılır. Boş bıraktığınız alanlar değişmez.",
+                        AppText.classroomYalnizcaBugunGeldiIsaretliCocuklara(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -140,7 +141,7 @@ internal fun MealsSection(
                     ReportFieldsEditor(bulk, onChange = { bulk = it }, showNote = false)
                     Spacer(Modifier.height(8.dp))
                     Button(onClick = { vm.applyToAll(bulk) }, enabled = !state.saving && bulk != DailyReportFields()) {
-                        Text("Herkese uygula")
+                        Text(AppText.classroomHerkeseUygula())
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -149,7 +150,7 @@ internal fun MealsSection(
                 Column(Modifier.fillMaxWidth().clickable { editing = report }.padding(vertical = 10.dp)) {
                     Text(report.participantName, fontWeight = FontWeight.Medium)
                     Text(
-                        report.fields.summary().ifBlank { "Henüz girilmedi · düzenlemek için dokunun" },
+                        report.fields.summary().ifBlank { AppText.classroomHenuzGirilmediDuzenlemekIcinDokunun() },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -182,8 +183,8 @@ private fun ChildReportDialog(report: DailyReportDto, onDismiss: () -> Unit, onS
                 ReportFieldsEditor(fields, onChange = { fields = it }, showNote = true)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(fields) }) { Text("Kaydet") } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        confirmButton = { TextButton(onClick = { onSave(fields) }) { Text(AppText.commonKaydet()) } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }
 
@@ -191,9 +192,9 @@ private fun ChildReportDialog(report: DailyReportDto, onDismiss: () -> Unit, onS
 @Composable
 private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReportFields) -> Unit, showNote: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MealRow("Kahvaltı", fields.breakfast) { onChange(fields.copy(breakfast = it)) }
-        MealRow("Öğle", fields.lunch) { onChange(fields.copy(lunch = it)) }
-        MealRow("İkindi", fields.snack) { onChange(fields.copy(snack = it)) }
+        MealRow(AppText.commonKahvalti2(), fields.breakfast) { onChange(fields.copy(breakfast = it)) }
+        MealRow(AppText.commonOgle2(), fields.lunch) { onChange(fields.copy(lunch = it)) }
+        MealRow(AppText.commonIkindi2(), fields.snack) { onChange(fields.copy(snack = it)) }
 
         var napText by remember(fields.napMinutes) { mutableStateOf(fields.napMinutes?.toString() ?: "") }
         OutlinedTextField(
@@ -202,12 +203,12 @@ private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReport
                 napText = text.filter(Char::isDigit).take(3)
                 onChange(fields.copy(napMinutes = napText.toIntOrNull()))
             },
-            label = { Text("Uyku (dakika)") },
+            label = { Text(AppText.classroomUykuDakika()) },
             singleLine = true,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
 
-        Text("Ruh hâli", style = MaterialTheme.typography.labelLarge)
+        Text(AppText.commonRuhHali(), style = MaterialTheme.typography.labelLarge)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Mood.entries.forEach { mood ->
                 FilterChip(
@@ -221,7 +222,7 @@ private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReport
             OutlinedTextField(
                 value = fields.note ?: "",
                 onValueChange = { onChange(fields.copy(note = it.ifBlank { null })) },
-                label = { Text("Veliye not") },
+                label = { Text(AppText.classroomVeliyeNot()) },
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -246,9 +247,9 @@ private fun MealRow(title: String, selected: MealAmount?, onSelect: (MealAmount?
 
 /** "Kahvaltı: Hepsi · Öğle: Yarısı · Uyku 1 saat · Mutlu" */
 private fun DailyReportFields.summary(): String = listOfNotNull(
-    breakfast?.let { "Kahvaltı: ${it.shortLabel}" },
-    lunch?.let { "Öğle: ${it.shortLabel}" },
-    snack?.let { "İkindi: ${it.shortLabel}" },
-    napMinutes?.let { "Uyku: ${Format.napMinutes(it)}" },
+    breakfast?.let { AppText.commonKahvalti(it.shortLabel) },
+    lunch?.let { AppText.commonOgle(it.shortLabel) },
+    snack?.let { AppText.commonIkindi(it.shortLabel) },
+    napMinutes?.let { AppText.classroomUyku(Format.napMinutes(it)) },
     mood?.title,
 ).joinToString(" · ")

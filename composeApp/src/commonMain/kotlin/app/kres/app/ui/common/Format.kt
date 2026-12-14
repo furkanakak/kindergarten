@@ -1,5 +1,6 @@
 package app.kres.app.ui.common
 
+import app.kres.shared.i18n.AppText
 import app.kres.shared.model.MealAmount
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
@@ -10,20 +11,21 @@ import kotlinx.datetime.toLocalDateTime
 
 /*
  * Ekranlarda görünen bütün tarih, para ve etiket biçimleri. kotlinx-datetime dil desteği içermediği için
- * Türkçe ay ve gün adları burada tutulur. Ekranlar metni kendisi kurmaz, buradaki fonksiyonları çağırır.
+ * ay ve gün adları dil paketinden gelir ([AppText]). Ekranlar metni kendisi kurmaz, buradaki fonksiyonları çağırır.
  */
 object Format {
+    // Anahtar olarak tutulur, her çağrıda metne çevrilir: dil değişince ay ve gün adları da değişir.
     private val months = listOf(
-        "Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran",
-        "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık",
+        AppText.commonOcak, AppText.commonSubat, AppText.commonMart, AppText.commonNisan, AppText.commonMayis, AppText.commonHaziran,
+        AppText.commonTemmuz, AppText.commonAgustos, AppText.commonEylul, AppText.commonEkim, AppText.commonKasim, AppText.commonAralik,
     )
 
-    fun monthName(month: Int): String = months[month - 1]
+    fun monthName(month: Int): String = months[month - 1]()
 
     /** ISO sırası: Pazartesi 1, Pazar 7. (DayOfWeek ortak kodda `expect` enum olduğu için `when` ile eşlenmez.) */
-    private val days = listOf("Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar")
+    private val days = listOf(AppText.commonPazartesi, AppText.commonSali, AppText.commonCarsamba, AppText.commonPersembe, AppText.commonCuma, AppText.commonCumartesi, AppText.commonPazar)
 
-    fun dayName(day: DayOfWeek): String = days[day.isoDayNumber - 1]
+    fun dayName(day: DayOfWeek): String = days[day.isoDayNumber - 1]()
 
     /** 14 Aralık 2026 */
     fun date(date: LocalDate): String = "${date.dayOfMonth} ${monthName(date.monthNumber)} ${date.year}"
@@ -92,10 +94,10 @@ object Format {
     }
 
     fun napMinutes(minutes: Int): String = when {
-        minutes <= 0 -> "Uyumadı"
+        minutes <= 0 -> AppText.commonUyumadi()
         minutes < 60 -> "$minutes dk"
         minutes % 60 == 0 -> "${minutes / 60} saat"
-        else -> "${minutes / 60} saat ${minutes % 60} dk"
+        else -> AppText.commonSaatDk(minutes / 60, minutes % 60)
     }
 
     private fun Int.pad(): String = toString().padStart(2, '0')
@@ -106,9 +108,9 @@ object Format {
 /** Seçim düğmeleri için kısa etiket. */
 val MealAmount.shortLabel: String
     get() = when (this) {
-        MealAmount.ALL -> "Hepsi"
-        MealAmount.MOST -> "Çoğu"
-        MealAmount.HALF -> "Yarısı"
-        MealAmount.LITTLE -> "Az"
-        MealAmount.NONE -> "Hiç"
+        MealAmount.ALL -> AppText.commonHepsi()
+        MealAmount.MOST -> AppText.commonCogu()
+        MealAmount.HALF -> AppText.commonYarisi()
+        MealAmount.LITTLE -> AppText.commonAz()
+        MealAmount.NONE -> AppText.commonHic()
     }

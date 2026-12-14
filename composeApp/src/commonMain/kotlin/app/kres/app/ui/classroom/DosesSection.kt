@@ -1,5 +1,6 @@
 package app.kres.app.ui.classroom
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -78,7 +79,7 @@ class DosesViewModel(
                 .onSuccess { updated ->
                     val list = _state.value.doses.valueOrNull.orEmpty()
                         .map { if (it.medication.id == updated.medication.id) updated else it }
-                    _state.update { it.copy(doses = LoadState.Ready(list), recordingId = null, message = "Veliye bildirildi") }
+                    _state.update { it.copy(doses = LoadState.Ready(list), recordingId = null, message = AppText.classroomVeliyeBildirildi()) }
                 }
                 .onFailure { e -> _state.update { it.copy(recordingId = null, message = e.userMessage()) } }
         }
@@ -105,7 +106,7 @@ internal fun DosesSection(
 
     LoadStateView(state.doses, onRetry = vm::load) { doses ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
-            if (doses.isEmpty()) item { EmptyState("Bu gün verilecek ilaç yok") }
+            if (doses.isEmpty()) item { EmptyState(AppText.classroomBuGunVerilecekIlacYok()) }
             items(doses.sortedBy { it.medication.timeOfDay }, key = { it.medication.id }) { dose ->
                 val med = dose.medication
                 Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -120,7 +121,7 @@ internal fun DosesSection(
                     if (givenAt != null) {
                         StatusPill("${dose.givenByName ?: "Verildi"} · ${Format.time(givenAt, access.timeZone)}", StatusColors.positive)
                     } else {
-                        Button(onClick = { vm.markGiven(dose) }, enabled = state.recordingId == null) { Text("Verildi") }
+                        Button(onClick = { vm.markGiven(dose) }, enabled = state.recordingId == null) { Text(AppText.classroomVerildi()) }
                     }
                 }
                 HorizontalDivider()

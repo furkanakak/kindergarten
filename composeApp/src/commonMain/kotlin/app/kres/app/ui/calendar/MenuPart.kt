@@ -1,5 +1,6 @@
 package app.kres.app.ui.calendar
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -101,7 +102,7 @@ class MenuViewModel(
                 .onSuccess { saved ->
                     val merged = (_state.value.days.valueOrNull.orEmpty().filter { d -> saved.none { it.date == d.date } } + saved)
                         .sortedBy { it.date }
-                    _state.update { it.copy(days = LoadState.Ready(merged), saving = false, message = "Menü kaydedildi") }
+                    _state.update { it.copy(days = LoadState.Ready(merged), saving = false, message = AppText.calendarMenuKaydedildi()) }
                     onDone()
                 }
                 .onFailure { e -> _state.update { it.copy(saving = false, message = e.userMessage()) } }
@@ -129,14 +130,14 @@ internal fun MenuPart(container: AppContainer, access: Access, showMessage: (Str
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { vm.changeMonth(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Önceki ay") }
+            IconButton(onClick = { vm.changeMonth(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = AppText.calendarOncekiAy()) }
             Text(
                 Format.month(state.month.year, state.month.monthNumber),
                 style = MaterialTheme.typography.titleMedium,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { vm.changeMonth(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Sonraki ay") }
+            IconButton(onClick = { vm.changeMonth(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = AppText.calendarSonrakiAy()) }
         }
         LoadStateView(state.days, onRetry = vm::load) { days ->
             val byDate = days.associateBy { it.date }
@@ -151,11 +152,11 @@ internal fun MenuPart(container: AppContainer, access: Access, showMessage: (Str
                     ) {
                         Text(Format.dayWithName(date), fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
                         if (menu == null) {
-                            Text("Girilmedi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(AppText.calendarGirilmedi(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         } else {
-                            Text("Kahvaltı: ${menu.breakfast}", style = MaterialTheme.typography.bodyMedium)
-                            Text("Öğle: ${menu.lunch}", style = MaterialTheme.typography.bodyMedium)
-                            Text("İkindi: ${menu.snack}", style = MaterialTheme.typography.bodyMedium)
+                            Text(AppText.commonKahvalti(menu.breakfast), style = MaterialTheme.typography.bodyMedium)
+                            Text(AppText.commonOgle(menu.lunch), style = MaterialTheme.typography.bodyMedium)
+                            Text(AppText.commonIkindi(menu.snack), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
                     HorizontalDivider()
@@ -179,17 +180,17 @@ private fun MenuDayDialog(day: MenuDayDto, busy: Boolean, onDismiss: () -> Unit,
         title = { Text(Format.dayWithName(day.date)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(breakfast, { breakfast = it }, label = { Text("Kahvaltı") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(lunch, { lunch = it }, label = { Text("Öğle yemeği") }, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(snack, { snack = it }, label = { Text("İkindi") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(breakfast, { breakfast = it }, label = { Text(AppText.commonKahvalti2()) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(lunch, { lunch = it }, label = { Text(AppText.commonOgleYemegi()) }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(snack, { snack = it }, label = { Text(AppText.commonIkindi2()) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onSave(MenuDayDto(day.date, breakfast.trim(), lunch.trim(), snack.trim())) },
                 enabled = !busy && listOf(breakfast, lunch, snack).all { it.isNotBlank() },
-            ) { Text("Kaydet") }
+            ) { Text(AppText.commonKaydet()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

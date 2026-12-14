@@ -1,5 +1,8 @@
 package app.kres.app.screenshots
 
+import app.kres.app.ui.main.Tab
+import app.kres.app.ui.main.LanguageRoute
+import app.kres.app.ui.main.StaffRoute
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.ImageComposeScene
@@ -40,8 +43,9 @@ import java.io.File
 import kotlin.test.Test
 
 /**
- * Belgeler için ekran görüntüsü turu: giriş ekranı, her rolün ana sekmeleri ve "Daha" menüsünden açılan ekranları
- * (mesajlar, bildirimler, anket, ilaç, aşı, aidat, KVKK), telefon (390×844) ve masaüstü (1280×800) boyutunda.
+ * Belgeler için ekran görüntüsü turu: giriş ekranı, her rolün ana sekmeleri, sınıf bölümleri ve "Daha" menüsünden
+ * açılan ekranlar; iPhone (390×844), Android (412×915), Mac (1280×800) ve Windows (1366×768) boyutunda.
+ * Her görüntünün rolü, cihazı ve ekran adı `tour-manifest.json` dosyasına yazılır (galeri sayfası bunu okur).
  * Alt ekranlar uygulamanın kendi gezinme kanalıyla ([app.kres.app.navigation.AppNavigator]) açılır.
  *
  * Normal test çalıştırmasında hiçbir şey yapmaz. Yerel sunucu (demo verisiyle) açıkken şöyle çalıştırılır:
@@ -56,10 +60,16 @@ class ScreenshotTour {
     private val outDir: File? = System.getProperty("kres.screenshots.dir")?.takeIf { it.isNotBlank() }?.let(::File)
     private val apiBaseUrl: String = System.getProperty("kres.apiBaseUrl")?.takeIf { it.isNotBlank() } ?: "http://localhost:8080"
 
-    private enum class Device(val folder: String, val width: Int, val height: Int, val density: Float) {
-        PHONE("iphone-390x844", 390, 844, 2f),
-        DESKTOP("mac-1280x800", 1280, 800, 1f),
+    private enum class Device(val folder: String, val width: Int, val height: Int, val density: Float, val phone: Boolean) {
+        IPHONE("iphone-390x844", 390, 844, 2f, phone = true),
+        ANDROID("android-412x915", 412, 915, 2f, phone = true),
+        MAC("mac-1280x800", 1280, 800, 1f, phone = false),
+        WINDOWS("windows-1366x768", 1366, 768, 1f, phone = false),
     }
+
+    private data class Entry(val persona: String, val device: String, val name: String, val file: String)
+
+    private val manifest = mutableListOf<Entry>()
 
     private data class Persona(val file: String, val email: String)
 
@@ -78,61 +88,99 @@ class ScreenshotTour {
             captureLogin(dir, device)
             for (persona in personas) capture(dir, device, persona)
         }
+        File(dir, "tour-manifest.json").writeText(
+            manifest.joinToString(",\n", "[\n", "\n]\n") { e ->
+                """ {"persona":"${e.persona}","device":"${e.device}","name":"${e.name}","file":"${e.file}"}"""
+            },
+        )
+    }
+
+    private fun record(device: Device, persona: String, name: String, file: String) {
+        manifest += Entry(persona, device.folder, name, "${device.folder}/$file.png")
     }
 
     /** Oturumsuz açılış: giriş ekranı. */
     private fun captureLogin(root: File, device: Device) = runBlocking(Dispatchers.Main) {
         val config = AppConfig(apiBaseUrl = apiBaseUrl, brandOrganizationId = null, appDisplayName = "Kreş")
-        val container = AppContainer(config, PlatformDependencies(Java.create(), InMemoryTokenStore()), this)
+        val container = AppContainer(config, PlatformDependencies(Java.create(), InMemoryTokenStore(), deviceLanguage = { "tr" }), this)
         val shot = Shot(device, container, this.coroutineContext)
         shot.settle()
         shot.save(File(root, device.folder).apply { mkdirs() }, "0-giris")
+        record(device, "giris", "Giriş", "0-giris")
         shot.close()
         coroutineContext.cancelChildren()
     }
 
     /** Bir rol için "Daha" menüsünden açılan ekranlar; yalnızca o rolün görebildikleri. */
-    private suspend fun subScreens(container: AppContainer, access: Access): List<Pair<String, Any>> = buildList {
+    private data class SubScreen(val file: String, val name: String, val route: Any)
+
+    private suspend fun subScreens(container: AppContainer, access: Access): List<SubScreen> = buildList {
         if (access.showMessages) {
-            add("mesajlar" to MessagesRoute)
-            container.messagesRepository.threads().firstOrNull()?.let { add("konusma" to ConversationRoute(it.id, it.titleFor(access))) }
+            add(SubScreen("mesajlar", "Mesajlar", MessagesRoute))
+            container.messagesRepository.threads().firstOrNull()?.let { add(SubScreen("konusma", "Mesaj: konuşma", ConversationRoute(it.id, it.titleFor(access)))) }
         }
-        add("bildirimler" to NotificationsRoute)
-        if (access.showPolls) add("anketler" to PollsRoute)
-        if (access.showChildMedications) add("ilac" to ChildMedicationsRoute)
-        if (access.showChildVaccinations) add("asi" to ChildVaccinationsRoute)
-        if (access.showOwnFees) add("aidat" to OwnFeesRoute)
-        if (access.showFeesAdmin && access.showClassroom) add("aidat-yonetimi" to FeesAdminRoute)
-        add("kvkk" to PrivacyRoute)
+        add(SubScreen("bildirimler", "Bildirimler", NotificationsRoute))
+        if (access.showPolls) add(SubScreen("anketler", "Anketler", PollsRoute))
+        if (access.showChildMedications) add(SubScreen("ilac", "İlaç talimatları", ChildMedicationsRoute))
+        if (access.showChildVaccinations) add(SubScreen("asi", "Aşı kartı", ChildVaccinationsRoute))
+        if (access.showOwnFees) add(SubScreen("aidat", "Aidat", OwnFeesRoute))
+        if (access.showFeesAdmin && access.showClassroom) add(SubScreen("aidat-yonetimi", "Aidat yönetimi", FeesAdminRoute))
+        if (access.showStaff) add(SubScreen("personel", "Personel", StaffRoute))
+        add(SubScreen("kvkk", "KVKK ve gizlilik", PrivacyRoute))
+        add(SubScreen("dil", "Dil seçimi", LanguageRoute))
     }
 
     private fun capture(root: File, device: Device, persona: Persona) = runBlocking(Dispatchers.Main) {
         val config = AppConfig(apiBaseUrl = apiBaseUrl, brandOrganizationId = null, appDisplayName = "Kreş")
         val tokens = InMemoryTokenStore()
-        val container = AppContainer(config, PlatformDependencies(Java.create(), tokens), this)
+        val container = AppContainer(config, PlatformDependencies(Java.create(), tokens, deviceLanguage = { "tr" }), this)
         tokens.write(container.authRepository.login(persona.email, DEMO_PASSWORD).token)
         val access = Access(container.authRepository.me())
         val tabs = tabsFor(access)
         val shot = Shot(device, container, this.coroutineContext)
         val out = File(root, device.folder).apply { mkdirs() }
 
+        var n = 0
+        fun save(file: String, name: String) {
+            n += 1
+            val fileName = "${persona.file}-${n.toString().padStart(2, '0')}-$file"
+            shot.save(out, fileName)
+            record(device, persona.file, name, fileName)
+        }
         tabs.forEachIndexed { index, tab ->
             if (index > 0) {
                 // Dar ekranda alt çubuk, genişte sol ray (bkz. MainShell). Koordinatlar dp cinsinden.
                 shot.tap(
-                    when (device) {
-                        Device.PHONE -> Offset((index + 0.5f) * device.width / tabs.size, device.height - 40f)
-                        Device.DESKTOP -> Offset(40f, 40f + index * 60f)
-                    },
+                    if (device.phone) Offset((index + 0.5f) * device.width / tabs.size, device.height - 40f)
+                    else Offset(40f, 40f + index * 60f),
                 )
             }
             shot.settle()
-            shot.save(out, "${persona.file}-${index + 1}-${tab.name.lowercase()}")
+            save(tab.name.lowercase(), tab.title)
+            if (tab == Tab.CLASSROOM) {
+                // Sınıf bölümleri (Yoklama, Yemek, İlaç, Teslim) sayfanın üstündeki sekmelerdir.
+                val sections = access.classroomSections
+                val contentLeft = if (device.phone) 0f else RAIL_WIDTH
+                val contentWidth = device.width - contentLeft
+                val rowWidth = minOf(contentWidth, 720f)
+                val rowLeft = contentLeft + (contentWidth - rowWidth) / 2
+                val y = TOP_BAR + (if (access.groups.size > 1) CHOICE_ROW else 0f) + DATE_ROW + 24f
+                sections.forEachIndexed { i, section ->
+                    if (i == 0) return@forEachIndexed
+                    shot.tap(Offset(rowLeft + (i + 0.5f) * rowWidth / sections.size, y))
+                    shot.settle()
+                    save("sinif-${section.name.lowercase()}", "${tab.title}: ${section.title}")
+                }
+                if (sections.size > 1) {
+                    shot.tap(Offset(rowLeft + 0.5f * rowWidth / sections.size, y))
+                    shot.settle()
+                }
+            }
         }
-        subScreens(container, access).forEachIndexed { index, (name, route) ->
-            container.navigator.open(route)
+        subScreens(container, access).forEach { sub ->
+            container.navigator.open(sub.route)
             shot.settle()
-            shot.save(out, "${persona.file}-${tabs.size + index + 1}-$name")
+            save(sub.file, sub.name)
         }
         shot.close()
         coroutineContext.cancelChildren()
@@ -183,5 +231,11 @@ class ScreenshotTour {
     private companion object {
         /** Yalnızca yerel demo verisinin şifresi (server/.../seed/DemoData.kt). */
         const val DEMO_PASSWORD = "Kres2026!"
+
+        // Sınıf bölüm sekmelerine dokunmak için yaklaşık yerleşim (dp): üst çubuk, sınıf seçimi, tarih satırı, sol ray.
+        const val TOP_BAR = 64f
+        const val CHOICE_ROW = 56f
+        const val DATE_ROW = 48f
+        const val RAIL_WIDTH = 80f
     }
 }

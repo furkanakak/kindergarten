@@ -1,5 +1,6 @@
 package app.kres.app.ui.calendar
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,7 +115,7 @@ class EventsViewModel(
                         if (e.id != event.id) e
                         else e.copy(myConsents = e.myConsents.map { if (it.participantId == updated.participantId) updated else it })
                     }
-                    _state.update { it.copy(events = LoadState.Ready(list), busy = false, message = "Kararınız iletildi") }
+                    _state.update { it.copy(events = LoadState.Ready(list), busy = false, message = AppText.calendarKararinizIletildi()) }
                 }
                 .onFailure { e -> _state.update { it.copy(busy = false, message = e.userMessage()) } }
         }
@@ -126,7 +127,7 @@ class EventsViewModel(
             attempt { community.createEvent(request) }
                 .onSuccess { created ->
                     val list = (_state.value.events.valueOrNull.orEmpty() + created).sortedBy { it.startsAt }
-                    _state.update { it.copy(events = LoadState.Ready(list), busy = false, message = "Etkinlik eklendi") }
+                    _state.update { it.copy(events = LoadState.Ready(list), busy = false, message = AppText.calendarEtkinlikEklendi()) }
                     onDone()
                 }
                 .onFailure { e -> _state.update { it.copy(busy = false, message = e.userMessage()) } }
@@ -149,7 +150,7 @@ internal fun EventsPart(container: AppContainer, access: Access, showMessage: (S
     Box(Modifier.fillMaxSize()) {
         LoadStateView(state.events, onRetry = vm::load) { events ->
             LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (events.isEmpty()) item { EmptyState("Yaklaşan etkinlik yok") }
+                if (events.isEmpty()) item { EmptyState(AppText.calendarYaklasanEtkinlikYok()) }
                 items(events, key = { it.id }) { event ->
                     EventCard(event, access, busy = state.busy, onDecide = { consent, decision -> vm.decide(event, consent, decision) })
                 }
@@ -159,7 +160,7 @@ internal fun EventsPart(container: AppContainer, access: Access, showMessage: (S
             ExtendedFloatingActionButton(
                 onClick = { creating = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Etkinlik") },
+                text = { Text(AppText.calendarEtkinlik()) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
@@ -185,7 +186,7 @@ private fun EventCard(event: EventDto, access: Access, busy: Boolean, onDecide: 
                 "${Format.dayWithName(start.date)} ${Format.time(event.startsAt, zone)}" +
                     (event.endsAt?.let { " – ${Format.time(it, zone)}" } ?: ""),
                 event.location,
-                event.groupName ?: "Tüm kurum",
+                event.groupName ?: AppText.commonTumKurum(),
             ).joinToString(" · "),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.primary,
@@ -199,7 +200,7 @@ private fun EventCard(event: EventDto, access: Access, busy: Boolean, onDecide: 
                 event.myConsents.forEach { consent -> GuardianConsentRow(consent, busy, enabled = access.canGiveEventConsent, onDecide) }
             } else {
                 Text(
-                    "İzin formu: ${event.approvedCount} onay · ${event.declinedCount} ret · ${event.pendingCount} bekleyen",
+                    AppText.calendarIzinFormuOnayRetBekleyen(event.approvedCount, event.declinedCount, event.pendingCount),
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
                 )
@@ -217,20 +218,20 @@ private fun GuardianConsentRow(
 ) {
     Column(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("${consent.participantName} için izin", modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
+            Text(AppText.calendarIcinIzin(consent.participantName), modifier = Modifier.weight(1f), fontWeight = FontWeight.Medium)
             when (consent.decision) {
-                ConsentDecision.APPROVED -> StatusPill("İzin verildi", StatusColors.positive)
-                ConsentDecision.DECLINED -> StatusPill("İzin verilmedi", StatusColors.negative)
-                null -> StatusPill("Bekliyor", StatusColors.warning)
+                ConsentDecision.APPROVED -> StatusPill(AppText.calendarIzinVerildi(), StatusColors.positive)
+                ConsentDecision.DECLINED -> StatusPill(AppText.calendarIzinVerilmedi(), StatusColors.negative)
+                null -> StatusPill(AppText.commonBekliyor(), StatusColors.warning)
             }
         }
         if (enabled) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (consent.decision != ConsentDecision.APPROVED) {
-                    Button(onClick = { onDecide(consent, ConsentDecision.APPROVED) }, enabled = !busy) { Text("İzin veriyorum") }
+                    Button(onClick = { onDecide(consent, ConsentDecision.APPROVED) }, enabled = !busy) { Text(AppText.calendarIzinVeriyorum()) }
                 }
                 if (consent.decision != ConsentDecision.DECLINED) {
-                    OutlinedButton(onClick = { onDecide(consent, ConsentDecision.DECLINED) }, enabled = !busy) { Text("İzin vermiyorum") }
+                    OutlinedButton(onClick = { onDecide(consent, ConsentDecision.DECLINED) }, enabled = !busy) { Text(AppText.calendarIzinVermiyorum()) }
                 }
             }
         }
@@ -256,24 +257,24 @@ private fun EventDialog(access: Access, busy: Boolean, onDismiss: () -> Unit, on
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yeni etkinlik") },
+        title = { Text(AppText.calendarYeniEtkinlik()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AudiencePicker(access, groupId, onChange = { groupId = it })
-                OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(description, { description = it }, label = { Text("Açıklama") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(title, { title = it }, label = { Text(AppText.commonBaslik()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(description, { description = it }, label = { Text(AppText.commonAciklama()) }, minLines = 3, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
                     dateText, { dateText = it }, label = { Text("Tarih (GG.AA.YYYY)") }, singleLine = true,
                     isError = date == null, modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(startText, { startText = it }, label = { Text("Başlangıç") }, singleLine = true, isError = !startValid, modifier = Modifier.weight(1f))
-                    OutlinedTextField(endText, { endText = it }, label = { Text("Bitiş") }, singleLine = true, isError = !endValid, modifier = Modifier.weight(1f))
+                    OutlinedTextField(startText, { startText = it }, label = { Text(AppText.commonBaslangic()) }, singleLine = true, isError = !startValid, modifier = Modifier.weight(1f))
+                    OutlinedTextField(endText, { endText = it }, label = { Text(AppText.commonBitis()) }, singleLine = true, isError = !endValid, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(location, { location = it }, label = { Text("Yer (isteğe bağlı)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(location, { location = it }, label = { Text(AppText.calendarYerIstegeBagli()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = requiresConsent, onCheckedChange = { requiresConsent = it })
-                    Text("Veliden izin formu iste")
+                    Text(AppText.calendarVelidenIzinFormuIste())
                 }
             }
         },
@@ -294,9 +295,9 @@ private fun EventDialog(access: Access, busy: Boolean, onDismiss: () -> Unit, on
                     )
                 },
                 enabled = valid && !busy,
-            ) { Text("Ekle") }
+            ) { Text(AppText.calendarEkle()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }
 

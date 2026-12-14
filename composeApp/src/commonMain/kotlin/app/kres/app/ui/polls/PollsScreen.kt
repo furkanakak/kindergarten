@@ -1,5 +1,6 @@
 package app.kres.app.ui.polls
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,9 +91,9 @@ class PollsViewModel(private val community: CommunityRepository) : ViewModel() {
         }
     }
 
-    fun vote(poll: PollDto, optionIds: List<String>) = mutate("Oyunuz kaydedildi") { community.vote(poll.id, optionIds) }
+    fun vote(poll: PollDto, optionIds: List<String>) = mutate(AppText.pollsOyunuzKaydedildi()) { community.vote(poll.id, optionIds) }
 
-    fun create(request: CreatePollRequest, onDone: () -> Unit) = mutate("Anket yayınlandı", onDone) { community.createPoll(request) }
+    fun create(request: CreatePollRequest, onDone: () -> Unit) = mutate(AppText.pollsAnketYayinlandi(), onDone) { community.createPoll(request) }
 
     /** Bir anketi değiştiren işlem: sonuç listedeki eski kaydın yerine (ya da en başa) konur. */
     private fun mutate(successMessage: String, onDone: () -> Unit = {}, block: suspend () -> PollDto) {
@@ -119,7 +120,7 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
 
     Page(
-        title = "Anketler",
+        title = AppText.commonAnketler(),
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
@@ -128,7 +129,7 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                 ExtendedFloatingActionButton(
                     onClick = { creating = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Anket") },
+                    text = { Text(AppText.pollsAnket()) },
                 )
             }
         },
@@ -136,7 +137,7 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.polls, onRetry = vm::load) { polls ->
                 LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (polls.isEmpty()) item { EmptyState("Henüz anket yok") }
+                    if (polls.isEmpty()) item { EmptyState(AppText.pollsHenuzAnketYok()) }
                     items(polls, key = { it.id }) { poll ->
                         PollCard(poll, access, busy = state.busy, onVote = { vm.vote(poll, it) })
                     }
@@ -160,14 +161,14 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
 
     SectionCard(
         title = poll.question,
-        trailing = { if (closed) StatusPill("Kapandı", StatusColors.neutral) },
+        trailing = { if (closed) StatusPill(AppText.pollsKapandi(), StatusColors.neutral) },
     ) {
         Text(
             listOfNotNull(
                 poll.createdByName,
-                if (poll.multipleChoice) "Birden çok seçilebilir" else null,
-                poll.closesAt?.let { "Son: ${Format.dateTime(it, access.timeZone)}" },
-                "${poll.totalVoters} kişi oy verdi",
+                if (poll.multipleChoice) AppText.pollsBirdenCokSecilebilir() else null,
+                poll.closesAt?.let { AppText.pollsSon(Format.dateTime(it, access.timeZone)) },
+                AppText.pollsKisiOyVerdi(poll.totalVoters),
             ).joinToString(" · "),
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -204,7 +205,7 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
             Button(
                 onClick = { onVote(selection.toList()) },
                 enabled = !busy && selection.isNotEmpty() && selection != poll.myOptionIds.toSet(),
-            ) { Text(if (poll.myOptionIds.isEmpty()) "Oy ver" else "Oyumu değiştir") }
+            ) { Text(if (poll.myOptionIds.isEmpty()) AppText.pollsOyVer() else AppText.pollsOyumuDegistir()) }
         }
     }
 }
@@ -219,24 +220,24 @@ private fun PollDialog(access: Access, busy: Boolean, onDismiss: () -> Unit, onC
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yeni anket") },
+        title = { Text(AppText.pollsYeniAnket()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AudiencePicker(access, groupId, onChange = { groupId = it })
-                OutlinedTextField(question, { question = it }, label = { Text("Soru") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(question, { question = it }, label = { Text(AppText.pollsSoru()) }, modifier = Modifier.fillMaxWidth())
                 options.forEachIndexed { index, text ->
                     OutlinedTextField(
                         value = text,
                         onValueChange = { value -> options = options.toMutableList().also { it[index] = value } },
-                        label = { Text("Seçenek ${index + 1}") },
+                        label = { Text(AppText.pollsSecenek(index + 1)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                TextButton(onClick = { options = options + "" }) { Text("Seçenek ekle") }
+                TextButton(onClick = { options = options + "" }) { Text(AppText.pollsSecenekEkle()) }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(multiple, onCheckedChange = { multiple = it })
-                    Text("Birden çok seçilebilsin")
+                    Text(AppText.pollsBirdenCokSecilebilsin())
                 }
             }
         },
@@ -244,8 +245,8 @@ private fun PollDialog(access: Access, busy: Boolean, onDismiss: () -> Unit, onC
             TextButton(
                 onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId)) },
                 enabled = !busy && question.isNotBlank() && filled.size >= 2,
-            ) { Text("Yayınla") }
+            ) { Text(AppText.commonYayinla()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

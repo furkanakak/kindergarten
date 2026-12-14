@@ -1,5 +1,6 @@
 package app.kres.app.ui.more
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -42,6 +44,7 @@ import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.main.ChildMedicationsRoute
 import app.kres.app.ui.main.ChildVaccinationsRoute
 import app.kres.app.ui.main.FeesAdminRoute
+import app.kres.app.ui.main.LanguageRoute
 import app.kres.app.ui.main.MessagesRoute
 import app.kres.app.ui.main.StaffRoute
 import app.kres.app.ui.main.NotificationsRoute
@@ -53,7 +56,7 @@ import app.kres.app.ui.main.PrivacyRoute
 @Composable
 fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit) {
     val me = access.me
-    Page(title = "Daha") { padding ->
+    Page(title = AppText.moreDaha()) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 720.dp).verticalScroll(rememberScrollState()).padding(16.dp)) {
                 SectionCard {
@@ -69,19 +72,20 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                 }
                 Spacer(Modifier.height(12.dp))
                 SectionCard {
-                    MenuItem(Icons.Filled.Notifications, "Bildirimler", badge = me.unreadNotifications) { onNavigate(NotificationsRoute) }
-                    if (access.showMessages) MenuItem(Icons.Filled.Email, "Mesajlar") { onNavigate(MessagesRoute) }
-                    if (access.showPolls) MenuItem(Icons.Filled.CheckCircle, "Anketler") { onNavigate(PollsRoute) }
-                    if (access.showChildMedications) MenuItem(Icons.Filled.Favorite, "İlaç talimatları") { onNavigate(ChildMedicationsRoute) }
-                    if (access.showChildVaccinations) MenuItem(Icons.Filled.DateRange, "Aşı kartı") { onNavigate(ChildVaccinationsRoute) }
-                    if (access.showOwnFees) MenuItem(Icons.Filled.ShoppingCart, "Aidat") { onNavigate(OwnFeesRoute) }
-                    if (access.showFeesAdmin && access.showClassroom) MenuItem(Icons.Filled.ShoppingCart, "Aidat yönetimi") { onNavigate(FeesAdminRoute) }
-                    if (access.showStaff) MenuItem(Icons.Filled.Person, "Personel") { onNavigate(StaffRoute) }
-                    MenuItem(Icons.Filled.Lock, "KVKK ve gizlilik") { onNavigate(PrivacyRoute) }
+                    MenuItem(Icons.Filled.Notifications, AppText.commonBildirimler(), badge = me.unreadNotifications) { onNavigate(NotificationsRoute) }
+                    if (access.showMessages) MenuItem(Icons.Filled.Email, AppText.commonMesajlar()) { onNavigate(MessagesRoute) }
+                    if (access.showPolls) MenuItem(Icons.Filled.CheckCircle, AppText.commonAnketler()) { onNavigate(PollsRoute) }
+                    if (access.showChildMedications) MenuItem(Icons.Filled.Favorite, AppText.commonIlacTalimatlari()) { onNavigate(ChildMedicationsRoute) }
+                    if (access.showChildVaccinations) MenuItem(Icons.Filled.DateRange, AppText.commonAsiKarti()) { onNavigate(ChildVaccinationsRoute) }
+                    if (access.showOwnFees) MenuItem(Icons.Filled.ShoppingCart, AppText.commonAidat()) { onNavigate(OwnFeesRoute) }
+                    if (access.showFeesAdmin && access.showClassroom) MenuItem(Icons.Filled.ShoppingCart, AppText.commonAidatYonetimi()) { onNavigate(FeesAdminRoute) }
+                    if (access.showStaff) MenuItem(Icons.Filled.Person, AppText.commonPersonel()) { onNavigate(StaffRoute) }
+                    MenuItem(Icons.Filled.Lock, AppText.commonKvkkVeGizlilik()) { onNavigate(PrivacyRoute) }
+                    MenuItem(Icons.Filled.Settings, AppText.moreDil()) { onNavigate(LanguageRoute) }
                 }
                 Spacer(Modifier.height(12.dp))
                 SectionCard {
-                    MenuItem(Icons.AutoMirrored.Filled.ExitToApp, "Çıkış yap", showArrow = false, onClick = onSignOut)
+                    MenuItem(Icons.AutoMirrored.Filled.ExitToApp, AppText.commonCikisYap(), showArrow = false, onClick = onSignOut)
                 }
             }
         }

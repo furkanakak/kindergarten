@@ -1,5 +1,6 @@
 package app.kres.app.ui.staff
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -87,12 +88,12 @@ class StaffViewModel(private val repository: StaffRepository) : ViewModel() {
 
     fun deactivate(member: StaffMemberDto, reason: String?) = change(member) {
         repository.deactivate(member.id, reason)
-        "${member.displayName} sistemden çıkarıldı"
+        AppText.staffSistemdenCikarildi(member.displayName)
     }
 
     fun reactivate(member: StaffMemberDto) = change(member) {
         repository.reactivate(member.id)
-        "${member.displayName} hesabı geri açıldı"
+        AppText.staffHesabiGeriAcildi(member.displayName)
     }
 
     private fun change(member: StaffMemberDto, block: suspend () -> String) {
@@ -121,7 +122,7 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     var deactivating by remember { mutableStateOf<StaffMemberDto?>(null) }
     var reactivating by remember { mutableStateOf<StaffMemberDto?>(null) }
 
-    Page(title = "Personel", onBack = onBack, message = state.message, onMessageShown = vm::messageShown) { padding ->
+    Page(title = AppText.commonPersonel(), onBack = onBack, message = state.message, onMessageShown = vm::messageShown) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.content, onRetry = vm::load) { content ->
                 LazyColumn(
@@ -129,7 +130,7 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                     contentPadding = ContentPadding,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    if (content.staff.isEmpty()) item { EmptyState("Henüz personel yok") }
+                    if (content.staff.isEmpty()) item { EmptyState(AppText.staffHenuzPersonelYok()) }
                     items(content.staff, key = { it.id }) { member ->
                         StaffCard(
                             member = member,
@@ -157,9 +158,9 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     }
     reactivating?.let { member ->
         ConfirmDialog(
-            title = "Hesap geri açılsın mı?",
-            text = "${member.displayName} yeniden giriş yapabilir.",
-            confirm = "Geri aç",
+            title = AppText.staffHesapGeriAcilsinMi(),
+            text = AppText.staffYenidenGirisYapabilir(member.displayName),
+            confirm = AppText.staffGeriAc(),
             onConfirm = {
                 reactivating = null
                 vm.reactivate(member)
@@ -178,19 +179,19 @@ private fun StaffCard(member: StaffMemberDto, access: Access, busy: Boolean, onD
         Spacer(Modifier.height(6.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             StatusPill(member.role.title, MaterialTheme.colorScheme.primary)
-            if (!member.active) StatusPill("Sistemden çıkarıldı", StatusColors.negative)
-            if (member.active && !member.passwordSet) StatusPill("Şifre belirlemedi", StatusColors.warning)
+            if (!member.active) StatusPill(AppText.staffSistemdenCikarildi2(), StatusColors.negative)
+            if (member.active && !member.passwordSet) StatusPill(AppText.staffSifreBelirlemedi(), StatusColors.warning)
             if (member.role != Role.ADMIN) member.grantedPermissions.forEach { StatusPill(it.title, StatusColors.neutral) }
         }
         Spacer(Modifier.height(6.dp))
         Text(
-            "Son giriş: " + (member.lastLoginAt?.let { Format.dateTime(it, access.timeZone) } ?: "hiç girmedi"),
+            AppText.staffSonGiris() + (member.lastLoginAt?.let { Format.dateTime(it, access.timeZone) } ?: AppText.staffHicGirmedi()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         member.lastStatusChange?.let { change ->
             Text(
-                (if (change.active) "Geri açıldı: " else "Sistemden çıkarıldı: ") + "${change.by} · ${Format.dateTime(change.at, access.timeZone)}" +
+                (if (change.active) AppText.staffGeriAcildi() else AppText.staffSistemdenCikarildi3()) + "${change.by} · ${Format.dateTime(change.at, access.timeZone)}" +
                     (change.reason?.let { " — $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,15 +202,15 @@ private fun StaffCard(member: StaffMemberDto, access: Access, busy: Boolean, onD
             Row {
                 if (member.active) {
                     OutlinedButton(onClick = onDeactivate, enabled = !busy) {
-                        Text("Sistemden çıkar", color = MaterialTheme.colorScheme.error)
+                        Text(AppText.staffSistemdenCikar(), color = MaterialTheme.colorScheme.error)
                     }
                 } else {
-                    OutlinedButton(onClick = onReactivate, enabled = !busy) { Text("Geri aç") }
+                    OutlinedButton(onClick = onReactivate, enabled = !busy) { Text(AppText.staffGeriAc()) }
                 }
             }
         } else if (!manageable) {
             Spacer(Modifier.height(6.dp))
-            Text("Yönetici hesabını yalnızca yönetici değiştirebilir.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(AppText.staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -219,33 +220,33 @@ private fun DeactivateDialog(name: String, onConfirm: (String?) -> Unit, onDismi
     var reason by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Sistemden çıkarılsın mı?") },
+        title = { Text(AppText.staffSistemdenCikarilsinMi()) },
         text = {
             Column {
-                Text("$name hemen oturumdan düşer ve bir daha giriş yapamaz. Hesap ve geçmiş kayıtları silinmez; gerekirse geri açılabilir.")
+                Text(AppText.staffHemenOturumdanDuserVeBir(name))
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = reason,
                     onValueChange = { if (it.length <= StaffStatusRequest.MAX_REASON_LENGTH) reason = it },
-                    label = { Text("Gerekçe (isteğe bağlı)") },
-                    placeholder = { Text("Ör. işten ayrıldı") },
+                    label = { Text(AppText.staffGerekceIstegeBagli()) },
+                    placeholder = { Text(AppText.staffOrIstenAyrildi()) },
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = { onConfirm(reason.trim().ifBlank { null }) }) {
-                Text("Sistemden çıkar", color = MaterialTheme.colorScheme.error)
+                Text(AppText.staffSistemdenCikar(), color = MaterialTheme.colorScheme.error)
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }
 
 @Composable
 private fun AccessLogCard(events: List<StaffAccessEventDto>, access: Access) {
-    SectionCard(title = "Değişiklik kaydı") {
-        if (events.isEmpty()) Text("Henüz kayıt yok", color = MaterialTheme.colorScheme.onSurfaceVariant)
+    SectionCard(title = AppText.staffDegisiklikKaydi()) {
+        if (events.isEmpty()) Text(AppText.commonHenuzKayitYok(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         events.take(50).forEachIndexed { index, e ->
             if (index > 0) HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Text("${e.userName} · ${e.action.title}" + (e.detail?.let { ": $it" } ?: ""), style = MaterialTheme.typography.bodyMedium)

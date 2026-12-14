@@ -1,5 +1,6 @@
 package app.kres.app.ui.health
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,7 +105,7 @@ class ChildMedicationsViewModel(
             attempt { children.createMedication(childId, request) }
                 .onSuccess { created ->
                     val list = listOf(created) + _state.value.medications.valueOrNull.orEmpty()
-                    _state.update { it.copy(medications = LoadState.Ready(list), saving = false, message = "Talimat öğretmene iletildi") }
+                    _state.update { it.copy(medications = LoadState.Ready(list), saving = false, message = AppText.healthTalimatOgretmeneIletildi()) }
                     onDone()
                 }
                 .onFailure { e -> _state.update { it.copy(saving = false, message = e.userMessage()) } }
@@ -117,7 +118,7 @@ class ChildMedicationsViewModel(
             attempt { children.deleteMedication(medication.id) }
                 .onSuccess {
                     val list = _state.value.medications.valueOrNull.orEmpty().filterNot { it.id == medication.id }
-                    _state.update { it.copy(medications = LoadState.Ready(list), saving = false, message = "${medication.name} talimatı silindi") }
+                    _state.update { it.copy(medications = LoadState.Ready(list), saving = false, message = AppText.healthTalimatiSilindi(medication.name)) }
                 }
                 .onFailure { e -> _state.update { it.copy(saving = false, message = e.userMessage()) } }
         }
@@ -135,7 +136,7 @@ fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -
     val today = remember { access.today() }
 
     Page(
-        title = "İlaç talimatları",
+        title = AppText.commonIlacTalimatlari(),
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
@@ -144,7 +145,7 @@ fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -
                 ExtendedFloatingActionButton(
                     onClick = { adding = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Talimat") },
+                    text = { Text(AppText.healthTalimat()) },
                 )
             }
         },
@@ -156,25 +157,25 @@ fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -
             Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
                 LoadStateView(state.medications, onRetry = vm::load) { meds ->
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (meds.isEmpty()) item { EmptyState("Kayıtlı ilaç talimatı yok") }
+                        if (meds.isEmpty()) item { EmptyState(AppText.healthKayitliIlacTalimatiYok()) }
                         items(meds, key = { it.id }) { med ->
                             val active = today in med.startDate..med.endDate
                             SectionCard(
                                 title = "${med.name} · ${med.timeOfDay}",
                                 trailing = {
                                     when {
-                                        active -> StatusPill("Devam ediyor", StatusColors.positive)
-                                        today < med.startDate -> StatusPill("Başlamadı", StatusColors.warning)
-                                        else -> StatusPill("Bitti", StatusColors.neutral)
+                                        active -> StatusPill(AppText.healthDevamEdiyor(), StatusColors.positive)
+                                        today < med.startDate -> StatusPill(AppText.healthBaslamadi(), StatusColors.warning)
+                                        else -> StatusPill(AppText.healthBitti(), StatusColors.neutral)
                                     }
                                 },
                             ) {
-                                Text("Doz: ${med.dosage}")
+                                Text(AppText.healthDoz(med.dosage))
                                 Text("${Format.date(med.startDate)} – ${Format.date(med.endDate)}", style = MaterialTheme.typography.bodySmall)
                                 med.instructions?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-                                Text("Giren: ${med.createdByName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(AppText.commonGiren(med.createdByName), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 if (access.canDeleteMedication && today <= med.endDate) {
-                                    TextButton(onClick = { deleting = med }, enabled = !state.saving) { Text("Talimatı sil") }
+                                    TextButton(onClick = { deleting = med }, enabled = !state.saving) { Text(AppText.healthTalimatiSil()) }
                                 }
                             }
                         }
@@ -186,9 +187,9 @@ fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -
 
     deleting?.let { med ->
         ConfirmDialog(
-            title = "Talimat silinsin mi?",
-            text = "${med.name} (${med.timeOfDay}) talimatı silinecek. Doz verildiyse silinemez; o durumda öğretmenle görüşün.",
-            confirm = "Sil",
+            title = AppText.healthTalimatSilinsinMi(),
+            text = AppText.healthTalimatiSilinecekDozVerildiyseSilinemez(med.name, med.timeOfDay),
+            confirm = AppText.healthSil(),
             onConfirm = { vm.delete(med); deleting = null },
             onDismiss = { deleting = null },
         )
@@ -216,19 +217,19 @@ private fun MedicationDialog(today: LocalDate, busy: Boolean, onDismiss: () -> U
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yeni ilaç talimatı") },
+        title = { Text(AppText.healthYeniIlacTalimati()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("İlacın adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(dosage, { dosage = it }, label = { Text("Doz (ör. 5 ml)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(time, { time = it }, label = { Text("Saat (SS:DD)") }, singleLine = true, isError = !timeValid, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text(AppText.healthIlacinAdi()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(dosage, { dosage = it }, label = { Text(AppText.healthDozOr5Ml()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(time, { time = it }, label = { Text(AppText.healthSaatSsDd()) }, singleLine = true, isError = !timeValid, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(start, { start = it }, label = { Text("Başlangıç") }, singleLine = true, isError = startDate == null, modifier = Modifier.weight(1f))
-                    OutlinedTextField(end, { end = it }, label = { Text("Bitiş") }, singleLine = true, isError = endDate == null || !rangeValid, modifier = Modifier.weight(1f))
+                    OutlinedTextField(start, { start = it }, label = { Text(AppText.commonBaslangic()) }, singleLine = true, isError = startDate == null, modifier = Modifier.weight(1f))
+                    OutlinedTextField(end, { end = it }, label = { Text(AppText.commonBitis()) }, singleLine = true, isError = endDate == null || !rangeValid, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(instructions, { instructions = it }, label = { Text("Açıklama (isteğe bağlı)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(instructions, { instructions = it }, label = { Text(AppText.healthAciklamaIstegeBagli()) }, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Günde birden çok doz için her saat ayrı talimat olarak girilir.",
+                    AppText.healthGundeBirdenCokDozIcin(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -249,8 +250,8 @@ private fun MedicationDialog(today: LocalDate, busy: Boolean, onDismiss: () -> U
                     )
                 },
                 enabled = valid && !busy,
-            ) { Text("Kaydet") }
+            ) { Text(AppText.commonKaydet()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

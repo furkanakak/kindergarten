@@ -1,5 +1,8 @@
 package app.kres.app.ui.main
 
+import app.kres.app.ui.more.LanguageScreen
+import app.kres.shared.i18n.TextKey
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,13 +61,17 @@ import app.kres.shared.model.MediaDto
 import kotlin.reflect.KClass
 
 /** Alt sekmeler. Hangilerinin görüneceği [tabsFor] içinde kullanıcının erişimine göre seçilir. */
-enum class Tab(val title: String, val icon: ImageVector, val route: Any) {
-    TODAY("Bugün", Icons.Filled.Home, TodayRoute),
-    CLASSROOM("Sınıf", Icons.Filled.Face, ClassroomRoute),
-    FEES("Aidat", Icons.Filled.ShoppingCart, FeesAdminRoute),
-    FEED("Akış", Icons.Filled.Star, FeedRoute),
-    CALENDAR("Takvim", Icons.Filled.DateRange, CalendarRoute),
-    MORE("Daha", Icons.Filled.Menu, MoreRoute),
+enum class Tab(private val text: TextKey, val icon: ImageVector, val route: Any) {
+    TODAY(AppText.commonBugun, Icons.Filled.Home, TodayRoute),
+    CLASSROOM(AppText.mainSinif, Icons.Filled.Face, ClassroomRoute),
+    FEES(AppText.commonAidat, Icons.Filled.ShoppingCart, FeesAdminRoute),
+    FEED(AppText.feedAkis, Icons.Filled.Star, FeedRoute),
+    CALENDAR(AppText.calendarTakvim, Icons.Filled.DateRange, CalendarRoute),
+    MORE(AppText.moreDaha, Icons.Filled.Menu, MoreRoute),
+    ;
+
+    /** Dil paketinden; dil değişince sekme adı da değişir. */
+    val title: String get() = text()
 }
 
 /**
@@ -132,6 +139,7 @@ fun MainShell(container: AppContainer, access: Access) {
             }
             composable<NotificationsRoute> { NotificationsScreen(container, access, onBack = back, onNavigate = { navController.navigate(it) }) }
             composable<PrivacyRoute> { ConsentScreen(container, mandatory = false, onBack = back) }
+            composable<LanguageRoute> { LanguageScreen(container, onBack = back) }
             composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }
             composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }
             composable<OwnFeesRoute> { OwnFeesScreen(container, access, onBack = back) }
