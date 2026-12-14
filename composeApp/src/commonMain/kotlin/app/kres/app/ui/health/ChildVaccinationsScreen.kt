@@ -19,6 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -34,7 +35,6 @@ import app.kres.app.AppContainer
 import app.kres.app.data.network.ApiException
 import app.kres.app.data.repository.ChildRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ConfirmDialog
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
@@ -51,6 +51,8 @@ import app.kres.app.ui.design.ChipRow
 import app.kres.app.ui.design.Illustration
 import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KChip
+import app.kres.app.ui.design.KConfirmDialog
+import app.kres.app.ui.design.KDateField
 import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
@@ -69,6 +71,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
 /**
@@ -96,17 +99,28 @@ class ChildVaccinationsViewModel(
         load()
     }
 
+    /** Süren yükleme; yenisi başlarken iptal edilir, böylece eski yanıt yenisinin üstüne yazılamaz. */
+    private var loading: Job? = null
+
     fun selectChild(id: String) {
-        _state.update { it.copy(childId = id) }
+        if (id == _state.value.childId) return
+        _state.update { it.copy(childId = id, vaccinations = LoadState.Loading, needsHealthConsent = false) }
         load()
     }
 
+    /**
+     * Listeyi yükler. Liste zaten ekrandaysa (kayıttan, silmeden sonra) yükleme göstergesine geçilmez: liste yerinde
+     * kalır, yanıt gelince güncellenir. Aksi hâlde liste kaybolup yeniden çizilir ve ekran titrer.
+     */
     fun load() {
         val childId = _state.value.childId
-        _state.update { it.copy(vaccinations = LoadState.Loading) }
-        viewModelScope.launch {
+        if (_state.value.vaccinations !is LoadState.Ready) _state.update { it.copy(vaccinations = LoadState.Loading) }
+        loading?.cancel()
+        loading = viewModelScope.launch {
             val result = loadState { children.vaccinations(childId) }
-            _state.update { it.copy(vaccinations = result) }
+            // Yenileme hatası ekrandaki listeyi silmez; seçili çocuk bu arada değiştiyse yanıt atılır.
+            if (_state.value.childId != childId) return@launch
+            if (result is LoadState.Ready || _state.value.vaccinations !is LoadState.Ready) _state.update { it.copy(vaccinations = result) }
         }
     }
 
@@ -158,8 +172,12 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
     val selectedId = access.selectedChild?.id
     LaunchedEffect(selectedId) { if (selectedId != null && selectedId != vm.state.value.childId) vm.selectChild(selectedId) }
     val state by vm.state.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf<VaccinationDto?>(null) }
-    var adding by remember { mutableStateOf(false) }
+    // Form alt sayfası: açık mı, açıksa hangi kayıt (null = yeni kayıt). Kayıt, sayfa kapanırken de içerik kaybolmasın
+    // diye ayrı tutulur; değeri yalnızca dokunuşla değişir (çizim sırasında durum yazılmaz).
+    var formOpen by remember { mutableStateOf(false) }
+    var formFor by remember { mutableStateOf<VaccinationDto?>(null) }
+    // Silme onayı ortadaki pencerede; kapanırken metin kaybolmasın diye son kayıt tutulur.
+    var deleteOpen by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<VaccinationDto?>(null) }
     val child = access.children.firstOrNull { it.id == state.childId }
 
@@ -171,7 +189,7 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
         onMessageShown = vm::messageShown,
         headerColor = moduleColor(KI.Vac),
         floatingActionButton = {
-            if (access.canEditVaccinations) PageFab(AppText.healthAsiEkle(), onClick = { adding = true })
+            if (access.canEditVaccinations) PageFab(AppText.healthAsiEkle(), onClick = { formFor = null; formOpen = true })
         },
     ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -180,8 +198,9 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
                 contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = padding.calculateTopPadding() + 18.dp, bottom = padding.calculateBottomPadding() + 120.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                // Sabit anahtarlar: liste yenilenince satırlar yer değiştirip yeniden çizilmez.
                 if (access.children.size > 1) {
-                    item {
+                    item(key = "children") {
                         ChipRow(Modifier.padding(bottom = 8.dp)) {
                             access.children.forEach { c ->
                                 KChip(c.firstName, selected = c.id == state.childId, onClick = { container.session.selectChild(access.me.user.id, c.id) }, role = Role.RadioButton)
@@ -190,7 +209,7 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
                     }
                 }
                 if (state.needsHealthConsent) {
-                    item {
+                    item(key = "consent") {
                         Card(tint = LocalSekerBulut.current.danger, modifier = Modifier.padding(bottom = 8.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                 KIcon(KI.Health, size = 30.dp)
@@ -201,21 +220,21 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
                     }
                 }
                 when (val s = state.vaccinations) {
-                    LoadState.Loading -> item { Loader(AppText.feedYukleniyor()) }
-                    is LoadState.Failed -> item {
+                    LoadState.Loading -> item(key = "loading") { Loader(AppText.feedYukleniyor()) }
+                    is LoadState.Failed -> item(key = "failed") {
                         StateMessage(Illustration.Error, AppText.designBirSorunOldu(), s.message) {
                             KButton(AppText.commonTekrarDene(), vm::load)
                         }
                     }
                     is LoadState.Ready -> {
-                        if (s.value.isEmpty()) item { EmptyState(AppText.healthAsiKaydiYokYapilanYa()) }
+                        if (s.value.isEmpty()) item(key = "empty") { EmptyState(AppText.healthAsiKaydiYokYapilanYa()) }
                         items(s.value, key = { it.id }) { v ->
                             VaccinationCard(
                                 vaccination = v,
                                 canEdit = access.canEditVaccinations,
                                 busy = state.saving,
-                                onEdit = { editing = v },
-                                onDelete = { deleting = v },
+                                onEdit = { formFor = v; formOpen = true },
+                                onDelete = { deleting = v; deleteOpen = true },
                             )
                         }
                     }
@@ -224,30 +243,33 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
         }
     }
 
-    // Alt sayfa kapanırken düzeltilen kayıt kaybolmasın diye son değer tutulur.
-    var formFor by remember { mutableStateOf<VaccinationDto?>(null) }
-    if (adding) formFor = null else if (editing != null) formFor = editing
     KSheet(
-        visible = adding || editing != null,
-        onDismiss = { adding = false; editing = null },
+        visible = formOpen,
+        onDismiss = { formOpen = false },
         title = if (formFor == null) AppText.healthAsiKaydi() else AppText.healthAsiKaydiniDuzelt(),
     ) {
-        VaccinationForm(
-            existing = formFor,
-            busy = state.saving,
-            onDismiss = { adding = false; editing = null },
-            onSave = { request -> vm.save(editing, request, onDone = { adding = false; editing = null }) },
-        )
+        // Her açılışta form o kaydın değerleriyle yeniden kurulur.
+        key(formFor?.id) {
+            val target = formFor
+            VaccinationForm(
+                existing = target,
+                busy = state.saving,
+                onDismiss = { formOpen = false },
+                onSave = { request -> vm.save(target, request, onDone = { formOpen = false }) },
+            )
+        }
     }
-    deleting?.let { v ->
-        ConfirmDialog(
-            title = AppText.healthKayitSilinsinMi(),
-            text = AppText.healthKaydiSilinecek(v.vaccine, v.doseLabel?.let { " ($it)" } ?: ""),
-            confirm = AppText.healthSil(),
-            onConfirm = { vm.delete(v); deleting = null },
-            onDismiss = { deleting = null },
-        )
-    }
+    val toDelete = deleting
+    KConfirmDialog(
+        visible = deleteOpen && toDelete != null,
+        title = AppText.healthKayitSilinsinMi(),
+        message = toDelete?.let { v -> AppText.healthKaydiSilinecek(v.vaccine, v.doseLabel?.let { " ($it)" } ?: "") },
+        confirmText = AppText.healthSil(),
+        onConfirm = { toDelete?.let(vm::delete); deleteOpen = false },
+        onDismiss = { deleteOpen = false },
+        danger = true,
+        icon = KI.Trash,
+    )
 }
 
 @Composable
@@ -285,26 +307,20 @@ private fun VaccinationCard(vaccination: VaccinationDto, canEdit: Boolean, busy:
 
 @Composable
 private fun VaccinationForm(existing: VaccinationDto?, busy: Boolean, onDismiss: () -> Unit, onSave: (SaveVaccinationRequest) -> Unit) {
-    var vaccine by remember(existing) { mutableStateOf(existing?.vaccine.orEmpty()) }
-    var dose by remember(existing) { mutableStateOf(existing?.doseLabel.orEmpty()) }
-    var done by remember(existing) { mutableStateOf(existing?.administeredOn?.let(Format::dateInput).orEmpty()) }
-    var due by remember(existing) { mutableStateOf(existing?.dueOn?.let(Format::dateInput).orEmpty()) }
-    var note by remember(existing) { mutableStateOf(existing?.note.orEmpty()) }
+    var vaccine by remember { mutableStateOf(existing?.vaccine.orEmpty()) }
+    var dose by remember { mutableStateOf(existing?.doseLabel.orEmpty()) }
+    var doneDate by remember { mutableStateOf(existing?.administeredOn) }
+    var dueDate by remember { mutableStateOf(existing?.dueOn) }
+    var note by remember { mutableStateOf(existing?.note.orEmpty()) }
 
-    val doneDate = done.takeIf { it.isNotBlank() }?.let(Format::parseDate)
-    val dueDate = due.takeIf { it.isNotBlank() }?.let(Format::parseDate)
-    val doneValid = done.isBlank() || doneDate != null
-    val dueValid = due.isBlank() || dueDate != null
     // Sunucu kuralı: yapıldığı tarih ya da son tarihten en az biri.
-    val valid = vaccine.isNotBlank() && doneValid && dueValid && (doneDate != null || dueDate != null)
-    val invalid = AppText.designGecersizDeger()
+    val valid = vaccine.isNotBlank() && (doneDate != null || dueDate != null)
 
     KField(vaccine, { vaccine = it }, label = AppText.healthAsiOrKkk(), icon = KI.Vac)
     KField(dose, { dose = it }, label = AppText.healthDozOr2Doz())
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        KField(done, { done = it }, label = "${AppText.healthYapildigiGun()} (GG.AA.YYYY)", icon = KI.Cal, error = if (doneValid) null else invalid, modifier = Modifier.weight(1f))
-        KField(due, { due = it }, label = "${AppText.healthSonTarih2()} (GG.AA.YYYY)", icon = KI.Cal, error = if (dueValid) null else invalid, modifier = Modifier.weight(1f))
-    }
+    // İki tarih de isteğe bağlı: seçicideki "Temizle" ile boşaltılabilir.
+    KDateField(doneDate, { doneDate = it }, label = AppText.healthYapildigiGun(), onClear = { doneDate = null })
+    KDateField(dueDate, { dueDate = it }, label = AppText.healthSonTarih2(), onClear = { dueDate = null })
     KField(note, { note = it }, label = AppText.commonNotIstegeBagli(), lines = 3)
     Note(AppText.healthYapilanAsiIcinYapildigiGunu())
     KButton(

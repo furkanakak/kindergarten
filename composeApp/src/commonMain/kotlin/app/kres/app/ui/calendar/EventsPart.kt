@@ -46,6 +46,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
+import app.kres.app.ui.common.ClaimAddAction
 import app.kres.app.ui.common.AudiencePicker
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
@@ -182,6 +183,8 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
         chrome.action = if (access.canCreateEvent) BarSpec(KI.Plus, AppText.calendarYeniEtkinlik()) { creating = true } else null
         onDispose { chrome.action = null }
     }
+    // Başlıktaki "+" bu ekranın kendi ekleme düğmesi: alt menünün hızlı işlem düğmesi gizlenir.
+    ClaimAddAction(access.canCreateEvent)
 
     LoadStateView(state.events, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { events ->
         val zone = access.timeZone

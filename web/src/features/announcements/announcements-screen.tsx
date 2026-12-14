@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import { useSession } from "@/components/app/session-context";
 import { AudienceSelect, useDefaultAudience } from "@/features/community/audience-select";
 import { can } from "@/lib/access";
@@ -23,6 +24,8 @@ export function AnnouncementsScreen() {
   const [composing, setComposing] = useState(false);
   const query = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET("/api/announcements")) });
   const canCreate = can(viewer, "POST /api/announcements");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canCreate);
 
   return (
     <>

@@ -10,7 +10,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -27,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -139,15 +144,23 @@ fun ConversationScreen(container: AppContainer, access: Access, threadId: String
         onMessageShown = vm::messageShown,
         headerColor = moduleColor(KI.Msg),
     ) { padding ->
-        // Liste başlığın altında kayar; yazma çubuğu listenin dışında, ekranın altına sabittir.
+        // Liste başlığın altında kayar; yazma çubuğu listenin dışında, ekranın altına sabittir. Çubuk sistemin hareket
+        // çubuğunun üstünde durur, klavye açılınca onunla birlikte yükselir (ikisinden büyük olanı kadar boşluk).
+        val density = LocalDensity.current
+        val keyboard = WindowInsets.ime.getBottom(density)
         Column(
-            Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding()).imePadding(),
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = padding.calculateBottomPadding())
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
                 LoadStateView(state.messages, onRetry = vm::refresh, modifier = Modifier.padding(top = padding.calculateTopPadding())) { items ->
                     val listState = rememberLazyListState()
+                    // Yeni mesaj gelince ve klavye açılınca (liste kısalır) son mesaj görünür kalır.
                     LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.lastIndex) }
+                    LaunchedEffect(keyboard) { if (keyboard > 0 && items.isNotEmpty()) listState.scrollToItem(items.lastIndex) }
                     LazyColumn(
                         Modifier.widthIn(max = 720.dp).fillMaxSize(),
                         state = listState,

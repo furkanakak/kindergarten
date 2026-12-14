@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type CSSProperties, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { ConsentDecision, EventDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
 import { AudienceSelect, useDefaultAudience } from "@/features/community/audience-select";
@@ -30,6 +31,8 @@ export function EventsScreen() {
     queryFn: () => unwrap(api.GET("/api/events", { params: { query: { from: days[0], to: days.at(-1)! } } })),
   });
   const canCreate = can(viewer, "POST /api/events");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canCreate);
   const opened = openId ? query.data?.find((e) => e.id === openId) : undefined;
 
   return (
@@ -279,8 +282,11 @@ function EventForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [startsAt, setStartsAt] = useState(`${today}T10:00`);
-  const [endsAt, setEndsAt] = useState("");
+  // Tarih ve saatler ayrı tek alanlar (uygulamadaki gibi): etkinlik aynı gün içinde başlar ve biter.
+  const [date, setDate] = useState(today);
+  const [startTime, setStartTime] = useState("10:00");
+  const [endTime, setEndTime] = useState("");
+  const endValid = !endTime || endTime > startTime;
   const [location, setLocation] = useState("");
   const [requiresConsent, setRequiresConsent] = useState(false);
   const [groupId, setGroupId] = useState(useDefaultAudience());
@@ -292,8 +298,8 @@ function EventForm({ onDone }: { onDone: () => void }) {
           body: {
             title: title.trim(),
             description: description.trim(),
-            startsAt: zonedLocalToInstant(startsAt, timeZone),
-            endsAt: endsAt ? zonedLocalToInstant(endsAt, timeZone) : null,
+            startsAt: zonedLocalToInstant(`${date}T${startTime}`, timeZone),
+            endsAt: endTime ? zonedLocalToInstant(`${date}T${endTime}`, timeZone) : null,
             location: location.trim() || null,
             groupId,
             requiresConsent,
@@ -313,10 +319,11 @@ function EventForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={submit} className="grid gap-3.5">
       <Field label="Etkinlik adı">{(id) => <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+      <Field label="Tarih">{(id) => <Input id={id} type="date" required min={today} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
       <div className="grid2">
-        <Field label="Başlangıç">{(id) => <Input id={id} type="datetime-local" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />}</Field>
-        <Field label="Bitiş (isteğe bağlı)">
-          {(id) => <Input id={id} type="datetime-local" min={startsAt} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />}
+        <Field label="Başlangıç">{(id) => <Input id={id} type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />}</Field>
+        <Field label="Bitiş (isteğe bağlı)" error={endValid ? undefined : "Bitiş başlangıçtan sonra olmalı"}>
+          {(id) => <Input id={id} type="time" min={startTime} value={endTime} onChange={(e) => setEndTime(e.target.value)} />}
         </Field>
       </div>
       <Field label="Yer (isteğe bağlı)">{(id) => <Input id={id} value={location} onChange={(e) => setLocation(e.target.value)} />}</Field>
@@ -330,7 +337,7 @@ function EventForm({ onDone }: { onDone: () => void }) {
       />
       <p className="note">Saatler kurumun saat dilimindedir ({timeZone}).</p>
       {create.isError && <ErrorNotice error={create.error} />}
-      <Button type="submit" fill icon="check" busy={create.isPending}>
+      <Button type="submit" fill icon="check" busy={create.isPending} disabled={!endValid}>
         Oluştur
       </Button>
       <Button variant="ghost" fill onClick={onDone}>

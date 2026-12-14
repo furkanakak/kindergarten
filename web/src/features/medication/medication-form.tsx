@@ -46,7 +46,7 @@ export function MedicationForm({ participantId, onDone }: { participantId: strin
       <Field label="İlaç adı">{(id) => <Input id={id} required value={form.name} onChange={(e) => set("name", e.target.value)} />}</Field>
       <div className="grid2">
         <Field label="Doz">{(id) => <Input id={id} required placeholder="ör. 5 ml" value={form.dosage} onChange={(e) => set("dosage", e.target.value)} />}</Field>
-        <Field label="Saat">{(id) => <Input id={id} required placeholder="ör. Öğle yemeğinden sonra" value={form.timeOfDay} onChange={(e) => set("timeOfDay", e.target.value)} />}</Field>
+        <Field label="Saat">{(id) => <Input id={id} type="time" required value={form.timeOfDay} onChange={(e) => set("timeOfDay", e.target.value)} />}</Field>
       </div>
       <div className="grid2">
         <Field label="Başlangıç">{(id) => <Input id={id} type="date" required min={today} value={form.startDate} onChange={(e) => set("startDate", e.target.value)} />}</Field>

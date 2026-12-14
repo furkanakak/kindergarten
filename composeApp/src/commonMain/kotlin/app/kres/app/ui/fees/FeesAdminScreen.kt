@@ -52,6 +52,8 @@ import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.KDateField
+import kotlinx.datetime.LocalDate
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.moduleColor
 import app.kres.app.ui.theme.KresType
@@ -171,9 +173,8 @@ private fun PeriodSheet(visible: Boolean, busy: Boolean, onDismiss: () -> Unit, 
     KSheet(visible = visible, onDismiss = onDismiss, title = AppText.feesYeniAidatDonemi()) {
         var name by remember { mutableStateOf("") }
         var amount by remember { mutableStateOf("") }
-        var due by remember { mutableStateOf("") }
+        var dueDate by remember { mutableStateOf<LocalDate?>(null) }
         val kurus = Format.parseMoney(amount)
-        val dueDate = Format.parseDate(due)
 
         KField(name, { name = it }, label = AppText.feesAdOrOcak2027())
         KField(
@@ -183,12 +184,7 @@ private fun PeriodSheet(visible: Boolean, busy: Boolean, onDismiss: () -> Unit, 
             error = if (amount.isNotBlank() && kurus == null) AppText.designGecersizDeger() else null,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         )
-        KField(
-            due, { due = it },
-            label = "Son ödeme (GG.AA.YYYY)",
-            icon = KI.Cal,
-            error = if (due.isNotBlank() && dueDate == null) AppText.designGecersizDeger() else null,
-        )
+        KDateField(dueDate, { dueDate = it }, label = AppText.v2formsSonOdemeGunu())
         Note(AppText.feesDonemAcilincaTumAktifCocuklara())
         KButton(
             AppText.feesAc(),

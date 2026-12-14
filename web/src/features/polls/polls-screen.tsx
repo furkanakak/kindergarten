@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { PollDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
 import { AudienceSelect, useDefaultAudience } from "@/features/community/audience-select";
@@ -22,6 +23,8 @@ export function PollsScreen() {
   const [composing, setComposing] = useState(false);
   const query = useQuery({ queryKey: key, queryFn: () => unwrap(api.GET("/api/polls")) });
   const canCreate = can(viewer, "POST /api/polls");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canCreate);
   return (
     <>
       <PageHeader
@@ -143,12 +146,14 @@ function PollCard({ poll }: { poll: PollDto }) {
 }
 
 function PollForm({ onDone }: { onDone: () => void }) {
-  const { timeZone } = useSession();
+  const { timeZone, today } = useSession();
   const queryClient = useQueryClient();
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
   const [multipleChoice, setMultipleChoice] = useState(false);
-  const [closesAt, setClosesAt] = useState("");
+  // İsteğe bağlı kapanış: gün seçilmezse anket açık kalır; saat seçilmezse gün sonunda kapanır.
+  const [closeDate, setCloseDate] = useState("");
+  const [closeTime, setCloseTime] = useState("");
   const [groupId, setGroupId] = useState(useDefaultAudience());
   const filled = options.map((o) => o.trim()).filter(Boolean);
 
@@ -156,7 +161,7 @@ function PollForm({ onDone }: { onDone: () => void }) {
     mutationFn: () =>
       unwrap(
         api.POST("/api/polls", {
-          body: { question: question.trim(), options: filled, multipleChoice, groupId, closesAt: closesAt ? zonedLocalToInstant(closesAt, timeZone) : null },
+          body: { question: question.trim(), options: filled, multipleChoice, groupId, closesAt: closeDate ? zonedLocalToInstant(`${closeDate}T${closeTime || "23:59"}`, timeZone) : null },
         }),
       ),
     onSuccess: () => {
@@ -173,7 +178,10 @@ function PollForm({ onDone }: { onDone: () => void }) {
     <form onSubmit={submit} className="grid gap-3.5">
       <Field label="Soru">{(id) => <Input id={id} required value={question} onChange={(e) => setQuestion(e.target.value)} />}</Field>
       <AudienceSelect value={groupId} onChange={setGroupId} />
-      <Field label="Kapanış (isteğe bağlı)">{(id) => <Input id={id} type="datetime-local" value={closesAt} onChange={(e) => setClosesAt(e.target.value)} />}</Field>
+      <div className="grid2">
+        <Field label="Kapanış (isteğe bağlı)">{(id) => <Input id={id} type="date" min={today} value={closeDate} onChange={(e) => setCloseDate(e.target.value)} />}</Field>
+        {closeDate && <Field label="Saat">{(id) => <Input id={id} type="time" value={closeTime} onChange={(e) => setCloseTime(e.target.value)} />}</Field>}
+      </div>
       <fieldset className="grid gap-2.5">
         <legend className="lbl mb-2">Seçenekler</legend>
         {options.map((o, i) => (

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { FeeChargeDto, FeePeriodDto, FeeStatus } from "@/api/schema";
 import { feeStatusValues } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
@@ -23,6 +24,8 @@ import { feeTone } from "./fee-status";
 export function FeeManagement() {
   const [periodId, setPeriodId] = useState<string>("");
   const [creating, setCreating] = useState(false);
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction();
   const periods = useQuery({ queryKey: ["fee-periods"], queryFn: () => unwrap(api.GET("/api/fees/periods")) });
   const list = periods.data ?? [];
   const selected = list.find((p) => p.id === periodId);

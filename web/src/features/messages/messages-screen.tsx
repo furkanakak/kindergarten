@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { MessageDto, ThreadDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
 import { isGuardian } from "@/lib/access";
@@ -44,6 +45,8 @@ export function MessagesScreen() {
   const threads = useQuery({ queryKey: threadsKey, queryFn: () => unwrap(api.GET("/api/threads")) });
   const thread = selected ? threads.data?.find((t) => t.id === selected) : undefined;
   const canStart = guardian && me.children.length > 0;
+  // Kendi ekleme düğmesi (öğretmene yaz) ya da altta sabit yazma alanı var: kabuğun hızlı işlem düğmesi gizlenir.
+  useOwnAddAction(canStart || !!selected);
 
   return (
     <>
@@ -234,7 +237,9 @@ function Composer({ threadId }: { threadId: string }) {
     if (body.trim()) send.mutate();
   };
   return (
-    <form onSubmit={submit} className="sticky bottom-[96px] z-10 grid gap-2 min-[900px]:bottom-4">
+    // Alt menünün üstünde, cihazın alt güvenli alanı (ana ekran çizgisi) kadar daha yukarıda sabit durur; geniş ekranda alt
+    // menü yoktur, yalnızca güvenli alan kadar boşluk kalır.
+    <form onSubmit={submit} className="sticky bottom-[calc(96px+env(safe-area-inset-bottom,0px))] z-10 grid gap-2 min-[900px]:bottom-[calc(16px+env(safe-area-inset-bottom,0px))]">
       {send.isError && <ErrorNotice error={send.error} />}
       <div className="row" style={{ gap: 8, flexWrap: "nowrap", alignItems: "end" }}>
         <textarea

@@ -393,6 +393,9 @@ object AppText {
 
     /** Bütün anahtarlar: sunucu ve Platform Yönetimi düzenleyicisi bu listeyi kullanır. */
     // ---- design ----
+    val v2formsSaat = TextKey("v2forms.saat", "Saat")
+    val v2formsSonOdemeGunu = TextKey("v2forms.son_odeme_gunu", "Son ödeme günü")
+    val v2formsKapanisIstegeBagli = TextKey("v2forms.kapanis_istege_bagli", "Kapanış (isteğe bağlı)")
     val designTamam = TextKey("design.tamam", "Tamam")
     val designTemizle = TextKey("design.temizle", "Temizle")
     val authGiris = TextKey("auth.giris", "Giriş")
@@ -434,6 +437,9 @@ object AppText {
 
     val all: List<TextKey> by lazy {
         listOf(
+            v2formsSaat,
+            v2formsSonOdemeGunu,
+            v2formsKapanisIstegeBagli,
             designTamam,
             designTemizle,
             authGiris,

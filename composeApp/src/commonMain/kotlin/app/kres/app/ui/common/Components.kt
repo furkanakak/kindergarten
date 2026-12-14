@@ -49,7 +49,6 @@ import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.LocalBottomBarInset
 import app.kres.app.ui.design.Loader
 import app.kres.app.ui.design.NavFab
-import app.kres.app.ui.design.NavFabHeight
 import app.kres.app.ui.design.StateMessage
 import app.kres.app.ui.design.ToastState
 import app.kres.app.ui.design.TopBarButton
@@ -78,7 +77,8 @@ val LocalPageHeaderExtra = androidx.compose.runtime.staticCompositionLocalOf<(@C
  * [message] gösterilecek tek seferlik bildirimdir (ör. "Kaydedildi"); üstten inen bildirim olarak görünür,
  * ardından [onMessageShown] çağrılır ve ViewModel mesajı temizler.
  *
- * [floatingActionButton] verilirse sağ altta yuvarlak marka düğmesi olarak, alt menünün ve onun artısının üstünde durur.
+ * [floatingActionButton] verilirse sağ altta yuvarlak marka düğmesi olarak, alt menünün üstünde, hızlı işlem düğmesinin
+ * yerinde durur; o ekranda hızlı işlem düğmesi gösterilmez (aynı ekranda iki yuvarlak düğme olmaz).
  */
 @Composable
 fun Page(
@@ -110,7 +110,8 @@ fun Page(
             onMessageShown()
         }
     }
-    val fabBottom = if (bottomInset > 0.dp) bottomInset + NavFabHeight else 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    // Sayfanın kendi düğmesi alt menünün hızlı işlem düğmesinin yerine geçer (o düğme bu ekranda gizlenir, bkz. [ClaimAddAction]).
+    val fabBottom = if (bottomInset > 0.dp) bottomInset else 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     CloudPage(
         title = title,
         subtitle = subtitle,
@@ -128,9 +129,12 @@ fun Page(
     }
 }
 
-/** Sayfanın kendi "ekle" düğmesi: alt menünün artısıyla aynı görünüm. */
+/** Sayfanın kendi "ekle" düğmesi: alt menünün artısıyla aynı görünüm. Göründüğü sürece kabuğun artısı gizlenir. */
 @Composable
-fun PageFab(label: String, onClick: () -> Unit, icon: KI = KI.Plus) = NavFab(open = false, onClick = onClick, label = label, icon = icon)
+fun PageFab(label: String, onClick: () -> Unit, icon: KI = KI.Plus) {
+    ClaimAddAction()
+    NavFab(open = false, onClick = onClick, label = label, icon = icon)
+}
 
 /** Başlık çubuğundaki ikon düğmesi (`.tb-b`). */
 @Composable

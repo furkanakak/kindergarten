@@ -2,6 +2,7 @@
 
 import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import { ChildTabs, GroupSelect, useSelectedChild, useSelectedGroup } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
 import { useGroupParticipants } from "@/features/children/queries";
@@ -54,6 +55,8 @@ function StaffGallery() {
   const { groups, group, setGroupId } = useSelectedGroup();
   const [uploading, setUploading] = useState(false);
   const canUpload = can(viewer, "POST /api/media/uploads");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canUpload);
   return (
     <>
       <PageHeader

@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type CSSProperties } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { MedicationDoseDto, MedicationDto } from "@/api/schema";
 import { ChildTabs, DayPicker, GroupSelect, useSelectedChild, useSelectedGroup } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
@@ -12,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Icon, moduleColor } from "@/components/ui/icon";
 import { Badge, PageHeader, Section } from "@/components/ui/layout";
+import { Field, Textarea } from "@/components/ui/form";
 import { Sheet } from "@/components/ui/sheet";
 import { MedicationForm } from "./medication-form";
 
@@ -25,6 +27,8 @@ function GuardianMedications() {
   const { children, child, setChildId } = useSelectedChild();
   const [adding, setAdding] = useState(false);
   const canAdd = can(viewer, "POST /api/participants/{participantId}/medications");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canAdd);
   return (
     <>
       <PageHeader
@@ -85,12 +89,14 @@ function MedicationItem({ medication: m }: { medication: MedicationDto }) {
   const cancel = useMutation({
     mutationFn: (reason: string) =>
       unwrap(api.POST("/api/medications/{medicationId}/cancel", { params: { path: { medicationId: m.id } }, body: { reason } })),
-    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["medications", m.participantId] }),
+    onSuccess: () => {
+      setCancelling(false);
+      void queryClient.invalidateQueries({ queryKey: ["medications", m.participantId] });
+    },
   });
-  const confirmCancel = () => {
-    const reason = window.prompt(`${m.name} talimatı neden iptal ediliyor?`)?.trim();
-    if (reason) cancel.mutate(reason);
-  };
+  // Gerekçe isteyen onay alt sayfada (uygulamadaki gibi): gerekçe boşken onay düğmesi kapalıdır.
+  const [cancelling, setCancelling] = useState(false);
+  const [reason, setReason] = useState("");
   const status = cancelled ? "İptal edildi" : active ? "Devam ediyor" : m.endDate < today ? "Bitti" : "Başlamadı";
   return (
     <li className="card" style={{ "--cx": moduleColor("med"), opacity: cancelled ? 0.7 : undefined } as CSSProperties}>
@@ -117,12 +123,41 @@ function MedicationItem({ medication: m }: { medication: MedicationDto }) {
       )}
       {!cancelled && can(viewer, "POST /api/medications/{medicationId}/cancel") && m.endDate >= today && (
         <div>
-          <Button size="sm" variant="ghost" icon="x" busy={cancel.isPending} onClick={confirmCancel}>
+          <Button
+            size="sm"
+            variant="ghost"
+            icon="x"
+            busy={cancel.isPending}
+            onClick={() => {
+              setReason("");
+              setCancelling(true);
+            }}
+          >
             Talimatı iptal et
           </Button>
         </div>
       )}
-      {cancel.isError && <ErrorNotice error={cancel.error} />}
+      <Sheet open={cancelling} onClose={() => setCancelling(false)} title="Talimat iptal edilsin mi?">
+        <form
+          className="grid gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (reason.trim()) cancel.mutate(reason.trim());
+          }}
+        >
+          <p className="muted">
+            {m.name} ({m.timeOfDay}) talimatı iptal edilecek; öğretmen artık bu ilacı vermez.
+          </p>
+          <Field label="İptal gerekçesi">{(id) => <Textarea id={id} rows={3} maxLength={300} required value={reason} onChange={(e) => setReason(e.target.value)} />}</Field>
+          {cancel.isError && <ErrorNotice error={cancel.error} />}
+          <Button type="submit" variant="danger" fill busy={cancel.isPending} disabled={!reason.trim()}>
+            İptal et
+          </Button>
+          <Button variant="neutral" fill onClick={() => setCancelling(false)}>
+            Vazgeç
+          </Button>
+        </form>
+      </Sheet>
     </li>
   );
 }
