@@ -45,6 +45,7 @@ fun KresTheme(palette: BrandPalette?, content: @Composable () -> Unit) {
     )
     MaterialTheme(
         colorScheme = colors,
+        typography = kresTypography(),
         shapes = Shapes(
             small = RoundedCornerShape(8.dp),
             medium = RoundedCornerShape(14.dp),
