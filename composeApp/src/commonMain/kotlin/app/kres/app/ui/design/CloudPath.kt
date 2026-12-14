@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -32,12 +33,16 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import app.kres.app.ui.design.motion.MotionDurations
+import app.kres.app.ui.design.motion.motionSpec
+import app.kres.app.ui.design.motion.rememberReduceMotion
 import app.kres.app.ui.theme.KresType
 import app.kres.app.ui.theme.LocalBrand
 import app.kres.app.ui.theme.LocalSekerBulut
@@ -57,9 +62,13 @@ data class PathStep(
  * aralıkla. Aralarından kalın bulut rengi bir şerit kıvrılarak geçer; üstünde beyaz noktalar yürür. Her durak 52'lik
  * beyaz yuvarlak, modül renginde halka; [nowIndex] durağı belirgin halkalıdır ve hafifçe süzülür, sonrakiler soluktur.
  * Yazı, durak soldaysa sağına, sağdaysa soluna gelir.
+ *
+ * [animateFill] `true` ise şerit başlangıçtan [nowIndex] durağına kadar marka rengiyle dolar; [nowIndex] ilerleyince
+ * (ör. veli tarafında çocuk teslim edilince son durak) dolgu yaylanarak yeni durağa uzar ve durağın soluk hâli
+ * kalkar (600 ms). Varsayılan `false`: eski görünüm, dolgu yok.
  */
 @Composable
-fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: Int = steps.lastIndex) {
+fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: Int = steps.lastIndex, animateFill: Boolean = false) {
     if (steps.isEmpty()) return
     val t = LocalSekerBulut.current
     val brand = LocalBrand.current
@@ -68,6 +77,11 @@ fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: In
     val march = rememberInfiniteTransition()
     val dash by march.animateFloat(0f, -24f, infiniteRepeatable(tween(2400, easing = LinearEasing)))
     val bob by march.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = androidx.compose.animation.core.FastOutSlowInEasing), RepeatMode.Reverse))
+    val reduce = rememberReduceMotion()
+    val fillTarget = if (n > 1) nowIndex.coerceIn(0, n - 1) / (n - 1f) else 1f
+    val fill = remember { Animatable(fillTarget) }
+    LaunchedEffect(fillTarget, reduce) { fill.animateTo(fillTarget, motionSpec(reduce, MotionDurations.Long)) }
+    val fillColor = mix(brand.brand, 0.45f, brand.cloudLine)
     BoxWithConstraints(modifier.fillMaxWidth().padding(horizontal = 0.dp).height(height)) {
         val w = maxWidth + 8.dp
         Box(Modifier.offset(x = (-4).dp).width(w).height(height)) {
@@ -85,6 +99,12 @@ fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: In
                     }
                 }
                 drawPath(path, brand.cloudLine, style = Stroke(18 * u, cap = StrokeCap.Round))
+                if (animateFill) {
+                    val measure = PathMeasure().apply { setPath(path, false) }
+                    val done = Path()
+                    measure.getSegment(0f, measure.length * fill.value.coerceIn(0f, 1f), done, true)
+                    drawPath(done, fillColor, style = Stroke(18 * u, cap = StrokeCap.Round))
+                }
                 drawPath(
                     path,
                     t.surface,
@@ -106,6 +126,8 @@ fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: In
                     kotlinx.coroutines.delay(k * 70L)
                     pop.animateTo(1f, tween(550, easing = KresEase))
                 }
+                // Dolgu açıksa durağın soluk hâlinden çıkışı da yumuşak olur; kapalıysa eskisi gibi anında.
+                val stopAlpha by animateFloatAsState(if (later) 0.55f else 1f, motionSpec(reduce || !animateFill, MotionDurations.Long))
                 val ring = mix(step.color, 0.26f, t.surface)
                 // Durak
                 Box(
@@ -117,7 +139,7 @@ fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: In
                             val s = if (p < 0.4f) 1f + 0.45f * (p / 0.4f) else 1.45f - 0.45f * ((p - 0.4f) / 0.6f)
                             scaleX = s; scaleY = s
                             rotationZ = if (p < 0.4f) -12f * (p / 0.4f) else -12f * (1f - (p - 0.4f) / 0.6f)
-                            alpha = if (later) 0.55f else 1f
+                            alpha = stopAlpha
                             translationY = if (now) -5.dp.toPx() * bob else 0f
                         }
                         .boxShadow(CircleShape, step.color, blur = if (now) 18.dp else 14.dp, offsetY = if (now) 10.dp else 8.dp, spread = if (now) (-6).dp else (-8).dp)
@@ -137,7 +159,7 @@ fun CloudPath(steps: List<PathStep>, modifier: Modifier = Modifier, nowIndex: In
                         .offset(x = textX, y = (cy - 40).dp)
                         .width(138.dp)
                         .height(80.dp)
-                        .graphicsLayer { alpha = if (later) 0.55f else 1f }
+                        .graphicsLayer { alpha = stopAlpha }
                         .semantics(mergeDescendants = true) {},
                     verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically),
                     horizontalAlignment = if (left) Alignment.Start else Alignment.End,
