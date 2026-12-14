@@ -60,6 +60,8 @@ fun ApiRegistry.accountsFeature(s: Services) {
     }
 
     // ---------- Personel ve izin yönetimi ----------
+    // Uç noktalar personel yönetimi iznini ister (Permission.STAFF; yönetici varsayılan olarak sahiptir).
+    // Rol, izin ve çıkarma kuralları StaffAccess'tedir; Platform Yönetimi aynı kuralı kullanır.
 
     handle(Api.staff) {
         dbQuery {
@@ -72,9 +74,13 @@ fun ApiRegistry.accountsFeature(s: Services) {
     handle(Api.createStaff) {
         val req = body
         val email = req.email.trim().lowercase()
-        validateStaff(req.displayName, req.role, req.permissions)
+        ensure(req.displayName.isNotBlank()) { "Ad gerekli" }
+        ensure(req.role != Role.GUARDIAN) { "Veli hesabı davet koduyla açılır" }
+        ensure(req.role != Role.ADMIN || req.permissions.isEmpty()) { "Yönetici için ayrıca izin seçilmez" }
         ensure(EMAIL.matches(email)) { "Geçerli bir e-posta adresi yazın" }
         dbQuery {
+            val actor = institutionActor(context)
+            val permissions = StaffAccess.permissionsForNewAccount(actor, req.role, req.permissions.toSet())
             val groups = requireOwnGroups(user.orgId, req.groupIds)
             if (!Users.selectAll().where { Users.email.lowerCase() eq email }.empty()) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
             val id = UUID.randomUUID()
@@ -89,7 +95,12 @@ fun ApiRegistry.accountsFeature(s: Services) {
                 it[active] = true
                 it[createdAt] = s.clock.now()
             }
-            writeAssignments(id, req.role, req.permissions, groups)
+            UserPermissions.batchInsert(permissions) { p ->
+                this[UserPermissions.userId] = id
+                this[UserPermissions.permission] = p.name
+            }
+            writeGroups(id, req.role, groups)
+            StaffAccess.logCreated(s, user.orgId, id, actor, req.role, permissions)
             val link = PasswordLinks.create(s, id, PasswordTokenPurpose.SETUP, createdByUser = user.userId)
             StaffAccountResponse(staffDtos(Users.selectAll().where { Users.id eq id }.toList()).single(), link)
         }
@@ -98,33 +109,47 @@ fun ApiRegistry.accountsFeature(s: Services) {
     handle(Api.updateStaff) {
         val id = pathId("userId")
         val req = body
-        validateStaff(req.displayName, req.role, req.permissions)
+        ensure(req.displayName.isNotBlank()) { "Ad gerekli" }
         dbQuery {
-            val existing = requireStaffMember(user.orgId, id)
+            val actor = institutionActor(context)
+            StaffAccess.requireManageable(actor, user.orgId, id)
             val groups = requireOwnGroups(user.orgId, req.groupIds)
-            val demotesAdmin = existing[Users.role] == Role.ADMIN.name && (req.role != Role.ADMIN || !req.active)
-            if (demotesAdmin) {
-                if (id == user.userId) conflict("Kendi yönetici yetkinizi kaldıramazsınız; başka bir yöneticiden isteyin", "self_demotion")
-                val admins = Users.selectAll().where { (Users.orgId eq user.orgId) and (Users.role eq Role.ADMIN.name) and (Users.active eq true) }.count()
-                if (admins <= 1) conflict("Kurumda en az bir yönetici kalmalı", "last_admin")
-            }
+            StaffAccess.changeAccess(s, user.orgId, id, actor, req.role, req.permissions.toSet(), reason = null)
             Users.update({ Users.id eq id }) {
                 it[displayName] = req.displayName.trim()
-                it[role] = req.role.name
                 it[phone] = req.phone?.trim()?.ifBlank { null }
-                it[active] = req.active
             }
-            writeAssignments(id, req.role, req.permissions, groups)
-            // Rol ya da hesap durumu değişince açık oturumlar kapanır; izin ve sınıf değişikliği zaten her istekte okunur.
-            if (!req.active || existing[Users.role] != req.role.name) Sessions.revokeAllForUser(id, s.clock.now())
+            writeGroups(id, req.role, groups)
             staffDtos(Users.selectAll().where { Users.id eq id }.toList()).single()
         }
+    }
+
+    handle(Api.deactivateStaff) {
+        val id = pathId("userId")
+        val reason = StaffAccess.validReason(body.reason)
+        dbQuery {
+            StaffAccess.deactivate(s, user.orgId, id, institutionActor(context), reason)
+            staffDtos(Users.selectAll().where { Users.id eq id }.toList()).single()
+        }
+    }
+
+    handle(Api.reactivateStaff) {
+        val id = pathId("userId")
+        val reason = StaffAccess.validReason(body.reason)
+        dbQuery {
+            StaffAccess.reactivate(s, user.orgId, id, institutionActor(context), reason)
+            staffDtos(Users.selectAll().where { Users.id eq id }.toList()).single()
+        }
+    }
+
+    handle(Api.staffAccessLog) {
+        dbQuery { StaffAccess.history(user.orgId, AccessViewer.INSTITUTION) }
     }
 
     handle(Api.staffPasswordReset) {
         val id = pathId("userId")
         dbQuery {
-            val member = requireStaffMember(user.orgId, id)
+            val member = StaffAccess.requireManageable(institutionActor(context), user.orgId, id)
             if (!member[Users.active]) conflict("Hesap kapalı; önce hesabı açın", "account_inactive")
             PasswordLinks.create(s, id, PasswordTokenPurpose.RESET, createdByUser = user.userId)
         }
@@ -142,17 +167,6 @@ fun ApiRegistry.accountsFeature(s: Services) {
     }
 }
 
-private fun validateStaff(name: String, role: Role, permissions: List<Permission>) {
-    ensure(name.isNotBlank()) { "Ad gerekli" }
-    ensure(role != Role.GUARDIAN) { "Veli hesabı davet koduyla açılır" }
-    // Yönetici zaten tüm izinlere sahip; izin listesi yalnızca diğer personel için anlamlı.
-    ensure(role != Role.ADMIN || permissions.isEmpty()) { "Yönetici için ayrıca izin seçilmez" }
-}
-
-private fun requireStaffMember(orgId: UUID, id: UUID): ResultRow =
-    Users.selectAll().where { (Users.id eq id) and (Users.orgId eq orgId) and (Users.role neq Role.GUARDIAN.name) }.singleOrNull()
-        ?: notFound("Personel bulunamadı")
-
 private fun requireOwnGroups(orgId: UUID, ids: List<String>): Set<UUID> {
     val groups = ids.map { parseUuid(it, "groupId") }.toSet()
     if (groups.isEmpty()) return groups
@@ -161,14 +175,9 @@ private fun requireOwnGroups(orgId: UUID, ids: List<String>): Set<UUID> {
     return groups
 }
 
-private fun writeAssignments(userId: UUID, role: Role, permissions: List<Permission>, groups: Set<UUID>) {
-    UserPermissions.deleteWhere { UserPermissions.userId eq userId }
-    if (role != Role.ADMIN) UserPermissions.batchInsert(permissions.toSet()) { p ->
-        this[UserPermissions.userId] = userId
-        this[UserPermissions.permission] = p.name
-    }
+/** Sınıf ataması yalnızca sınıfa bağlı çalışan roller (öğretmen, servis) için anlamlıdır. */
+private fun writeGroups(userId: UUID, role: Role, groups: Set<UUID>) {
     StaffGroups.deleteWhere { StaffGroups.userId eq userId }
-    // Sınıf ataması yalnızca sınıfa bağlı çalışan roller için anlamlıdır.
     if (role == Role.TEACHER || role == Role.DRIVER) StaffGroups.batchInsert(groups) { g ->
         this[StaffGroups.userId] = userId
         this[StaffGroups.groupId] = g
@@ -182,6 +191,7 @@ private fun staffDtos(rows: List<ResultRow>): List<StaffMemberDto> {
         .groupBy({ it[UserPermissions.userId] }, { row -> Permission.entries.firstOrNull { it.name == row[UserPermissions.permission] } })
     val groups = StaffGroups.selectAll().where { StaffGroups.userId inList ids }
         .groupBy({ it[StaffGroups.userId] }, { it[StaffGroups.groupId].toString() })
+    val statusChanges = StaffAccess.lastStatusChanges(ids, AccessViewer.INSTITUTION)
     return rows.map {
         val id = it[Users.id]
         StaffMemberDto(
@@ -195,6 +205,10 @@ private fun staffDtos(rows: List<ResultRow>): List<StaffMemberDto> {
             active = it[Users.active],
             passwordSet = it[Users.passwordHash] != null,
             lastLoginAt = it[Users.lastLoginAt],
+            lastStatusChange = statusChanges[id],
         )
     }
 }
+
+private fun institutionActor(context: UserContext): AccessActor.Institution =
+    AccessActor.Institution(context, Users.select(Users.displayName).where { Users.id eq context.principal.userId }.single()[Users.displayName])

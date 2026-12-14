@@ -244,3 +244,22 @@ data class AuditEntryDto(
     /** İnsan okunur özet. Kişisel veri içermez. */
     val summary: String,
 )
+
+// ---------- Kurum personeli (destek) ----------
+
+/**
+ * Platform Yönetimi'nde kurumun personel listesi satırı. Yalnızca hesap ve yetki bilgisi taşır: ad, rol,
+ * izinler, son giriş, durum. E-posta, telefon, sınıf ya da çocuklarla ilgili hiçbir veri içermez.
+ */
+@Serializable
+data class PlatformStaffMemberDto(
+    val id: String,
+    val displayName: String,
+    val role: Role,
+    /** Yalnızca verilen izinler (yönetici için boş; yönetici hepsine sahiptir). */
+    val grantedPermissions: List<Permission> = emptyList(),
+    val active: Boolean,
+    val passwordSet: Boolean,
+    val lastLoginAt: Instant? = null,
+    val lastStatusChange: StaffStatusChangeDto? = null,
+)

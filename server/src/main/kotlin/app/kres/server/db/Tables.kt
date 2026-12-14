@@ -472,3 +472,17 @@ object PlatformAuditLog : Table("platform_audit_log") {
     val at = timestamp("at")
     override val primaryKey = PrimaryKey(id)
 }
+
+object StaffAccessLog : Table("staff_access_log") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val userId = uuid("user_id")
+    val action = text("action")
+    val detail = text("detail").nullable()
+    val actorUserId = uuid("actor_user_id").nullable()
+    val actorPlatformId = uuid("actor_platform_id").nullable()
+    val actorName = text("actor_name")
+    val reason = text("reason").nullable()
+    val at = timestamp("at")
+    override val primaryKey = PrimaryKey(id)
+}

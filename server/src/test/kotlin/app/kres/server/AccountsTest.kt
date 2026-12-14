@@ -68,7 +68,7 @@ class AccountsTest {
         val staffSession = loginWith(email, "GizliSifre1")
         assertEquals(200, get("/api/me", staffSession).status.value)
 
-        assertEquals(200, send("PUT", "/api/staff/$id", admin, """{"displayName":"Geçici","role":"STAFF","active":false}""").status.value)
+        assertEquals(200, send("POST", "/api/staff/$id/deactivate", admin, "{}").status.value)
         assertEquals(401, get("/api/me", staffSession).status.value)
     }
 

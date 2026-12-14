@@ -225,6 +225,73 @@ fun ApiRegistry.platformFeature(s: Services) {
         }
     }
 
+    // ---------- Kurum personeli ve yetkileri ----------
+    // Kurum içi izin gerekmez; kurallar (son yönetici, rol / izin) Kurum Paneli ile aynı: StaffAccess.
+
+    handle(PlatformApi.organizationStaff) {
+        val orgId = pathId("organizationId")
+        dbQuery {
+            requireOrganization(orgId)
+            platformStaffDtos(Users.selectAll().where { (Users.orgId eq orgId) and (Users.role neq Role.GUARDIAN.name) }.orderBy(Users.displayName).toList())
+        }
+    }
+
+    handle(PlatformApi.organizationStaffLog) {
+        val orgId = pathId("organizationId")
+        dbQuery {
+            requireOrganization(orgId)
+            StaffAccess.history(orgId, AccessViewer.PLATFORM)
+        }
+    }
+
+    handle(PlatformApi.deactivateStaff) {
+        val orgId = pathId("organizationId")
+        val userId = pathId("userId")
+        val reason = StaffAccess.validReason(body.reason)
+        dbQuery {
+            requireOrganization(orgId)
+            StaffAccess.deactivate(s, orgId, userId, platformActor(platform), reason)
+            val member = platformStaffDtos(Users.selectAll().where { Users.id eq userId }.toList()).single()
+            audit(s, platform, "staff.deactivate", orgId, "Personel sistemden çıkarıldı: ${member.displayName} (${member.role.title})" + (reason?.let { " — $it" } ?: ""))
+            member
+        }
+    }
+
+    handle(PlatformApi.reactivateStaff) {
+        val orgId = pathId("organizationId")
+        val userId = pathId("userId")
+        val reason = StaffAccess.validReason(body.reason)
+        dbQuery {
+            requireOrganization(orgId)
+            StaffAccess.reactivate(s, orgId, userId, platformActor(platform), reason)
+            val member = platformStaffDtos(Users.selectAll().where { Users.id eq userId }.toList()).single()
+            audit(s, platform, "staff.reactivate", orgId, "Personelin hesabı geri açıldı: ${member.displayName} (${member.role.title})" + (reason?.let { " — $it" } ?: ""))
+            member
+        }
+    }
+
+    handle(PlatformApi.updateStaffAccess) {
+        val orgId = pathId("organizationId")
+        val userId = pathId("userId")
+        val req = body
+        val reason = StaffAccess.validReason(req.reason)
+        dbQuery {
+            requireOrganization(orgId)
+            val before = platformStaffDtos(listOf(StaffAccess.requireManageable(platformActor(platform), orgId, userId))).single()
+            StaffAccess.changeAccess(s, orgId, userId, platformActor(platform), req.role, req.permissions.toSet(), reason)
+            val after = platformStaffDtos(Users.selectAll().where { Users.id eq userId }.toList()).single()
+            val changes = buildList {
+                if (before.role != after.role) add("rol: ${before.role.title} → ${after.role.title}")
+                (after.grantedPermissions - before.grantedPermissions.toSet()).forEach { add("+${it.title}") }
+                (before.grantedPermissions - after.grantedPermissions.toSet()).forEach { add("-${it.title}") }
+            }
+            if (changes.isNotEmpty()) {
+                audit(s, platform, "staff.access", orgId, "Personel yetkisi değişti: ${after.displayName} (${changes.joinToString()})" + (reason?.let { " — $it" } ?: ""))
+            }
+            after
+        }
+    }
+
     handle(PlatformApi.startPasswordReset) {
         val orgId = pathId("organizationId")
         val email = body.email.trim().lowercase()
@@ -606,4 +673,24 @@ private fun organizationDetail(orgId: UUID, now: kotlinx.datetime.Instant, today
         notes = notes.map { OrganizationNoteDto(it[OrganizationNotes.id].toString(), it[OrganizationNotes.body], authors[it[OrganizationNotes.authorId]].orEmpty(), it[OrganizationNotes.createdAt]) },
         admins = institutionAdmins(orgId),
     )
+}
+
+private fun platformActor(platform: PlatformContext) = AccessActor.Platform(platform.principal.userId, platform.displayName)
+
+/** Platform Yönetimi'ndeki personel satırı: yalnızca hesap ve yetki bilgisi (e-posta, telefon, sınıf, çocuk yok). */
+private fun platformStaffDtos(rows: List<ResultRow>): List<PlatformStaffMemberDto> {
+    val ids = rows.map { it[Users.id] }
+    val changes = StaffAccess.lastStatusChanges(ids, AccessViewer.PLATFORM)
+    return rows.map {
+        PlatformStaffMemberDto(
+            id = it[Users.id].toString(),
+            displayName = it[Users.displayName],
+            role = Role.valueOf(it[Users.role]),
+            grantedPermissions = StaffAccess.permissionsOf(it[Users.id]).sorted(),
+            active = it[Users.active],
+            passwordSet = it[Users.passwordHash] != null,
+            lastLoginAt = it[Users.lastLoginAt],
+            lastStatusChange = changes[it[Users.id]],
+        )
+    }
 }

@@ -50,6 +50,11 @@ object PlatformApi {
 
     // ---- Destek ----
     val createInstitutionAdmin = psend<CreateInstitutionAdminRequest, InstitutionAdminResponse>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/admins", "Kurum yöneticisi hesabı aç", SUPPORT_DESK)
+    val organizationStaff = pget<List<PlatformStaffMemberDto>>("/api/platform/organizations/{organizationId}/staff", "Kurumun öğretmen ve personeli: ad, rol, son giriş, durum (çocuk verisi yok)", SUPPORT_DESK)
+    val deactivateStaff = psend<StaffStatusRequest, PlatformStaffMemberDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/staff/{userId}/deactivate", "Personeli sistemden çıkar: hesap pasife alınır, oturumları hemen düşer", setOf(ADMIN))
+    val reactivateStaff = psend<StaffStatusRequest, PlatformStaffMemberDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/staff/{userId}/reactivate", "Sistemden çıkarılan personelin hesabını geri aç", setOf(ADMIN))
+    val updateStaffAccess = psend<StaffAccessRequest, PlatformStaffMemberDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/staff/{userId}/access", "Personelin rolünü ve izinlerini değiştir (ör. yeni müdür ata, personel yönetimi iznini ver / geri al)", setOf(ADMIN))
+    val organizationStaffLog = pget<List<StaffAccessEventDto>>("/api/platform/organizations/{organizationId}/staff-log", "Kurumun personel yetki değişiklik kaydı", SUPPORT_DESK)
     val startPasswordReset = psend<StartPasswordResetRequest, PasswordLinkDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/password-resets", "Kurum personeli için şifre sıfırlama linki üret (veli hesapları hariç)", SUPPORT_DESK)
 
     // ---- Paketler ----
@@ -78,7 +83,7 @@ object PlatformApi {
     val all: List<Endpoint<*, *>> = listOf(
         login, logout, me,
         organizations, organization, createOrganization, updateOrganization, updateFeatureOverrides, addNote,
-        createInstitutionAdmin, startPasswordReset,
+        createInstitutionAdmin, organizationStaff, deactivateStaff, reactivateStaff, updateStaffAccess, organizationStaffLog, startPasswordReset,
         plans, createPlan, updatePlan,
         announcements, createAnnouncement,
         invoices, createInvoice, setInvoicePayment,

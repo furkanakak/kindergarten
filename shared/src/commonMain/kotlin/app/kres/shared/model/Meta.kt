@@ -98,5 +98,6 @@ object EnumLabels {
         "PlatformRole" to PlatformRole.entries.associate { it.name to it.title },
         "OrganizationStatus" to OrganizationStatus.entries.associate { it.name to it.title },
         "InvoiceStatus" to InvoiceStatus.entries.associate { it.name to it.title },
+        "StaffAccessAction" to StaffAccessAction.entries.associate { it.name to it.title },
     ).toMap()
 }
