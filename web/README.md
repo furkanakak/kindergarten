@@ -98,3 +98,17 @@ Tarayıcı ──PUT (süreli imzalı link)──► S3 / R2 / yerel depolama
 ## Açık konular
 
 Sözleşmede eksik görülenler ve bu sürümde bilerek yapılmayanlar: [docs/web-acik-konular.md](../docs/web-acik-konular.md).
+
+## Canlıda çalıştırma
+
+`output: "standalone"` açık; `Dockerfile` küçük bir Node imajı üretir (root olmayan kullanıcı, imajda sır yok):
+
+```bash
+docker build -t kres-web --build-arg NEXT_PUBLIC_APP_NAME=Kreş .
+docker run -p 3000:3000 -e API_BASE_URL=https://api.ornek-kres.com.tr kres-web
+```
+
+- `API_BASE_URL` çalışırken verilir; canlıda eksikse ilk istekte açık hata verir. Tarayıcı API'ye doğrudan gitmez (BFF).
+- `NEXT_PUBLIC_*` değerleri derlemede gömülür; kuruma özel derlemede `--build-arg NEXT_PUBLIC_ORGANIZATION_ID=...`.
+- Oturum çerezleri canlıda `Secure`; site HTTPS arkasında olmalı (sunucu reposundaki `deploy/Caddyfile`'a web alan adı eklenebilir).
+- Sunucuda `WEB_BASE_URL` ve `CORS_ORIGINS` bu sitenin adresi olmalı.
