@@ -14,10 +14,10 @@ export function PageHeader({ title, description, actions }: { title: string; des
 
 export function Card({ title, actions, children, className = "" }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-xl border border-stone-200 bg-brand-surface p-4 shadow-sm ${className}`}>
+    <section className={`rounded-[var(--radius-card)] bg-brand-surface p-5 shadow-[var(--shadow-soft)] ${className}`}>
       {(title || actions) && (
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          {title && <h2 className="font-semibold">{title}</h2>}
+          {title && <h2 className="text-lg font-bold">{title}</h2>}
           {actions}
         </div>
       )}

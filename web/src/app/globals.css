@@ -38,18 +38,63 @@
 @theme inline {
   --color-brand: var(--brand);
   --color-brand-contrast: var(--brand-contrast);
-  --color-brand-soft: color-mix(in srgb, var(--brand) 12%, var(--brand-surface));
+  --color-brand-soft: color-mix(in srgb, var(--brand) 14%, #fff);
   --color-brand-secondary: var(--brand-secondary);
   --color-brand-on-secondary: var(--brand-on-secondary);
-  --color-brand-bg: var(--brand-bg);
-  --color-brand-surface: var(--brand-surface);
-  --color-brand-ink: var(--brand-ink);
+  /* Şeker Bulut: zemin, yüzey ve yazı tasarımın pastel tonlarıdır; kurumdan yalnızca marka rengi gelir. */
+  --color-brand-bg: color-mix(in srgb, var(--brand) 3.5%, #fff5f8);
+  --color-brand-surface: #ffffff;
+  --color-brand-ink: #3b2d52;
+  /* Nötr ölçek (stone) Şeker Bulut'un pembe-mor tonlarına çevrilir: bütün ekranlar aynı sıcak görünümü alır. */
+  --color-stone-50: #fff5f8;
+  --color-stone-100: #ffedf3;
+  --color-stone-200: #f2d9e4;
+  --color-stone-300: #e4c6d4;
+  --color-stone-400: #b9a8c7;
+  --color-stone-500: #8f80a3;
+  --color-stone-600: #76688c;
+  --color-stone-700: #5c4d73;
+  --color-stone-800: #47395e;
+  --color-stone-900: #3b2d52;
+  --color-stone-950: #281e3a;
+  --radius-card: 26px;
+  --shadow-soft: 0 12px 26px -16px rgba(150, 60, 110, 0.45);
   --font-sans: var(--font-sans-family), ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-heading-family), var(--font-sans-family), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
-  @apply bg-stone-50 text-stone-900 antialiased;
+  @apply bg-brand-bg text-stone-900 antialiased;
+}
+
+/*
+ * Şeker düğme: hap biçimli, alttan koyu gölgeli ("kalınlık"); basınca gölgesine iner, hafifçe ezilip yaylanarak çıkar.
+ * Gölge rengi düğmenin kendi rengine göre --ledge ile verilir.
+ */
+.candy {
+  --ledge: color-mix(in srgb, var(--brand) 62%, #000);
+  box-shadow: 0 5px 0 var(--ledge);
+  transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s, opacity 0.2s, background-color 0.2s;
+}
+.candy:active:not(:disabled) {
+  transform: translateY(4px) scale(1.02, 0.95);
+  box-shadow: 0 1px 0 var(--ledge);
+  transition-duration: 0.08s;
+}
+.candy:disabled {
+  box-shadow: none;
+}
+
+/* Şeker Bulut başlık bandı: marka renginin açık tonu, sağ üstte bulutlar. */
+.cloud-band {
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 240 80'%3E%3Cg fill='%23fff'%3E%3Cg opacity='.9'%3E%3Ccircle cx='170' cy='26' r='13'/%3E%3Ccircle cx='186' cy='20' r='17'/%3E%3Ccircle cx='203' cy='27' r='12'/%3E%3Crect x='156' y='26' width='60' height='14' rx='7'/%3E%3C/g%3E%3Cg opacity='.6'%3E%3Ccircle cx='112' cy='58' r='8'/%3E%3Ccircle cx='122' cy='54' r='10'/%3E%3Ccircle cx='132' cy='59' r='7'/%3E%3Crect x='104' y='58' width='36' height='9' rx='4.5'/%3E%3C/g%3E%3C/g%3E%3Ccircle cx='95' cy='14' r='3' fill='%23FFC54D'/%3E%3Ccircle cx='228' cy='50' r='2.5' fill='%234FCFAE'/%3E%3Ccircle cx='70' cy='68' r='3.5' fill='%23A68BFF' opacity='.6'/%3E%3Cpath d='M222 6l2 5 5 2-5 2-2 5-2-5-5-2 5-2z' fill='%23FFC54D'/%3E%3C/svg%3E")
+      right 38% top / auto 100% no-repeat,
+    color-mix(in srgb, var(--brand) 20%, #fff);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .candy { transition: none; }
 }
 
 :focus-visible {

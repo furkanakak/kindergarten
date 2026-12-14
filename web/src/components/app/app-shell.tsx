@@ -106,7 +106,7 @@ export function ContextSwitcher({ contexts }: { contexts: ContextDto[] }) {
         onChange={(e) => onChange(e.target.value)}
         title={error ?? undefined}
         aria-invalid={error ? true : undefined}
-        className="max-w-48 truncate rounded-lg border border-white/40 bg-white/15 px-2 py-1 text-brand-contrast sm:max-w-64 [&>option]:text-stone-900"
+        className="max-w-48 truncate rounded-full bg-white/85 px-3 py-1 font-semibold text-stone-800 shadow-sm sm:max-w-64"
       >
         {contexts.map((c) => (
           <option key={c.membershipId} value={c.membershipId}>
@@ -134,9 +134,9 @@ function TopBar({ title, logoUrl, userName, role, children }: { title: string; l
     }
   };
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-brand px-4 py-3 text-brand-contrast shadow">
-      <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold">
-        {logoUrl && <RemoteImage src={logoUrl} alt="" className="size-8 rounded bg-white object-contain" />}
+    <header className="cloud-band sticky top-0 z-20 flex items-center justify-between gap-3 rounded-b-[34px] px-5 py-4 text-stone-900 shadow-[var(--shadow-soft)]">
+      <Link href="/" className="flex min-w-0 items-center gap-2 font-heading text-xl font-extrabold">
+        {logoUrl && <RemoteImage src={logoUrl} alt="" className="size-9 rounded-xl bg-white object-contain p-0.5" />}
         <span className="truncate">{title}</span>
       </Link>
       <div className="flex items-center gap-3 text-sm">
@@ -160,20 +160,23 @@ function Frame({ unread, children }: { unread: number; children: ReactNode }) {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col md:flex-row">
-      <nav aria-label="Ana menü" className="border-b border-stone-200 bg-white md:w-60 md:shrink-0 md:border-r md:border-b-0">
+      <nav aria-label="Ana menü" className="md:w-60 md:shrink-0 md:pt-4">
         <ul className="flex gap-1 overflow-x-auto p-2 md:flex-col md:overflow-visible">
           {items.map((item) => (
             <li key={item.href} className="shrink-0">
               <Link
                 href={item.href}
                 aria-current={isActive(item.href) ? "page" : undefined}
-                className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap ${
-                  isActive(item.href) ? "bg-brand-soft font-semibold text-brand" : "text-stone-700 hover:bg-stone-100"
+                className={`flex items-center justify-between gap-2 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition ${
+                  isActive(item.href) ? "candy bg-brand text-brand-contrast" : "text-stone-700 hover:bg-white"
                 }`}
               >
                 {item.label}
                 {item.href === "/bildirimler" && unread > 0 && (
-                  <span className="rounded-full bg-brand px-1.5 text-xs text-brand-contrast" aria-label={`${unread} okunmamış`}>
+                  <span
+                    className={`rounded-full px-1.5 text-xs ${isActive(item.href) ? "bg-white text-brand" : "bg-brand text-brand-contrast"}`}
+                    aria-label={`${unread} okunmamış`}
+                  >
                     {unread}
                   </span>
                 )}
