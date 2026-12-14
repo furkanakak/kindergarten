@@ -75,6 +75,7 @@ import app.kres.app.AppContainer
 import app.kres.app.session.Access
 import app.kres.app.session.SessionState
 import app.kres.app.ui.calendar.CalendarScreen
+import app.kres.app.ui.calendar.MealListScreen
 import app.kres.app.ui.classroom.ClassroomScreen
 import app.kres.app.ui.consent.ConsentScreen
 import app.kres.app.ui.feed.FeedScreen
@@ -197,6 +198,7 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }
             composable<OwnFeesRoute> { OwnFeesScreen(container, access, onBack = back) }
             composable<StaffRoute> { StaffScreen(container, access, onBack = back) }
+            composable<MealListRoute> { MealListScreen(container, access, onBack = back) }
             composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
             composable<FeeChargesRoute> { entry ->
                 val route = entry.toRoute<FeeChargesRoute>()

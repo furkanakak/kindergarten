@@ -2,6 +2,7 @@ package app.kres.app.ui.calendar
 
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -172,6 +173,8 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
     val firstMonth = today.minus(DatePeriod(days = 7)).firstOfMonth()
     val lastMonth = today.plus(DatePeriod(months = 3)).firstOfMonth()
     var month by remember { mutableStateOf(today.firstOfMonth()) }
+    // Takvimde dokunulan gün: o günün etkinlikleri listede vurgulanır.
+    var highlighted by remember { mutableStateOf<LocalDate?>(null) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -200,10 +203,12 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
                     month = month,
                     today = today,
                     eventDays = eventDays,
+                    highlighted = highlighted,
                     canPrev = month > firstMonth,
                     canNext = month < lastMonth,
                     onMonth = { month = month.plus(DatePeriod(months = it)) },
                     onDay = { day ->
+                        highlighted = day
                         val index = events.indexOfFirst { it.startsAt.toLocalDateTime(zone).date == day }
                         if (index >= 0) scope.launch { listState.animateScrollToItem(index + 1) }
                     },
@@ -212,7 +217,8 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
             }
             if (events.isEmpty()) item { EmptyState(AppText.calendarYaklasanEtkinlikYok()) }
             itemsIndexed(events, key = { _, it -> it.id }) { _, event ->
-                EventRow(event, access, onClick = { openId = event.id })
+                val day = event.startsAt.toLocalDateTime(zone).date
+                EventRow(event, access, highlighted = day == highlighted, onClick = { highlighted = day; openId = event.id })
             }
             if (access.canCreateEvent) {
                 item {
@@ -249,6 +255,7 @@ private fun MonthCard(
     month: LocalDate,
     today: LocalDate,
     eventDays: Set<LocalDate>,
+    highlighted: LocalDate?,
     canPrev: Boolean,
     canNext: Boolean,
     onMonth: (Int) -> Unit,
@@ -292,12 +299,15 @@ private fun MonthCard(
                             if (day != null) {
                                 val on = day == today
                                 val ev = day in eventDays
+                                val picked = day == highlighted && !on
+                                val cell = RoundedCornerShape(12.dp)
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
                                         .heightIn(min = 40.dp)
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .background(if (on) b.brand else Color.Transparent)
+                                        .clip(cell)
+                                        .background(if (on) b.brand else if (picked) b.soft else Color.Transparent)
+                                        .then(if (picked) Modifier.border(2.dp, b.brand, cell) else Modifier)
                                         .then(if (ev) Modifier.pressScale(0.94f, { onDay(day) }) else Modifier),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -322,10 +332,14 @@ private fun MonthCard(
     }
 }
 
-/** Etkinlik satırı (`.evr`): solda 96'lık kapak, ad, tarih-saat, yer; izin formu varsa durum rozeti. */
+/**
+ * Etkinlik satırı (`.evr`): solda 96'lık kapak, ad, tarih-saat, yer; izin formu varsa durum rozeti.
+ * Takvimde günü seçilen etkinlik [highlighted]: marka çerçevesi ve açık marka zemini.
+ */
 @Composable
-private fun EventRow(event: EventDto, access: Access, onClick: () -> Unit) {
+private fun EventRow(event: EventDto, access: Access, highlighted: Boolean, onClick: () -> Unit) {
     val t = LocalSekerBulut.current
+    val b = LocalBrand.current
     val zone = access.timeZone
     val start = event.startsAt.toLocalDateTime(zone)
     val shape = RoundedCornerShape(KresDims.card)
@@ -334,7 +348,8 @@ private fun EventRow(event: EventDto, access: Access, onClick: () -> Unit) {
             .fillMaxWidth()
             .cardShadow(shape, t.shadow)
             .clip(shape)
-            .background(t.surface)
+            .background(if (highlighted) b.soft else t.surface)
+            .then(if (highlighted) Modifier.border(2.5.dp, b.brand, shape) else Modifier)
             .pressScale(0.98f, onClick)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,

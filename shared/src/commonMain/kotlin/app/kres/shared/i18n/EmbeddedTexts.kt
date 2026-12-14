@@ -403,6 +403,11 @@ object EmbeddedTexts {
             "v2forms.saat" to "Time",
             "v2forms.son_odeme_gunu" to "Due date",
             "v2forms.kapanis_istege_bagli" to "Closes (optional)",
+            "v2home.yoklama_henuz_alinmadi" to "Attendance not taken yet",
+            "v2home.yoklama_isaretlenince_gorunur" to "It will appear here once the teacher marks attendance.",
+            "v2home.tum_siniflar" to "All classes",
+            "v2home.sinif_ara" to "Search classes",
+            "v2home.sinif_bulunamadi" to "No class matches this name.",
         )
     }
 }

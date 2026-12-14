@@ -224,7 +224,8 @@ function GroupToday({ group, shortcuts }: { group: GroupDto; shortcuts: ReactNod
         </div>
       )}
       {shortcuts}
-      {(unknown > 0 || pendingDoses.length > 0) && (
+      {unknown > 0 && <AttendanceTodo count={unknown} />}
+      {pendingDoses.length > 0 && (
         <Section title="Yapılacaklar">
           <ul className="list">
             {pendingDoses.slice(0, 3).map((d) => (
@@ -237,15 +238,33 @@ function GroupToday({ group, shortcuts }: { group: GroupDto; shortcuts: ReactNod
                 />
               </li>
             ))}
-            {unknown > 0 && (
-              <li>
-                <LinkTile href="/yoklama" icon="att" title={`${unknown} öğrencinin yoklaması girilmedi`} sub="Yoklamayı tamamlayın" />
-              </li>
-            )}
           </ul>
         </Section>
       )}
     </>
+  );
+}
+
+/**
+ * "İşaretlenmedi" kartı (ortak kart standardı, renkli zemin yok): yoklaması girilmemiş öğrenci sayısı ve yoklama
+ * ekranına giden düğme.
+ */
+function AttendanceTodo({ count }: { count: number }) {
+  return (
+    <section className="card" aria-label="Yoklama">
+      <div className="row" style={{ display: "flex", gap: 12, flexWrap: "nowrap" }}>
+        <span className="tile-ic" style={{ "--cx": moduleColor("att") } as CSSProperties}>
+          <Icon name="clock" />
+        </span>
+        <span className="grid flex-1">
+          <b style={{ fontFamily: "var(--fh)" }}>Yoklama henüz alınmadı</b>
+          <small className="muted">{count} öğrencinin yoklaması henüz girilmedi.</small>
+        </span>
+      </div>
+      <Link href="/yoklama" className="btn s sm" style={{ justifySelf: "start", textDecoration: "none" }}>
+        <Icon name="att" size={22} /> Yoklamaya git
+      </Link>
+    </section>
   );
 }
 

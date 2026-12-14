@@ -21,7 +21,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.kres.app.AppContainer
 import app.kres.app.session.Access
@@ -31,9 +30,7 @@ import app.kres.app.ui.common.Page
 import app.kres.app.ui.design.Badge
 import app.kres.app.ui.design.BadgeKind
 import app.kres.app.ui.design.ButtonKind
-import app.kres.app.ui.design.ChipRow
 import app.kres.app.ui.design.KButton
-import app.kres.app.ui.design.KChip
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KLink
 import app.kres.app.ui.design.KTabs
@@ -96,11 +93,7 @@ fun ClassroomScreen(container: AppContainer, access: Access) {
         header = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (access.groups.size > 1) {
-                    ChipRow {
-                        access.groups.forEach { g ->
-                            KChip(g.name, selected = g.id == groupId, onClick = { groupId = g.id }, role = Role.RadioButton)
-                        }
-                    }
+                    GroupPicker(access.groups, groupId, onSelect = { groupId = it })
                 }
                 DateRow(date, today, onChange = { dateText = it.toString() })
                 if (sections.size > 1) {

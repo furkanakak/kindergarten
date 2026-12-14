@@ -29,6 +29,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object ChildVaccinationsRoute
 @Serializable data object OwnFeesRoute
 @Serializable data object StaffRoute
+/** Yemek listesi: Menü'den ve ana sayfanın menü kartından açılır. */
+@Serializable data object MealListRoute
 
 /**
  * Fotoğraf / video görüntüleyici. Medya linkleri süreli ve imzalıdır; adres yalnızca bu ekran açıkken kullanılır,
