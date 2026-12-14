@@ -178,6 +178,7 @@ fun MainShell(container: AppContainer, access: Access) {
             if (access.showContextPicker && currentTab != null) {
                 ContextPicker(access, switching, onSelect = { container.session.selectChild(it.membershipId, it.childId) })
             }
+            if (currentTab != null) PendingChildInvites(container, access)
             content(Modifier.weight(1f))
         }
     }

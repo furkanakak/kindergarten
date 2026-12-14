@@ -17,7 +17,12 @@ object AppText {
     val authGelistirmeSunucusu = TextKey("auth.gelistirme_sunucusu", "Geliştirme sunucusu: {0}")
     val authGirisYap = TextKey("auth.giris_yap", "Giriş yap")
     val authHesabimiAc = TextKey("auth.hesabimi_ac", "Hesabımı aç")
-    val authIcinDaveti = TextKey("auth.icin_daveti", "{0} için {1} daveti")
+    val authDavetCocuklari = TextKey("auth.davet_cocuklari", "{0} sizi {1} için veli olarak davet etti.")
+    val mainCocukEklensinMi = TextKey("main.cocuk_eklensin_mi", "{0} hesabınıza eklensin mi?")
+    val mainCocukEklemeAciklama = TextKey("main.cocuk_ekleme_aciklama", "Kurumunuz sizi {0} olarak ekledi.")
+    val mainOnayla = TextKey("main.onayla", "Onayla")
+    val mainReddet = TextKey("main.reddet", "Reddet")
+    val mainVe = TextKey("main.ve", "ve")
     val authDogrulamaKodu = TextKey("auth.dogrulama_kodu", "Doğrulama kodu")
     val authKodGonder = TextKey("auth.kod_gonder", "Kod gönder")
     val authKoduYenidenGonder = TextKey("auth.kodu_yeniden_gonder", "Kodu yeniden gönder")
@@ -394,7 +399,12 @@ object AppText {
             authGelistirmeSunucusu,
             authGirisYap,
             authHesabimiAc,
-            authIcinDaveti,
+            authDavetCocuklari,
+            mainCocukEklensinMi,
+            mainCocukEklemeAciklama,
+            mainOnayla,
+            mainReddet,
+            mainVe,
             authDogrulamaKodu,
             authKodGonder,
             authKoduYenidenGonder,

@@ -46,6 +46,8 @@ enum class NotificationType(val wire: String, val title: String, val dataKeys: L
     BULLETIN("bulletin", "Yeni bülten", listOf("bulletinId"), NotificationCategory.COMMUNITY),
     DOCUMENT("document", "Yeni belge", listOf("documentId"), NotificationCategory.COMMUNITY),
     APPROVAL("approval", "Onayınız bekleniyor", listOf("approvalId"), NotificationCategory.COMMUNITY),
+    /** Kurum, kurumda bağlı veliye bir çocuk daha ekledi; veli uygulamadan onaylar. */
+    CHILD_INVITE("child_invite", "Çocuk ekleme onayı", listOf("inviteCode"), NotificationCategory.INSTITUTION),
     /** Öğretmenin mesaj oluşturucuyla gönderdiği kişiye özel bildirim. */
     CLASS_MESSAGE("class_message", "Öğretmeninizden mesaj", listOf("participantId"), NotificationCategory.COMMUNITY),
     ;

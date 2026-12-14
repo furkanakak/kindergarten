@@ -39,6 +39,7 @@ import app.kres.app.ui.common.PhoneCodeInput
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.userMessage
 import app.kres.shared.model.InvitePreviewResponse
+import app.kres.shared.model.InvitedChild
 import app.kres.shared.model.RedeemInviteRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -161,7 +162,7 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit, signedIn: Boolean 
                 } else {
                     Spacer(Modifier.height(16.dp))
                     SectionCard(title = preview.organizationName) {
-                        Text(AppText.authIcinDaveti(preview.participantFirstName, preview.relation.lowercase()), style = MaterialTheme.typography.bodyLarge)
+                        Text(AppText.authDavetCocuklari(preview.organizationName, invitedChildren(preview.children)), style = MaterialTheme.typography.bodyLarge)
                     }
                     if (state.needsPhoneCode) {
                         Spacer(Modifier.height(16.dp))
@@ -218,4 +219,11 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit, signedIn: Boolean 
             }
         }
     }
+}
+
+/** "Defne (anne)", "Defne (anne) ve Can (anne)"; davet velinin kurumdaki tüm çocuklarını kapsar. */
+internal fun invitedChildren(children: List<InvitedChild>): String {
+    val parts = children.map { "${it.firstName} (${it.relation.lowercase()})" }
+    return if (parts.size <= 1) parts.firstOrNull().orEmpty()
+    else parts.dropLast(1).joinToString(", ") + " ${AppText.mainVe()} " + parts.last()
 }

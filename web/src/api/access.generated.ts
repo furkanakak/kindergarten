@@ -72,6 +72,8 @@ export const endpointAccess = {
   "POST /api/invites/{code}/resend": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/invites/{code}/cancel": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "GET /api/participants/{participantId}/invites": {"authenticated":true,"realm":"organization","roles":null,"permission":"ENROLLMENT","feature":null,"module":null,"platformRoles":null},
+  "GET /api/me/invites": {"authenticated":true,"realm":"organization","roles":["GUARDIAN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
+  "POST /api/me/invites/{code}/decline": {"authenticated":true,"realm":"organization","roles":["GUARDIAN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "GET /api/participants/{participantId}/today": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":null,"module":"DAILY_CARE","platformRoles":null},
   "GET /api/groups/{groupId}/attendance": {"authenticated":true,"realm":"organization","roles":["ADMIN","TEACHER","STAFF","DRIVER"],"permission":null,"feature":"ATTENDANCE","module":"ATTENDANCE","platformRoles":null},
   "PUT /api/groups/{groupId}/attendance": {"authenticated":true,"realm":"organization","roles":["ADMIN","TEACHER","STAFF","DRIVER"],"permission":null,"feature":"ATTENDANCE","module":"ATTENDANCE","platformRoles":null},

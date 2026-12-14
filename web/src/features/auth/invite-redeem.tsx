@@ -1,5 +1,6 @@
 "use client";
 
+import { invitedChildren } from "@/lib/invite-share";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
@@ -30,8 +31,8 @@ export function InviteRedeem() {
   return (
     <div className="space-y-4">
       <p className="rounded-lg bg-brand-soft p-3 text-sm">
-        <strong>{invite.organizationName}</strong> sizi <strong>{invite.participantFirstName}</strong> için{" "}
-        <strong>{invite.relation}</strong> olarak davet etti. Davet {formatDateTime(invite.expiresAt, browserTimeZone())} tarihine kadar geçerli.
+        <strong>{invite.organizationName}</strong> sizi <strong>{invitedChildren(invite.children)}</strong> için veli olarak davet etti.
+        Davet {formatDateTime(invite.expiresAt, browserTimeZone())} tarihine kadar geçerli.
       </p>
       <RedeemForm code={code} phoneVerification={invite.phoneVerification ?? false} maskedPhone={invite.maskedPhone ?? null} />
     </div>

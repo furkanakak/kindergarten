@@ -916,7 +916,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Velinin numarasına bağlı tek kullanımlık davet (yalnızca müdür); aynı numaranın açık daveti varsa o iptal edilir
+         * Çocuğa veli ekle (yalnızca müdür). Davet kurumdaki veli numarası başınadır: açık davet varsa çocuk ona eklenir; veli kurumda zaten bağlıysa uygulamadan onaylar
          * @description Roller: ADMIN
          */
         post: operations["postInvites"];
@@ -980,6 +980,46 @@ export interface paths {
         get: operations["getParticipantsParticipantIdInvites"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Velinin uygulamada onayını bekleyen çocuk ekleme istekleri (bu kurumda)
+         * @description Roller: GUARDIAN
+         */
+        get: operations["getMeInvites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/invites/{code}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Veli çocuk ekleme isteğini reddeder
+         * @description Roller: GUARDIAN
+         */
+        post: operations["postMeInvitesCodeIdDecline"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3938,6 +3978,7 @@ export interface components {
             birthDate?: string | null;
             allergies?: string | null;
             notes?: string | null;
+            guardians?: components["schemas"]["NewGuardianRequest"][];
         };
         CreatePlatformAnnouncementRequest: {
             title: string;
@@ -4306,10 +4347,14 @@ export interface components {
             /** Format: date-time */
             publishedAt: string;
         };
+        InviteChildDto: {
+            participantId: string;
+            firstName: string;
+            relation: string;
+        };
         InviteDto: {
             code: string;
-            participantId: string;
-            relation: string;
+            children: components["schemas"]["InviteChildDto"][];
             /** Format: date-time */
             expiresAt: string;
             usedAt?: string | null;
@@ -4320,11 +4365,11 @@ export interface components {
             status?: components["schemas"]["InviteStatus"];
             smsSent?: boolean;
             requiresPhoneCode?: boolean;
+            inApp?: boolean;
         };
         InvitePreviewResponse: {
             organizationName: string;
-            participantFirstName: string;
-            relation: string;
+            children: components["schemas"]["InvitedChild"][];
             /** Format: date-time */
             expiresAt: string;
             phoneVerification?: boolean;
@@ -4332,6 +4377,10 @@ export interface components {
         };
         /** @enum {string} */
         InviteStatus: "OPEN" | "USED" | "EXPIRED" | "CANCELED";
+        InvitedChild: {
+            firstName: string;
+            relation: string;
+        };
         InvoiceDto: {
             id: string;
             organizationId?: string | null;
@@ -4483,6 +4532,11 @@ export interface components {
         };
         /** @enum {string} */
         Mood: "HAPPY" | "CALM" | "TIRED" | "UPSET" | "SICK";
+        NewGuardianRequest: {
+            relation: string;
+            phone: string;
+            name?: string | null;
+        };
         /** @enum {string} */
         NotificationCategory: "DAILY" | "HEALTH" | "MEDIA" | "COMMUNITY" | "MESSAGES" | "FEES" | "INSTITUTION";
         NotificationCategoryCountDto: {
@@ -4634,6 +4688,12 @@ export interface components {
         PasswordTokenPurpose: "SETUP" | "RESET";
         /** @enum {string} */
         PaymentMethod: "CASH" | "TRANSFER" | "CARD";
+        PendingInviteDto: {
+            code: string;
+            children: components["schemas"]["InvitedChild"][];
+            /** Format: date-time */
+            createdAt: string;
+        };
         /** @enum {string} */
         Permission: "FEES" | "TRANSPORT" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "REPORTS" | "SETTINGS" | "STAFF";
         PhoneCodeSentResponse: {
@@ -5363,9 +5423,11 @@ export type ImageUploadTicket = components['schemas']['ImageUploadTicket'];
 export type InstitutionAdminDto = components['schemas']['InstitutionAdminDto'];
 export type InstitutionAdminResponse = components['schemas']['InstitutionAdminResponse'];
 export type InstitutionNoticeDto = components['schemas']['InstitutionNoticeDto'];
+export type InviteChildDto = components['schemas']['InviteChildDto'];
 export type InviteDto = components['schemas']['InviteDto'];
 export type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
 export type InviteStatus = components['schemas']['InviteStatus'];
+export type InvitedChild = components['schemas']['InvitedChild'];
 export type InvoiceDto = components['schemas']['InvoiceDto'];
 export type InvoiceStatus = components['schemas']['InvoiceStatus'];
 export type LanguageDto = components['schemas']['LanguageDto'];
@@ -5386,6 +5448,7 @@ export type MessagePlaceholder = components['schemas']['MessagePlaceholder'];
 export type MessageTemplateDto = components['schemas']['MessageTemplateDto'];
 export type MetaDto = components['schemas']['MetaDto'];
 export type Mood = components['schemas']['Mood'];
+export type NewGuardianRequest = components['schemas']['NewGuardianRequest'];
 export type NotificationCategory = components['schemas']['NotificationCategory'];
 export type NotificationCategoryCountDto = components['schemas']['NotificationCategoryCountDto'];
 export type NotificationDto = components['schemas']['NotificationDto'];
@@ -5410,6 +5473,7 @@ export type PasswordLinkDto = components['schemas']['PasswordLinkDto'];
 export type PasswordTokenPreview = components['schemas']['PasswordTokenPreview'];
 export type PasswordTokenPurpose = components['schemas']['PasswordTokenPurpose'];
 export type PaymentMethod = components['schemas']['PaymentMethod'];
+export type PendingInviteDto = components['schemas']['PendingInviteDto'];
 export type Permission = components['schemas']['Permission'];
 export type PhoneCodeSentResponse = components['schemas']['PhoneCodeSentResponse'];
 export type PickupPersonDto = components['schemas']['PickupPersonDto'];
@@ -7285,6 +7349,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InviteDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getMeInvites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PendingInviteDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postMeInvitesCodeIdDecline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
