@@ -120,7 +120,7 @@ fun FeesAdminScreen(container: AppContainer, onBack: (() -> Unit)?, onOpenPeriod
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.periods, onRetry = vm::load) { periods ->
-                LazyColumn(Modifier.fillMaxSize().widthIn(max = 720.dp), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (periods.isEmpty()) item { EmptyState("Henüz aidat dönemi açılmadı") }
                     items(periods, key = { it.id }) { period ->
                         SectionCard(title = period.name, modifier = Modifier.clickable { onOpenPeriod(period) }) {

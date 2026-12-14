@@ -135,7 +135,7 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.polls, onRetry = vm::load) { polls ->
-                LazyColumn(Modifier.fillMaxSize().widthIn(max = 720.dp), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (polls.isEmpty()) item { EmptyState("Henüz anket yok") }
                     items(polls, key = { it.id }) { poll ->
                         PollCard(poll, access, busy = state.busy, onVote = { vm.vote(poll, it) })

@@ -19,6 +19,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ShoppingCart
@@ -40,6 +41,7 @@ import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.main.ChildMedicationsRoute
 import app.kres.app.ui.main.ChildVaccinationsRoute
 import app.kres.app.ui.main.FeesAdminRoute
+import app.kres.app.ui.main.MessagesRoute
 import app.kres.app.ui.main.NotificationsRoute
 import app.kres.app.ui.main.OwnFeesRoute
 import app.kres.app.ui.main.PollsRoute
@@ -66,6 +68,7 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                 Spacer(Modifier.height(12.dp))
                 SectionCard {
                     MenuItem(Icons.Filled.Notifications, "Bildirimler", badge = me.unreadNotifications) { onNavigate(NotificationsRoute) }
+                    if (access.showMessages) MenuItem(Icons.Filled.Email, "Mesajlar") { onNavigate(MessagesRoute) }
                     if (access.showPolls) MenuItem(Icons.Filled.CheckCircle, "Anketler") { onNavigate(PollsRoute) }
                     if (access.showChildMedications) MenuItem(Icons.Filled.Favorite, "İlaç talimatları") { onNavigate(ChildMedicationsRoute) }
                     if (access.showChildVaccinations) MenuItem(Icons.Filled.DateRange, "Aşı kartı") { onNavigate(ChildVaccinationsRoute) }

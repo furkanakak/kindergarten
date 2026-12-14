@@ -9,6 +9,7 @@ import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.data.repository.FeesRepository
 import app.kres.app.data.repository.LegalRepository
 import app.kres.app.data.repository.MediaRepository
+import app.kres.app.data.repository.MessagesRepository
 import app.kres.app.data.repository.NotificationsRepository
 import app.kres.app.data.repository.RemoteAuthRepository
 import app.kres.app.data.repository.RemoteChildRepository
@@ -17,8 +18,10 @@ import app.kres.app.data.repository.RemoteCommunityRepository
 import app.kres.app.data.repository.RemoteFeesRepository
 import app.kres.app.data.repository.RemoteLegalRepository
 import app.kres.app.data.repository.RemoteMediaRepository
+import app.kres.app.data.repository.RemoteMessagesRepository
 import app.kres.app.data.repository.RemoteNotificationsRepository
 import app.kres.app.data.storage.TokenStore
+import app.kres.app.navigation.AppNavigator
 import app.kres.app.session.SessionManager
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineScope
@@ -45,7 +48,10 @@ class AppContainer(
     val communityRepository: CommunityRepository = RemoteCommunityRepository(api)
     val mediaRepository: MediaRepository = RemoteMediaRepository(api)
     val feesRepository: FeesRepository = RemoteFeesRepository(api)
+    val messagesRepository: MessagesRepository = RemoteMessagesRepository(api)
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
+
+    val navigator = AppNavigator()
 
     val session = SessionManager(authRepository, platform.tokenStore, api.sessionExpired, scope)
 }

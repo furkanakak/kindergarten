@@ -74,6 +74,10 @@ class Access(val me: MeResponse) {
 
     val showPolls: Boolean get() = can(Api.polls)
 
+    /** Öğretmen ↔ veli mesajlaşma (muhasebe ve servis görmez). */
+    val showMessages: Boolean get() = can(Api.threads)
+    val canStartThread: Boolean get() = can(Api.openThread) && (if (isGuardian) children.isNotEmpty() else groups.isNotEmpty())
+
     /** Veli: çocuğunun ilaç talimatları. */
     val showChildMedications: Boolean get() = isGuardian && can(Api.participantMedications)
 

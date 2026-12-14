@@ -32,6 +32,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.NotificationsRepository
+import app.kres.app.session.Access
 import app.kres.app.session.SessionManager
 import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.EmptyState
@@ -50,9 +51,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
-import kotlinx.datetime.TimeZone
 
-/** Uygulama içi bildirimler. Okunanlar sunucuda işaretlenir ve "Daha" menüsündeki sayaç güncellenir. */
+/**
+ * Uygulama içi bildirimler. Okunanlar sunucuda işaretlenir ve "Daha" menüsündeki sayaç güncellenir.
+ * Dokunulan bildirimin ilgili ekranı varsa ([notificationRoute]) oraya gidilir.
+ */
 class NotificationsViewModel(
     private val notifications: NotificationsRepository,
     private val session: SessionManager,
@@ -102,10 +105,10 @@ class NotificationsViewModel(
 }
 
 @Composable
-fun NotificationsScreen(container: AppContainer, onBack: () -> Unit) {
+fun NotificationsScreen(container: AppContainer, access: Access, onBack: () -> Unit, onNavigate: (Any) -> Unit) {
     val vm = viewModel { NotificationsViewModel(container.notificationsRepository, container.session) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val zone = TimeZone.currentSystemDefault()
+    val zone = access.timeZone
 
     Page(
         title = "Bildirimler",
@@ -116,11 +119,14 @@ fun NotificationsScreen(container: AppContainer, onBack: () -> Unit) {
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.items, onRetry = vm::load) { items ->
-                LazyColumn(Modifier.fillMaxSize().widthIn(max = 720.dp), contentPadding = ContentPadding) {
+                LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding) {
                     if (items.isEmpty()) item { EmptyState("Bildirim yok") }
                     items(items, key = { it.id }) { item ->
                         Row(
-                            Modifier.fillMaxWidth().clickable { vm.markRead(item) }.padding(vertical = 12.dp),
+                            Modifier.fillMaxWidth().clickable {
+                                vm.markRead(item)
+                                notificationRoute(item, access)?.let(onNavigate)
+                            }.padding(vertical = 12.dp),
                             verticalAlignment = Alignment.Top,
                         ) {
                             Box(

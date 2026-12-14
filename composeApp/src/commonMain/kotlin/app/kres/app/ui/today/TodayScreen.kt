@@ -156,7 +156,7 @@ fun TodayScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto)
             DateSwitcher(state.date, today, onChange = vm::selectDate, allowFuture = true, modifier = Modifier.widthIn(max = 720.dp))
             LoadStateView(state.content, onRetry = vm::load) { day ->
                 LazyColumn(
-                    Modifier.fillMaxSize().widthIn(max = 720.dp),
+                    Modifier.widthIn(max = 720.dp).fillMaxSize(),
                     contentPadding = ContentPadding,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {

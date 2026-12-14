@@ -101,6 +101,7 @@ için ilgili `*Repository` arayüzünün yeni bir uygulamasını yazıp `AppCont
 | Çocuğun günü (yoklama, yemek, teslim, menü, son fotoğraflar) | Veli | Bugün sekmesi |
 | Duyurular, etkinlik fotoğraf ve videoları (uygulama içi oynatıcı) | Herkes; paylaşma izne bağlı | Akış |
 | Etkinlik takvimi + veli izni, aylık yemek listesi | Herkes; düzenleme izne bağlı | Takvim |
+| Öğretmen ↔ veli mesajlaşma (veli çocuğunu, personel çocuğu ve veliyi seçip yazar) | Veli, öğretmen, yönetici | Daha › Mesajlar |
 | Anketler, bildirimler, ilaç talimatları | Rolüne göre | Daha |
 | Aidat (veli: kendi borcu; personel: `FEES` izniyle dönem/tahsilat yönetimi) | Veli, `FEES` izni olan personel | Daha / Aidat sekmesi |
 | KVKK aydınlatma ve açık rıza (girişte zorunlu, sonra ayarlardan değiştirilebilir) | Herkes | Açılışta, Daha › KVKK |
@@ -115,6 +116,7 @@ Kurumun kapattığı modül, sunucunun `enabledFeatures` listesinde olmadığı 
   Sağlık rızası yoksa ekran "Gizlilik ve izinler"e yönlendirir.
 - İlaç talimatı silinebilir (doz verilmediyse).
 - Enum etiketleri sözleşmeden gelir (`MealAmount.ALL.title`); istemcide kopya yoktur.
+- Bildirime dokununca ilgili ekran açılır (mesaj, anket, ilaç, aşı, aidat; `NotificationTarget.kt`).
 - KVKK rol kuralları sözleşmede olduğu için `Access.can(...)` servis ve muhasebeden fotoğraf, rapor ve sağlık
   ekranlarını kendiliğinden gizler.
 
@@ -138,8 +140,9 @@ Kurumun kapattığı modül, sunucunun `enabledFeatures` listesinde olmadığı 
 - **Masaüstü oturum anahtarı şifresiz** (`java.util.prefs`). İşletim sistemi anahtar zinciri (Windows Credential
   Manager, macOS Keychain) için ek kütüphane gerekiyor.
 - **Anlık bildirim (FCM) kurulmadı:** `registerDevice` uç noktası hazır; `google-services.json` ve APNs anahtarı
-  gerektiği için istemci tarafı eklenmedi. Bildirimler şimdilik uygulama içi listeden okunuyor.
+  gerektiği için istemci tarafı eklenmedi. Bildirimler şimdilik uygulama içi listeden okunuyor; açık konuşma 15 sn'de bir yenilenir.
+- **Çevrimdışı yoklama ve rapor yok** (plan belgesindeki ürün kuralı 4): bağlantı yokken giriş yapılamıyor. Yerel kuyruk
+  (SQLDelight) ve yeniden gönderme gerekiyor; ayrı bir iş olarak ele alınmalı.
 - **Davet bağlantıları:** davet kodu giriş ekranından elle giriliyor; derin bağlantı (deep link) eklenmedi.
-- **Mesajlaşma** sözleşmede var ama v1 kapsamında değildi; yapılmadı.
 - **iOS ve macOS** yalnızca GitHub Actions'taki macOS makinesinde derlenip test edilir (`.github/workflows/apple.yml`);
   gerçek bir cihazda denenmedi.

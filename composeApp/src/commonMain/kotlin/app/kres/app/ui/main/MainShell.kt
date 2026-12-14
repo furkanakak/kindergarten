@@ -19,6 +19,7 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -45,6 +46,9 @@ import app.kres.app.ui.health.ChildMedicationsScreen
 import app.kres.app.ui.health.ChildVaccinationsScreen
 import app.kres.app.ui.media.MediaViewerScreen
 import app.kres.app.ui.media.toViewerRoute
+import app.kres.app.ui.messages.ConversationScreen
+import app.kres.app.ui.messages.ThreadsScreen
+import app.kres.app.ui.messages.titleFor
 import app.kres.app.ui.more.MoreScreen
 import app.kres.app.ui.notifications.NotificationsScreen
 import app.kres.app.ui.polls.PollsScreen
@@ -92,6 +96,14 @@ fun MainShell(container: AppContainer, access: Access) {
     val back: () -> Unit = { navController.popBackStack() }
     val openMedia: (MediaDto) -> Unit = { navController.navigate(it.toViewerRoute(access.timeZone)) }
 
+    // Ekran dışından gelen gezinme istekleri (bildirime dokunma, derin bağlantı); bkz. AppNavigator.
+    LaunchedEffect(navController) {
+        container.navigator.requests.collect { route ->
+            container.navigator.handled()
+            navController.navigate(route)
+        }
+    }
+
     val content = @Composable { modifier: Modifier ->
         NavHost(navController, startDestination = tabs.first().route, modifier = modifier) {
             composable<TodayRoute> { TodayScreen(container, access, onOpenMedia = openMedia) }
@@ -110,7 +122,14 @@ fun MainShell(container: AppContainer, access: Access) {
             }
 
             composable<PollsRoute> { PollsScreen(container, access, onBack = back) }
-            composable<NotificationsRoute> { NotificationsScreen(container, onBack = back) }
+            composable<MessagesRoute> {
+                ThreadsScreen(container, access, onBack = back, onOpenThread = { navController.navigate(ConversationRoute(it.id, it.titleFor(access))) })
+            }
+            composable<ConversationRoute> { entry ->
+                val route = entry.toRoute<ConversationRoute>()
+                ConversationScreen(container, access, route.threadId, route.title, onBack = back)
+            }
+            composable<NotificationsRoute> { NotificationsScreen(container, access, onBack = back, onNavigate = { navController.navigate(it) }) }
             composable<PrivacyRoute> { ConsentScreen(container, mandatory = false, onBack = back) }
             composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }
             composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }

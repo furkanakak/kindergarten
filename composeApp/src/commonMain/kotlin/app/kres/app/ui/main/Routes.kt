@@ -18,6 +18,7 @@ import kotlinx.serialization.Serializable
 
 // ---- "Daha" menüsünden açılan ekranlar ----
 @Serializable data object PollsRoute
+@Serializable data object MessagesRoute
 @Serializable data object NotificationsRoute
 @Serializable data object PrivacyRoute
 @Serializable data object ChildMedicationsRoute
@@ -35,6 +36,9 @@ import kotlinx.serialization.Serializable
     val taggedNames: String,
     val subtitle: String,
 )
+
+/** Bir konuşma. Başlık listeden taşınır; konuşma bildirimden açılırsa genel başlık kullanılır. */
+@Serializable data class ConversationRoute(val threadId: String, val title: String = "Mesajlar")
 
 /** Bir aidat döneminin borç listesi. */
 @Serializable data class FeeChargesRoute(val periodId: String, val periodName: String)

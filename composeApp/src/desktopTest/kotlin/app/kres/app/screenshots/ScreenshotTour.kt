@@ -19,7 +19,17 @@ import app.kres.app.PlatformDependencies
 import app.kres.app.config.AppConfig
 import app.kres.app.data.storage.InMemoryTokenStore
 import app.kres.app.session.Access
+import app.kres.app.ui.main.ChildMedicationsRoute
+import app.kres.app.ui.main.ChildVaccinationsRoute
+import app.kres.app.ui.main.ConversationRoute
+import app.kres.app.ui.main.FeesAdminRoute
+import app.kres.app.ui.main.MessagesRoute
+import app.kres.app.ui.main.NotificationsRoute
+import app.kres.app.ui.main.OwnFeesRoute
+import app.kres.app.ui.main.PollsRoute
+import app.kres.app.ui.main.PrivacyRoute
 import app.kres.app.ui.main.tabsFor
+import app.kres.app.ui.messages.titleFor
 import io.ktor.client.engine.java.Java
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelChildren
@@ -30,7 +40,9 @@ import java.io.File
 import kotlin.test.Test
 
 /**
- * Belgeler için ekran görüntüsü turu: her rolün ana sekmeleri, telefon (390×844) ve masaüstü (1280×800) boyutunda.
+ * Belgeler için ekran görüntüsü turu: giriş ekranı, her rolün ana sekmeleri ve "Daha" menüsünden açılan ekranları
+ * (mesajlar, bildirimler, anket, ilaç, aşı, aidat, KVKK), telefon (390×844) ve masaüstü (1280×800) boyutunda.
+ * Alt ekranlar uygulamanın kendi gezinme kanalıyla ([app.kres.app.navigation.AppNavigator]) açılır.
  *
  * Normal test çalıştırmasında hiçbir şey yapmaz. Yerel sunucu (demo verisiyle) açıkken şöyle çalıştırılır:
  * ```
@@ -62,7 +74,36 @@ class ScreenshotTour {
     @Test
     fun captureMainScreens() {
         val dir = outDir ?: return // Belge üretimi istenmedi.
-        for (device in Device.entries) for (persona in personas) capture(dir, device, persona)
+        for (device in Device.entries) {
+            captureLogin(dir, device)
+            for (persona in personas) capture(dir, device, persona)
+        }
+    }
+
+    /** Oturumsuz açılış: giriş ekranı. */
+    private fun captureLogin(root: File, device: Device) = runBlocking(Dispatchers.Main) {
+        val config = AppConfig(apiBaseUrl = apiBaseUrl, brandOrganizationId = null, appDisplayName = "Kreş")
+        val container = AppContainer(config, PlatformDependencies(Java.create(), InMemoryTokenStore()), this)
+        val shot = Shot(device, container, this.coroutineContext)
+        shot.settle()
+        shot.save(File(root, device.folder).apply { mkdirs() }, "0-giris")
+        shot.close()
+        coroutineContext.cancelChildren()
+    }
+
+    /** Bir rol için "Daha" menüsünden açılan ekranlar; yalnızca o rolün görebildikleri. */
+    private suspend fun subScreens(container: AppContainer, access: Access): List<Pair<String, Any>> = buildList {
+        if (access.showMessages) {
+            add("mesajlar" to MessagesRoute)
+            container.messagesRepository.threads().firstOrNull()?.let { add("konusma" to ConversationRoute(it.id, it.titleFor(access))) }
+        }
+        add("bildirimler" to NotificationsRoute)
+        if (access.showPolls) add("anketler" to PollsRoute)
+        if (access.showChildMedications) add("ilac" to ChildMedicationsRoute)
+        if (access.showChildVaccinations) add("asi" to ChildVaccinationsRoute)
+        if (access.showOwnFees) add("aidat" to OwnFeesRoute)
+        if (access.showFeesAdmin && access.showClassroom) add("aidat-yonetimi" to FeesAdminRoute)
+        add("kvkk" to PrivacyRoute)
     }
 
     private fun capture(root: File, device: Device, persona: Persona) = runBlocking(Dispatchers.Main) {
@@ -70,48 +111,73 @@ class ScreenshotTour {
         val tokens = InMemoryTokenStore()
         val container = AppContainer(config, PlatformDependencies(Java.create(), tokens), this)
         tokens.write(container.authRepository.login(persona.email, DEMO_PASSWORD).token)
-        val tabs = tabsFor(Access(container.authRepository.me()))
+        val access = Access(container.authRepository.me())
+        val tabs = tabsFor(access)
+        val shot = Shot(device, container, this.coroutineContext)
+        val out = File(root, device.folder).apply { mkdirs() }
 
-        val owner = object : LifecycleOwner, ViewModelStoreOwner {
+        tabs.forEachIndexed { index, tab ->
+            if (index > 0) {
+                // Dar ekranda alt çubuk, genişte sol ray (bkz. MainShell). Koordinatlar dp cinsinden.
+                shot.tap(
+                    when (device) {
+                        Device.PHONE -> Offset((index + 0.5f) * device.width / tabs.size, device.height - 40f)
+                        Device.DESKTOP -> Offset(40f, 40f + index * 60f)
+                    },
+                )
+            }
+            shot.settle()
+            shot.save(out, "${persona.file}-${index + 1}-${tab.name.lowercase()}")
+        }
+        subScreens(container, access).forEachIndexed { index, (name, route) ->
+            container.navigator.open(route)
+            shot.settle()
+            shot.save(out, "${persona.file}-${tabs.size + index + 1}-$name")
+        }
+        shot.close()
+        coroutineContext.cancelChildren()
+    }
+
+    /** Bir sahne: uygulamayı belirli boyut ve yoğunlukta çizer, dokunur, PNG kaydeder. */
+    private class Shot(private val device: Device, container: AppContainer, context: kotlin.coroutines.CoroutineContext) {
+        private val owner = object : LifecycleOwner, ViewModelStoreOwner {
             override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
             override val viewModelStore = ViewModelStore()
         }
-        val scale = device.density
-        val scene = ImageComposeScene(
+        private val scale = device.density
+        private val scene = ImageComposeScene(
             width = (device.width * scale).toInt(),
             height = (device.height * scale).toInt(),
             density = Density(scale),
-            coroutineContext = coroutineContext,
+            coroutineContext = context,
         ) {
             CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner) {
                 KresApp(container)
             }
         }
-        var nanos = 0L
+        private var nanos = 0L
+
         suspend fun settle() = repeat(40) {
             delay(100)
             nanos += 100_000_000
             scene.render(nanos)
         }
 
-        val out = File(root, device.folder).apply { mkdirs() }
-        tabs.forEachIndexed { index, tab ->
-            if (index > 0) {
-                // Dar ekranda alt çubuk, genişte sol ray (bkz. MainShell). Koordinatlar dp cinsinden.
-                val point = when (device) {
-                    Device.PHONE -> Offset((index + 0.5f) * device.width / tabs.size, device.height - 40f)
-                    Device.DESKTOP -> Offset(40f, 40f + index * 60f)
-                }
-                val px = Offset(point.x * scale, point.y * scale)
-                scene.sendPointerEvent(PointerEventType.Press, px)
-                scene.sendPointerEvent(PointerEventType.Release, px)
-            }
-            settle()
-            val image = scene.render(nanos).encodeToData(EncodedImageFormat.PNG) ?: error("PNG üretilemedi")
-            File(out, "${persona.file}-${index + 1}-${tab.name.lowercase()}.png").writeBytes(image.bytes)
+        fun tap(dp: Offset) {
+            val px = Offset(dp.x * scale, dp.y * scale)
+            scene.sendPointerEvent(PointerEventType.Press, px)
+            scene.sendPointerEvent(PointerEventType.Release, px)
         }
-        scene.close()
-        coroutineContext.cancelChildren()
+
+        fun save(dir: File, name: String) {
+            // İmleç bir öğenin üstünde kalırsa görüntüde vurgulu çıkar; köşeye çekilir.
+            scene.sendPointerEvent(PointerEventType.Move, Offset(1f, 1f))
+            nanos += 100_000_000
+            val image = scene.render(nanos).encodeToData(EncodedImageFormat.PNG) ?: error("PNG üretilemedi")
+            File(dir, "$name.png").writeBytes(image.bytes)
+        }
+
+        fun close() = scene.close()
     }
 
     private companion object {
