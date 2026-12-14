@@ -1,0 +1,78 @@
+# Bütün birim ve arayüz testleri: ortak sözleşme (shared), uygulama (masaüstü JVM, Compose arayüz testleri dahil),
+# sunucu (gömülü PostgreSQL ile) ve web (Vitest + Testing Library). Linux makinesinde çalışır; macOS gerektiren iOS
+# derlemesi ayrıca apple.yml'dedir. Ekran görüntüsü turu (ScreenshotTour) -Pkres.screenshots.dir verilmediği için atlanır.
+name: Testler
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin:
+    name: Kotlin (shared, uygulama, sunucu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Testler
+        run: ./gradlew :shared:allTests :composeApp:desktopTest :server:test --console=plain
+
+      - name: Test raporları
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: kotlin-test-reports
+          path: |
+            shared/build/reports/tests/
+            composeApp/build/reports/tests/
+            server/build/reports/tests/
+          retention-days: 7
+
+  web:
+    name: Web (tip, lint, Vitest)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - run: npm ci
+
+      # Next.js'in rota tipleri (LayoutProps, RouteContext) derlemeden önce üretilir.
+      - name: Rota tipleri
+        run: npx next typegen
+
+      - name: Tip denetimi
+        run: npm run -s typecheck
+
+      - name: Lint
+        run: npx eslint src
+
+      - name: Testler
+        run: npm test
