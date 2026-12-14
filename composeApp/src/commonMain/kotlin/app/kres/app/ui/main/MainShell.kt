@@ -1,5 +1,9 @@
 package app.kres.app.ui.main
 
+import androidx.compose.foundation.background
+import androidx.compose.material3.MaterialTheme
+import app.kres.app.ui.design.NavItem
+import app.kres.app.ui.design.FloatingNavBar
 import app.kres.app.ui.more.LanguageScreen
 import app.kres.shared.i18n.TextKey
 import app.kres.shared.i18n.AppText
@@ -16,8 +20,6 @@ import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
@@ -215,16 +217,12 @@ fun MainShell(container: AppContainer, access: Access) {
                 Column(Modifier.fillMaxSize()) {
                     pickedContent(Modifier.weight(1f))
                     if (showNavigation) {
-                        NavigationBar {
-                            tabs.forEach { tab ->
-                                NavigationBarItem(
-                                    selected = tab == currentTab,
-                                    onClick = { onTabSelected(tab) },
-                                    icon = { Icon(tab.icon, contentDescription = null) },
-                                    label = { Text(tab.title) },
-                                )
-                            }
-                        }
+                        FloatingNavBar(
+                            items = tabs.map { NavItem(it.icon, it.title) },
+                            selected = tabs.indexOf(currentTab).coerceAtLeast(0),
+                            onSelect = { onTabSelected(tabs[it]) },
+                            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+                        )
                     }
                 }
             }

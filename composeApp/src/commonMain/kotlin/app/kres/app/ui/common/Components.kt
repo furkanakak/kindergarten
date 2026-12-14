@@ -1,5 +1,8 @@
 package app.kres.app.ui.common
 
+import androidx.compose.ui.draw.shadow
+import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.app.ui.design.CloudBackdrop
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -21,7 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material3.Button
+import app.kres.app.ui.design.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -85,18 +88,22 @@ fun Page(
     }
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = { Text(title, fontWeight = FontWeight.SemiBold) },
-                navigationIcon = {
-                    if (onBack != null) {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = AppText.commonGeri())
+            // Şeker Bulut başlığı: marka tonunda bulutlu bant, yuvarlak alt köşeler, Baloo 2 başlık.
+            CloudBackdrop {
+                TopAppBar(
+                    title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = AppText.commonGeri())
+                            }
                         }
-                    }
-                },
-                actions = { actions() },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            )
+                    },
+                    actions = { actions() },
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackbar) },
         floatingActionButton = floatingActionButton,
@@ -155,10 +162,13 @@ fun SectionCard(
     trailing: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
+    // Yastık gibi kart: büyük köşe, yumuşak pembe-mor gölge (Şeker Bulut).
+    val shadow = LocalSekerBulut.current.shadow
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().shadow(10.dp, MaterialTheme.shapes.large, ambientColor = shadow, spotColor = shadow),
+        shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
     ) {
         Column(Modifier.padding(16.dp)) {
             if (title != null) {
