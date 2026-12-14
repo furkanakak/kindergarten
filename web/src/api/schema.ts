@@ -183,6 +183,108 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/contexts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hesabın bağlamları (kurum üyelikleri): kurum adı, logosu, renkleri, çocuklar ve okunmamış bildirim sayısı. Kurum içeriği dönmez. */
+        get: operations["getMeContexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aynı cihaz oturumunda başka bir bağlama (kurum üyeliğine) geçer; yeni token döner, çıkış gerekmez */
+        post: operations["postAuthContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Girişli hesap davet kodunu kabul eder: çocuk bu hesaba bağlanır (başka kurumdaysa yeni bağlam açılır) ve o bağlama geçilir */
+        post: operations["postAuthInvitesAccept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invites/{code}/phone-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Davetteki numaraya doğrulama kodu gönderir (10 dakika geçerli, en çok 5 deneme) */
+        post: operations["postAuthInvitesCodeIdPhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/phone/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Telefon numarasını değiştirme: yeni numaraya doğrulama kodu gönderir */
+        post: operations["postMePhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Yeni numaraya gelen kodla telefon numarasını değiştirir; hesap ve çocuklar aynı kalır */
+        put: operations["putMePhone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organization/export": {
         parameters: {
             query?: never;
@@ -351,6 +453,66 @@ export interface paths {
          * @description İzin: SETTINGS
          */
         put: operations["putOrganizationHealthScope"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organization/branding/palettes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seçilebilecek hazır renk paletleri
+         * @description Roller: ADMIN
+         */
+        get: operations["getOrganizationBrandingPalettes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organization/branding/palette": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kurum rengi: hazır paletlerden birini seç; paletId boşsa logodan otomatik seçilir
+         * @description Roller: ADMIN
+         */
+        put: operations["putOrganizationBrandingPalette"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organization/branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kurum logosu (PNG, JPEG, WebP); otomatik paletteyse renk logodan çıkarılıp en yakın hazır palete oturtulur
+         * @description Roller: ADMIN
+         */
+        put: operations["putOrganizationBrandingLogo"];
         post?: never;
         delete?: never;
         options?: never;
@@ -754,10 +916,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Veli için davet kodu üretir
-         * @description İzin: ENROLLMENT
+         * Velinin numarasına bağlı tek kullanımlık davet (yalnızca müdür); aynı numaranın açık daveti varsa o iptal edilir
+         * @description Roller: ADMIN
          */
         post: operations["postInvites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{code}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daveti yeniden gönder: eski link geçersiz olur, yenisi üretilir (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postInvitesCodeIdResend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{code}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kullanılmamış daveti iptal et (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postInvitesCodeIdCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3338,6 +3540,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInviteRequest: {
+            code: string;
+            phoneCode?: string | null;
+        };
         AddNoteRequest: {
             body: string;
         };
@@ -3487,6 +3693,8 @@ export interface components {
             paletteId?: string | null;
             /** Format: int32 */
             version: number;
+            paletteAuto?: boolean;
+            logoColor?: string | null;
             slug?: string | null;
         };
         BulkAttendanceRequest: {
@@ -3584,6 +3792,9 @@ export interface components {
             /** Format: int32 */
             smsFailed?: number;
         };
+        ConfirmPhoneChangeRequest: {
+            code: string;
+        };
         /** @enum {string} */
         ConsentDecision: "APPROVED" | "DECLINED";
         ConsentDecisionDto: {
@@ -3603,6 +3814,30 @@ export interface components {
         ConsentRequest: {
             participantId: string;
             decision: components["schemas"]["ConsentDecision"];
+        };
+        ContextChildDto: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            photoUrl?: string | null;
+        };
+        ContextDto: {
+            membershipId: string;
+            role: components["schemas"]["Role"];
+            organization: components["schemas"]["ContextOrganizationDto"];
+            children?: components["schemas"]["ContextChildDto"][];
+            /** Format: int32 */
+            unreadNotifications?: number;
+            current?: boolean;
+        };
+        ContextOrganizationDto: {
+            id: string;
+            name: string;
+            logoUrl?: string | null;
+            primaryColor: string;
+            palette: components["schemas"]["BrandPalette"];
+            /** Format: int32 */
+            brandVersion?: number;
         };
         CreateAnnouncementRequest: {
             title: string;
@@ -3651,6 +3886,9 @@ export interface components {
         CreateInviteRequest: {
             participantId: string;
             relation: string;
+            phone?: string | null;
+            guardianName?: string | null;
+            sendSms?: boolean;
         };
         CreateInvoiceRequest: {
             organizationId: string;
@@ -4076,6 +4314,12 @@ export interface components {
             expiresAt: string;
             usedAt?: string | null;
             link: string;
+            phone?: string | null;
+            guardianName?: string | null;
+            canceledAt?: string | null;
+            status?: components["schemas"]["InviteStatus"];
+            smsSent?: boolean;
+            requiresPhoneCode?: boolean;
         };
         InvitePreviewResponse: {
             organizationName: string;
@@ -4083,7 +4327,11 @@ export interface components {
             relation: string;
             /** Format: date-time */
             expiresAt: string;
+            phoneVerification?: boolean;
+            maskedPhone?: string | null;
         };
+        /** @enum {string} */
+        InviteStatus: "OPEN" | "USED" | "EXPIRED" | "CANCELED";
         InvoiceDto: {
             id: string;
             organizationId?: string | null;
@@ -4127,6 +4375,7 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+            membershipId?: string | null;
         };
         MarkNotificationsReadRequest: {
             ids?: string[];
@@ -4135,6 +4384,7 @@ export interface components {
         MeResponse: {
             user: components["schemas"]["UserDto"];
             organization: components["schemas"]["OrganizationDto"];
+            contexts?: components["schemas"]["ContextDto"][];
             groups: components["schemas"]["GroupDto"][];
             assignedGroupIds?: string[];
             children: components["schemas"]["ParticipantDto"][];
@@ -4386,6 +4636,11 @@ export interface components {
         PaymentMethod: "CASH" | "TRANSFER" | "CARD";
         /** @enum {string} */
         Permission: "FEES" | "TRANSPORT" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "REPORTS" | "SETTINGS" | "STAFF";
+        PhoneCodeSentResponse: {
+            maskedPhone: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         PickupPersonDto: {
             id: string;
             kind: components["schemas"]["PickupPersonKind"];
@@ -4586,6 +4841,7 @@ export interface components {
             displayName: string;
             email: string;
             password: string;
+            phoneCode?: string | null;
         };
         RegisterDeviceRequest: {
             token: string;
@@ -4598,6 +4854,10 @@ export interface components {
             /** Format: date */
             date: string;
             reason?: string | null;
+        };
+        ResendInviteRequest: {
+            sendSms?: boolean;
+            phone?: string | null;
         };
         RespondApprovalRequest: {
             participantId: string;
@@ -4727,6 +4987,9 @@ export interface components {
             paid: boolean;
             note?: string | null;
         };
+        SetPaletteRequest: {
+            paletteId?: string | null;
+        };
         SetPaymentRequest: {
             paid: boolean;
             note?: string | null;
@@ -4800,6 +5063,9 @@ export interface components {
         StartPasswordResetRequest: {
             email: string;
         };
+        StartPhoneChangeRequest: {
+            phone: string;
+        };
         SubmitPreRegistrationRequest: {
             childFirstName: string;
             childLastName: string;
@@ -4813,6 +5079,9 @@ export interface components {
             guardianEmail?: string | null;
             note?: string | null;
             privacyNoticeAccepted: boolean;
+        };
+        SwitchContextRequest: {
+            membershipId: string;
         };
         /** @enum {string} */
         SyncOpStatus: "APPLIED" | "PARTIAL" | "DUPLICATE" | "REJECTED";
@@ -4989,6 +5258,7 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AcceptInviteRequest = components['schemas']['AcceptInviteRequest'];
 export type AddNoteRequest = components['schemas']['AddNoteRequest'];
 export type AllergyDto = components['schemas']['AllergyDto'];
 export type AllergySeverity = components['schemas']['AllergySeverity'];
@@ -5026,11 +5296,15 @@ export type ComposePreviewDto = components['schemas']['ComposePreviewDto'];
 export type ComposeRecipientDto = components['schemas']['ComposeRecipientDto'];
 export type ComposeRequest = components['schemas']['ComposeRequest'];
 export type ComposeResultDto = components['schemas']['ComposeResultDto'];
+export type ConfirmPhoneChangeRequest = components['schemas']['ConfirmPhoneChangeRequest'];
 export type ConsentDecision = components['schemas']['ConsentDecision'];
 export type ConsentDecisionDto = components['schemas']['ConsentDecisionDto'];
 export type ConsentDto = components['schemas']['ConsentDto'];
 export type ConsentPurpose = components['schemas']['ConsentPurpose'];
 export type ConsentRequest = components['schemas']['ConsentRequest'];
+export type ContextChildDto = components['schemas']['ContextChildDto'];
+export type ContextDto = components['schemas']['ContextDto'];
+export type ContextOrganizationDto = components['schemas']['ContextOrganizationDto'];
 export type CreateAnnouncementRequest = components['schemas']['CreateAnnouncementRequest'];
 export type CreateApprovalRequest = components['schemas']['CreateApprovalRequest'];
 export type CreateDocumentRequest = components['schemas']['CreateDocumentRequest'];
@@ -5091,6 +5365,7 @@ export type InstitutionAdminResponse = components['schemas']['InstitutionAdminRe
 export type InstitutionNoticeDto = components['schemas']['InstitutionNoticeDto'];
 export type InviteDto = components['schemas']['InviteDto'];
 export type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
+export type InviteStatus = components['schemas']['InviteStatus'];
 export type InvoiceDto = components['schemas']['InvoiceDto'];
 export type InvoiceStatus = components['schemas']['InvoiceStatus'];
 export type LanguageDto = components['schemas']['LanguageDto'];
@@ -5136,6 +5411,7 @@ export type PasswordTokenPreview = components['schemas']['PasswordTokenPreview']
 export type PasswordTokenPurpose = components['schemas']['PasswordTokenPurpose'];
 export type PaymentMethod = components['schemas']['PaymentMethod'];
 export type Permission = components['schemas']['Permission'];
+export type PhoneCodeSentResponse = components['schemas']['PhoneCodeSentResponse'];
 export type PickupPersonDto = components['schemas']['PickupPersonDto'];
 export type PickupPersonKind = components['schemas']['PickupPersonKind'];
 export type PlanDto = components['schemas']['PlanDto'];
@@ -5164,6 +5440,7 @@ export type RedeemInviteRequest = components['schemas']['RedeemInviteRequest'];
 export type RegisterDeviceRequest = components['schemas']['RegisterDeviceRequest'];
 export type RejectPreRegistrationRequest = components['schemas']['RejectPreRegistrationRequest'];
 export type ReportAbsenceRequest = components['schemas']['ReportAbsenceRequest'];
+export type ResendInviteRequest = components['schemas']['ResendInviteRequest'];
 export type RespondApprovalRequest = components['schemas']['RespondApprovalRequest'];
 export type Role = components['schemas']['Role'];
 export type RouteDayDto = components['schemas']['RouteDayDto'];
@@ -5188,6 +5465,7 @@ export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResp
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
 export type SetEventCoverRequest = components['schemas']['SetEventCoverRequest'];
 export type SetInvoicePaymentRequest = components['schemas']['SetInvoicePaymentRequest'];
+export type SetPaletteRequest = components['schemas']['SetPaletteRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
 export type SleepBulkRequest = components['schemas']['SleepBulkRequest'];
 export type SleepRecordDto = components['schemas']['SleepRecordDto'];
@@ -5200,7 +5478,9 @@ export type StaffModule = components['schemas']['StaffModule'];
 export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto'];
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
+export type StartPhoneChangeRequest = components['schemas']['StartPhoneChangeRequest'];
 export type SubmitPreRegistrationRequest = components['schemas']['SubmitPreRegistrationRequest'];
+export type SwitchContextRequest = components['schemas']['SwitchContextRequest'];
 export type SyncOpStatus = components['schemas']['SyncOpStatus'];
 export type TemplateCategory = components['schemas']['TemplateCategory'];
 export type TextEntryDto = components['schemas']['TextEntryDto'];
@@ -5547,6 +5827,202 @@ export interface operations {
             };
         };
     };
+    getMeContexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postAuthContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchContextRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postAuthInvitesAccept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postAuthInvitesCodeIdPhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCodeSentResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postMePhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPhoneChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCodeSentResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putMePhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPhoneChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     postOrganizationExport: {
         parameters: {
             query?: never;
@@ -5850,6 +6326,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationSettingsDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getOrganizationBrandingPalettes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaletteTemplate"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putOrganizationBrandingPalette: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPaletteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putOrganizationBrandingLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLogoRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -6603,6 +7174,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postInvitesCodeIdResend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postInvitesCodeIdCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
             };
         };
         responses: {
@@ -12114,6 +12755,7 @@ export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["sch
 export const feeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeeStatus"]> = ["PAID", "UNPAID", "OVERDUE"];
 export const handoverTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HandoverType"]> = ["ARRIVED", "PICKED_UP"];
 export const imageUploadPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImageUploadPurpose"]> = ["USER_PHOTO", "PARTICIPANT_PHOTO", "EVENT_COVER", "VIDEO_THUMBNAIL"];
+export const inviteStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InviteStatus"]> = ["OPEN", "USED", "EXPIRED", "CANCELED"];
 export const invoiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceStatus"]> = ["PAID", "OPEN", "OVERDUE"];
 export const legalDocumentKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegalDocumentKind"]> = ["PRIVACY_NOTICE", "EXPLICIT_CONSENT"];
 export const mealAmountValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MealAmount"]> = ["ALL", "MOST", "HALF", "LITTLE", "NONE"];

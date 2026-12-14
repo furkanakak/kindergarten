@@ -31,6 +31,12 @@ class SessionManagerTest {
         override suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse = error("kullanılmıyor")
         override suspend fun me(): MeResponse = me.invoke()
         override suspend fun branding(organizationId: String): BrandingDto = error("kullanılmıyor")
+        override suspend fun switchContext(membershipId: String): AuthResponse = error("kullanılmıyor")
+        override suspend fun acceptInvite(code: String, phoneCode: String?): AuthResponse = error("kullanılmıyor")
+        override suspend fun sendInvitePhoneCode(code: String): app.kres.shared.model.PhoneCodeSentResponse = error("kullanılmıyor")
+        override suspend fun sendPhoneChangeCode(phone: String): app.kres.shared.model.PhoneCodeSentResponse = error("kullanılmıyor")
+        override suspend fun confirmPhoneChange(code: String) = error("kullanılmıyor")
+        override suspend fun contexts(): List<app.kres.shared.model.ContextDto> = error("kullanılmıyor")
         var logouts = 0
         override suspend fun logout() {
             logouts++

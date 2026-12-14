@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,13 +72,16 @@ class OwnFeesViewModel(
 
 @Composable
 fun OwnFeesScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
-    val vm = viewModel { OwnFeesViewModel(container.childRepository, access.children.first().id) }
+    val vm = viewModel { OwnFeesViewModel(container.childRepository, (access.selectedChild ?: access.children.first()).id) }
+    // Seçili çocuk tek yerden gelir (üstteki seçici ya da bu ekrandaki seçim); ekran onu izler.
+    val selectedId = access.selectedChild?.id
+    LaunchedEffect(selectedId) { if (selectedId != null && selectedId != vm.state.value.childId) vm.selectChild(selectedId) }
     val state by vm.state.collectAsStateWithLifecycle()
 
     Page(title = AppText.commonAidat(), onBack = onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             if (access.children.size > 1) {
-                ChoiceRow(access.children.map { it.id }, state.childId, label = { id -> access.children.first { it.id == id }.firstName }, onSelect = vm::selectChild)
+                ChoiceRow(access.children.map { it.id }, state.childId, label = { id -> access.children.first { it.id == id }.firstName }, onSelect = { id -> container.session.selectChild(access.me.user.id, id) })
             }
             Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
                 LoadStateView(state.charges, onRetry = vm::load) { charges ->

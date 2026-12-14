@@ -57,7 +57,7 @@ class MigrationsTest {
         DriverManager.getConnection(url, config.user, config.password).use { c ->
             c.exec("INSERT INTO organizations (id, name, timezone) VALUES ('$org', 'Eski Kreş', 'Europe/Istanbul')")
             c.exec("INSERT INTO groups (id, org_id, name) VALUES ('$group', '$org', 'Papatyalar')")
-            c.exec("INSERT INTO users (id, org_id, role, display_name) VALUES ('$teacher', '$org', 'TEACHER', 'Öğretmen')")
+            c.exec("INSERT INTO users (id, org_id, role, display_name, email, password_hash) VALUES ('$teacher', '$org', 'TEACHER', 'Öğretmen', 'ogretmen@eski.test', 'hash-1')")
             // Serbest metin alerji: virgülle ayrılmış, boşluklu ve boş parçalı.
             c.exec(
                 """INSERT INTO participants (id, org_id, group_id, first_name, last_name, allergies) VALUES
@@ -104,6 +104,11 @@ class MigrationsTest {
             assertEquals("Elden alındı", note)
             assertEquals(teacher, by)
             assertNull(cancelled)
+
+            // Hesap: her eski kullanıcı kendi hesabını alır; e-posta ve şifre hesaba taşınır, üyelikte şifre kalmaz.
+            assertEquals(listOf(listOf<Any?>(teacher, "ogretmen@eski.test", "hash-1")), c.rows("SELECT id, email, password_hash FROM accounts"))
+            assertEquals(listOf(listOf<Any?>(teacher)), c.rows("SELECT account_id FROM users"))
+            assertTrue(c.rows("SELECT 1 FROM information_schema.columns WHERE table_name = 'users' AND column_name = 'password_hash'").isEmpty())
 
             // Anket: eski çoklu seçim bayrağı türe dönüşür; yeni alanlar güvenli varsayılanda.
             val polls = c.rows("SELECT id, kind, anonymous FROM polls").associate { it[0] to (it[1] to it[2]) }

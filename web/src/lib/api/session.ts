@@ -1,5 +1,6 @@
 import type { CompletePasswordRequest, LoginRequest, PlatformUserDto, RedeemInviteRequest, UserDto } from "@/api/schema";
-import { ApiError } from "./client";
+import type { QueryClient } from "@tanstack/react-query";
+import { api, ApiError, unwrap } from "./client";
 
 /**
  * Oturum açma/kapama. Bunlar Ktor'a değil Next.js'in /session uç noktalarına gider;
@@ -11,6 +12,46 @@ export function login(body: LoginRequest) {
 
 export function redeemInvite(body: RedeemInviteRequest) {
   return postSession<{ user: UserDto }>("/session/redeem", body);
+}
+
+/** Aynı oturumda başka bir kuruma (bağlama) geçer; çerezdeki token yenisiyle değişir. */
+export function switchContext(membershipId: string) {
+  return postSession<{ user: UserDto }>("/session/context", { membershipId });
+}
+
+let moving: Promise<boolean> | null = null;
+
+/** Geçiş yapılamadı: oturum sunucuda da kapatılır, önbellek boşaltılır (giriş ekranına dönülür). */
+async function leave(queryClient: QueryClient) {
+  await logout().catch(() => undefined);
+  queryClient.clear();
+}
+
+/**
+ * Bulunulan kurumdaki erişim kapandı: hesabın en son kullanılan açık kurumuna geçilir ve önbellek boşaltılır.
+ * Aynı anda düşen birden çok istek tek geçiş yapar. Açık kurum yoksa false (giriş ekranına dönülür).
+ */
+export function moveToOpenContext(queryClient: QueryClient): Promise<boolean> {
+  moving ??= (async () => {
+    try {
+      const contexts = await unwrap(api.GET("/api/me/contexts"));
+      const next = contexts[0];
+      if (!next) {
+        await leave(queryClient);
+        return false;
+      }
+      await switchContext(next.membershipId);
+      // Önceki kurumun verisi atılır; açık sorgular yeni kurumla yeniden yüklenir.
+      void queryClient.resetQueries();
+      return true;
+    } catch {
+      await leave(queryClient);
+      return false;
+    } finally {
+      moving = null;
+    }
+  })();
+  return moving;
 }
 
 /** Çıkış: oturum sunucuda da kapatılır. */

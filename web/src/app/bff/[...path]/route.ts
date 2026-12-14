@@ -38,7 +38,9 @@ async function forward(request: NextRequest, ctx: RouteContext<"/bff/[...path]">
   if (!token) return passThrough(upstream);
 
   // Oturum sunucuda bittiyse (çıkış, şifre değişikliği, hesap kapatma) ya da kurum askıya alındıysa çerez de silinir.
-  if (upstream.status === 401 || (upstream.status === 403 && realm === "organization" && (await isSuspended(upstream.clone())))) {
+  // "context_closed": bu kurumdaki erişim kapandı ama hesabın başka kurumu var; oturum (çerez) sürer, istemci geçiş yapar.
+  const contextClosed = upstream.status === 401 && (await errorCode(upstream.clone())) === "context_closed";
+  if (!contextClosed && (upstream.status === 401 || (upstream.status === 403 && realm === "organization" && (await isSuspended(upstream.clone()))))) {
     const response = await passThrough(upstream);
     const cleared = new NextResponse(response.body, { status: response.status, headers: response.headers });
     clearSessionCookie(cleared, realm);
@@ -47,9 +49,13 @@ async function forward(request: NextRequest, ctx: RouteContext<"/bff/[...path]">
   return passThrough(upstream);
 }
 
-async function isSuspended(response: Response): Promise<boolean> {
+async function errorCode(response: Response): Promise<string | undefined> {
   const body = await response.json().catch(() => null);
-  return body?.code === "organization_suspended";
+  return body?.code;
+}
+
+async function isSuspended(response: Response): Promise<boolean> {
+  return (await errorCode(response)) === "organization_suspended";
 }
 
 export { forward as GET, forward as POST, forward as PUT, forward as DELETE };

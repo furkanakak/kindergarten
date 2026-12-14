@@ -9,7 +9,9 @@ import { ClosureScreen } from "@/features/closure/closure-screen";
 import { ConsentDocuments } from "@/features/legal/consent-documents";
 import { isRouteVisible, visibleNavigation } from "@/lib/navigation";
 import { api, unwrap } from "@/lib/api/client";
-import { logout } from "@/lib/api/session";
+import { logout, switchContext } from "@/lib/api/session";
+import type { ContextDto } from "@/api/schema";
+import { contextLabel } from "@/lib/contexts";
 import { brandingStyle } from "@/lib/brand";
 import { rememberBrandSlug } from "@/lib/brand-slug";
 import { roleLabel } from "@/lib/labels";
@@ -47,8 +49,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   rememberBrandSlug(organization.branding.slug);
   return (
     <SessionProvider me={me.data}>
-      <div style={brandingStyle(organization.branding)} className="flex min-h-screen flex-col bg-brand-bg text-brand-ink">
-        <TopBar title={organization.branding.displayName} logoUrl={organization.branding.logoUrl} userName={user.displayName} role={roleLabel[user.role]} />
+      <div style={brandingStyle(organization.branding)} className="brand-scope flex min-h-screen flex-col bg-brand-bg text-brand-ink">
+        <TopBar title={organization.branding.displayName} logoUrl={organization.branding.logoUrl} userName={user.displayName} role={roleLabel[user.role]}>
+          {(me.data.contexts?.length ?? 0) > 1 && <ContextSwitcher contexts={me.data.contexts ?? []} />}
+        </TopBar>
         {me.data.closure ? (
           <main className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">
             <ClosureScreen closure={me.data.closure} timeZone={organization.timezone} />
@@ -65,7 +69,57 @@ export function AppShell({ children }: { children: ReactNode }) {
   );
 }
 
-function TopBar({ title, logoUrl, userName, role }: { title: string; logoUrl?: string | null; userName: string; role: string }) {
+/**
+ * Aynı hesabın kurumları (bağlamları) arasında geçiş: birden çok kurumda çalışan personel ya da başka kurumda
+ * çocuğu olan veli için. Geçişte yeni token çereze yazılır, önceki kurumun tüm verisi bellekten atılır ve
+ * ana sayfaya dönülür; tema yeni kurumun renklerine kısa bir geçişle döner.
+ */
+export function ContextSwitcher({ contexts }: { contexts: ContextDto[] }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const current = contexts.find((c) => c.current);
+  const onChange = async (membershipId: string) => {
+    if (membershipId === current?.membershipId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await switchContext(membershipId);
+      // Önceki kurumun verisi bir an bile görünmesin: önce önbellek boşaltılır (açık sorgular yeni kurumla yeniden
+      // yüklenir), sonra ana sayfaya gidilir.
+      const reloaded = queryClient.resetQueries();
+      router.replace("/");
+      await reloaded;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Kurum değiştirilemedi.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      <span className="sr-only">Kurum</span>
+      <select
+        value={current?.membershipId ?? ""}
+        disabled={busy}
+        onChange={(e) => onChange(e.target.value)}
+        title={error ?? undefined}
+        aria-invalid={error ? true : undefined}
+        className="max-w-48 truncate rounded-lg border border-white/40 bg-white/15 px-2 py-1 text-brand-contrast sm:max-w-64 [&>option]:text-stone-900"
+      >
+        {contexts.map((c) => (
+          <option key={c.membershipId} value={c.membershipId}>
+            {contextLabel(c)}
+          </option>
+        ))}
+      </select>
+      {error && <span role="alert" className="sr-only">{error}</span>}
+    </label>
+  );
+}
+
+function TopBar({ title, logoUrl, userName, role, children }: { title: string; logoUrl?: string | null; userName: string; role: string; children?: ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -86,6 +140,7 @@ function TopBar({ title, logoUrl, userName, role }: { title: string; logoUrl?: s
         <span className="truncate">{title}</span>
       </Link>
       <div className="flex items-center gap-3 text-sm">
+        {children}
         <span className="hidden sm:inline">
           {userName} <span className="opacity-75">· {role}</span>
         </span>

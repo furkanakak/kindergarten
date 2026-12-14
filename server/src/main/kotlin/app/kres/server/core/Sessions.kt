@@ -12,6 +12,7 @@ import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inSubQuery
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
 import java.util.UUID
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -34,7 +35,10 @@ object Sessions {
         AuthSessions.insert {
             it[id] = sessionId
             when (principal) {
-                is UserPrincipal -> it[userId] = principal.userId
+                is UserPrincipal -> {
+                    it[userId] = principal.userId
+                    it[accountId] = AccountStore.accountIdOf(principal.userId)
+                }
                 is PlatformPrincipal -> it[platformUserId] = principal.userId
             }
             it[createdAt] = now
@@ -43,6 +47,22 @@ object Sessions {
         }
         return Issued(s.jwt.issue(principal, now, expiresAt), expiresAt)
     }
+
+    /**
+     * Aynı cihaz oturumunda başka bir üyeliğe (bağlama) geçiş: yeni token aynı oturum kimliğini taşır, süresi
+     * oturumun kalan süresidir. Üyeliğin oturumun hesabına ait olduğunu çağıran denetler.
+     */
+    fun switchContext(s: Services, principal: UserPrincipal): Issued {
+        val expiresAt = AuthSessions.select(AuthSessions.expiresAt).where { AuthSessions.id eq principal.sessionId }.single()[AuthSessions.expiresAt]
+        AuthSessions.update({ AuthSessions.id eq principal.sessionId }) { it[userId] = principal.userId }
+        return Issued(s.jwt.issue(principal, s.clock.now(), expiresAt), expiresAt)
+    }
+
+    /** Oturum açık ve süresi dolmamışsa sahibi olan hesap. */
+    fun activeAccount(sessionId: UUID, now: Instant): UUID? =
+        AuthSessions.select(AuthSessions.accountId)
+            .where { (AuthSessions.id eq sessionId) and AuthSessions.revokedAt.isNull() and (AuthSessions.expiresAt greater now) }
+            .singleOrNull()?.get(AuthSessions.accountId)
 
     fun isActive(sessionId: UUID, now: Instant): Boolean =
         AuthSessions.select(AuthSessions.id)
@@ -55,17 +75,29 @@ object Sessions {
         DeviceTokens.deleteWhere { DeviceTokens.sessionId eq sessionId }
     }
 
-    /** Şifre değişince, hesap kapatılınca: kullanıcının bütün cihazlarındaki oturumlar düşer. */
-    fun revokeAllForUser(userId: UUID, now: Instant) {
-        AuthSessions.update({ (AuthSessions.userId eq userId) and AuthSessions.revokedAt.isNull() }) { it[revokedAt] = now }
-        DeviceTokens.deleteWhere { DeviceTokens.userId eq userId }
+    /** Şifre değişince: hesabın bütün cihazlarındaki oturumlar düşer ([except] hariç). */
+    fun revokeAllForAccount(accountId: UUID, now: Instant, except: UUID? = null) {
+        AuthSessions.update({
+            (AuthSessions.accountId eq accountId) and AuthSessions.revokedAt.isNull() and
+                (if (except == null) Op.TRUE else AuthSessions.id neq except)
+        }) { it[revokedAt] = now }
+        DeviceTokens.deleteWhere { (DeviceTokens.accountId eq accountId) and (if (except == null) Op.TRUE else (DeviceTokens.sessionId neq except)) }
     }
 
-    /** Kurum askıya alınınca ya da iptal edilince bütün kullanıcılarının oturumları düşer. */
+    /**
+     * Bir üyelik kapanınca (kişi kurumdan çıkarıldı, rolü değişti) ya da kurum kapanınca oturum düşürülmez: oturum
+     * hesabındır ve kişinin başka kurumlardaki bağlamlarını da taşır. O üyelikle gelen ilk istek reddedilir
+     * (bkz. [Policy.load]); bildirimler üyelik kapalıyken zaten gönderilmez. Yalnızca üyeliğin tek bağlam olduğu
+     * hesaplarda oturumlar da kapatılır (cihaz bir daha bildirim almasın).
+     */
+    fun endMembership(userId: UUID, now: Instant) {
+        val accountId = AccountStore.accountIdOf(userId)
+        if (AccountStore.openMemberships(accountId).none { it[Users.id] != userId }) revokeAllForAccount(accountId, now)
+    }
+
+    /** Kurum askıya alınınca ya da iptal edilince yalnızca o kurumdan başka bağlamı olmayan hesapların oturumları düşer. */
     fun revokeAllForOrganization(orgId: UUID, now: Instant) {
-        val users = Users.select(Users.id).where { Users.orgId eq orgId }
-        AuthSessions.update({ (AuthSessions.userId inSubQuery users) and AuthSessions.revokedAt.isNull() }) { it[revokedAt] = now }
-        DeviceTokens.deleteWhere { DeviceTokens.userId inSubQuery users }
+        Users.select(Users.id).where { Users.orgId eq orgId }.map { it[Users.id] }.forEach { endMembership(it, now) }
     }
 }
 
@@ -84,6 +116,9 @@ object PasswordLinks {
         createdByUser: UUID? = null,
         createdByPlatform: UUID? = null,
     ): PasswordLinkDto {
+        // Kurumun ürettiği link, başka kurumlarda da üyeliği olan bir hesabın şifresini değiştiremez.
+        if (createdByUser != null && !AccountStore.orgMayManagePassword(userId))
+            conflict("Bu kişinin hesabı başka kurumlarda da kullanılıyor; şifresini kendisi değiştirmeli", "account_shared")
         val now = s.clock.now()
         val token = Codes.secretToken()
         val expiresAt = now + if (purpose == PasswordTokenPurpose.SETUP) SETUP_TTL else RESET_TTL
@@ -100,8 +135,9 @@ object PasswordLinks {
         }
         val link = PasswordLinkDto("${s.config.webBaseUrl}/sifre/$token", expiresAt)
         // E-posta adresi varsa link ayrıca e-postayla gider (MAIL_DRIVER=log iken yalnızca günlüğe yazılır).
-        Users.select(Users.email, Users.displayName).where { Users.id eq userId }.singleOrNull()?.let { user ->
-            user[Users.email]?.let { email ->
+        Users.join(Accounts, JoinType.INNER, Users.accountId, Accounts.id).select(Accounts.email, Users.displayName)
+            .where { Users.id eq userId }.singleOrNull()?.let { user ->
+            user[Accounts.email]?.let { email ->
                 s.mail.enqueue(Emails.passwordLink(email, user[Users.displayName], link.link, setup = purpose == PasswordTokenPurpose.SETUP))
             }
         }

@@ -32,6 +32,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Phone
+import app.kres.app.ui.main.AddChildRoute
+import app.kres.app.ui.main.PhoneChangeRoute
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -80,6 +84,9 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                     if (access.showOwnFees) MenuItem(Icons.Filled.ShoppingCart, AppText.commonAidat()) { onNavigate(OwnFeesRoute) }
                     if (access.showFeesAdmin && access.showClassroom) MenuItem(Icons.Filled.ShoppingCart, AppText.commonAidatYonetimi()) { onNavigate(FeesAdminRoute) }
                     if (access.showStaff) MenuItem(Icons.Filled.Person, AppText.commonPersonel()) { onNavigate(StaffRoute) }
+                    // Başka çocuğun (aynı ya da başka kurumdaki) davet kodu bu hesaba eklenir; personel de kendi çocuğunu ekleyebilir.
+                    MenuItem(Icons.Filled.Add, AppText.moreDavetKoduylaCocukEkle()) { onNavigate(AddChildRoute) }
+                    MenuItem(Icons.Filled.Phone, AppText.moreTelefonNumarami()) { onNavigate(PhoneChangeRoute) }
                     MenuItem(Icons.Filled.Lock, AppText.commonKvkkVeGizlilik()) { onNavigate(PrivacyRoute) }
                     MenuItem(Icons.Filled.Settings, AppText.moreDil()) { onNavigate(LanguageRoute) }
                 }

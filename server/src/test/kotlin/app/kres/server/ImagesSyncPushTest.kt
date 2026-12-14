@@ -245,12 +245,14 @@ class ImagesSyncPushTest {
         val push = RecordingPush()
         val notifier = Notifier(push, SystemClock)
         val (on, off) = dbQuery {
-            val users = Users.selectAll().where { Users.email inList listOf("veli@papatya.test", "veli2@papatya.test") }
-                .associate { it[Users.email] to it[Users.id] }
-            val on = users.getValue("veli2@papatya.test")
-            val off = users.getValue("veli@papatya.test")
-            listOf(on to "tok-on", off to "tok-off").forEach { (user, token) ->
-                DeviceTokens.insert { it[DeviceTokens.token] = token; it[userId] = user; it[platform] = "ios"; it[updatedAt] = Clock.System.now() }
+            // Demo velinin Lale'de de üyeliği var; testin konusu Papatya üyelikleri.
+            val rows = Users.selectAll().where { Users.email inList listOf("veli@papatya.test", "veli2@papatya.test") }.toList()
+            val papatya = rows.first { it[Users.email] == "veli2@papatya.test" }[Users.orgId]
+            val users = rows.filter { it[Users.orgId] == papatya }.associate { it[Users.email] to (it[Users.id] to it[Users.accountId]) }
+            val (on, onAccount) = users.getValue("veli2@papatya.test")
+            val (off, offAccount) = users.getValue("veli@papatya.test")
+            listOf(Triple(on, onAccount, "tok-on"), Triple(off, offAccount, "tok-off")).forEach { (user, account, token) ->
+                DeviceTokens.insert { it[DeviceTokens.token] = token; it[userId] = user; it[accountId] = account; it[platform] = "ios"; it[updatedAt] = Clock.System.now() }
             }
             NotificationPreferences.insert { it[userId] = off; it[category] = "COMMUNITY"; it[NotificationPreferences.push] = false }
             on to off

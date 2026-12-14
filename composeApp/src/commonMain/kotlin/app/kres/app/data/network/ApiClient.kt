@@ -142,6 +142,7 @@ class ApiClient(
         val error = runCatching { json.decodeFromString(ErrorResponse.serializer(), text) }.getOrNull()
         if (endpoint.authenticated) {
             when {
+                status == 401 && error?.code == ApiException.CONTEXT_CLOSED -> _sessionExpired.tryEmit(SessionEnd(notice = error.message, contextClosed = true))
                 status == 401 -> _sessionExpired.tryEmit(SessionEnd(notice = null))
                 error?.code == ApiException.ORGANIZATION_SUSPENDED -> _sessionExpired.tryEmit(SessionEnd(notice = error.message))
             }
@@ -191,10 +192,17 @@ class ApiException(
         /** Kurum askıya alındı ya da kapatıldı; kullanıcı giriş ekranına döner, mesaj orada gösterilir. */
         const val ORGANIZATION_SUSPENDED = "organization_suspended"
 
+        /** Token'ın kurumdaki erişimi kapandı; hesabın başka açık bağlamı var (oturum sürüyor). */
+        const val CONTEXT_CLOSED = "context_closed"
+
         /** Velinin güncel sağlık açık rızası yok; ilaç ya da aşı girilemez. */
         const val HEALTH_CONSENT_MISSING = "health_consent_missing"
     }
 }
 
 /** Sunucunun bitirdiği oturum. [notice] giriş ekranında gösterilecek açıklamadır (ör. kurum askıya alındı). */
-data class SessionEnd(val notice: String?)
+data class SessionEnd(
+    val notice: String?,
+    /** Bu bağlam kapandı ama hesabın açık başka bağlamı var: çıkış yerine oraya geçilir. */
+    val contextClosed: Boolean = false,
+)

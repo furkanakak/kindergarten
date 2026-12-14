@@ -82,8 +82,7 @@ fun ApiRegistry.guardiansFeature(s: Services) {
             if (!guardian[Users.active]) conflict("Bu veli hesabı zaten pasif", "already_inactive")
             val now = s.clock.now()
             Users.update({ Users.id eq guardianId }) { it[active] = false }
-            Sessions.revokeAllForUser(guardianId, now)
-            DeviceTokens.deleteWhere { DeviceTokens.userId eq guardianId }
+            Sessions.endMembership(guardianId, now)
             PasswordTokens.update({ (PasswordTokens.userId eq guardianId) and PasswordTokens.usedAt.isNull() }) { it[usedAt] = now }
             RecordAuditLog.write(
                 context, AuditEntity.GUARDIAN_ACCOUNT, guardianId, AuditAction.DEACTIVATED, now,

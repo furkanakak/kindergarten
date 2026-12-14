@@ -20,6 +20,10 @@ object Organizations : Table("organizations") {
     val paletteId = text("palette_id").nullable()
     val brandPalette = text("brand_palette").nullable()
     val brandVersion = integer("brand_version").default(1)
+    /** Palet logodan otomatik mı seçildi; müdür ya da platform bir palet seçince false olur. */
+    val paletteAuto = bool("palette_auto").default(true)
+    /** Logodan çıkarılan baskın renk (bkz. LogoColors). */
+    val logoColor = text("logo_color").nullable()
     val createdAt = timestamp("created_at")
     val status = text("status")
     val planId = uuid("plan_id").nullable()
@@ -73,15 +77,28 @@ object Groups : Table("groups") {
     override val primaryKey = PrimaryKey(id)
 }
 
+/** Kişinin giriş kimliği; hiçbir kuruma ait değildir (bkz. V15). */
+object Accounts : Table("accounts") {
+    val id = uuid("id")
+    val displayName = text("display_name")
+    val email = text("email").nullable()
+    val phone = text("phone").nullable()
+    val passwordHash = text("password_hash").nullable()
+    val createdAt = timestamp("created_at")
+    val lastLoginAt = timestamp("last_login_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** Bir hesabın bir kurumdaki üyeliği (bağlam): veli ya da personel. Kurum içi bütün yetkiler buna bağlıdır. */
 object Users : Table("users") {
     val id = uuid("id")
+    val accountId = uuid("account_id")
     val orgId = uuid("org_id")
     val role = text("role")
     val displayName = text("display_name")
     val email = text("email").nullable()
     val phone = text("phone").nullable()
     val photoKey = text("photo_key").nullable()
-    val passwordHash = text("password_hash").nullable()
     val active = bool("active")
     val createdAt = timestamp("created_at")
     val lastLoginAt = timestamp("last_login_at").nullable()
@@ -145,7 +162,25 @@ object Invites : Table("invites") {
     val expiresAt = timestamp("expires_at")
     val usedAt = timestamp("used_at").nullable()
     val usedBy = uuid("used_by").nullable()
+    /** Velinin numarası (+90...); kabulde bu numaraya kod gider. Eski davetlerde boş. */
+    val phone = text("phone").nullable()
+    val guardianName = text("guardian_name").nullable()
+    val canceledAt = timestamp("canceled_at").nullable()
     override val primaryKey = PrimaryKey(code)
+}
+
+/** SMS doğrulama kodları (bkz. PhoneCodes). */
+object PhoneCodesTable : Table("phone_codes") {
+    val id = uuid("id")
+    val purpose = text("purpose")
+    val subject = text("subject")
+    val phone = text("phone")
+    val codeHash = text("code_hash")
+    val createdAt = timestamp("created_at")
+    val expiresAt = timestamp("expires_at")
+    val attempts = integer("attempts")
+    val consumedAt = timestamp("consumed_at").nullable()
+    override val primaryKey = PrimaryKey(id)
 }
 
 object Attendance : Table("attendance") {
@@ -389,7 +424,9 @@ object Notifications : Table("notifications") {
 
 object DeviceTokens : Table("device_tokens") {
     val token = text("token")
-    val userId = uuid("user_id")
+    /** Kaydedildiği andaki üyelik (bilgi amaçlı); bildirim hesaba gider (bkz. Notifier). */
+    val userId = uuid("user_id").nullable()
+    val accountId = uuid("account_id")
     val platform = text("platform")
     val updatedAt = timestamp("updated_at")
     /** Kaydı yapan oturum; oturum kapanınca token silinir, çıkış yapan cihaza bildirim gitmez. */
@@ -425,6 +462,7 @@ object ConsentDecisions : Table("consent_decisions") {
 object AuthSessions : Table("auth_sessions") {
     val id = uuid("id")
     val userId = uuid("user_id").nullable()
+    val accountId = uuid("account_id").nullable()
     val platformUserId = uuid("platform_user_id").nullable()
     val createdAt = timestamp("created_at")
     val expiresAt = timestamp("expires_at")

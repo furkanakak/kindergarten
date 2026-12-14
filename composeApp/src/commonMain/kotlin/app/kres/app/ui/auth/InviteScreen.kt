@@ -35,6 +35,7 @@ import app.kres.app.data.repository.AuthRepository
 import app.kres.app.session.SessionManager
 import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.SectionCard
+import app.kres.app.ui.common.PhoneCodeInput
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.userMessage
 import app.kres.shared.model.InvitePreviewResponse
@@ -46,13 +47,17 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * Velinin davet koduyla hesap açması. İki adım:
- *  1. Kod girilir, sunucudan önizleme alınır ("Papatya Çocuk Evi · Defne için Anne daveti").
- *  2. Ad, e-posta ve şifre girilir; hesap açılır ve oturum başlar.
+ * Davet koduyla çocuğa bağlanma. İki kullanım:
+ *  - Oturum yokken (giriş ekranından): kod → önizleme → ad, e-posta, şifre → hesap açılır.
+ *  - Oturum açıkken ("Daha" → "Davet koduyla çocuk ekle", [signedIn]): kod → önizleme → çocuk bu hesaba eklenir;
+ *    başka kurumdaysa o kurumun bağlamına geçilir. Yeni hesap açılmaz.
+ * Davet bir numaraya bağlıysa ([InvitePreviewResponse.phoneVerification]) o numaraya gelen kod da istenir.
  */
 class InviteViewModel(
     private val auth: AuthRepository,
     private val session: SessionManager,
+    private val signedIn: Boolean = false,
+    private val onAccepted: () -> Unit = {},
 ) : ViewModel() {
     data class UiState(
         val code: String = "",
@@ -60,21 +65,35 @@ class InviteViewModel(
         val displayName: String = "",
         val email: String = "",
         val password: String = "",
+        val phoneCode: String = "",
+        /** Kodun gönderildiği numara (gizli); gönderilince dolar. */
+        val codeSentTo: String? = null,
         val busy: Boolean = false,
         val error: String? = null,
+        val signedIn: Boolean = false,
     ) {
+        val needsPhoneCode: Boolean get() = preview?.phoneVerification == true
+        private val phoneCodeReady: Boolean get() = !needsPhoneCode || phoneCode.length == 6
         val canCheckCode: Boolean get() = !busy && code.isNotBlank()
         val canRedeem: Boolean
-            get() = !busy && preview != null && displayName.isNotBlank() && email.contains('@') && password.length >= MIN_PASSWORD
+            get() = !busy && preview != null && phoneCodeReady &&
+                (signedIn || (displayName.isNotBlank() && email.contains('@') && password.length >= MIN_PASSWORD))
     }
 
-    private val _state = MutableStateFlow(UiState())
+    private val _state = MutableStateFlow(UiState(signedIn = signedIn))
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    fun onCodeChange(value: String) = _state.update { it.copy(code = value.uppercase(), preview = null, error = null) }
+    fun onCodeChange(value: String) =
+        _state.update { it.copy(code = value.uppercase(), preview = null, phoneCode = "", codeSentTo = null, error = null) }
     fun onNameChange(value: String) = _state.update { it.copy(displayName = value, error = null) }
     fun onEmailChange(value: String) = _state.update { it.copy(email = value, error = null) }
     fun onPasswordChange(value: String) = _state.update { it.copy(password = value, error = null) }
+    fun onPhoneCodeChange(value: String) = _state.update { it.copy(phoneCode = value.filter(Char::isDigit).take(6), error = null) }
+
+    fun sendPhoneCode() = run(_state.value.preview != null && !_state.value.busy) {
+        val sent = auth.sendInvitePhoneCode(_state.value.code)
+        _state.update { it.copy(busy = false, codeSentTo = sent.maskedPhone) }
+    }
 
     fun checkCode() = run(_state.value.canCheckCode) {
         val preview = auth.previewInvite(_state.value.code)
@@ -83,8 +102,15 @@ class InviteViewModel(
 
     fun redeem() = run(_state.value.canRedeem) {
         val s = _state.value
-        val response = auth.redeemInvite(RedeemInviteRequest(s.code.trim(), s.displayName.trim(), s.email.trim(), s.password))
-        session.onAuthenticated(response)
+        val phoneCode = s.phoneCode.takeIf { s.needsPhoneCode }
+        if (s.signedIn) {
+            session.acceptInvite(s.code.trim(), phoneCode)
+            _state.update { it.copy(busy = false) }
+            onAccepted()
+        } else {
+            val response = auth.redeemInvite(RedeemInviteRequest(s.code.trim(), s.displayName.trim(), s.email.trim(), s.password, phoneCode))
+            session.onAuthenticated(response)
+        }
     }
 
     private fun run(allowed: Boolean, block: suspend () -> Unit) {
@@ -101,18 +127,18 @@ class InviteViewModel(
 }
 
 @Composable
-fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
-    val vm = viewModel { InviteViewModel(container.authRepository, container.session) }
+fun InviteScreen(container: AppContainer, onBack: () -> Unit, signedIn: Boolean = false, onAccepted: () -> Unit = {}) {
+    val vm = viewModel { InviteViewModel(container.authRepository, container.session, signedIn, onAccepted) }
     val state by vm.state.collectAsStateWithLifecycle()
 
-    Page(title = AppText.authDavetKodu(), onBack = onBack) { padding ->
+    Page(title = if (signedIn) AppText.moreDavetKoduylaCocukEkle() else AppText.authDavetKodu(), onBack = onBack) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 420.dp)) {
                 Text(
-                    AppText.authKresinizinSizeGonderdigiDavetKodunu(),
+                    if (signedIn) AppText.moreDavetKoduAciklama() else AppText.authKresinizinSizeGonderdigiDavetKodunu(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -137,37 +163,51 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
                     SectionCard(title = preview.organizationName) {
                         Text(AppText.authIcinDaveti(preview.participantFirstName, preview.relation.lowercase()), style = MaterialTheme.typography.bodyLarge)
                     }
-                    Spacer(Modifier.height(16.dp))
-                    OutlinedTextField(
-                        value = state.displayName,
-                        onValueChange = vm::onNameChange,
-                        label = { Text(AppText.authAdinizSoyadiniz()) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = state.email,
-                        onValueChange = vm::onEmailChange,
-                        label = { Text(AppText.authEPosta()) },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = state.password,
-                        onValueChange = vm::onPasswordChange,
-                        label = { Text(AppText.authSifreEnAzKarakter(InviteViewModel.MIN_PASSWORD)) },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    if (state.needsPhoneCode) {
+                        Spacer(Modifier.height(16.dp))
+                        PhoneCodeInput(
+                            explanation = AppText.authDavetNumarayaBagli(preview.maskedPhone.orEmpty()),
+                            code = state.phoneCode,
+                            onCodeChange = vm::onPhoneCodeChange,
+                            sentTo = state.codeSentTo,
+                            busy = state.busy,
+                            onSend = vm::sendPhoneCode,
+                        )
+                    }
+                    if (!signedIn) {
+                        Spacer(Modifier.height(16.dp))
+                        OutlinedTextField(
+                            value = state.displayName,
+                            onValueChange = vm::onNameChange,
+                            label = { Text(AppText.authAdinizSoyadiniz()) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = state.email,
+                            onValueChange = vm::onEmailChange,
+                            label = { Text(AppText.authEPosta()) },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedTextField(
+                            value = state.password,
+                            onValueChange = vm::onPasswordChange,
+                            label = { Text(AppText.authSifreEnAzKarakter(InviteViewModel.MIN_PASSWORD)) },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = vm::redeem, enabled = state.canRedeem, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(AppText.authHesabimiAc())
+                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                        else Text(if (signedIn) AppText.authCocuguEkle() else AppText.authHesabimiAc())
                     }
                 }
 

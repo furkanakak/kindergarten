@@ -24,6 +24,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -38,6 +44,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import app.kres.app.AppContainer
 import app.kres.app.session.Access
+import app.kres.app.session.SessionState
 import app.kres.app.ui.calendar.CalendarScreen
 import app.kres.app.ui.classroom.ClassroomScreen
 import app.kres.app.ui.consent.ConsentScreen
@@ -53,6 +60,8 @@ import app.kres.app.ui.messages.ConversationScreen
 import app.kres.app.ui.messages.ThreadsScreen
 import app.kres.app.ui.messages.titleFor
 import app.kres.app.ui.more.MoreScreen
+import app.kres.app.ui.more.PhoneChangeScreen
+import app.kres.app.ui.auth.InviteScreen
 import app.kres.app.ui.notifications.NotificationsScreen
 import app.kres.app.ui.polls.PollsScreen
 import app.kres.app.ui.staff.StaffScreen
@@ -141,6 +150,11 @@ fun MainShell(container: AppContainer, access: Access) {
                 ConversationScreen(container, access, route.threadId, route.title, onBack = back)
             }
             composable<NotificationsRoute> { NotificationsScreen(container, access, onBack = back, onNavigate = { navController.navigate(it) }) }
+            composable<AddChildRoute> {
+                // Çocuk eklenince oturum yeni bağlamla yeniden kurulur (başka kurumsa kabuk da yenilenir).
+                InviteScreen(container, onBack = back, signedIn = true, onAccepted = back)
+            }
+            composable<PhoneChangeRoute> { PhoneChangeScreen(container, onBack = back) }
             composable<PrivacyRoute> { ConsentScreen(container, mandatory = false, onBack = back) }
             composable<LanguageRoute> { LanguageScreen(container, onBack = back) }
             composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }
@@ -155,42 +169,67 @@ fun MainShell(container: AppContainer, access: Access) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val wide = maxWidth >= 840.dp
-        val showNavigation = currentTab != null && tabs.size > 1
-        if (wide) {
-            Row(Modifier.fillMaxSize()) {
-                if (showNavigation) {
-                    NavigationRail(Modifier.padding(top = 8.dp)) {
-                        tabs.forEach { tab ->
-                            NavigationRailItem(
-                                selected = tab == currentTab,
-                                onClick = { onTabSelected(tab) },
-                                icon = { Icon(tab.icon, contentDescription = null) },
-                                label = { Text(tab.title) },
-                            )
+    // Üstteki çocuk / kurum seçicisi yalnız sekme köklerinde görünür; alt sayfalar seçili çocukla açılır.
+    val switching by container.session.switching.collectAsStateWithLifecycle()
+    val pickedContent = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            if (access.showContextPicker && currentTab != null) {
+                ContextPicker(access, switching, onSelect = { container.session.selectChild(it.membershipId, it.childId) })
+            }
+            content(Modifier.weight(1f))
+        }
+    }
+
+    // Oturum açıkken gelen kısa notlar (ör. kurum geçişi yapılamadı, bir kurumdaki erişim kapandı).
+    val notice by container.session.notice.collectAsStateWithLifecycle()
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(notice) {
+        // Oturum kapanırken bırakılan not (ör. kurum askıya alındı) giriş ekranınındır; burada tüketilmez.
+        if (notice != null && container.session.state.value is SessionState.SignedIn) {
+            container.session.noticeShown()
+            snackbar.showSnackbar(notice!!)
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val wide = maxWidth >= 840.dp
+            val showNavigation = currentTab != null && tabs.size > 1
+            if (wide) {
+                Row(Modifier.fillMaxSize()) {
+                    if (showNavigation) {
+                        NavigationRail(Modifier.padding(top = 8.dp)) {
+                            tabs.forEach { tab ->
+                                NavigationRailItem(
+                                    selected = tab == currentTab,
+                                    onClick = { onTabSelected(tab) },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
+                                    label = { Text(tab.title) },
+                                )
+                            }
                         }
                     }
+                    pickedContent(Modifier.weight(1f))
                 }
-                content(Modifier.weight(1f))
-            }
-        } else {
-            Column(Modifier.fillMaxSize()) {
-                content(Modifier.weight(1f))
-                if (showNavigation) {
-                    NavigationBar {
-                        tabs.forEach { tab ->
-                            NavigationBarItem(
-                                selected = tab == currentTab,
-                                onClick = { onTabSelected(tab) },
-                                icon = { Icon(tab.icon, contentDescription = null) },
-                                label = { Text(tab.title) },
-                            )
+            } else {
+                Column(Modifier.fillMaxSize()) {
+                    pickedContent(Modifier.weight(1f))
+                    if (showNavigation) {
+                        NavigationBar {
+                            tabs.forEach { tab ->
+                                NavigationBarItem(
+                                    selected = tab == currentTab,
+                                    onClick = { onTabSelected(tab) },
+                                    icon = { Icon(tab.icon, contentDescription = null) },
+                                    label = { Text(tab.title) },
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 88.dp))
     }
 }
 

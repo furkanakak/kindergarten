@@ -43,13 +43,33 @@ object Policy {
      * Oturum iptal edilmişse, süresi dolmuşsa ya da kullanıcı kapatılmışsa null döner (istek 401 alır).
      * Kurum askıdaysa ya da iptal edildiyse 403 `organization_suspended` fırlatır.
      */
+    /** Hata kodu: token'ın bağlamı kapandı ama hesabın açık başka bağlamı var (oturum sürüyor). */
+    const val CONTEXT_CLOSED = "context_closed"
+
+    /** Hesabın açık başka bağlamı varsa [CONTEXT_CLOSED] hatası (oturum sürer), yoksa null (401: oturum biter). */
+    private fun contextClosedOrNull(accountId: UUID): UserContext? {
+        if (AccountStore.openMemberships(accountId).isNotEmpty()) {
+            throw ApiException(HttpStatusCode.Unauthorized, CONTEXT_CLOSED, "Bu kurumdaki erişiminiz değişti; hesabınızın diğer kurumuna geçiliyor")
+        }
+        return null
+    }
+
     fun load(principal: UserPrincipal, now: Instant): UserContext? {
-        if (!Sessions.isActive(principal.sessionId, now)) return null
+        val sessionAccount = Sessions.activeAccount(principal.sessionId, now) ?: return null
         val row = Users.join(Organizations, JoinType.INNER, Users.orgId, Organizations.id)
-            .select(Users.active, Users.orgId, Organizations.status, Organizations.closedAt, Organizations.deletionDueAt)
-            .where { Users.id eq principal.userId }.singleOrNull() ?: return null
-        if (!row[Users.active] || row[Users.orgId] != principal.orgId) return null
-        requireOrganizationOpen(row[Organizations.status], principal.role)
+            .select(Users.active, Users.orgId, Users.accountId, Users.role, Organizations.status, Organizations.closedAt, Organizations.deletionDueAt)
+            .where { Users.id eq principal.userId }.singleOrNull()
+            ?: return contextClosedOrNull(sessionAccount) // üyelik silinmiş (ör. kurum kalıcı silindi)
+        // Token'daki üyelik bu oturumun hesabına ait ve token'daki kurumda olmalı.
+        if (row[Users.orgId] != principal.orgId || row[Users.accountId] != sessionAccount) return null
+        // Üyelik kapandıysa, rolü değiştiyse ya da kurum kapandıysa bu token artık geçmez. Hesabın açık başka bir
+        // bağlamı varsa oturum sürer: istemci "context_closed" kodunu görünce bağlam listesini alıp oraya geçer.
+        val roleChanged = row[Users.role] != principal.role.name
+        if (!row[Users.active] || roleChanged || !isOrganizationOpen(row[Organizations.status], principal.role)) {
+            if (!row[Users.active] || roleChanged) return contextClosedOrNull(sessionAccount)
+            contextClosedOrNull(sessionAccount)
+            requireOrganizationOpen(row[Organizations.status], principal.role)
+        }
         val access = accessOf(principal.userId, principal.role)
         return UserContext(
             principal = principal,
@@ -91,13 +111,14 @@ object Policy {
      * Pasif kurumun kullanıcıları giriş yapamaz ve API'yi kullanamaz. Kapatılan (silinmeyi bekleyen) kurumda
      * yalnızca kurum yöneticisi girebilir; o da yalnızca verileri dışa aktarabilir (bkz. [UserContext.closure]).
      */
+    fun isOrganizationOpen(status: String, role: Role): Boolean = when (status) {
+        OrganizationStatus.SUSPENDED.name -> false
+        OrganizationStatus.CANCELLED.name -> role == Role.ADMIN
+        else -> true
+    }
+
     fun requireOrganizationOpen(status: String, role: Role) {
-        val closedForUser = when (status) {
-            OrganizationStatus.SUSPENDED.name -> true
-            OrganizationStatus.CANCELLED.name -> role != Role.ADMIN
-            else -> false
-        }
-        if (closedForUser) {
+        if (!isOrganizationOpen(status, role)) {
             throw ApiException(HttpStatusCode.Forbidden, "organization_suspended", "Kurumunuzun hesabı şu anda kapalı. Kurum yönetiminizle iletişime geçin.")
         }
     }

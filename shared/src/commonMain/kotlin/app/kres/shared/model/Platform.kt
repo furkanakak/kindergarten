@@ -138,6 +138,10 @@ data class BrandingDto(
     val paletteId: String? = null,
     /** Her marka değişikliğinde artar; istemci önbelleği bununla tazelenir. */
     val version: Int,
+    /** Palet logodan otomatik mi seçildi (müdür bir palet seçene kadar). */
+    val paletteAuto: Boolean = true,
+    /** Logodan çıkarılan baskın renk (beyaz, siyah ve gri sayılmaz); otomatik palet buna en yakın hazır palettir. */
+    val logoColor: String? = null,
     /** Kuruma özel giriş adresi için kısa ad (web: /giris?kurum=slug). */
     val slug: String? = null,
 )
@@ -157,6 +161,10 @@ data class UpdateBrandingRequest(
 /** Logo yükleme: base64 kodlu PNG, JPEG ya da WebP (en çok [BrandLogo.MAX_BYTES]). null logoyu kaldırır. */
 @Serializable
 data class UpdateLogoRequest(val dataBase64: String? = null)
+
+/** Müdürün palet seçimi: hazır paletlerden biri; null logodan otomatik seçime döner. */
+@Serializable
+data class SetPaletteRequest(val paletteId: String? = null)
 
 @Serializable
 data class UpdateFeaturesRequest(val enabled: List<Feature>)

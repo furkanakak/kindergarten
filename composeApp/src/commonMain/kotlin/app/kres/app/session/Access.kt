@@ -28,7 +28,7 @@ import kotlinx.datetime.todayIn
  *
  * Ekranı gizlemek yalnızca kolaylıktır; asıl yetki denetimi her zaman sunucudadır.
  */
-class Access(val me: MeResponse) {
+class Access(val me: MeResponse, selectedChildId: String? = null) {
     val role: Role = me.user.role
     val isGuardian: Boolean = role == Role.GUARDIAN
 
@@ -53,8 +53,21 @@ class Access(val me: MeResponse) {
         return roleAllowed && permissionHeld && featureEnabled && moduleOpen
     }
 
-    /** Velinin çocukları. */
+    /** Velinin çocukları (bu bağlamda, yani bu kurumda). */
     val children: List<ParticipantDto> = me.children
+
+    /**
+     * Seçili çocuk: üstteki seçiciden. Aynı kurumdaki kardeşler arasında seçim yalnızca bunu değiştirir; başka
+     * kurumdaki çocuğa geçmek bağlamı (token, kurum, tema) değiştirir (bkz. [SessionManager.selectChild]).
+     */
+    val selectedChild: ParticipantDto? = children.firstOrNull { it.id == selectedChildId } ?: children.firstOrNull()
+
+    /** Hesabın bağlamları (kurum üyelikleri); seçici bunlardan kurulur. */
+    val contexts get() = me.contexts
+
+    /** Seçici gösterilsin mi: hesapta birden çok çocuk ya da birden çok bağlam varsa. */
+    val showContextPicker: Boolean
+        get() = me.contexts.size > 1 || me.contexts.sumOf { it.children.size } > 1
 
     /** Personel için erişebildiği sınıflar, veli için çocuklarının sınıfları. */
     val groups: List<GroupDto> = me.groups

@@ -22,6 +22,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -136,7 +137,10 @@ class TodayViewModel(
 @Composable
 fun TodayScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto) -> Unit) {
     val today = remember { access.today() }
-    val vm = viewModel { TodayViewModel(container.childRepository, today, access.children.first().id) }
+    val vm = viewModel { TodayViewModel(container.childRepository, today, (access.selectedChild ?: access.children.first()).id) }
+    // Seçili çocuk tek yerden gelir (üstteki seçici ya da bu ekrandaki seçim); ekran onu izler.
+    val selectedId = access.selectedChild?.id
+    LaunchedEffect(selectedId) { if (selectedId != null && selectedId != vm.state.value.childId) vm.selectChild(selectedId) }
     val state by vm.state.collectAsStateWithLifecycle()
     var absenceDialog by remember { mutableStateOf(false) }
 
@@ -146,12 +150,13 @@ fun TodayScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto)
         onMessageShown = vm::messageShown,
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (access.children.size > 1) {
+            // Seçici üstte görünüyorsa kardeş seçimi oradadır.
+            if (access.children.size > 1 && !access.showContextPicker) {
                 ChoiceRow(
                     items = access.children.map { it.id },
                     selected = state.childId,
                     label = { id -> access.children.first { it.id == id }.firstName },
-                    onSelect = vm::selectChild,
+                    onSelect = { id -> container.session.selectChild(access.me.user.id, id) },
                 )
             }
             DateSwitcher(state.date, today, onChange = vm::selectDate, allowFuture = true, modifier = Modifier.widthIn(max = 720.dp))

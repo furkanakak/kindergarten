@@ -108,7 +108,15 @@ object OrganizationLifecycle {
                 // Kurum satırı silinince kaydın kurum bağı boşalır; adı kayıtta kalır.
                 PlatformAudit.record(now, actor.id, "organization.delete", orgId, "Kurum kalıcı silindi (${mode.title}; $summary)", knownOrgName = snapshot.name)
             }
+            val accountIds = Users.select(Users.accountId).where { Users.orgId eq orgId }.map { it[Users.accountId] }.distinct()
             Organizations.deleteWhere { Organizations.id eq orgId }
+            // Yalnızca bu kurumda olan kişilerin hesapları (ad, e-posta, telefon, şifre özeti) de silinir; başka
+            // kurumda üyeliği süren hesaplar kalır.
+            accountIds.chunked(1000).forEach { chunk ->
+                Accounts.deleteWhere {
+                    (Accounts.id inList chunk) and notExists(Users.select(Users.id).where { Users.accountId eq Accounts.id })
+                }
+            }
             if (claimed) platformAdminEmails() else null
         } ?: return null
         s.mail.enqueueAll(platformAdmins.map { Emails.deleted(it, snapshot.name, summary) })

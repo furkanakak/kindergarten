@@ -13,9 +13,10 @@ import { Button } from "@/components/ui/button";
 import { ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Card, PageHeader } from "@/components/ui/layout";
+import { BrandingCard } from "./branding-card";
 
 export function SettingsScreen() {
-  const { viewer } = useSession();
+  const { viewer, me } = useSession();
   const query = useQuery({ queryKey: ["organization-settings"], queryFn: () => unwrap(api.GET("/api/organization/settings")) });
   return (
     <>
@@ -23,6 +24,7 @@ export function SettingsScreen() {
       <QueryView query={query}>
         {(settings) => (
           <div className="grid gap-4 lg:grid-cols-2">
+            {can(viewer, "PUT /api/organization/branding/palette") && <BrandingCard branding={me.organization.branding} />}
             <FeaturesCard key={settings.enabledFeatures.join()} settings={settings} />
             {can(viewer, "GET /api/organization/notices") && <InstitutionNotices />}
             {can(viewer, "POST /api/legal/documents") && <PublishLegalDocument />}

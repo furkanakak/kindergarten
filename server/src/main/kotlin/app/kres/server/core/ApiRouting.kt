@@ -3,7 +3,10 @@ package app.kres.server.core
 import app.kres.server.auth.AuthPrincipal
 import app.kres.server.auth.PlatformPrincipal
 import app.kres.server.auth.UserPrincipal
+import app.kres.server.db.Users
 import app.kres.server.db.dbQuery
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.selectAll
 import app.kres.shared.api.Api
 import app.kres.shared.api.Endpoint
 import app.kres.shared.api.HttpVerb
@@ -36,10 +39,14 @@ class ApiCall<Req : Any>(
     private val contextOrNull: UserContext?,
     private val platformOrNull: PlatformContext?,
     private val bodyOrNull: Req?,
+    private val accountOrNull: AccountScope? = null,
 ) {
     /** Oturumdaki kurum kullanıcısının izinleri, açık modülleri ve KVKK durumu. */
     val context: UserContext get() = contextOrNull ?: unauthorized()
-    val user: UserPrincipal get() = context.principal
+    val user: UserPrincipal get() = contextOrNull?.principal ?: accountOrNull?.principal ?: unauthorized()
+
+    /** Hesap düzeyindeki uç noktada oturumun hesabı (bkz. [app.kres.shared.api.Endpoint.accountLevel]). */
+    val account: AccountScope get() = accountOrNull ?: unauthorized()
 
     /** Oturumdaki platform ekibi üyesi (yalnızca Platform Yönetimi uç noktalarında). */
     val platform: PlatformContext get() = platformOrNull ?: unauthorized()
@@ -54,6 +61,9 @@ class ApiCall<Req : Any>(
     }
     fun queryInt(name: String): Int? = query(name)?.let { it.toIntOrNull() ?: badRequest("$name sayı olmalı") }
 }
+
+/** Hesap düzeyindeki isteğin sahibi: hesap ve token'daki (son seçili) üyelik. */
+data class AccountScope(val accountId: UUID, val principal: UserPrincipal)
 
 fun parseUuid(value: String, name: String = "id"): UUID =
     runCatching { UUID.fromString(value) }.getOrElse { notFound("Geçersiz $name") }
@@ -99,7 +109,8 @@ class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter,
                     null -> "ip:" + ClientAddress.of(call.request.origin.remoteAddress, call.request.headers["X-Forwarded-For"], trustedProxies)
                 }
                 limiter.check(ep.rateLimit, subject)
-                val context = if (ep.authenticated && ep.realm == Realm.ORGANIZATION) authorize(ep, principal as? UserPrincipal) else null
+                val account = if (ep.accountLevel) authorizeAccount(principal as? UserPrincipal) else null
+                val context = if (ep.authenticated && ep.realm == Realm.ORGANIZATION && !ep.accountLevel) authorize(ep, principal as? UserPrincipal) else null
                 val platform = if (ep.authenticated && ep.realm == Realm.PLATFORM) authorizePlatform(ep, principal as? PlatformPrincipal) else null
                 val body: Any? = ep.request?.let { serializer ->
                     val text = call.receiveText()
@@ -112,10 +123,25 @@ class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter,
                         badRequest("İstek gövdesi okunamadı: ${e.message?.lineSequence()?.firstOrNull()}")
                     }
                 }
-                val result = entry.handler(ApiCall(call, context, platform, body))
+                val result = entry.handler(ApiCall(call, context, platform, body, account))
                 call.respondText(ApiJson.encodeToString(ep.response, result), ContentType.Application.Json, HttpStatusCode.OK)
             }
         }
+    }
+
+    /**
+     * Hesap düzeyi: cihaz oturumu açık ve token'daki üyelik o oturumun hesabına ait olmalı. Üyeliğin kendisi
+     * kapanmış olabilir (kişi o kurumdan çıkarıldı): kişi yine de öbür bağlamlarına geçebilir.
+     */
+    private suspend fun authorizeAccount(principal: UserPrincipal?): AccountScope {
+        if (principal == null) unauthorized()
+        val accountId = dbQuery {
+            val session = Sessions.activeAccount(principal.sessionId, clock.now())
+            val owner = Users.select(Users.accountId).where { Users.id eq principal.userId }.singleOrNull()?.get(Users.accountId)
+            // Üyelik silinmişse (kurum kalıcı silindi) imzalı oturum hesabın kendisidir: kişi öbür bağlamına geçebilir.
+            session?.takeIf { owner == null || it == owner }
+        } ?: unauthorized("Oturumunuz kapanmış, yeniden giriş yapın")
+        return AccountScope(accountId, principal)
     }
 
     /** Sözleşmedeki kuralları sırayla uygular; ilk uymayan kural isteği reddeder. */

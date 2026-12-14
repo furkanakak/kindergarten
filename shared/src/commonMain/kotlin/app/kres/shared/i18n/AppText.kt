@@ -18,6 +18,17 @@ object AppText {
     val authGirisYap = TextKey("auth.giris_yap", "Giriş yap")
     val authHesabimiAc = TextKey("auth.hesabimi_ac", "Hesabımı aç")
     val authIcinDaveti = TextKey("auth.icin_daveti", "{0} için {1} daveti")
+    val authDogrulamaKodu = TextKey("auth.dogrulama_kodu", "Doğrulama kodu")
+    val authKodGonder = TextKey("auth.kod_gonder", "Kod gönder")
+    val authKoduYenidenGonder = TextKey("auth.kodu_yeniden_gonder", "Kodu yeniden gönder")
+    val authDavetNumarayaBagli = TextKey("auth.davet_numaraya_bagli", "Davet {0} numarasına bağlı. Bu numaraya gelen kodu yazın.")
+    val authKodGonderildi = TextKey("auth.kod_gonderildi", "Kod {0} numarasına gönderildi.")
+    val authCocuguEkle = TextKey("auth.cocugu_ekle", "Çocuğu ekle")
+    val moreTelefonNumarami = TextKey("more.telefon_numarami", "Telefon numaramı değiştir")
+    val moreYeniNumara = TextKey("more.yeni_numara", "Yeni cep numarası")
+    val moreNumaraAciklama = TextKey("more.numara_aciklama", "Yeni numaranıza bir kod gönderilir. Kodu yazınca hesabınız ve çocuklarınız yeni numarayla aynen sürer.")
+    val moreNumaraDegisti = TextKey("more.numara_degisti", "Telefon numaranız değişti")
+    val moreNumarayiDegistir = TextKey("more.numarayi_degistir", "Numarayı değiştir")
     val authKoduKontrolEt = TextKey("auth.kodu_kontrol_et", "Kodu kontrol et")
     val authKresinizinSizeGonderdigiDavetKodunu = TextKey("auth.kresinizin_size_gonderdigi_davet_kodunu_girin", "Kreşinizin size gönderdiği davet kodunu girin.")
     val authSifre = TextKey("auth.sifre", "Şifre")
@@ -303,6 +314,10 @@ object AppText {
 
     // ---- more ----
     val moreDaha = TextKey("more.daha", "Daha")
+    val moreDavetKoduylaCocukEkle = TextKey("more.davet_koduyla_cocuk_ekle", "Davet koduyla çocuk ekle")
+    val moreDavetKoduAciklama = TextKey("more.davet_kodu_aciklama", "Kurumun verdiği kodu yazın. Çocuk hesabınıza eklenir; başka bir kurumdaysa üstteki seçiciden geçebilirsiniz.")
+    val moreCocukEklendi = TextKey("more.cocuk_eklendi", "Çocuk hesabınıza eklendi")
+    val contextCocukSec = TextKey("context.cocuk_sec", "Çocuk ya da kurum seç")
     val moreDil = TextKey("more.dil", "Dil")
 
     // ---- notifications ----
@@ -380,6 +395,17 @@ object AppText {
             authGirisYap,
             authHesabimiAc,
             authIcinDaveti,
+            authDogrulamaKodu,
+            authKodGonder,
+            authKoduYenidenGonder,
+            authDavetNumarayaBagli,
+            authKodGonderildi,
+            authCocuguEkle,
+            moreTelefonNumarami,
+            moreYeniNumara,
+            moreNumaraAciklama,
+            moreNumaraDegisti,
+            moreNumarayiDegistir,
             authKoduKontrolEt,
             authKresinizinSizeGonderdigiDavetKodunu,
             authSifre,
@@ -640,6 +666,10 @@ object AppText {
             messagesSecilecekKimseYok,
             messagesVeliyeYaz,
             moreDaha,
+            moreDavetKoduylaCocukEkle,
+            moreDavetKoduAciklama,
+            moreCocukEklendi,
+            contextCocukSec,
             moreDil,
             notificationsBildirimYok,
             notificationsTumunuOkunduSay,

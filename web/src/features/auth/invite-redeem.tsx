@@ -33,12 +33,52 @@ export function InviteRedeem() {
         <strong>{invite.organizationName}</strong> sizi <strong>{invite.participantFirstName}</strong> için{" "}
         <strong>{invite.relation}</strong> olarak davet etti. Davet {formatDateTime(invite.expiresAt, browserTimeZone())} tarihine kadar geçerli.
       </p>
-      <RedeemForm code={code} />
+      <RedeemForm code={code} phoneVerification={invite.phoneVerification ?? false} maskedPhone={invite.maskedPhone ?? null} />
     </div>
   );
 }
 
-function RedeemForm({ code }: { code: string }) {
+/**
+ * Davet bir numaraya bağlıysa çocuk, ancak o numaranın sahibi telefonuna gelen kodu yazınca bağlanır.
+ * Kod 10 dakika geçerlidir; bir dakika sonra yenisi istenebilir.
+ */
+function PhoneCodeField({ code, maskedPhone, value, onChange }: { code: string; maskedPhone: string | null; value: string; onChange: (v: string) => void }) {
+  const send = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/auth/invites/{code}/phone-code", { params: { path: { code } }, body: {} })),
+  });
+  return (
+    <div className="space-y-2 rounded-lg border border-stone-200 p-3">
+      <p className="text-sm">
+        Davet <strong>{maskedPhone}</strong> numarasına bağlı. Devam etmek için bu numaraya gelen kodu yazın.
+      </p>
+      <div className="flex items-end gap-2">
+        <div className="flex-1">
+          <Field label="Doğrulama kodu">
+            {(id) => (
+              <Input
+                id={id}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                required
+                value={value}
+                onChange={(e) => onChange(e.target.value.replace(/\D/g, ""))}
+              />
+            )}
+          </Field>
+        </div>
+        <Button type="button" variant="secondary" busy={send.isPending} onClick={() => send.mutate()}>
+          {send.isSuccess ? "Yeniden gönder" : "Kod gönder"}
+        </Button>
+      </div>
+      {send.isSuccess && <p className="text-xs text-stone-600">Kod {send.data.maskedPhone} numarasına gönderildi.</p>}
+      {send.isError && <ErrorNotice error={send.error} />}
+    </div>
+  );
+}
+
+function RedeemForm({ code, phoneVerification, maskedPhone }: { code: string; phoneVerification: boolean; maskedPhone: string | null }) {
+  const [phoneCode, setPhoneCode] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -58,7 +98,7 @@ function RedeemForm({ code }: { code: string }) {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (mismatch) return;
-    mutation.mutate({ code, displayName: displayName.trim(), email: email.trim(), password });
+    mutation.mutate({ code, displayName: displayName.trim(), email: email.trim(), password, phoneCode: phoneVerification ? phoneCode : undefined });
   };
 
   return (
@@ -87,6 +127,7 @@ function RedeemForm({ code }: { code: string }) {
           <Input id={id} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
         )}
       </Field>
+      {phoneVerification && <PhoneCodeField code={code} maskedPhone={maskedPhone} value={phoneCode} onChange={setPhoneCode} />}
       {mutation.isError && <ErrorNotice error={mutation.error} />}
       <Button type="submit" busy={mutation.isPending} disabled={mismatch} className="w-full">
         Hesabımı aç

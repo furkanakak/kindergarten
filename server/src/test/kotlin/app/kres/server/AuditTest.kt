@@ -35,9 +35,9 @@ class AuditTest {
         val admin = login("mudur@papatya.test")
         val group = json(get("/api/groups", admin)).jsonArray.first().str("id")
         val child = json(send("POST", "/api/participants", admin, """{"groupId":"$group","firstName":"Ayrılan","lastName":"Çocuk"}""")).str("id")
-        val code = json(send("POST", "/api/invites", admin, """{"participantId":"$child","relation":"Anne"}""")).str("code")
+        val code = invite(admin, "$child", "Anne")
         val email = "ayrilan-${UUID.randomUUID().toString().take(8)}@papatya.test"
-        val redeemed = send("POST", "/api/auth/invites/redeem", "", """{"code":"$code","displayName":"Ayrılan Velisi","email":"$email","password":"Sifre1234"}""")
+        val redeemed = send("POST", "/api/auth/invites/redeem", "", """{"code":"$code","phoneCode":"${phoneCode(code)}","displayName":"Ayrılan Velisi","email":"$email","password":"Sifre1234"}""")
         assertEquals(200, redeemed.status.value, redeemed.toString())
         val veli = json(redeemed).str("token")
         json(get("/api/legal/documents", veli)).jsonArray.forEach {
@@ -50,7 +50,7 @@ class AuditTest {
         val absence = send("POST", "/api/participants/$child/absence", veli, """{"date":"2099-01-01"}""")
         assertEquals(409, absence.status.value)
         assertEquals("participant_archived", json(absence).str("code"))
-        assertEquals(409, send("POST", "/api/invites", admin, """{"participantId":"$child","relation":"Baba"}""").status.value)
+        assertEquals(409, send("POST", "/api/invites", admin, """{"participantId":"$child","relation":"Baba","phone":"05321112233"}""").status.value)
         // Çocuğun kendi geçmişi açık kalır; eski sınıfın kitlesi kapanır.
         assertEquals(200, get("/api/participants/$child", veli).status.value)
         assertTrue(json(get("/api/groups", veli)).jsonArray.isEmpty())
