@@ -7,8 +7,10 @@ import { useSession } from "@/components/app/session-context";
 import { useGroupParticipants } from "@/features/children/queries";
 import { can, isGuardian } from "@/lib/access";
 import { api, unwrap } from "@/lib/api/client";
+import { useMeta } from "@/lib/api/meta";
 import { fullName } from "@/lib/format";
 import { uploadMedia } from "@/lib/media/upload";
+import { acceptAttribute, uploadProblem } from "@/lib/media/upload-rules";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, Loading, SuccessNotice } from "@/components/ui/feedback";
 import { Checkbox, Field, Input } from "@/components/ui/form";
@@ -110,19 +112,33 @@ function UploadForm({ groupId }: { groupId: string }) {
       return next;
     });
 
+  const rules = useMeta().data?.upload;
+  const fileProblem = file && rules ? uploadProblem(file, rules) : null;
+
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (file && tagged.size > 0) upload.mutate(file);
+    if (file && !fileProblem && tagged.size > 0) upload.mutate(file);
   };
 
   return (
     <Card title="Yeni paylaşım">
       <form key={formKey} onSubmit={submit} className="space-y-4">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Fotoğraf ya da video">
-            {(id) => <Input id={id} type="file" accept="image/*,video/*" required onChange={(e) => setFile(e.target.files?.[0] ?? null)} />}
+          <Field label="Fotoğraf ya da video" hint={fileProblem && <span role="alert" className="text-red-700">{fileProblem}</span>}>
+            {(id) => (
+              <Input
+                id={id}
+                type="file"
+                accept={rules ? acceptAttribute(rules) : "image/*,video/*"}
+                required
+                aria-invalid={fileProblem ? true : undefined}
+                onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              />
+            )}
           </Field>
-          <Field label="Açıklama">{(id) => <Input id={id} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={200} />}</Field>
+          <Field label="Açıklama">
+            {(id) => <Input id={id} value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={rules?.captionMaxLength ?? 200} />}
+          </Field>
         </div>
         <fieldset>
           <legend className="mb-2 text-sm font-medium text-stone-700">Fotoğraftaki çocuklar</legend>
@@ -143,7 +159,7 @@ function UploadForm({ groupId }: { groupId: string }) {
         {upload.isError && <ErrorNotice error={upload.error} />}
         {upload.isSuccess && <SuccessNotice>Paylaşıldı.</SuccessNotice>}
         <div className="flex items-center gap-3">
-          <Button type="submit" busy={upload.isPending} disabled={!file || tagged.size === 0}>
+          <Button type="submit" busy={upload.isPending} disabled={!file || fileProblem !== null || tagged.size === 0}>
             Paylaş
           </Button>
           {upload.isPending && <span className="text-sm text-stone-600">%{Math.round(progress * 100)} yüklendi</span>}

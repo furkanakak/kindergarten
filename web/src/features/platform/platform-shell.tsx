@@ -25,6 +25,8 @@ interface PlatformSession {
 
 const PlatformSessionContext = createContext<PlatformSession | null>(null);
 
+export { formatBytes } from "@/lib/format";
+
 export function usePlatformSession(): PlatformSession {
   const session = useContext(PlatformSessionContext);
   if (!session) throw new Error("usePlatformSession yalnızca PlatformShell içinde kullanılabilir");
@@ -121,14 +123,3 @@ function TopBar({ user }: { user: PlatformUserDto }) {
   );
 }
 
-/** Bayt → "1,2 GB" */
-export function formatBytes(bytes: number): string {
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit++;
-  }
-  return `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: unit === 0 ? 0 : 1 }).format(value)} ${units[unit]}`;
-}

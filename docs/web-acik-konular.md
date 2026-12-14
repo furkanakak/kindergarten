@@ -14,7 +14,7 @@
 6. **Personel ve izin yönetimi** → `/personel` (yalnızca yönetici): hesap aç, rol / izin / sınıf, hesabı kapat, şifre linki.
 7. **Düzenleme ve silme** → sunucuda duyuru, etkinlik, anket, ilaç, aşı, medya, teslim ve çocuk kaydı için var.
    Web'de bu sürümde: aşı (düzelt / sil) ve ilaç talimatı (sil). Diğerleri aşağıda.
-10. **Yükleme kuralları** → `GET /api/meta` (`upload`) ve `UploadRules`.
+10. **Yükleme kuralları** → `GET /api/meta` (`upload`). Web dosya seçilirken tür ve boyutu denetler (`lib/media/upload-rules.ts`).
 11. **Bildirim türleri** → `NotificationType` enum'u ve `meta.notificationTypes` (veri anahtarlarıyla).
 
 ## Kalanlar
@@ -24,7 +24,6 @@
 - **Yönetici KVKK metinlerinin tamamını ve karar raporunu göremiyor** (eski 8. madde): uç nokta gerekiyor.
 - **Davet önizlemesi kurumu tanıtmıyor** (eski 9. madde): `InvitePreviewResponse` marka ve saat dilimi taşımıyor.
 - **Bildirime tıklayınca ilgili ekrana gitme:** tür ve veri anahtarları artık sözleşmede; web'de yönlendirme tablosu yazılmadı.
-- **Medya yüklemede `meta.upload` kuralları:** web hâlâ sunucu hatasına güveniyor; seçim anında boyut / tür denetimi eklenmeli.
 - **E-posta altyapısı yok:** şifre linkleri elle iletiliyor; veliler şifresini kendisi sıfırlayamıyor.
 - **Platform Yönetimi ayrı alan adı:** şimdilik aynı web'de `/platform`; IP kısıtı ya da SSO istenirse ayrı dağıtım düşünülmeli.
 
