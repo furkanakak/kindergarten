@@ -69,10 +69,14 @@ fun ApiRegistry.invitesFeature(s: Services) {
         dbQuery {
             Access.requireParticipant(context, participantId)
             val codes = InviteChildren.select(InviteChildren.code).where { InviteChildren.participantId eq participantId }.map { it[InviteChildren.code] }
-            GuardianInvites.toDtos(
+            val dtos = GuardianInvites.toDtos(
                 s,
                 Invites.selectAll().where { (Invites.code inList codes) and (Invites.orgId eq user.orgId) }.orderBy(Invites.createdAt, SortOrder.DESC).toList(),
             )
+            // Kardeş başka sınıftaysa ve bu personel o sınıfı görmüyorsa adı listede çıkmaz.
+            val visible = dtos.flatMap { d -> d.children.map { it.participantId } }.distinct()
+                .filter { id -> runCatching { Access.requireParticipant(context, UUID.fromString(id)) }.isSuccess }.toSet()
+            dtos.map { d -> d.copy(children = d.children.filter { it.participantId in visible }) }
         }
     }
 
@@ -139,7 +143,10 @@ fun ApiRegistry.invitesFeature(s: Services) {
         dbQuery {
             PhoneCodes.consume(verified, now)
             // Numara hesaba aittir; kurum üyeliklerindeki iletişim numarası da güncellenir. Hesap, çocuklar ve oturumlar aynı kalır.
-            Accounts.update({ Accounts.id eq accountId }) { it[phone] = verified.phone }
+            Accounts.update({ Accounts.id eq accountId }) {
+                it[phone] = verified.phone
+                it[phoneVerifiedAt] = now
+            }
             Users.update({ Users.accountId eq accountId }) { it[phone] = verified.phone }
         }
         OkResponse()
@@ -164,6 +171,9 @@ object GuardianInvites {
             val linked = !Guardianships.selectAll()
                 .where { (Guardianships.userId eq target) and (Guardianships.participantId eq participantId) }.empty()
             if (linked) conflict("Bu veli bu çocuğa zaten bağlı", "guardian_already_linked")
+            val ended = !EndedGuardianships.selectAll()
+                .where { (EndedGuardianships.userId eq target) and (EndedGuardianships.participantId eq participantId) }.empty()
+            if (ended) conflict("Bu veliyi çocuktan daha önce ayırdınız; çocuğun sayfasından \"Yeniden bağla\" ile bağlayın", "guardian_unlinked")
         }
         val open = phone?.let {
             Invites.selectAll().where {
@@ -192,15 +202,17 @@ object GuardianInvites {
     fun reissue(s: Services, old: ResultRow, phone: String, createdBy: UUID): InviteDto {
         val now = s.clock.now()
         val orgId = old[Invites.orgId]
+        // Bu numaranın kurumdaki açık daveti başka kardeşleri kapsıyorsa onlar da yeni linke taşınır (tek davet kuralı).
+        val replaced = Invites.select(Invites.code).where {
+            (Invites.orgId eq orgId) and (Invites.phone eq phone) and Invites.usedAt.isNull() and Invites.canceledAt.isNull()
+        }.forUpdate().map { it[Invites.code] } + old[Invites.code]
         val children = InviteChildren.join(Participants, JoinType.INNER, InviteChildren.participantId, Participants.id)
             .select(InviteChildren.participantId, InviteChildren.relation)
-            .where { (InviteChildren.code eq old[Invites.code]) and Participants.active and Participants.deletedAt.isNull() }
-            .map { it[InviteChildren.participantId] to it[InviteChildren.relation] }
+            .where { (InviteChildren.code inList replaced) and Participants.active and Participants.deletedAt.isNull() }
+            .associate { it[InviteChildren.participantId] to it[InviteChildren.relation] }
+            .toList()
         if (children.isEmpty()) conflict("Davetteki çocukların kaydı kapalı", "invite_no_children")
-        Invites.update({ (Invites.orgId eq orgId) and (Invites.phone eq phone) and Invites.usedAt.isNull() and Invites.canceledAt.isNull() }) {
-            it[canceledAt] = now
-        }
-        Invites.update({ (Invites.code eq old[Invites.code]) and Invites.canceledAt.isNull() }) { it[canceledAt] = now }
+        Invites.update({ (Invites.code inList replaced) and Invites.canceledAt.isNull() }) { it[canceledAt] = now }
         val code = insert(s, orgId, phone, old[Invites.guardianName], guardianByPhone(orgId, phone), createdBy)
         InviteChildren.batchInsert(children) { (participantId, relation) ->
             this[InviteChildren.code] = code
@@ -226,13 +238,16 @@ object GuardianInvites {
         return code
     }
 
-    /** Kurumda bu numaraya sahip açık veli üyeliği (kurumun girdiği numara ya da hesabın doğrulanmış numarası). */
+    /**
+     * Kurumda, hesabının numarası SMS koduyla doğrulanmış ve bu numara olan açık veli üyeliği. Yalnızca böyle bir veliye
+     * kod sormadan uygulama içi onay gider; kurumun ya da başka bir kurumun elle yazdığı numaraya güvenilmez.
+     */
     fun guardianByPhone(orgId: UUID, phone: String): UUID? =
-        Users.join(Accounts, JoinType.LEFT, Users.accountId, Accounts.id)
+        Users.join(Accounts, JoinType.INNER, Users.accountId, Accounts.id)
             .select(Users.id)
             .where {
                 (Users.orgId eq orgId) and (Users.role eq Role.GUARDIAN.name) and Users.active and
-                    ((Users.phone eq phone) or (Accounts.phone eq phone))
+                    (Accounts.phone eq phone) and Accounts.phoneVerifiedAt.isNotNull()
             }
             .orderBy(Users.createdAt)
             .firstOrNull()?.get(Users.id)

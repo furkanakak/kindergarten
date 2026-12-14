@@ -1,6 +1,10 @@
 package app.kres.server
 
+import app.kres.server.db.Accounts
+import app.kres.server.db.dbQuery
 import kotlinx.serialization.json.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.select
 import kotlin.test.*
 
 /**
@@ -161,5 +165,47 @@ class GuardianInvitePerOrgTest {
         // Geçersiz numara kaydı hiç açmaz.
         val bad = send("POST", "/api/participants", admin, """{"groupId":"$group","firstName":"X","lastName":"Y","guardians":[{"relation":"Anne","phone":"123"}]}""")
         assertEquals("invalid_phone", json(bad).str("code"))
+    }
+
+    @Test
+    fun `dogrulanmamis numaraya uygulama ici onay gitmez, kod istenir`() = TestServer.run {
+        val admin = login("mudur@papatya.test")
+        // Demo velinin hesabındaki numara kurumca yazılmıştır, SMS koduyla doğrulanmamıştır.
+        val demoPhone = dbQuery {
+            Accounts.select(Accounts.phone).where { Accounts.email eq "veli@papatya.test" }.single()[Accounts.phone]
+        } ?: error("demo velinin numarası yok")
+        val child = newChild(admin, "Yabanci")
+        val invite = json(send("POST", "/api/invites", admin, """{"participantId":"$child","relation":"Anne","phone":"$demoPhone"}"""))
+        assertFalse(invite.bool("inApp"), "doğrulanmamış numaraya kodsuz onay gitmemeli")
+        val veli = login("veli@papatya.test")
+        assertEquals("phone_code_required", json(send("POST", "/api/auth/invites/accept", veli, """{"code":"${invite.str("code")}"}""")).str("code"))
+    }
+
+    @Test
+    fun `yeniden gonderilen davet ayni numaranin diger kardeslerini dusurmez`() = TestServer.run {
+        val admin = login("mudur@papatya.test")
+        val a = newChild(admin, "Ada")
+        val b = newChild(admin, "Bora")
+        val wrong = ApiClient.nextPhone()
+        val right = ApiClient.nextPhone()
+        val codeA = invite(admin, a, "Anne", wrong)
+        invite(admin, b, "Anne", right)
+        // A'nın numarası yanlış girilmişti; doğru numarayla yeniden gönderilince B de aynı yeni linkte kalır.
+        val renewed = json(send("POST", "/api/invites/$codeA/resend", admin, """{"phone":"$right"}"""))
+        assertEquals(setOf(a, b), renewed.obj("children").arr.map { it.str("participantId") }.toSet())
+        assertEquals(renewed.str("code"), json(get("/api/participants/$b/invites", admin)).arr.single { it.str("status") == "OPEN" }.str("code"))
+    }
+
+    @Test
+    fun `ayrilan veli davetle geri eklenemez, mudur yeniden baglar`() = TestServer.run {
+        val admin = login("mudur@papatya.test")
+        val child = newChild(admin, "Deniz")
+        val phone = ApiClient.nextPhone()
+        val code = invite(admin, child, "Baba", phone)
+        val token = redeem(code, phoneCode(code), "ayrilan.${System.nanoTime()}@ornek.test")
+        val membership = json(get("/api/me", token)).obj("user").str("id")
+        assertEquals(200, send("POST", "/api/participants/$child/guardians/$membership/unlink", admin, "{}").status.value)
+        val again = send("POST", "/api/invites", admin, """{"participantId":"$child","relation":"Baba","phone":"$phone"}""")
+        assertEquals("guardian_unlinked", json(again).str("code"))
     }
 }

@@ -83,6 +83,8 @@ object Accounts : Table("accounts") {
     val displayName = text("display_name")
     val email = text("email").nullable()
     val phone = text("phone").nullable()
+    /** [phone] bu hesabın sahibine gelen SMS koduyla doğrulandı mı (davet kabulü ya da numara değiştirme). */
+    val phoneVerifiedAt = timestamp("phone_verified_at").nullable()
     val passwordHash = text("password_hash").nullable()
     val createdAt = timestamp("created_at")
     val lastLoginAt = timestamp("last_login_at").nullable()

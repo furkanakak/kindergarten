@@ -43,3 +43,7 @@ ALTER TABLE invites ADD COLUMN target_user_id UUID REFERENCES users (id) ON DELE
 CREATE UNIQUE INDEX invites_open_per_phone_uq ON invites (org_id, phone)
     WHERE phone IS NOT NULL AND used_at IS NULL AND canceled_at IS NULL;
 CREATE INDEX invites_target_idx ON invites (target_user_id) WHERE target_user_id IS NOT NULL;
+
+-- Uygulama içi onay yalnızca numarası SMS koduyla doğrulanmış hesaba gider: personel kaydında müdürün yazdığı numara
+-- doğrulanmış sayılmaz. Bugüne kadar kodla doğrulanan numara kaydı tutulmadığından eski hesaplar doğrulanmamış başlar.
+ALTER TABLE accounts ADD COLUMN phone_verified_at TIMESTAMPTZ;

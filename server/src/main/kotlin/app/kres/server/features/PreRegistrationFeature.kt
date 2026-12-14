@@ -125,7 +125,7 @@ fun ApiRegistry.preRegistrationFeature(s: Services) {
             Triple(preRegistrationDtos(s, PreRegistrations.selectAll().where { PreRegistrations.id eq id }.toList()).single(), email, invite)
         }
         email?.let { s.mail.enqueue(it) }
-        GuardianInvites.deliver(s, invite, sms = true)
+        runCatching { GuardianInvites.deliver(s, invite, sms = true) }
         dto
     }
 

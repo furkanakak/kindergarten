@@ -183,8 +183,12 @@ object Invitations {
         if (!inApp && needsPhoneCode(s, invite)) {
             if (verified == null || verified.phone != invite[Invites.phone]) badRequest("Telefonunuza gelen kodu yazın", "phone_code_required")
             PhoneCodes.consume(verified, now)
-            // Numaranın sahibi doğrulandı: hesapta numara yoksa bu numara yazılır.
-            Accounts.update({ (Accounts.id eq accountId) and Accounts.phone.isNull() }) { it[phone] = verified.phone }
+            // Numaranın sahibi doğrulandı. Hesabın doğrulanmış numarası yoksa bu numara yazılır ve doğrulanmış sayılır
+            // (müdürün personel kaydında yazdığı, doğrulanmamış numara bunun yerini tutmaz).
+            Accounts.update({ (Accounts.id eq accountId) and Accounts.phoneVerifiedAt.isNull() }) {
+                it[phone] = verified.phone
+                it[phoneVerifiedAt] = now
+            }
         }
         val orgId = invite[Invites.orgId]
         // Aynı hesabın eşzamanlı iki kabulü aynı kurumda iki üyelik açmasın: hesap satırı kilitlenir.

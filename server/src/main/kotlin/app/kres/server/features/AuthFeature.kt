@@ -238,7 +238,8 @@ fun ApiRegistry.authFeature(s: Services) {
             participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single() to invites
         }
         // Kayıt kaydedildi: davet linkleri SMS ile kendiliğinden gider (veli kurumda bağlıysa uygulamada onay ister).
-        invites.forEach { GuardianInvites.deliver(s, it, sms = true) }
+        // Kayıt tamamlandı; gönderim hatası kaydı geri almaz (müdür linki çocuğun sayfasından yeniden gönderebilir).
+        invites.forEach { runCatching { GuardianInvites.deliver(s, it, sms = true) } }
         dto
     }
 
