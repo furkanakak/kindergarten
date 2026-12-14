@@ -1,11 +1,13 @@
 import type { ButtonHTMLAttributes } from "react";
 
-type Variant = "primary" | "secondary" | "danger" | "ghost";
+type Variant = "primary" | "secondary" | "danger" | "dangerOutline" | "ghost";
 
 const variants: Record<Variant, string> = {
   primary: "bg-brand text-brand-contrast hover:opacity-90",
   secondary: "border border-stone-300 bg-white text-stone-800 hover:bg-stone-100",
   danger: "bg-red-600 text-white hover:bg-red-700",
+  /** Geri alınabilir ama dikkat isteyen işlemin ilk adımı (ör. "Sistemden çıkar"); onay ayrıca istenir. */
+  dangerOutline: "border border-red-300 bg-white text-red-700 hover:bg-red-50",
   ghost: "text-stone-700 hover:bg-stone-100",
 };
 

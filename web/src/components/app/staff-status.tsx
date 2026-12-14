@@ -46,7 +46,7 @@ export function StaffStatusControl(props: {
 
   if (!confirming) {
     return (
-      <Button size="sm" variant="danger" onClick={() => setConfirming(true)}>
+      <Button size="sm" variant="dangerOutline" onClick={() => setConfirming(true)}>
         Sistemden çıkar
       </Button>
     );
