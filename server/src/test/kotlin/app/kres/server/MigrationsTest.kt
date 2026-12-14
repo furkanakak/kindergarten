@@ -1,0 +1,126 @@
+package app.kres.server
+
+import org.flywaydb.core.Flyway
+import java.sql.Connection
+import java.sql.DriverManager
+import java.util.UUID
+import kotlin.test.*
+
+/**
+ * Veri dönüştüren göçlerin doğrudan testi: boş bir veritabanı eski şemaya (V8) kurulur, eski biçimde veri yazılır,
+ * sonra bütün göçler uygulanıp verinin yeni yerine doğru taşındığı denetlenir. Canlıdaki kurumların verisi bu
+ * adımlardan geçer; yalnızca yeni şemayla yazılan testler bunları hiç çalıştırmaz.
+ */
+class MigrationsTest {
+
+    private val config = TestServer.services.config.database
+    private val baseUrl = "jdbc:postgresql://localhost:${config.embeddedPort}"
+
+    private fun <T> withFreshDatabase(block: (url: String) -> T): T {
+        val name = "goc_${System.nanoTime()}"
+        DriverManager.getConnection("$baseUrl/postgres", config.user, config.password).use { it.createStatement().execute("CREATE DATABASE $name") }
+        try {
+            return block("$baseUrl/$name")
+        } finally {
+            DriverManager.getConnection("$baseUrl/postgres", config.user, config.password).use {
+                it.createStatement().execute("DROP DATABASE IF EXISTS $name WITH (FORCE)")
+            }
+        }
+    }
+
+    private fun migrate(url: String, target: String? = null) {
+        Flyway.configure()
+            .dataSource(url, config.user, config.password)
+            .locations("classpath:db/migration")
+            .apply { if (target != null) target(target) }
+            .load()
+            .migrate()
+    }
+
+    private fun Connection.exec(sql: String) = createStatement().use { it.execute(sql) }
+
+    private fun Connection.rows(sql: String): List<List<Any?>> = createStatement().use { st ->
+        st.executeQuery(sql).use { rs ->
+            val n = rs.metaData.columnCount
+            buildList { while (rs.next()) add((1..n).map { rs.getObject(it) }) }
+        }
+    }
+
+    @Test
+    fun `eski alerji metni, odeme isaretleri ve anket tipi yeni yerine tasinir`() = withFreshDatabase { url ->
+        migrate(url, target = "8")
+        val org = UUID.randomUUID(); val group = UUID.randomUUID(); val teacher = UUID.randomUUID()
+        val withAllergies = UUID.randomUUID(); val blankAllergies = UUID.randomUUID(); val noAllergies = UUID.randomUUID()
+        val period = UUID.randomUUID(); val paidCharge = UUID.randomUUID(); val openCharge = UUID.randomUUID()
+        val single = UUID.randomUUID(); val multiple = UUID.randomUUID()
+
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            c.exec("INSERT INTO organizations (id, name, timezone) VALUES ('$org', 'Eski Kreş', 'Europe/Istanbul')")
+            c.exec("INSERT INTO groups (id, org_id, name) VALUES ('$group', '$org', 'Papatyalar')")
+            c.exec("INSERT INTO users (id, org_id, role, display_name) VALUES ('$teacher', '$org', 'TEACHER', 'Öğretmen')")
+            // Serbest metin alerji: virgülle ayrılmış, boşluklu ve boş parçalı.
+            c.exec(
+                """INSERT INTO participants (id, org_id, group_id, first_name, last_name, allergies) VALUES
+                   ('$withAllergies', '$org', '$group', 'Ela', 'Kaya', ' Fıstık ,süt,, yumurta '),
+                   ('$blankAllergies', '$org', '$group', 'Can', 'Ak', '  '),
+                   ('$noAllergies', '$org', '$group', 'Ali', 'Er', NULL)""",
+            )
+            c.exec("INSERT INTO fee_periods (id, org_id, name, amount_kurus, due_date) VALUES ('$period', '$org', 'Ocak', 500000, '2026-01-10')")
+            // 2026-01-05 22:30 UTC = İstanbul'da 6 Ocak: ödeme günü kurumun saat dilimine göre yazılmalı.
+            c.exec(
+                """INSERT INTO fee_charges (id, period_id, participant_id, amount_kurus, paid_at, payment_note, recorded_by) VALUES
+                   ('$paidCharge', '$period', '$withAllergies', 500000, '2026-01-05T22:30:00Z', 'Elden alındı', '$teacher'),
+                   ('$openCharge', '$period', '$noAllergies', 500000, NULL, NULL, NULL)""",
+            )
+            c.exec(
+                """INSERT INTO polls (id, org_id, group_id, question, multiple_choice, created_by) VALUES
+                   ('$single', '$org', '$group', 'Tek seçim?', FALSE, '$teacher'),
+                   ('$multiple', '$org', '$group', 'Çok seçim?', TRUE, '$teacher')""",
+            )
+        }
+
+        migrate(url)
+
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            // Alerjiler: her dolu parça sırasıyla ayrı bir kayıt, kırpılmış; boş metin kayıt üretmez.
+            val allergies = c.rows("SELECT participant_id, position, name, severity FROM health_allergies ORDER BY participant_id, position")
+            assertEquals(
+                listOf(listOf(0, "Fıstık"), listOf(1, "süt"), listOf(3, "yumurta")),
+                allergies.filter { it[0] == withAllergies }.map { listOf(it[1], it[2]) },
+            )
+            assertTrue(allergies.all { it[3] == "MODERATE" })
+            assertTrue(allergies.none { it[0] == blankAllergies || it[0] == noAllergies })
+            assertEquals(listOf(listOf<Any?>(withAllergies)), c.rows("SELECT participant_id FROM health_cards"))
+            assertTrue(c.rows("SELECT 1 FROM information_schema.columns WHERE table_name = 'participants' AND column_name = 'allergies'").isEmpty())
+
+            // Ödeme: "ödendi" işareti tam tutarlı tek ödeme olur; not ve kaydeden korunur; açık borç ödeme üretmez.
+            val payments = c.rows("SELECT charge_id, amount_kurus, paid_on::text, method, note, recorded_by, cancelled_at FROM fee_payments")
+            assertEquals(1, payments.size)
+            val (charge, amount, paidOn, method, note, by, cancelled) = payments.single()
+            assertEquals(paidCharge, charge)
+            assertEquals(500000L, amount)
+            assertEquals("2026-01-06", paidOn)
+            assertNull(method)
+            assertEquals("Elden alındı", note)
+            assertEquals(teacher, by)
+            assertNull(cancelled)
+
+            // Anket: eski çoklu seçim bayrağı türe dönüşür; yeni alanlar güvenli varsayılanda.
+            val polls = c.rows("SELECT id, kind, anonymous FROM polls").associate { it[0] to (it[1] to it[2]) }
+            assertEquals("SINGLE" to false, polls[single])
+            assertEquals("MULTIPLE" to false, polls[multiple])
+        }
+    }
+
+    @Test
+    fun `bos veritabanina butun gocler hatasiz uygulanir`() = withFreshDatabase { url ->
+        migrate(url)
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            val version = c.rows("SELECT max(installed_rank), bool_and(success) FROM flyway_schema_history").single()
+            assertEquals(true, version[1])
+        }
+    }
+
+    private operator fun <T> List<T>.component6() = this[5]
+    private operator fun <T> List<T>.component7() = this[6]
+}

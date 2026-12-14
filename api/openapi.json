@@ -1903,6 +1903,270 @@
                 }
             }
         },
+        "/api/participants/{participantId}/guardians/{userId}/unlink": {
+            "post": {
+                "operationId": "postParticipantsParticipantIdGuardiansUserIdUnlink",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veliyi çocuktan ayır: o çocuğun verisine erişimi hemen kapanır, geçmiş kalır (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GuardianActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/guardians/{userId}/relink": {
+            "post": {
+                "operationId": "postParticipantsParticipantIdGuardiansUserIdRelink",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ayrılmış veliyi yeniden bağla (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GuardianActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/guardians/{userId}/deactivate": {
+            "post": {
+                "operationId": "postGuardiansUserIdDeactivate",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli hesabını pasife al: oturumları kapanır, bildirim almaz (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GuardianActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/guardians/{userId}/reactivate": {
+            "post": {
+                "operationId": "postGuardiansUserIdReactivate",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Pasif veli hesabını yeniden aç (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/GuardianActionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/invites": {
             "post": {
                 "operationId": "postInvites",
@@ -12034,14 +12298,22 @@
                     "UPDATED",
                     "CANCELLED",
                     "DELETED",
-                    "RESTORED"
+                    "RESTORED",
+                    "UNLINKED",
+                    "RELINKED",
+                    "DEACTIVATED",
+                    "REACTIVATED"
                 ],
                 "x-enum-labels": {
                     "CREATED": "Oluşturuldu",
                     "UPDATED": "Değiştirildi",
                     "CANCELLED": "İptal edildi",
                     "DELETED": "Silindi",
-                    "RESTORED": "Geri alındı"
+                    "RESTORED": "Geri alındı",
+                    "UNLINKED": "Çocuktan ayrıldı",
+                    "RELINKED": "Yeniden bağlandı",
+                    "DEACTIVATED": "Pasife alındı",
+                    "REACTIVATED": "Yeniden açıldı"
                 }
             },
             "AuditEntity": {
@@ -12052,7 +12324,9 @@
                     "FEE_PLAN",
                     "MEDICATION",
                     "MEDICATION_DOSE",
-                    "PARTICIPANT"
+                    "PARTICIPANT",
+                    "GUARDIANSHIP",
+                    "GUARDIAN_ACCOUNT"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -12060,7 +12334,9 @@
                     "FEE_PLAN": "Aidat planı",
                     "MEDICATION": "İlaç talimatı",
                     "MEDICATION_DOSE": "İlaç dozu",
-                    "PARTICIPANT": "Çocuk kaydı"
+                    "PARTICIPANT": "Çocuk kaydı",
+                    "GUARDIANSHIP": "Veli bağlantısı",
+                    "GUARDIAN_ACCOUNT": "Veli hesabı"
                 }
             },
             "AuditEntryDto": {
@@ -13881,6 +14157,50 @@
                     "phone"
                 ]
             },
+            "EndedGuardianLinkDto": {
+                "type": "object",
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "relation": {
+                        "type": "string"
+                    },
+                    "endedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "userId",
+                    "displayName",
+                    "relation",
+                    "endedAt"
+                ]
+            },
             "EventCoverPreset": {
                 "type": "string",
                 "enum": [
@@ -14530,6 +14850,21 @@
                     "name"
                 ]
             },
+            "GuardianActionRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            },
             "GuardianLinkDto": {
                 "type": "object",
                 "properties": {
@@ -14551,6 +14886,9 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "active": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -16110,6 +16448,12 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/EmergencyContactDto"
+                        }
+                    },
+                    "endedGuardians": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/EndedGuardianLinkDto"
                         }
                     }
                 },

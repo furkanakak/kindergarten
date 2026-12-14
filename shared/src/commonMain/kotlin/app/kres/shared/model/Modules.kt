@@ -115,6 +115,8 @@ enum class AuditEntity(val title: String) {
     MEDICATION("İlaç talimatı"),
     MEDICATION_DOSE("İlaç dozu"),
     PARTICIPANT("Çocuk kaydı"),
+    GUARDIANSHIP("Veli bağlantısı"),
+    GUARDIAN_ACCOUNT("Veli hesabı"),
 }
 
 enum class AuditAction(val title: String) {
@@ -123,6 +125,10 @@ enum class AuditAction(val title: String) {
     CANCELLED("İptal edildi"),
     DELETED("Silindi"),
     RESTORED("Geri alındı"),
+    UNLINKED("Çocuktan ayrıldı"),
+    RELINKED("Yeniden bağlandı"),
+    DEACTIVATED("Pasife alındı"),
+    REACTIVATED("Yeniden açıldı"),
 }
 
 /** Kim, neyi, ne zaman değiştirdi. [participantName] kaydın ait olduğu çocuk (varsa). */

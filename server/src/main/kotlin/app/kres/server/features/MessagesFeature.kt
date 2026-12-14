@@ -114,7 +114,12 @@ private fun SqlExpressionBuilder.visibleThreads(context: UserContext): Op<Boolea
     // Silinen çocuğun konuşmaları kimseye görünmez, yazılamaz (geri alınırsa döner).
     val deleted = Participants.select(Participants.id).where { (Participants.orgId eq user.orgId) and Participants.deletedAt.isNotNull() }
     val base = (Threads.orgId eq user.orgId) and (Threads.participantId notInSubQuery deleted)
-    if (user.isGuardian) return base and (Threads.guardianId eq user.userId)
+    // Veli yalnızca hâlâ bağlı olduğu çocukların konuşmalarını görür: çocuktan ayrılınca konuşma da kapanır.
+    if (user.isGuardian) {
+        val children = Access.childIds(user)
+        if (children.isEmpty()) return Op.FALSE
+        return base and (Threads.guardianId eq user.userId) and (Threads.participantId inList children)
+    }
     val channel = when (user.role) {
         Role.ADMIN -> Op.TRUE
         Role.TEACHER -> Threads.staffUserId.isNull() or (Threads.staffUserId eq user.userId)

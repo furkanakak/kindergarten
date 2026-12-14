@@ -127,6 +127,19 @@ object Api {
     val deleteParticipant = delete("/api/participants/{participantId}", "Kurum", "Çocuk kaydını sil: 30 gün içinde geri alınabilir, sonra kalıcı silinir (yalnızca müdür)", ADMIN_ONLY)
     val deletedParticipants = get<List<DeletedParticipantDto>>("/api/participants/deleted", "Kurum", "Silinen ve henüz geri alınabilen çocuk kayıtları", ADMIN_ONLY)
     val restoreParticipant = send<OkResponse, ParticipantDto>(HttpVerb.POST, "/api/participants/{participantId}/restore", "Kurum", "Silinen çocuk kaydını geri al (30 gün içinde)", ADMIN_ONLY)
+    val unlinkGuardian = send<GuardianActionRequest, OkResponse>(
+        HttpVerb.POST, "/api/participants/{participantId}/guardians/{userId}/unlink", "Kurum",
+        "Veliyi çocuktan ayır: o çocuğun verisine erişimi hemen kapanır, geçmiş kalır (yalnızca müdür)", ADMIN_ONLY,
+    )
+    val relinkGuardian = send<GuardianActionRequest, OkResponse>(
+        HttpVerb.POST, "/api/participants/{participantId}/guardians/{userId}/relink", "Kurum", "Ayrılmış veliyi yeniden bağla (yalnızca müdür)", ADMIN_ONLY,
+    )
+    val deactivateGuardian = send<GuardianActionRequest, OkResponse>(
+        HttpVerb.POST, "/api/guardians/{userId}/deactivate", "Kurum", "Veli hesabını pasife al: oturumları kapanır, bildirim almaz (yalnızca müdür)", ADMIN_ONLY,
+    )
+    val reactivateGuardian = send<GuardianActionRequest, OkResponse>(
+        HttpVerb.POST, "/api/guardians/{userId}/reactivate", "Kurum", "Pasif veli hesabını yeniden aç (yalnızca müdür)", ADMIN_ONLY,
+    )
     val createInvite = send<CreateInviteRequest, InviteDto>(HttpVerb.POST, "/api/invites", "Kurum", "Veli için davet kodu üretir", permission = Permission.ENROLLMENT)
     val invites = get<List<InviteDto>>("/api/participants/{participantId}/invites", "Kurum", "Çocuğun davet kodları", permission = Permission.ENROLLMENT)
 
@@ -354,7 +367,7 @@ object Api {
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, saveHealthScope, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
-        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, createInvite, invites,
+        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, invites,
         childToday,
         groupAttendance, saveAttendance, syncAttendance, reportAbsence,
         uploadMyPhoto, deleteMyPhoto, uploadParticipantPhoto, deleteParticipantPhoto, uploadEventCover, setEventCoverPreset,

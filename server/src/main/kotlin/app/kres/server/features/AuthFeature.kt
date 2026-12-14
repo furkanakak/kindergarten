@@ -200,13 +200,32 @@ fun ApiRegistry.authFeature(s: Services) {
                         displayName = it[Users.displayName],
                         relation = it[Guardianships.relation],
                         phone = if (showPhone) it[Users.phone] else null,
+                        active = it[Users.active],
                     )
                 }
+            // Ayrılmış veliler yalnızca müdüre görünür (yeniden bağlayabilir).
+            val ended = if (user.role != Role.ADMIN) emptyList() else {
+                val rows = EndedGuardianships.join(Users, JoinType.INNER, EndedGuardianships.userId, Users.id)
+                    .selectAll().where { EndedGuardianships.participantId eq id }
+                    .orderBy(EndedGuardianships.endedAt, SortOrder.DESC).toList()
+                val names = userNames(rows.map { it[EndedGuardianships.endedBy] })
+                rows.map {
+                    EndedGuardianLinkDto(
+                        userId = it[Users.id].toString(),
+                        displayName = it[Users.displayName],
+                        relation = it[EndedGuardianships.relation],
+                        endedAt = it[EndedGuardianships.endedAt],
+                        endedByName = it[EndedGuardianships.endedBy]?.let { by -> names[by] },
+                        reason = it[EndedGuardianships.reason],
+                    )
+                }
+            }
             ParticipantDetailDto(
                 participant = participantDtos(listOf(row), s.storage, context).single(),
                 groupName = groupNames(listOf(row[Participants.groupId])).values.first(),
                 guardians = guardians,
                 emergencyContacts = if (showPhone) HealthCard.emergencyContacts(id) else emptyList(),
+                endedGuardians = ended,
             )
         }
     }

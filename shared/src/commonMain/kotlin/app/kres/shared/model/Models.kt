@@ -71,6 +71,8 @@ data class GuardianLinkDto(
     val displayName: String,
     val relation: String,
     val phone: String? = null,
+    /** Veli hesabı açık mı? Pasif veli giriş yapamaz, bildirim almaz. */
+    val active: Boolean = true,
 )
 
 @Serializable
@@ -98,7 +100,28 @@ data class ParticipantDetailDto(
      * (alerji, kronik durum) bu alanda yoktur. Veliye ve telefonu göremeyene boş.
      */
     val emergencyContacts: List<EmergencyContactDto> = emptyList(),
+    /** Çocuktan ayrılmış veliler (yalnızca müdüre); yeniden bağlanabilir. */
+    val endedGuardians: List<EndedGuardianLinkDto> = emptyList(),
 )
+
+/** Çocuktan ayrılmış veli bağlantısı: kim, ne zaman, neden ayırdı. */
+@Serializable
+data class EndedGuardianLinkDto(
+    val userId: String,
+    val displayName: String,
+    val relation: String,
+    val endedAt: Instant,
+    val endedByName: String? = null,
+    val reason: String? = null,
+)
+
+/** Veli bağlantısı ya da veli hesabı işlemi; gerekçe isteğe bağlı, kayda geçer. */
+@Serializable
+data class GuardianActionRequest(val reason: String? = null) {
+    companion object {
+        const val MAX_REASON = 300
+    }
+}
 
 @Serializable
 data class MeResponse(
