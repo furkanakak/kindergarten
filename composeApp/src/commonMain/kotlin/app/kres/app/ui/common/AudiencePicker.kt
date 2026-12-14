@@ -4,28 +4,28 @@ import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import app.kres.app.ui.design.FilterChip
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import app.kres.app.session.Access
+import app.kres.app.ui.design.FieldLabel
+import app.kres.app.ui.design.KChip
 
 /**
  * Duyuru, etkinlik ve anketin kime gideceği: "Tüm kurum" ya da bir sınıf.
  * "Tüm kurum" yalnızca ORG_BROADCAST izni olanlara görünür; öğretmen yalnızca kendi sınıflarını seçebilir.
- * [groupId] null ise tüm kurum demektir.
+ * [groupId] null ise tüm kurum demektir. Görünüm: etiket (`.lbl`) ve altında sarılan tekli seçim çipleri.
  */
 @Composable
 fun AudiencePicker(access: Access, groupId: String?, onChange: (String?) -> Unit) {
-    Column {
-        Text(AppText.commonKime(), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel(AppText.commonKime())
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             if (access.canBroadcastToOrganization) {
-                FilterChip(selected = groupId == null, onClick = { onChange(null) }, label = { Text(AppText.commonTumKurum()) })
+                KChip(AppText.commonTumKurum(), selected = groupId == null, onClick = { onChange(null) }, role = Role.RadioButton)
             }
             access.groups.forEach { group ->
-                FilterChip(selected = groupId == group.id, onClick = { onChange(group.id) }, label = { Text(group.name) })
+                KChip(group.name, selected = groupId == group.id, onClick = { onChange(group.id) }, role = Role.RadioButton)
             }
         }
     }

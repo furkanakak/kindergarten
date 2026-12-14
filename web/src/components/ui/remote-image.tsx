@@ -21,7 +21,8 @@ export function RemoteImage({ src, alt, className = "" }: { src: string; alt: st
 }
 
 export function Avatar({ name, photoUrl, size = "md" }: { name: string; photoUrl?: string | null; size?: "sm" | "md" | "lg" }) {
-  const sizing = { sm: "size-8 text-xs", md: "size-10 text-sm", lg: "size-16 text-lg" }[size];
+  // Şeker Bulut yüz boyları: 32 / 46 (liste satırı) / 64.
+  const sizing = { sm: "size-8 text-xs", md: "size-[46px] text-base", lg: "size-16 text-xl" }[size];
   if (photoUrl) return <RemoteImage src={photoUrl} alt={name} className={`${sizing} shrink-0 rounded-full object-cover`} />;
   const initials = name
     .split(" ")
@@ -30,7 +31,10 @@ export function Avatar({ name, photoUrl, size = "md" }: { name: string; photoUrl
     .join("")
     .toLocaleUpperCase("tr-TR");
   return (
-    <span className={`${sizing} inline-flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-semibold text-brand`} aria-hidden>
+    <span
+      className={`${sizing} inline-flex shrink-0 items-center justify-center rounded-full bg-[var(--brand-soft)] font-heading font-extrabold text-[var(--brand-ink)]`}
+      aria-hidden
+    >
       {initials}
     </span>
   );

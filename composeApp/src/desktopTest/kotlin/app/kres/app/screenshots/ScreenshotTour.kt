@@ -1,5 +1,6 @@
 package app.kres.app.screenshots
 
+import app.kres.app.ui.main.MealListRoute
 import app.kres.app.ui.main.Tab
 import app.kres.app.ui.main.LanguageRoute
 import app.kres.app.ui.main.StaffRoute
@@ -89,6 +90,8 @@ class ScreenshotTour {
     @Test
     fun captureMainScreens() {
         val dir = outDir ?: return // Belge üretimi istenmedi.
+        // Belgeler açık temayla çekilir (-Pkres.screenshots.theme=dark ile koyu).
+        app.kres.app.ui.theme.ForcedDarkTheme = System.getProperty("kres.screenshots.theme") == "dark"
         for (device in devices) {
             captureLogin(dir, device)
             for (persona in personas) capture(dir, device, persona)
@@ -131,6 +134,7 @@ class ScreenshotTour {
         if (access.showOwnFees) add(SubScreen("aidat", "Aidat", OwnFeesRoute))
         if (access.showFeesAdmin && access.showClassroom) add(SubScreen("aidat-yonetimi", "Aidat yönetimi", FeesAdminRoute))
         if (access.showStaff) add(SubScreen("personel", "Personel", StaffRoute))
+        if (access.showMenu) add(SubScreen("yemek-listesi", "Yemek listesi", MealListRoute))
         add(SubScreen("kvkk", "KVKK ve gizlilik", PrivacyRoute))
         add(SubScreen("dil", "Dil seçimi", LanguageRoute))
     }
@@ -169,7 +173,7 @@ class ScreenshotTour {
                 val contentWidth = device.width - contentLeft
                 val rowWidth = minOf(contentWidth, 720f)
                 val rowLeft = contentLeft + (contentWidth - rowWidth) / 2
-                val y = TOP_BAR + (if (access.groups.size > 1) CHOICE_ROW else 0f) + DATE_ROW + 24f
+                val y = TOP_BAR + (if (access.groups.size > 1) CHOICE_ROW else 0f) + DATE_ROW + 26f
                 sections.forEachIndexed { i, section ->
                     if (i == 0) return@forEachIndexed
                     shot.tap(Offset(rowLeft + (i + 0.5f) * rowWidth / sections.size, y))
@@ -238,9 +242,9 @@ class ScreenshotTour {
         const val DEMO_PASSWORD = "Kres2026!"
 
         // Sınıf bölüm sekmelerine dokunmak için yaklaşık yerleşim (dp): üst çubuk, sınıf seçimi, tarih satırı, sol ray.
-        const val TOP_BAR = 64f
+        const val TOP_BAR = 146f
         const val CHOICE_ROW = 56f
-        const val DATE_ROW = 48f
-        const val RAIL_WIDTH = 80f
+        const val DATE_ROW = 58f
+        const val RAIL_WIDTH = 100f
     }
 }

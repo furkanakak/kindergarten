@@ -2,7 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { MessageDto, ThreadDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
 import { isGuardian } from "@/lib/access";
@@ -10,8 +11,11 @@ import { api, unwrap } from "@/lib/api/client";
 import { dateIn, formatDate, formatDateTime, formatTime, fullName } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
-import { Select, Textarea } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { bareControl } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
+import { BarButton, PageHeader } from "@/components/ui/layout";
+import { Avatar } from "@/components/ui/remote-image";
+import { Sheet } from "@/components/ui/sheet";
 
 export const threadsKey = ["threads"] as const;
 const messagesKey = (threadId: string) => ["thread-messages", threadId] as const;
@@ -20,76 +24,101 @@ const messagesKey = (threadId: string) => ["thread-messages", threadId] as const
 const OPEN_THREAD_REFRESH_MS = 15_000;
 const MAX_LENGTH = 4000;
 
+const threadTitle = (t: ThreadDto, guardian: boolean) => (guardian ? `${t.participantName} · öğretmenler` : `${t.guardianName} · ${t.participantName}`);
+
 /**
  * Öğretmen ↔ veli birebir mesajlaşma. Konuşma bir çocuk ve bir veli içindir; çocuğun sınıfındaki öğretmenler ve
  * yönetici aynı konuşmayı görür (öğretmen değişse de geçmiş kaybolmaz). Veliler arası mesaj yoktur.
  * Seçili konuşma adreste durur (`?k=`), bildirimden ya da çocuk sayfasından doğrudan açılabilir.
+ * Prototipteki gibi önce konuşma listesi, seçilince sohbet ekranı (balonlar, altta sabit yazma alanı) görünür.
  */
 export function MessagesScreen() {
-  const { viewer } = useSession();
+  const { viewer, me } = useSession();
   const guardian = isGuardian(viewer);
   const params = useSearchParams();
   const selected = params.get("k");
   const router = useRouter();
   const pathname = usePathname();
   const select = (id: string) => router.replace(`${pathname}?k=${id}`);
+  const [composing, setComposing] = useState(false);
 
   const threads = useQuery({ queryKey: threadsKey, queryFn: () => unwrap(api.GET("/api/threads")) });
+  const thread = selected ? threads.data?.find((t) => t.id === selected) : undefined;
+  const canStart = guardian && me.children.length > 0;
+  // Kendi ekleme düğmesi (öğretmene yaz) ya da altta sabit yazma alanı var: kabuğun hızlı işlem düğmesi gizlenir.
+  useOwnAddAction(canStart || !!selected);
 
   return (
     <>
       <PageHeader
-        title="Mesajlar"
-        description={guardian ? "Çocuğunuzun öğretmenleriyle birebir yazışma." : "Sınıfınızdaki çocukların velileriyle birebir yazışma."}
+        title={selected ? (thread ? threadTitle(thread, guardian) : "Konuşma") : "Mesajlar"}
+        description={
+          selected ? "Mesajlar" : guardian ? "Çocuğunuzun öğretmenleriyle birebir yazışma." : "Sınıfınızdaki çocukların velileriyle birebir yazışma."
+        }
+        color={moduleColor("msg")}
+        actions={
+          selected ? (
+            <BarButton icon="back" label="Konuşmalar" onClick={() => router.replace(pathname)} />
+          ) : (
+            canStart && <BarButton icon="plus" label="Öğretmene yaz" onClick={() => setComposing(true)} />
+          )
+        }
       />
-      <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
-        <div className="space-y-4">
-          {guardian && <NewThreadForGuardian onOpened={select} />}
-          <Card title="Konuşmalar">
-            <QueryView query={threads}>
-              {(items) =>
-                items.length === 0 ? (
-                  <Empty>{guardian ? "Henüz mesaj yok. Yukarıdan öğretmene yazabilirsiniz." : "Henüz mesaj yok. Çocuğun sayfasından veliye yazabilirsiniz."}</Empty>
-                ) : (
-                  <ThreadList threads={items} selected={selected} guardian={guardian} onSelect={select} />
-                )
-              }
-            </QueryView>
-          </Card>
-        </div>
-        {selected ? (
-          <Conversation key={selected} threadId={selected} thread={threads.data?.find((t) => t.id === selected)} guardian={guardian} />
-        ) : (
-          <Card>
-            <p className="py-10 text-center text-sm text-stone-500">Bir konuşma seçin.</p>
-          </Card>
-        )}
-      </div>
+      {selected ? (
+        <Conversation key={selected} threadId={selected} />
+      ) : (
+        <QueryView query={threads}>
+          {(items) =>
+            items.length === 0 ? (
+              <Empty>{guardian ? "Henüz mesaj yok. Yukarıdan öğretmene yazabilirsiniz." : "Henüz mesaj yok. Çocuğun sayfasından veliye yazabilirsiniz."}</Empty>
+            ) : (
+              <ThreadList threads={items} guardian={guardian} onSelect={select} />
+            )
+          }
+        </QueryView>
+      )}
+      {canStart && (
+        <Sheet open={composing} onClose={() => setComposing(false)} title="Öğretmene yaz">
+          <NewThreadForGuardian
+            onOpened={(id) => {
+              setComposing(false);
+              select(id);
+            }}
+          />
+        </Sheet>
+      )}
     </>
   );
 }
 
-function ThreadList({ threads, selected, guardian, onSelect }: { threads: ThreadDto[]; selected: string | null; guardian: boolean; onSelect: (id: string) => void }) {
+/** Konuşma satırları (`.tile`): kişi, son mesaj, saat ve okunmamış sayısı. */
+function ThreadList({ threads, guardian, onSelect }: { threads: ThreadDto[]; guardian: boolean; onSelect: (id: string) => void }) {
   const { timeZone } = useSession();
   return (
-    <ul className="-mx-2 divide-y divide-stone-100">
-      {threads.map((t) => (
-        <li key={t.id}>
-          <button
-            type="button"
-            onClick={() => onSelect(t.id)}
-            aria-current={t.id === selected ? "true" : undefined}
-            className={`w-full rounded-lg px-2 py-2 text-left text-sm hover:bg-stone-50 ${t.id === selected ? "bg-stone-100" : ""}`}
-          >
-            <span className="flex items-center justify-between gap-2">
-              <span className="font-medium">{guardian ? t.participantName : `${t.guardianName} · ${t.participantName}`}</span>
-              {t.unreadCount > 0 && <Badge tone="warning">{t.unreadCount} yeni</Badge>}
-            </span>
-            {t.lastMessage && <span className="block truncate text-stone-600">{t.lastMessage}</span>}
-            {t.lastMessageAt && <span className="text-xs text-stone-400">{formatDateTime(t.lastMessageAt, timeZone)}</span>}
-          </button>
-        </li>
-      ))}
+    <ul className="list">
+      {threads.map((t) => {
+        const name = guardian ? t.participantName : `${t.guardianName} · ${t.participantName}`;
+        return (
+          <li key={t.id}>
+            <button type="button" onClick={() => onSelect(t.id)} className={`tile${t.unreadCount > 0 ? " unread" : ""}`} style={{ paddingLeft: 20 }}>
+              <Avatar name={guardian ? t.participantName : t.guardianName} />
+              <span className="tile-tx min-w-0">
+                <b>{name}</b>
+                {t.lastMessage && <small className="truncate">{t.lastMessage}</small>}
+              </span>
+              <span className="tile-end" style={{ display: "grid", justifyItems: "end", alignSelf: "start", gap: 6 }}>
+                {t.lastMessageAt && <small>{formatDateTime(t.lastMessageAt, timeZone)}</small>}
+                {t.unreadCount > 0 && (
+                  <span className="badge" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
+                    {t.unreadCount}
+                    <span className="sr-only"> yeni</span>
+                  </span>
+                )}
+              </span>
+            </button>
+          </li>
+        );
+      })}
     </ul>
   );
 }
@@ -99,25 +128,22 @@ function NewThreadForGuardian({ onOpened }: { onOpened: (id: string) => void }) 
   const { me } = useSession();
   const [childId, setChildId] = useState(me.children[0]?.id ?? "");
   const open = useOpenThread(onOpened);
-  if (me.children.length === 0) return null;
   return (
-    <Card title="Öğretmene yaz">
-      <div className="flex gap-2">
-        {me.children.length > 1 && (
-          <Select inline aria-label="Çocuk" value={childId} onChange={(e) => setChildId(e.target.value)}>
-            {me.children.map((c) => (
-              <option key={c.id} value={c.id}>
-                {fullName(c)}
-              </option>
-            ))}
-          </Select>
-        )}
-        <Button busy={open.isPending} onClick={() => open.mutate({ participantId: childId })}>
-          {me.children.length > 1 ? "Yaz" : `${me.children[0].firstName} için yaz`}
-        </Button>
-      </div>
+    <>
+      {me.children.length > 1 && (
+        <div className="chips" role="group" aria-label="Çocuk">
+          {me.children.map((c) => (
+            <button key={c.id} type="button" className={`chip${c.id === childId ? " on" : ""}`} aria-pressed={c.id === childId} onClick={() => setChildId(c.id)}>
+              {fullName(c)}
+            </button>
+          ))}
+        </div>
+      )}
       {open.isError && <ErrorNotice error={open.error} />}
-    </Card>
+      <Button fill icon="msg" busy={open.isPending} onClick={() => open.mutate({ participantId: childId })}>
+        {me.children.length > 1 ? "Yaz" : `${me.children[0].firstName} için yaz`}
+      </Button>
+    </>
   );
 }
 
@@ -133,7 +159,7 @@ export function useOpenThread(onOpened: (threadId: string) => void) {
   });
 }
 
-function Conversation({ threadId, thread, guardian }: { threadId: string; thread?: ThreadDto; guardian: boolean }) {
+function Conversation({ threadId }: { threadId: string }) {
   const queryClient = useQueryClient();
   const messages = useQuery({
     queryKey: messagesKey(threadId),
@@ -145,35 +171,45 @@ function Conversation({ threadId, thread, guardian }: { threadId: string; thread
     if (messages.dataUpdatedAt) void queryClient.invalidateQueries({ queryKey: threadsKey });
   }, [messages.dataUpdatedAt, queryClient]);
 
-  const title = thread ? (guardian ? `${thread.participantName} · öğretmenler` : `${thread.guardianName} · ${thread.participantName}`) : "Konuşma";
   return (
-    <Card title={title}>
+    <>
       <QueryView query={messages}>{(items) => <MessageList messages={items} />}</QueryView>
       <Composer threadId={threadId} />
-    </Card>
+    </>
   );
 }
 
+/** Sohbet balonları: kendi mesajın sağda marka renginde, karşı tarafınki solda beyaz. */
 function MessageList({ messages }: { messages: MessageDto[] }) {
   const { me, timeZone } = useSession();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages.length]);
-  if (messages.length === 0) return <p className="py-6 text-center text-sm text-stone-500">İlk mesajı yazın.</p>;
+  if (messages.length === 0) return <p className="note py-6 text-center">İlk mesajı yazın.</p>;
   return (
-    <div className="max-h-[60vh] space-y-2 overflow-y-auto pr-1" aria-live="polite">
+    <div className="grid gap-2.5" aria-live="polite">
       {messages.map((m, i) => {
         const day = dateIn(m.createdAt, timeZone);
         const showDay = i === 0 || day !== dateIn(messages[i - 1].createdAt, timeZone);
         const mine = m.senderId === me.user.id;
+        const bubble: CSSProperties = {
+          justifySelf: mine ? "end" : "start",
+          maxWidth: "82%",
+          padding: "10px 14px",
+          borderRadius: mine ? "18px 18px 6px 18px" : "18px 18px 18px 6px",
+          background: mine ? "var(--brand)" : "var(--surface)",
+          color: mine ? "var(--on-brand)" : "var(--ink)",
+          boxShadow: "var(--sh)",
+          border: "var(--bw) solid var(--bc)",
+        };
         return (
-          <div key={m.id}>
-            {showDay && <p className="my-2 text-center text-xs text-stone-400">{formatDate(day)}</p>}
-            <div className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[80%] rounded-2xl px-3 py-2 text-sm ${mine ? "bg-brand text-white" : "bg-stone-100 text-stone-900"}`}>
-                {!mine && <p className="text-xs font-medium opacity-70">{m.senderName}</p>}
-                <p className="whitespace-pre-line break-words">{m.body}</p>
-                <p className={`text-right text-[0.7rem] ${mine ? "text-white/70" : "text-stone-500"}`}>{formatTime(m.createdAt, timeZone)}</p>
-              </div>
+          <div key={m.id} className="grid gap-2.5">
+            {showDay && <p className="note text-center font-bold">{formatDate(day)}</p>}
+            <div style={bubble}>
+              {!mine && <small className="block font-extrabold opacity-70">{m.senderName}</small>}
+              <p className="whitespace-pre-line break-words">{m.body}</p>
+              <small className="block text-right" style={{ opacity: 0.7 }}>
+                {formatTime(m.createdAt, timeZone)}
+              </small>
             </div>
           </div>
         );
@@ -183,8 +219,10 @@ function MessageList({ messages }: { messages: MessageDto[] }) {
   );
 }
 
+/** Altta sabit yazma alanı ve yuvarlak gönder düğmesi. Ctrl + Enter da gönderir. */
 function Composer({ threadId }: { threadId: string }) {
   const queryClient = useQueryClient();
+  const hintId = useId();
   const [body, setBody] = useState("");
   const send = useMutation({
     mutationFn: () => unwrap(api.POST("/api/threads/{threadId}/messages", { params: { path: { threadId } }, body: { body: body.trim() } })),
@@ -199,25 +237,30 @@ function Composer({ threadId }: { threadId: string }) {
     if (body.trim()) send.mutate();
   };
   return (
-    <form onSubmit={submit} className="mt-3 space-y-2 border-t border-stone-100 pt-3">
-      <Textarea
-        aria-label="Mesaj"
-        rows={3}
-        maxLength={MAX_LENGTH}
-        placeholder="Mesajınızı yazın"
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e);
-        }}
-      />
+    // Alt menünün üstünde, cihazın alt güvenli alanı (ana ekran çizgisi) kadar daha yukarıda sabit durur; geniş ekranda alt
+    // menü yoktur, yalnızca güvenli alan kadar boşluk kalır.
+    <form onSubmit={submit} className="sticky bottom-[calc(96px+env(safe-area-inset-bottom,0px))] z-10 grid gap-2 min-[900px]:bottom-[calc(16px+env(safe-area-inset-bottom,0px))]">
       {send.isError && <ErrorNotice error={send.error} />}
-      <div className="flex items-center justify-between">
-        <span className="text-xs text-stone-400">Ctrl + Enter ile gönder</span>
-        <Button type="submit" busy={send.isPending} disabled={!body.trim()}>
-          Gönder
-        </Button>
+      <div className="row" style={{ gap: 8, flexWrap: "nowrap", alignItems: "end" }}>
+        <textarea
+          aria-label="Mesaj"
+          aria-describedby={hintId}
+          rows={1}
+          maxLength={MAX_LENGTH}
+          placeholder="Mesajınızı yazın"
+          value={body}
+          onChange={(e) => setBody(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) submit(e);
+          }}
+          className={`${bareControl} min-w-0 flex-1 py-3`}
+          style={{ resize: "none", maxHeight: 160, fieldSizing: "content", background: "var(--surface)", boxShadow: "var(--sh)" } as CSSProperties}
+        />
+        <Button type="submit" icon="send" aria-label="Gönder" busy={send.isPending} disabled={!body.trim()} />
       </div>
+      <span id={hintId} className="sr-only">
+        Ctrl + Enter ile gönder
+      </span>
     </form>
   );
 }

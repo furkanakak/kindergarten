@@ -10,6 +10,7 @@ import { featureLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Checkbox, Field, Input } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
 import { usePlatformSession } from "./platform-shell";
 
@@ -26,14 +27,14 @@ export function PlansScreen() {
   const query = useQuery({ queryKey: plansKey, queryFn: () => unwrap(api.GET("/api/platform/plans")) });
   return (
     <>
-      <PageHeader title="Paketler" description="Fiyat, çocuk sınırı ve varsayılan modüller." />
-      <div className="space-y-4">
+      <PageHeader title="Paketler" description="Fiyat, çocuk sınırı ve varsayılan modüller." color={moduleColor("star")} />
+      <div className="grid gap-[18px]">
         <QueryView query={query}>
           {(plans) =>
             plans.length === 0 ? (
               <Empty>Paket yok.</Empty>
             ) : (
-              <div className="grid gap-4 lg:grid-cols-3">
+              <div className="grid gap-[18px] lg:grid-cols-3">
                 {plans.map((plan) =>
                   editing === plan.id ? (
                     <PlanForm key={plan.id} existing={plan} onDone={() => setEditing(null)} />
@@ -43,14 +44,14 @@ export function PlansScreen() {
                       title={plan.name}
                       actions={editable && <Button size="sm" variant="secondary" onClick={() => setEditing(plan.id)}>Düzenle</Button>}
                     >
-                      <p className="text-2xl font-semibold">
-                        {formatKurus(plan.monthlyPriceKurus)} <span className="text-sm font-normal text-stone-500">/ ay</span>
+                      <p>
+                        <b style={{ font: "800 28px/1 var(--fh)" }}>{formatKurus(plan.monthlyPriceKurus)}</b> <span className="muted">/ ay</span>
                       </p>
-                      <p className="mb-2 text-sm text-stone-600">
+                      <p className="muted">
                         {plan.maxParticipants ? `En çok ${plan.maxParticipants} çocuk` : "Çocuk sınırı yok"} · {plan.organizationCount ?? 0} kurum
                         {!plan.active && <> · <Badge tone="neutral">Satışta değil</Badge></>}
                       </p>
-                      <div className="flex flex-wrap gap-1">
+                      <div className="role-r">
                         {plan.features.map((f) => (
                           <Badge key={f}>{featureLabel[f]}</Badge>
                         ))}
@@ -105,8 +106,8 @@ function PlanForm({ existing, onDone }: { existing?: PlanDto; onDone?: () => voi
 
   return (
     <Card title={existing ? `${existing.name} · düzenle` : "Yeni paket"}>
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid gap-[14px]">
+        <div className="grid gap-[14px] sm:grid-cols-2">
           <Field label="Kod" hint="Küçük harf, rakam, tire (ör. standart)">
             {(id) => <Input id={id} required pattern="[a-z0-9-]{2,32}" value={code} onChange={(e) => setCode(e.target.value)} />}
           </Field>
@@ -119,16 +120,18 @@ function PlanForm({ existing, onDone }: { existing?: PlanDto; onDone?: () => voi
           </Field>
         </div>
         <fieldset>
-          <legend className="mb-1 text-sm font-medium text-stone-700">Varsayılan modüller</legend>
-          <div className="grid gap-1 sm:grid-cols-2">
+          <legend className="lbl mb-2">Varsayılan modüller</legend>
+          <div className="grid gap-2 sm:grid-cols-2">
             {featureValues.map((f) => (
-              <Checkbox key={f} label={featureLabel[f]} checked={features.includes(f)} onChange={() => toggle(f)} />
+              <div key={f} className="opt">
+                <Checkbox label={featureLabel[f]} checked={features.includes(f)} onChange={() => toggle(f)} />
+              </div>
             ))}
           </div>
         </fieldset>
         <Checkbox label="Satışta (yeni kurumlara seçilebilir)" checked={active} onChange={(e) => setActive(e.target.checked)} />
         {save.isError && <ErrorNotice error={save.error} />}
-        <div className="flex gap-2">
+        <div className="btns">
           <Button type="submit" busy={save.isPending} disabled={priceKurus === null}>
             {existing ? "Kaydet" : "Paketi oluştur"}
           </Button>

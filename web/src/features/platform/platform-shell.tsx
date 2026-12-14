@@ -13,6 +13,8 @@ import { platformLogout } from "@/lib/api/session";
 import { platformRoleLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, Loading } from "@/components/ui/feedback";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { SekerBulutRoot } from "@/components/ui/root";
 
 /** Platform ekibinin tarihleri (deneme bitişi, fatura vadesi) bu saat diliminde gösterilir; sunucu da aynısını kullanır. */
 export const PLATFORM_TIME_ZONE = "Europe/Istanbul";
@@ -33,14 +35,14 @@ export function usePlatformSession(): PlatformSession {
   return session;
 }
 
-const navigation: { href: string; label: string; endpoint: Endpoint }[] = [
-  { href: "/platform", label: "Kurumlar", endpoint: "GET /api/platform/organizations" },
-  { href: "/platform/paketler", label: "Paketler", endpoint: "GET /api/platform/plans" },
-  { href: "/platform/duyurular", label: "Duyurular", endpoint: "GET /api/platform/announcements" },
-  { href: "/platform/faturalar", label: "Faturalar", endpoint: "GET /api/platform/invoices" },
-  { href: "/platform/metinler", label: "Diller ve metinler", endpoint: "GET /api/platform/languages" },
-  { href: "/platform/kayit", label: "Değişiklik kaydı", endpoint: "GET /api/platform/audit" },
-  { href: "/platform/silme-kayitlari", label: "Silme kayıtları", endpoint: "GET /api/platform/deletions" },
+const navigation: { href: string; label: string; icon: IconName; endpoint: Endpoint }[] = [
+  { href: "/platform", label: "Kurumlar", icon: "home", endpoint: "GET /api/platform/organizations" },
+  { href: "/platform/paketler", label: "Paketler", icon: "star", endpoint: "GET /api/platform/plans" },
+  { href: "/platform/duyurular", label: "Duyurular", icon: "ann", endpoint: "GET /api/platform/announcements" },
+  { href: "/platform/faturalar", label: "Faturalar", icon: "fee", endpoint: "GET /api/platform/invoices" },
+  { href: "/platform/metinler", label: "Diller ve metinler", icon: "msg", endpoint: "GET /api/platform/languages" },
+  { href: "/platform/kayit", label: "Değişiklik kaydı", icon: "clock", endpoint: "GET /api/platform/audit" },
+  { href: "/platform/silme-kayitlari", label: "Silme kayıtları", icon: "trash", endpoint: "GET /api/platform/deletions" },
 ];
 
 /**
@@ -53,12 +55,19 @@ export function PlatformShell({ children }: { children: ReactNode }) {
   const me = useQuery({ queryKey: ["platform-me"], queryFn: () => unwrap(api.GET("/api/platform/me")) });
   const pathname = usePathname();
 
-  if (me.isPending) return <Loading label="Platform Yönetimi açılıyor…" />;
+  if (me.isPending)
+    return (
+      <SekerBulutRoot>
+        <Loading label="Platform Yönetimi açılıyor…" />
+      </SekerBulutRoot>
+    );
   if (me.isError) {
     return (
-      <main className="mx-auto max-w-lg p-6">
-        <ErrorNotice error={me.error} onRetry={() => me.refetch()} />
-      </main>
+      <SekerBulutRoot>
+        <main className="sb-main nonav">
+          <ErrorNotice error={me.error} onRetry={() => me.refetch()} />
+        </main>
+      </SekerBulutRoot>
     );
   }
   const user = me.data;
@@ -68,34 +77,53 @@ export function PlatformShell({ children }: { children: ReactNode }) {
 
   return (
     <PlatformSessionContext.Provider value={session}>
-      <div className="flex min-h-screen flex-col bg-stone-50">
-        <TopBar user={user} />
-        <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col md:flex-row">
-          <nav aria-label="Platform menüsü" className="border-b border-stone-200 bg-white md:w-56 md:shrink-0 md:border-r md:border-b-0">
-            <ul className="flex gap-1 overflow-x-auto p-2 md:flex-col">
+      <SekerBulutRoot>
+        <div className="sb-shell">
+          {/* Geniş ekran: soldaki cam ray (uygulamadaki .sb-rail ile aynı). */}
+          <nav aria-label="Platform menüsü" className="sb-rail">
+            <Link href="/platform" className="sb-rail-org" style={{ color: "inherit", textDecoration: "none" }}>
+              Platform Yönetimi
+            </Link>
+            <ul>
               {items.map((item) => (
-                <li key={item.href} className="shrink-0">
-                  <Link
-                    href={item.href}
-                    aria-current={isActive(item.href) ? "page" : undefined}
-                    className={`block rounded-lg px-3 py-2 text-sm whitespace-nowrap ${
-                      isActive(item.href) ? "bg-stone-900 font-semibold text-white" : "text-stone-700 hover:bg-stone-100"
-                    }`}
-                  >
-                    {item.label}
+                <li key={item.href}>
+                  <Link href={item.href} aria-current={isActive(item.href) ? "page" : undefined} className={`sb-ri${isActive(item.href) ? " on" : ""}`}>
+                    <Icon name={item.icon} />
+                    <span>{item.label}</span>
                   </Link>
                 </li>
               ))}
             </ul>
+            <UserCard user={user} fill />
           </nav>
-          <main className="min-w-0 flex-1 p-4 sm:p-6">{children}</main>
+          <main className="sb-main">
+            {/* Dar ekran: üstte ince şerit ve kaydırılabilir menü çipleri. */}
+            <div className="grid gap-[14px] min-[900px]:hidden">
+              <div className="row between sb-strip">
+                <Link href="/platform" className="sb-org" style={{ color: "inherit", textDecoration: "none" }}>
+                  Platform Yönetimi
+                </Link>
+                <UserCard user={user} />
+              </div>
+              <nav aria-label="Platform menüsü" className="chips">
+                {items.map((item) => (
+                  <Link key={item.href} href={item.href} aria-current={isActive(item.href) ? "page" : undefined} className={`chip${isActive(item.href) ? " on" : ""}`} style={{ color: isActive(item.href) ? undefined : "inherit", textDecoration: "none" }}>
+                    <Icon name={item.icon} size={18} />
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+            </div>
+            {children}
+          </main>
         </div>
-      </div>
+      </SekerBulutRoot>
     </PlatformSessionContext.Provider>
   );
 }
 
-function TopBar({ user }: { user: PlatformUserDto }) {
+/** Oturumdaki platform çalışanı ve çıkış. */
+function UserCard({ user, fill }: { user: PlatformUserDto; fill?: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
@@ -109,19 +137,14 @@ function TopBar({ user }: { user: PlatformUserDto }) {
     }
   };
   return (
-    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-stone-900 px-4 py-3 text-white shadow">
-      <Link href="/platform" className="font-semibold">
-        Platform Yönetimi
-      </Link>
-      <div className="flex items-center gap-3 text-sm">
-        <span className="hidden sm:inline">
-          {user.displayName} <span className="opacity-75">· {platformRoleLabel[user.role]}</span>
-        </span>
-        <Button variant="secondary" size="sm" busy={busy} onClick={signOut}>
-          Çıkış
-        </Button>
-      </div>
-    </header>
+    <div className={fill ? "grid gap-2" : "row"}>
+      <span className={fill ? "tile-tx" : "tile-tx hidden sm:grid"} style={{ padding: fill ? "0 6px" : undefined }}>
+        <b>{user.displayName}</b>
+        <small>{platformRoleLabel[user.role]}</small>
+      </span>
+      <Button variant="neutral" size={fill ? "md" : "sm"} fill={fill} icon="out" busy={busy} onClick={signOut}>
+        Çıkış
+      </Button>
+    </div>
   );
 }
-

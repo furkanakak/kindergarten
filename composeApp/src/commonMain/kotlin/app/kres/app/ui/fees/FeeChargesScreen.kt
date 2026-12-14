@@ -5,24 +5,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
-import app.kres.app.ui.design.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,7 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,18 +29,33 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.FeesRepository
-import app.kres.app.ui.common.ChoiceRow
-import app.kres.app.ui.common.ContentPadding
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
-import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
-import app.kres.app.ui.common.StatusPill
+import app.kres.app.ui.common.PageFab
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.ChipRow
+import app.kres.app.ui.design.Illustration
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KChip
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.Loader
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.StateMessage
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.FeeChargeDto
 import app.kres.shared.model.FeeStatus
 import app.kres.shared.model.MessageTemplateDto
@@ -127,6 +133,10 @@ class FeeChargesViewModel(
     fun messageShown() = _state.update { it.copy(message = null) }
 }
 
+/**
+ * Şeker Bulut `feesT`: başlıkta ödendi / ödenmedi / gecikmiş rozetleri, altında durum çipleri ve her çocuk için
+ * bir kart (ad, tutar, durum rozeti, işlem düğmeleri). Ödeme kaydı ve hatırlatma alt sayfada açılır.
+ */
 @Composable
 fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: String, onBack: () -> Unit) {
     val vm = viewModel { FeeChargesViewModel(container.feesRepository, periodId) }
@@ -135,32 +145,55 @@ fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: Stri
     /** Hatırlatma gönderilecek borçlar; null ise form kapalı. */
     var remindFor by remember { mutableStateOf<List<FeeChargeDto>?>(null) }
     val zone = remember { TimeZone.currentSystemDefault() }
-    val unpaid = state.charges.valueOrNull.orEmpty().filter { it.status != FeeStatus.PAID }
+    val charges = state.charges.valueOrNull
+    val unpaid = charges.orEmpty().filter { it.status != FeeStatus.PAID }
 
     Page(
         title = periodName,
+        subtitle = AppText.commonAidatYonetimi(),
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
-        floatingActionButton = {
-            if (unpaid.isNotEmpty()) {
-                ExtendedFloatingActionButton(onClick = { remindFor = unpaid }, text = { Text(AppText.feesHatirlat(unpaid.size)) }, icon = {})
+        headerColor = moduleColor(KI.Fee),
+        // Sayılar yalnızca süzgeçsiz listede dönemin tamamını gösterir.
+        header = if (state.status == null && !charges.isNullOrEmpty()) {
+            @Composable {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Badge(AppText.feesOdendi4(charges.count { it.status == FeeStatus.PAID }), BadgeKind.Ok)
+                    Badge(AppText.feesOdenmedi(charges.count { it.status == FeeStatus.UNPAID }), BadgeKind.Warn)
+                    val overdue = charges.count { it.status == FeeStatus.OVERDUE }
+                    if (overdue > 0) Badge(AppText.feesGecikmis(overdue), BadgeKind.Bad)
+                }
             }
+        } else null,
+        floatingActionButton = {
+            if (unpaid.isNotEmpty()) PageFab(AppText.feesHatirlat(unpaid.size), onClick = { remindFor = unpaid }, icon = KI.Bell)
         },
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChoiceRow(
-                items = listOf(null, FeeStatus.OVERDUE, FeeStatus.UNPAID, FeeStatus.PAID),
-                selected = state.status,
-                label = { it?.title ?: AppText.commonTumu() },
-                onSelect = vm::selectStatus,
-            )
-            Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
-                LoadStateView(state.charges, onRetry = vm::load) { charges ->
-                    LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
-                        if (charges.isEmpty()) item { EmptyState(AppText.feesBuSuzgecteBorcYok()) }
-                        items(charges, key = { it.id }) { charge ->
-                            ChargeRow(
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = padding.calculateTopPadding() + 18.dp, bottom = padding.calculateBottomPadding() + 120.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                item {
+                    ChipRow(Modifier.padding(bottom = 8.dp)) {
+                        listOf(null, FeeStatus.OVERDUE, FeeStatus.UNPAID, FeeStatus.PAID).forEach { status ->
+                            KChip(status?.title ?: AppText.commonTumu(), selected = state.status == status, onClick = { vm.selectStatus(status) }, role = Role.RadioButton)
+                        }
+                    }
+                }
+                when (val s = state.charges) {
+                    LoadState.Loading -> item { Loader(AppText.feedYukleniyor()) }
+                    is LoadState.Failed -> item {
+                        StateMessage(Illustration.Error, AppText.designBirSorunOldu(), s.message) {
+                            KButton(AppText.commonTekrarDene(), vm::load)
+                        }
+                    }
+                    is LoadState.Ready -> {
+                        if (s.value.isEmpty()) item { EmptyState(AppText.feesBuSuzgecteBorcYok()) }
+                        items(s.value, key = { it.id }) { charge ->
+                            ChargeCard(
                                 charge = charge,
                                 zone = zone,
                                 busy = state.busy,
@@ -168,7 +201,6 @@ fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: Stri
                                 onMarkUnpaid = { vm.setPaid(charge, paid = false, note = null) },
                                 onRemind = { remindFor = listOf(charge) },
                             )
-                            HorizontalDivider()
                         }
                     }
                 }
@@ -176,25 +208,44 @@ fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: Stri
         }
     }
 
-    payFor?.let { charge ->
-        PaymentDialog(charge, onDismiss = { payFor = null }, onConfirm = { note ->
-            payFor = null
-            vm.setPaid(charge, paid = true, note = note)
-        })
+    val payShown = rememberLast(payFor)
+    KSheet(visible = payFor != null, onDismiss = { payFor = null }, title = payShown?.let { AppText.feesOdendi3(it.participantName) }) {
+        payShown?.let { charge ->
+            PaymentForm(onDismiss = { payFor = null }, onConfirm = { note ->
+                payFor = null
+                vm.setPaid(charge, paid = true, note = note)
+            })
+        }
     }
-    remindFor?.let { targets ->
-        ReminderDialog(
-            targets = targets,
-            templates = state.templates,
-            busy = state.busy,
-            onDismiss = { remindFor = null },
-            onSend = { title, body -> vm.sendReminder(targets.map { it.id }, title, body, onDone = { remindFor = null }) },
-        )
+    val remindShown = rememberLast(remindFor)
+    KSheet(
+        visible = remindFor != null,
+        onDismiss = { remindFor = null },
+        title = remindShown?.let { targets ->
+            if (targets.size == 1) AppText.feesVelisineHatirlatma(targets.first().participantName) else AppText.feesBorcIcinHatirlatma(targets.size)
+        },
+    ) {
+        remindShown?.let { targets ->
+            ReminderForm(
+                templates = state.templates,
+                busy = state.busy,
+                onDismiss = { remindFor = null },
+                onSend = { title, body -> vm.sendReminder(targets.map { it.id }, title, body, onDone = { remindFor = null }) },
+            )
+        }
     }
 }
 
+/** Alt sayfa kapanırken içeriği kaybolmasın diye son dolu değeri tutar. */
 @Composable
-private fun ChargeRow(
+private fun <T> rememberLast(value: T?): T? {
+    var last by remember { mutableStateOf(value) }
+    if (value != null) last = value
+    return last
+}
+
+@Composable
+private fun ChargeCard(
     charge: FeeChargeDto,
     zone: TimeZone,
     busy: Boolean,
@@ -202,45 +253,39 @@ private fun ChargeRow(
     onMarkUnpaid: () -> Unit,
     onRemind: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(charge.participantName, fontWeight = FontWeight.Medium)
-                Text("${charge.groupName} · ${Format.money(charge.amountKurus)}", style = MaterialTheme.typography.bodySmall)
+    val t = LocalSekerBulut.current
+    Card(padding = PaddingValues(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(charge.participantName, null, size = 44)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                Text(charge.participantName, style = MaterialTheme.typography.titleSmall, color = t.ink)
+                Text("${charge.groupName} · ${Format.money(charge.amountKurus)}", style = KresType.tileSub, color = t.muted)
             }
-            StatusPill(charge.status.title, charge.status.color())
+            Badge(charge.status.title, charge.status.badgeKind())
         }
         val details = listOfNotNull(
             charge.paidAt?.let { AppText.feesOdendi(Format.dateTime(it, zone)) },
             charge.paymentNote,
             charge.lastReminderAt?.let { AppText.feesSonHatirlatma(Format.dateTime(it, zone)) },
         )
-        if (details.isNotEmpty()) {
-            Text(details.joinToString(" · "), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+        if (details.isNotEmpty()) Note(details.joinToString(" · "))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (charge.status == FeeStatus.PAID) {
-                OutlinedButton(onClick = onMarkUnpaid, enabled = !busy) { Text(AppText.feesOdenmediYap()) }
+                KButton(AppText.feesOdenmediYap(), onMarkUnpaid, kind = ButtonKind.Neutral, small = true, enabled = !busy)
             } else {
-                OutlinedButton(onClick = onMarkPaid, enabled = !busy) { Text(AppText.feesOdendi2()) }
-                OutlinedButton(onClick = onRemind, enabled = !busy) { Text(AppText.feesHatirlat2()) }
+                KButton(AppText.feesOdendi2(), onMarkPaid, kind = ButtonKind.Secondary, icon = KI.Check, small = true, enabled = !busy)
+                KButton(AppText.feesHatirlat2(), onRemind, kind = ButtonKind.Secondary, icon = KI.Bell, small = true, enabled = !busy)
             }
         }
     }
 }
 
 @Composable
-private fun PaymentDialog(charge: FeeChargeDto, onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
+private fun PaymentForm(onDismiss: () -> Unit, onConfirm: (String?) -> Unit) {
     var note by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(AppText.feesOdendi3(charge.participantName)) },
-        text = {
-            OutlinedTextField(note, { note = it }, label = { Text(AppText.feesNotOrHavaleNakit()) }, modifier = Modifier.fillMaxWidth())
-        },
-        confirmButton = { TextButton(onClick = { onConfirm(note.trim().ifBlank { null }) }) { Text(AppText.commonKaydet()) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
-    )
+    KField(note, { note = it }, label = AppText.feesNotOrHavaleNakit(), icon = KI.Fee)
+    KButton(AppText.commonKaydet(), onClick = { onConfirm(note.trim().ifBlank { null }) }, fill = true, icon = KI.Check)
+    KButton(AppText.commonVazgec(), onClick = onDismiss, kind = ButtonKind.Text, fill = true)
 }
 
 /**
@@ -248,8 +293,7 @@ private fun PaymentDialog(charge: FeeChargeDto, onDismiss: () -> Unit, onConfirm
  * {tutar}, {sonOdeme} yer tutucularını sunucu her veli için doldurur.
  */
 @Composable
-private fun ReminderDialog(
-    targets: List<FeeChargeDto>,
+private fun ReminderForm(
     templates: List<MessageTemplateDto>,
     busy: Boolean,
     onDismiss: () -> Unit,
@@ -257,30 +301,16 @@ private fun ReminderDialog(
 ) {
     var title by remember { mutableStateOf(AppText.feesAidatHatirlatmasi()) }
     var body by remember { mutableStateOf(templates.firstOrNull()?.body ?: "") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(if (targets.size == 1) AppText.feesVelisineHatirlatma(targets.first().participantName) else AppText.feesBorcIcinHatirlatma(targets.size)) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (templates.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        templates.forEach { template ->
-                            FilterChip(selected = body == template.body, onClick = { body = template.body; title = template.title }, label = { Text(template.title) })
-                        }
-                    }
-                }
-                OutlinedTextField(title, { title = it }, label = { Text(AppText.commonBaslik()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(body, { body = it }, label = { Text(AppText.feesMesaj()) }, minLines = 4, modifier = Modifier.fillMaxWidth())
-                Text(
-                    AppText.feesYerTutucularVeliCocukDonem(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    if (templates.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            templates.forEach { template ->
+                KChip(template.title, selected = body == template.body, onClick = { body = template.body; title = template.title }, icon = KI.Tmpl)
             }
-        },
-        confirmButton = {
-            TextButton(onClick = { onSend(title.trim(), body.trim()) }, enabled = !busy && title.isNotBlank() && body.isNotBlank()) { Text(AppText.commonGonder()) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
-    )
+        }
+    }
+    KField(title, { title = it }, label = AppText.commonBaslik())
+    KField(body, { body = it }, label = AppText.feesMesaj(), lines = 4)
+    Note(AppText.feesYerTutucularVeliCocukDonem())
+    KButton(AppText.commonGonder(), onClick = { onSend(title.trim(), body.trim()) }, fill = true, icon = KI.Send, loading = busy, enabled = title.isNotBlank() && body.isNotBlank())
+    KButton(AppText.commonVazgec(), onClick = onDismiss, kind = ButtonKind.Text, fill = true)
 }

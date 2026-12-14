@@ -213,8 +213,8 @@ fun ApiRegistry.authFeature(s: Services) {
         // Kayıtla birlikte girilen veliler: numaralar önceden denetlenir; davetler kayıtla aynı işlemde açılır.
         val guardians = req.guardians.map { g ->
             ensure(g.relation.isNotBlank()) { "Velinin yakınlığını yazın (ör. Anne, Baba)" }
-            val phone = SmsText.normalizeTurkishMobile(g.phone)
-                ?: badRequest("Velinin cep numarasını yazın (ör. 0532 111 22 33)", "invalid_phone")
+            val phone = SmsText.normalizeMobile(g.phone)
+                ?: badRequest("Velinin geçerli bir telefon numarasını yazın", "invalid_phone")
             Triple(g.relation.trim(), phone, g.name?.trim()?.ifBlank { null })
         }
         ensure(guardians.map { it.second }.toSet().size == guardians.size) { "Aynı numara iki kez yazılmış" }

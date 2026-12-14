@@ -1,28 +1,17 @@
 package app.kres.app.ui.classroom
 
 import app.kres.shared.i18n.AppText
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import app.kres.app.ui.design.Button
-import app.kres.app.ui.design.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,7 +19,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
@@ -39,15 +30,25 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.ClassroomRepository
-import app.kres.app.ui.common.ContentPadding
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
-import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.shortLabel
 import app.kres.app.ui.common.userMessage
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.FieldLabel
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KChip
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.Tile
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.BulkDailyReportRequest
 import app.kres.shared.model.DailyReportDto
 import app.kres.shared.model.DailyReportFields
@@ -117,128 +118,132 @@ internal fun MealsSection(
     groupId: String,
     date: LocalDate,
     key: String,
+    padding: PaddingValues,
     showMessage: (String) -> Unit,
 ) {
     val vm = viewModel(key = "meals/$key") { MealsViewModel(container.classroomRepository, groupId, date) }
     val state by vm.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<DailyReportDto?>(null) }
+    // Alt sayfa kayarak kapanırken içeriği kaybolmasın diye son açılan çocuk tutulur.
+    var sheetReport by remember { mutableStateOf<DailyReportDto?>(null) }
     var bulk by remember(key) { mutableStateOf(DailyReportFields()) }
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
 
-    LoadStateView(state.reports, onRetry = vm::load) { reports ->
-        LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
+    LoadStateView(state.reports, onRetry = vm::load, modifier = belowHeader(padding)) { reports ->
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Hızlı kayıt kartı (artifact `log`): seçilen değerler bugün gelen herkese yazılır.
             item {
-                SectionCard(title = AppText.classroomHerkeseUygula()) {
+                // Alttaki boşlukla kartlar arası 18 olur (`.pad` gap).
+                Card(Modifier.padding(bottom = 8.dp), spacing = 12.dp) {
                     Text(
-                        AppText.classroomYalnizcaBugunGeldiIsaretliCocuklara(),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        AppText.classroomHerkeseUygula(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = LocalSekerBulut.current.ink,
+                        modifier = Modifier.semantics { heading() },
                     )
-                    Spacer(Modifier.height(8.dp))
+                    Note(AppText.classroomYalnizcaBugunGeldiIsaretliCocuklara())
                     ReportFieldsEditor(bulk, onChange = { bulk = it }, showNote = false)
-                    Spacer(Modifier.height(8.dp))
-                    Button(onClick = { vm.applyToAll(bulk) }, enabled = !state.saving && bulk != DailyReportFields()) {
-                        Text(AppText.classroomHerkeseUygula())
-                    }
+                    KButton(
+                        AppText.classroomHerkeseUygula(),
+                        { vm.applyToAll(bulk) },
+                        icon = KI.Check,
+                        fill = true,
+                        enabled = !state.saving && bulk != DailyReportFields(),
+                    )
                 }
-                Spacer(Modifier.height(12.dp))
             }
             items(reports, key = { it.participantId }) { report ->
-                Column(Modifier.fillMaxWidth().clickable { editing = report }.padding(vertical = 10.dp)) {
-                    Text(report.participantName, fontWeight = FontWeight.Medium)
-                    Text(
-                        report.fields.summary().ifBlank { AppText.classroomHenuzGirilmediDuzenlemekIcinDokunun() },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                HorizontalDivider()
-            }
-        }
-    }
-
-    editing?.let { report ->
-        ChildReportDialog(
-            report = report,
-            onDismiss = { editing = null },
-            onSave = {
-                editing = null
-                vm.saveChild(report.participantId, it)
-            },
-        )
-    }
-}
-
-@Composable
-private fun ChildReportDialog(report: DailyReportDto, onDismiss: () -> Unit, onSave: (DailyReportFields) -> Unit) {
-    var fields by remember { mutableStateOf(report.fields) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(report.participantName) },
-        text = {
-            Column(Modifier.verticalScroll(rememberScrollState())) {
-                ReportFieldsEditor(fields, onChange = { fields = it }, showNote = true)
-            }
-        },
-        confirmButton = { TextButton(onClick = { onSave(fields) }) { Text(AppText.commonKaydet()) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
-    )
-}
-
-/** Yemek miktarları, uyku süresi, ruh hâli ve not. Seçili seçeneğe tekrar basınca seçim kalkar. */
-@Composable
-private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReportFields) -> Unit, showNote: Boolean) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MealRow(AppText.commonKahvalti2(), fields.breakfast) { onChange(fields.copy(breakfast = it)) }
-        MealRow(AppText.commonOgle2(), fields.lunch) { onChange(fields.copy(lunch = it)) }
-        MealRow(AppText.commonIkindi2(), fields.snack) { onChange(fields.copy(snack = it)) }
-
-        var napText by remember(fields.napMinutes) { mutableStateOf(fields.napMinutes?.toString() ?: "") }
-        OutlinedTextField(
-            value = napText,
-            onValueChange = { text ->
-                napText = text.filter(Char::isDigit).take(3)
-                onChange(fields.copy(napMinutes = napText.toIntOrNull()))
-            },
-            label = { Text(AppText.classroomUykuDakika()) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        )
-
-        Text(AppText.commonRuhHali(), style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Mood.entries.forEach { mood ->
-                FilterChip(
-                    selected = fields.mood == mood,
-                    onClick = { onChange(fields.copy(mood = if (fields.mood == mood) null else mood)) },
-                    label = { Text(mood.title) },
+                Tile(
+                    title = report.participantName,
+                    subtitle = report.fields.summary().ifBlank { AppText.classroomHenuzGirilmediDuzenlemekIcinDokunun() },
+                    leading = { Avatar(report.participantName, null, size = 46) },
+                    onClick = { editing = report; sheetReport = report },
                 )
             }
         }
-        if (showNote) {
-            OutlinedTextField(
-                value = fields.note ?: "",
-                onValueChange = { onChange(fields.copy(note = it.ifBlank { null })) },
-                label = { Text(AppText.classroomVeliyeNot()) },
-                modifier = Modifier.fillMaxWidth(),
+    }
+
+    KSheet(visible = editing != null, onDismiss = { editing = null }, title = sheetReport?.participantName) {
+        sheetReport?.let { report ->
+            ChildReportForm(
+                report = report,
+                onDismiss = { editing = null },
+                onSave = {
+                    editing = null
+                    vm.saveChild(report.participantId, it)
+                },
             )
         }
     }
 }
 
+/** Tek çocuğun kaydı: alt sayfada düzenleyici, altında Kaydet / Vazgeç. */
+@Composable
+private fun ChildReportForm(report: DailyReportDto, onDismiss: () -> Unit, onSave: (DailyReportFields) -> Unit) {
+    var fields by remember(report) { mutableStateOf(report.fields) }
+    ReportFieldsEditor(fields, onChange = { fields = it }, showNote = true)
+    KButton(AppText.commonKaydet(), { onSave(fields) }, icon = KI.Check, fill = true)
+    KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Text, fill = true)
+}
+
+/** Yemek miktarları, uyku süresi, ruh hâli ve not. Seçili seçeneğe tekrar basınca seçim kalkar. */
+@Composable
+private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReportFields) -> Unit, showNote: Boolean) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        MealRow(AppText.commonKahvalti2(), fields.breakfast) { onChange(fields.copy(breakfast = it)) }
+        MealRow(AppText.commonOgle2(), fields.lunch) { onChange(fields.copy(lunch = it)) }
+        MealRow(AppText.commonIkindi2(), fields.snack) { onChange(fields.copy(snack = it)) }
+
+        var napText by remember(fields.napMinutes) { mutableStateOf(fields.napMinutes?.toString() ?: "") }
+        KField(
+            value = napText,
+            onValueChange = { text ->
+                napText = text.filter(Char::isDigit).take(3)
+                onChange(fields.copy(napMinutes = napText.toIntOrNull()))
+            },
+            label = AppText.classroomUykuDakika(),
+            icon = KI.Sleep,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        )
+
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            FieldLabel(AppText.commonRuhHali())
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Mood.entries.forEach { mood ->
+                    KChip(
+                        mood.title,
+                        selected = fields.mood == mood,
+                        onClick = { onChange(fields.copy(mood = if (fields.mood == mood) null else mood)) },
+                    )
+                }
+            }
+        }
+        if (showNote) {
+            KField(
+                value = fields.note ?: "",
+                onValueChange = { onChange(fields.copy(note = it.ifBlank { null })) },
+                label = AppText.classroomVeliyeNot(),
+                lines = 3,
+            )
+        }
+    }
+}
+
+/** Öğün adı (`.lbl`) ve "ne kadar yedi?" çipleri. */
 @Composable
 private fun MealRow(title: String, selected: MealAmount?, onSelect: (MealAmount?) -> Unit) {
-    Column {
-        Text(title, style = MaterialTheme.typography.labelLarge)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        FieldLabel(title)
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             MealAmount.entries.forEach { amount ->
-                FilterChip(
+                KChip(
+                    amount.shortLabel,
                     selected = selected == amount,
                     onClick = { onSelect(if (selected == amount) null else amount) },
-                    label = { Text(amount.shortLabel) },
+                    role = Role.RadioButton,
                 )
             }
         }

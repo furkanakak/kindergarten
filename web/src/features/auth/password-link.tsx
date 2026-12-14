@@ -10,6 +10,7 @@ import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, Loading } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
+import { Icon } from "@/components/ui/icon";
 
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
@@ -31,12 +32,15 @@ export function PasswordLink() {
 
   const info = preview.data;
   return (
-    <div className="space-y-4">
-      <p className="rounded-lg bg-brand-soft p-3 text-sm">
+    <div className="grid gap-[14px]">
+      <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+        <Icon name="lock" size={36} />
+        <p style={{ flex: 1 }}>
         <strong>{info.organizationName}</strong> · {info.displayName}.{" "}
         {info.purpose === "SETUP" ? "Hesabınız için bir şifre belirleyin." : "Yeni şifrenizi belirleyin."} Link{" "}
         {formatDateTime(info.expiresAt, browserTimeZone())} tarihine kadar geçerli.
-      </p>
+        </p>
+      </div>
       <PasswordForm token={token} />
     </div>
   );
@@ -62,19 +66,19 @@ function PasswordForm({ token }: { token: string }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="grid gap-[14px]">
       <Field label="Yeni şifre" hint={`En az ${minLength} karakter.`}>
         {(id) => (
           <Input id={id} type="password" autoComplete="new-password" minLength={minLength} required value={password} onChange={(e) => setPassword(e.target.value)} />
         )}
       </Field>
-      <Field label="Yeni şifre (tekrar)" hint={mismatch ? "Şifreler aynı değil." : undefined}>
+      <Field label="Yeni şifre (tekrar)" error={mismatch ? "Şifreler aynı değil." : undefined}>
         {(id) => (
           <Input id={id} type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} aria-invalid={mismatch || undefined} />
         )}
       </Field>
       {mutation.isError && <ErrorNotice error={mutation.error} />}
-      <Button type="submit" busy={mutation.isPending} disabled={mismatch} className="w-full">
+      <Button type="submit" busy={mutation.isPending} disabled={mismatch} fill>
         Şifreyi kaydet ve giriş yap
       </Button>
     </form>

@@ -64,6 +64,8 @@ export const endpointAccess = {
   "POST /api/participants": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "GET /api/participants/deleted": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/participants/{participantId}/restore": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
+  "GET /api/guardians": {"authenticated":true,"realm":"organization","roles":["ADMIN","TEACHER","STAFF","DRIVER"],"permission":null,"feature":null,"module":null,"platformRoles":null},
+  "GET /api/guardians/{userId}": {"authenticated":true,"realm":"organization","roles":["ADMIN","TEACHER","STAFF","DRIVER"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/participants/{participantId}/guardians/{userId}/unlink": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/participants/{participantId}/guardians/{userId}/relink": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/guardians/{userId}/deactivate": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},

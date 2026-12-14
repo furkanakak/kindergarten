@@ -4,39 +4,67 @@ import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { errorMessage } from "@/lib/api/client";
 import { Button } from "./button";
+import { Icon } from "./icon";
+import { ILLUSTRATIONS } from "./illustrations-data";
 
+/** Prototipin çizimleri (200×160): boş, hata, tamam. İçerik sabittir (kaynağı illustrations-data.ts). */
+export function Illustration({ kind }: { kind: keyof typeof ILLUSTRATIONS }) {
+  return <svg className="ill" viewBox="0 0 200 160" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ILLUSTRATIONS[kind] }} />;
+}
+
+/** Şeker Bulut yükleniyor (`.ld` / `.la`): marka, nane ve sarı renkte üç zıplayan top. */
 export function Loading({ label = "Yükleniyor…" }: { label?: string }) {
   return (
-    <div role="status" className="flex items-center gap-2 py-8 text-sm text-stone-500">
-      <span className="size-4 animate-spin rounded-full border-2 border-stone-300 border-t-brand" aria-hidden />
+    <div role="status" className="ld">
+      <div className="ld-v" aria-hidden>
+        <div className="la">
+          <i />
+          <i />
+          <i />
+        </div>
+      </div>
       {label}
     </div>
   );
 }
 
+/** Hata (`.empty-in` + hata çizimi): sunucunun Türkçe mesajı ve isteğe bağlı yeniden deneme. */
 export function ErrorNotice({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   return (
-    <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-      <span>{errorMessage(error)}</span>
-      {onRetry && (
-        <Button variant="secondary" size="sm" onClick={onRetry}>
-          Yeniden dene
-        </Button>
-      )}
+    <div role="alert" className="card flat sb-state">
+      <div className="empty-in">
+        <Illustration kind="error" />
+        <p>{errorMessage(error)}</p>
+        {onRetry && (
+          <Button variant="secondary" size="sm" icon="back" onClick={onRetry}>
+            Yeniden dene
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
 
+/** Başarı bildirimi: yeşil rozet tonunda satır. */
 export function SuccessNotice({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-      {children}
+    <div role="status" className="sb-ok">
+      <Icon name="okay" color="var(--ok)" />
+      <span>{children}</span>
     </div>
   );
 }
 
+/** Boş durum (`.empty-in` + boş çizimi). */
 export function Empty({ children }: { children: ReactNode }) {
-  return <p className="rounded-lg border border-dashed border-stone-300 px-4 py-6 text-center text-sm text-stone-500">{children}</p>;
+  return (
+    <div className="sb-state">
+      <div className="empty-in">
+        <Illustration kind="empty" />
+        <p>{children}</p>
+      </div>
+    </div>
+  );
 }
 
 /** Bir sorgunun yükleniyor / hata / veri durumlarını tek yerde çözer. */

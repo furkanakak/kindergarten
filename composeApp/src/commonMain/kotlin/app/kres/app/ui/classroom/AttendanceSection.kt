@@ -1,27 +1,36 @@
 package app.kres.app.ui.classroom
 
 import app.kres.shared.i18n.AppText
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.ExtendedFloatingActionButton
-import app.kres.app.ui.design.FilterChip
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -30,17 +39,25 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ContentPadding
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
-import app.kres.app.ui.common.StatusPill
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
-import app.kres.app.ui.theme.StatusColors
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.app.ui.theme.mix
 import app.kres.shared.api.Api
 import app.kres.shared.model.AttendanceEntryDto
 import app.kres.shared.model.AttendanceMark
@@ -120,7 +137,9 @@ internal fun AttendanceSection(
     groupId: String,
     date: LocalDate,
     key: String,
+    padding: PaddingValues,
     showMessage: (String) -> Unit,
+    onBadges: (HeaderBadges) -> Unit,
 ) {
     val vm = viewModel(key = "attendance/$key") { AttendanceViewModel(container.classroomRepository, groupId, date) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -130,32 +149,62 @@ internal fun AttendanceSection(
         state.message?.let { showMessage(it); vm.messageShown() }
     }
 
-    LoadStateView(state.entries, onRetry = vm::load) { entries ->
+    // Başlıktaki sayılar (artifact `att` › x): Geldi / Gelmedi / İzinli (veli bildirdi) / Bekleyen.
+    val entries = state.entries.valueOrNull
+    val counts = entries.orEmpty().groupingBy { state.statusOf(it) }.eachCount()
+    ReportBadges(
+        if (entries == null) emptyList() else buildList {
+            add("${AppText.classroomGeldi2()} ${counts[AttendanceStatus.PRESENT] ?: 0}" to BadgeKind.Ok)
+            add("${AppText.classroomGelmedi()} ${counts[AttendanceStatus.ABSENT] ?: 0}" to BadgeKind.Bad)
+            counts[AttendanceStatus.REPORTED_ABSENT]?.let { add("${AppText.classroomIzinli()} $it" to BadgeKind.Warn) }
+            add("${AppText.classroomBekleniyor()} ${counts[AttendanceStatus.UNKNOWN] ?: 0}" to BadgeKind.Neutral)
+        },
+        onBadges,
+    )
+
+    LoadStateView(state.entries, onRetry = vm::load, modifier = belowHeader(padding)) { entries ->
+        val saveShown = editable && state.pending.isNotEmpty()
         Box(Modifier.fillMaxSize()) {
-            LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = listPadding(padding, extraBottom = if (saveShown) 64.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
                 item {
                     val present = entries.count { state.statusOf(it) == AttendanceStatus.PRESENT }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(AppText.classroomGeldi(present, entries.size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        if (editable) TextButton(onClick = vm::markRestPresent) { Text(AppText.classroomKalanlarGeldi()) }
+                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            AppText.classroomGeldi(present, entries.size),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = LocalSekerBulut.current.ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (editable) KButton(AppText.classroomKalanlarGeldi(), vm::markRestPresent, kind = ButtonKind.Secondary, icon = KI.Check, small = true)
                     }
                 }
                 if (entries.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
                 items(entries, key = { it.participantId }) { entry ->
                     AttendanceRow(entry, state.statusOf(entry), editable, access.timeZone, onMark = { vm.mark(entry, it) })
-                    HorizontalDivider()
                 }
             }
-            if (editable && state.pending.isNotEmpty()) {
-                ExtendedFloatingActionButton(
-                    onClick = vm::save,
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                ) { Text(if (state.saving) AppText.classroomKaydediliyor() else AppText.classroomKaydet(state.pending.size)) }
+            if (saveShown) {
+                Box(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                        .padding(start = 18.dp, end = 18.dp, bottom = padding.calculateBottomPadding() + 12.dp),
+                ) {
+                    KButton(
+                        if (state.saving) AppText.classroomKaydediliyor() else AppText.classroomKaydet(state.pending.size),
+                        vm::save,
+                        icon = KI.Check,
+                        fill = true,
+                    )
+                }
             }
         }
     }
 }
 
+/** Çocuk kartı (`.card.kid`): 46'lık yüz, ad ve durum satırı, sağda durum düğmeleri (`.st`). */
 @Composable
 private fun AttendanceRow(
     entry: AttendanceEntryDto,
@@ -164,40 +213,113 @@ private fun AttendanceRow(
     zone: TimeZone,
     onMark: (AttendanceStatus) -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(entry.participantName, fontWeight = FontWeight.Medium)
-                entry.checkInAt?.let {
-                    Text(AppText.classroomGelis(Format.time(it, zone)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+    val t = LocalSekerBulut.current
+    Card(padding = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), spacing = 8.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Avatar(entry.participantName, null, size = 46)
+            Column(Modifier.weight(1f).heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
+                Text(
+                    entry.participantName,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = t.ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    when (status) {
+                        AttendanceStatus.PRESENT -> entry.checkInAt?.let { AppText.classroomGelis(Format.time(it, zone)) } ?: AppText.classroomGeldi2()
+                        AttendanceStatus.ABSENT -> AppText.classroomGelmedi()
+                        AttendanceStatus.REPORTED_ABSENT -> AppText.classroomIzinli()
+                        AttendanceStatus.UNKNOWN -> AppText.classroomBekleniyor()
+                    },
+                    style = KresType.tileSub,
+                    color = t.muted,
+                    maxLines = 1,
+                )
             }
             if (editable) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = status == AttendanceStatus.PRESENT, onClick = { onMark(AttendanceStatus.PRESENT) }, label = { Text(AppText.classroomGeldi2()) })
-                    FilterChip(selected = status == AttendanceStatus.ABSENT, onClick = { onMark(AttendanceStatus.ABSENT) }, label = { Text(AppText.classroomGelmedi()) })
+                // Veli "gelmeyecek" bildirdiyse üçüncü seçenek "İzinli"dir; seçmek veli bildirimine geri döndürür.
+                val options = buildList {
+                    add(AttendanceStatus.PRESENT)
+                    add(AttendanceStatus.ABSENT)
+                    if (entry.status == AttendanceStatus.REPORTED_ABSENT) add(AttendanceStatus.REPORTED_ABSENT)
                 }
+                StatusSegments(options, status, onMark)
             } else {
-                StatusPill(
+                Badge(
                     when (status) {
                         AttendanceStatus.PRESENT -> AppText.classroomGeldi2()
-                        AttendanceStatus.ABSENT, AttendanceStatus.REPORTED_ABSENT -> AppText.classroomGelmedi()
+                        AttendanceStatus.ABSENT -> AppText.classroomGelmedi()
+                        AttendanceStatus.REPORTED_ABSENT -> AppText.classroomIzinli()
                         AttendanceStatus.UNKNOWN -> AppText.classroomBekleniyor()
                     },
                     when (status) {
-                        AttendanceStatus.PRESENT -> StatusColors.positive
-                        AttendanceStatus.UNKNOWN -> StatusColors.neutral
-                        else -> StatusColors.negative
+                        AttendanceStatus.PRESENT -> BadgeKind.Ok
+                        AttendanceStatus.ABSENT -> BadgeKind.Bad
+                        AttendanceStatus.REPORTED_ABSENT -> BadgeKind.Warn
+                        AttendanceStatus.UNKNOWN -> BadgeKind.Neutral
                     },
                 )
             }
         }
         if (entry.status == AttendanceStatus.REPORTED_ABSENT || entry.guardianNote != null) {
-            Text(
-                AppText.classroomVeliBildirdiGelmeyecek() + (entry.guardianNote?.let { " · $it" } ?: ""),
-                style = MaterialTheme.typography.bodySmall,
-                color = StatusColors.warning,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                KIcon(KI.Cal, size = 18.dp)
+                Text(
+                    AppText.classroomVeliBildirdiGelmeyecek() + (entry.guardianNote?.let { " · $it" } ?: ""),
+                    style = KresType.note,
+                    color = mix(t.c2, 0.35f, t.ink),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Durum düğmeleri (`.st`): açık zeminli 12 köşeli kutuda yan yana küçük düğmeler; seçili olan kendi renginde dolar
+ * (Geldi yeşil, Gelmedi kırmızı, İzinli sarı).
+ */
+@Composable
+private fun StatusSegments(options: List<AttendanceStatus>, selected: AttendanceStatus, onSelect: (AttendanceStatus) -> Unit) {
+    val t = LocalSekerBulut.current
+    // Kap beyaz ve ince kenarlı; seçili düğme dolu durum renginde ve tikli. Önceden kap da açık renkliydi, seçili
+    // düğmeyle aynı tona karışıp hangisinin seçili olduğu seçilemiyordu.
+    Row(
+        Modifier.background(t.surface, RoundedCornerShape(12.dp)).border(1.5.dp, t.line, RoundedCornerShape(12.dp)).padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        options.forEach { option ->
+            val on = option == selected
+            val (fill, ink) = when (option) {
+                AttendanceStatus.PRESENT -> t.ok to Color.White
+                AttendanceStatus.ABSENT -> t.danger to Color.White
+                else -> t.c2 to Color(0xFF2A2200)
+            }
+            val bg by animateColorAsState(if (on) fill else Color.Transparent, tween(300))
+            val fg by animateColorAsState(if (on) ink else t.muted, tween(300))
+            Box(
+                Modifier
+                    .heightIn(min = 38.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(bg)
+                    .selectable(on, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onSelect(option) }
+                    .padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (on) KIcon(KI.Check, size = 14.dp, tint = fg)
+                    Text(
+                        when (option) {
+                            AttendanceStatus.PRESENT -> AppText.classroomGeldi2()
+                            AttendanceStatus.ABSENT -> AppText.classroomGelmedi()
+                            else -> AppText.classroomIzinli()
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = fg,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }

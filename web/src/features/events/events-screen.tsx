@@ -1,7 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { ConsentDecision, EventDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
 import { AudienceSelect, useDefaultAudience } from "@/features/community/audience-select";
@@ -11,114 +12,220 @@ import { groupBy } from "@/lib/collections";
 import { addMonths, dateIn, daysOfMonth, formatDate, formatMonth, formatTime, monthOf, weekdayIndex, zonedLocalToInstant } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
-import { Checkbox, Field, Input, Textarea } from "@/components/ui/form";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Field, Input, Switch, Textarea } from "@/components/ui/form";
+import { Icon, moduleColor } from "@/components/ui/icon";
+import { Badge, BarButton, Detail, PageHeader, Stat } from "@/components/ui/layout";
+import { RemoteImage } from "@/components/ui/remote-image";
+import { Sheet } from "@/components/ui/sheet";
 
 const WEEKDAYS = ["Pzt", "Sal", "Çar", "Per", "Cum", "Cmt", "Paz"];
 
 export function EventsScreen() {
-  const { viewer, today } = useSession();
+  const { viewer, today, timeZone } = useSession();
   const [month, setMonth] = useState(monthOf(today));
   const [composing, setComposing] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  // Takvimde dokunulan gün: o günün etkinlikleri listede vurgulanır ve ilkine kaydırılır.
+  const [picked, setPicked] = useState<string | null>(null);
   const days = daysOfMonth(month);
   const query = useQuery({
     queryKey: ["events", month],
     queryFn: () => unwrap(api.GET("/api/events", { params: { query: { from: days[0], to: days.at(-1)! } } })),
   });
+  const canCreate = can(viewer, "POST /api/events");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canCreate);
+  const opened = openId ? query.data?.find((e) => e.id === openId) : undefined;
 
   return (
     <>
       <PageHeader
         title="Etkinlik takvimi"
-        actions={
-          <>
-            <Button variant="secondary" size="sm" aria-label="Önceki ay" onClick={() => setMonth(addMonths(month, -1))}>
-              ‹
-            </Button>
-            <span className="min-w-32 text-center font-medium">{formatMonth(month)}</span>
-            <Button variant="secondary" size="sm" aria-label="Sonraki ay" onClick={() => setMonth(addMonths(month, 1))}>
-              ›
-            </Button>
-            {can(viewer, "POST /api/events") && !composing && <Button onClick={() => setComposing(true)}>Yeni etkinlik</Button>}
-          </>
-        }
+        description={formatMonth(month)}
+        color={moduleColor("cal")}
+        actions={canCreate && <BarButton icon="plus" label="Yeni etkinlik" onClick={() => setComposing(true)} />}
       />
-      {composing && <EventForm onDone={() => setComposing(false)} />}
+      <section className="card">
+        <div className="row between" style={{ flexWrap: "nowrap" }}>
+          <Button variant="ghost" size="sm" icon="back" aria-label="Önceki ay" onClick={() => setMonth(addMonths(month, -1))} />
+          <h3>{formatMonth(month)}</h3>
+          <Button variant="ghost" size="sm" icon="chev" aria-label="Sonraki ay" onClick={() => setMonth(addMonths(month, 1))} />
+        </div>
+        <MonthGrid
+          days={days}
+          events={query.data ?? []}
+          picked={picked}
+          onPick={(day, first) => {
+            setPicked(day);
+            document.getElementById(`event-${first}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+          }}
+        />
+      </section>
       <QueryView query={query}>
-        {(events) => (
-          <div className="space-y-4">
-            <MonthGrid days={days} events={events} />
-            {events.length === 0 ? (
-              <Empty>Bu ay için etkinlik yok.</Empty>
-            ) : (
-              <ul className="space-y-3">
-                {events.map((e) => (
-                  <li key={e.id}>
-                    <EventCard event={e} month={month} />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
+        {(events) =>
+          events.length === 0 ? (
+            <Empty>Bu ay için etkinlik yok.</Empty>
+          ) : (
+            <ul className="list">
+              {events.map((e) => (
+                <li key={e.id} id={`event-${e.id}`}>
+                  <EventRow
+                    event={e}
+                    highlighted={picked === dateIn(e.startsAt, timeZone)}
+                    onOpen={() => {
+                      setPicked(dateIn(e.startsAt, timeZone));
+                      setOpenId(e.id);
+                    }}
+                  />
+                </li>
+              ))}
+            </ul>
+          )
+        }
       </QueryView>
+      {canCreate && (
+        <Button fill icon="plus" onClick={() => setComposing(true)}>
+          Etkinlik ekle
+        </Button>
+      )}
+      <Sheet open={!!opened} onClose={() => setOpenId(null)} title={opened?.title}>
+        {opened && <EventDetail event={opened} month={month} />}
+      </Sheet>
+      {canCreate && (
+        <Sheet open={composing} onClose={() => setComposing(false)} title="Yeni etkinlik">
+          <EventForm onDone={() => setComposing(false)} />
+        </Sheet>
+      )}
     </>
   );
 }
 
-function MonthGrid({ days, events }: { days: string[]; events: EventDto[] }) {
+/**
+ * Ay takvimi (`.cal`): etkinlik olan günlerde nokta; bugün seçili. Etkinlikli güne dokununca o gün işaretlenir ve
+ * listedeki etkinlikleri vurgulanır (ilkine kaydırılır).
+ */
+function MonthGrid({
+  days,
+  events,
+  picked,
+  onPick,
+}: {
+  days: string[];
+  events: EventDto[];
+  picked: string | null;
+  onPick: (day: string, firstEventId: string) => void;
+}) {
   const { timeZone, today } = useSession();
   const byDay = groupBy(events, (e) => dateIn(e.startsAt, timeZone));
   const leading = weekdayIndex(days[0]);
 
   return (
-    <div className="hidden overflow-hidden rounded-xl border border-stone-200 bg-white sm:block" aria-hidden>
-      <div className="grid grid-cols-7 border-b border-stone-200 bg-stone-50 text-center text-xs font-medium text-stone-600">
-        {WEEKDAYS.map((d) => (
-          <div key={d} className="py-2">
-            {d}
-          </div>
-        ))}
-      </div>
-      <div className="grid grid-cols-7">
-        {Array.from({ length: leading }, (_, i) => (
-          <div key={`pad-${i}`} className="min-h-20 border-r border-b border-stone-100 bg-stone-50/50" />
-        ))}
-        {days.map((day) => (
-          <div key={day} className="min-h-20 border-r border-b border-stone-100 p-1">
-            <span className={`text-xs ${day === today ? "rounded-full bg-brand px-1.5 py-0.5 text-brand-contrast" : "text-stone-500"}`}>
-              {Number(day.slice(8))}
-            </span>
-            {byDay.get(day)?.map((e) => (
-              <p key={e.id} className="mt-1 truncate rounded bg-brand-soft px-1 text-xs text-brand">
-                {e.title}
-              </p>
-            ))}
-          </div>
-        ))}
-      </div>
+    <div className="cal">
+      {WEEKDAYS.map((d) => (
+        <span key={d} aria-hidden>
+          {d}
+        </span>
+      ))}
+      {Array.from({ length: leading }, (_, i) => (
+        <span key={`pad-${i}`} aria-hidden />
+      ))}
+      {days.map((day) => {
+        const list = byDay.get(day);
+        return (
+          <button
+            key={day}
+            type="button"
+            className={`${day === today ? "on" : ""}${list ? " ev" : ""}`.trim() || undefined}
+            aria-pressed={list ? day === picked : undefined}
+            style={day === picked && day !== today ? { background: "var(--brand-soft)", boxShadow: "inset 0 0 0 2px var(--brand)" } : undefined}
+            aria-label={`${formatDate(day, { day: "numeric", month: "long" })}${list ? `, ${list.length} etkinlik` : ""}`}
+            aria-current={day === today ? "date" : undefined}
+            disabled={!list}
+            onClick={() => list && onPick(day, list[0].id)}
+          >
+            {Number(day.slice(8))}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
-function EventCard({ event: e, month }: { event: EventDto; month: string }) {
+/** Kapak: yüklenen görsel, yoksa modül renginde ikonlu zemin. */
+function Cover({ event, size = 32 }: { event: EventDto; size?: number }) {
+  if (event.coverUrl) return <RemoteImage src={event.coverUrl} alt="" className="size-full object-cover" />;
+  return (
+    <div
+      className="grid size-full place-items-center"
+      style={{ background: `color-mix(in srgb, ${moduleColor("event")} 22%, var(--surface))` } as CSSProperties}
+      aria-hidden
+    >
+      <Icon name="event" size={size} />
+    </div>
+  );
+}
+
+function when(e: EventDto, timeZone: string) {
+  const day = dateIn(e.startsAt, timeZone);
+  return `${formatDate(day, { weekday: "long", day: "numeric", month: "long" })} · ${formatTime(e.startsAt, timeZone)}${e.endsAt ? `–${formatTime(e.endsAt, timeZone)}` : ""}`;
+}
+
+/** Etkinlik satırı (`.evr`): kapak, ad, gün ve saat, yer; takvimde günü seçilen etkinlik vurgulanır. */
+function EventRow({ event: e, highlighted, onOpen }: { event: EventDto; highlighted: boolean; onOpen: () => void }) {
+  const { timeZone } = useSession();
+  return (
+    <button
+      type="button"
+      className="evr"
+      onClick={onOpen}
+      aria-current={highlighted || undefined}
+      style={highlighted ? { background: "var(--brand-soft)", boxShadow: "inset 0 0 0 2.5px var(--brand), var(--sh)" } : undefined}
+    >
+      <span className="evr-m">
+        <Cover event={e} />
+      </span>
+      <span className="evr-t">
+        <b>{e.title}</b>
+        <small>{when(e, timeZone)}</small>
+        <small className="muted">{[e.location, e.groupName ?? "Tüm kurum"].filter(Boolean).join(" · ")}</small>
+        {e.requiresConsent && (
+          <span>
+            <Badge tone="warning">İzin gerekli</Badge>
+          </span>
+        )}
+      </span>
+      <Icon name="chev" size={18} />
+    </button>
+  );
+}
+
+/** Etkinlik ayrıntısı (alt sayfada): kapak, açıklama, bilgiler ve izin bölümü. */
+function EventDetail({ event: e, month }: { event: EventDto; month: string }) {
   const { viewer, timeZone } = useSession();
   const day = dateIn(e.startsAt, timeZone);
   return (
-    <Card title={e.title} actions={<Badge tone="brand">{e.groupName ?? "Tüm kurum"}</Badge>}>
-      <p className="text-sm text-stone-600">
-        {formatDate(day, { weekday: "long", day: "numeric", month: "long" })} · {formatTime(e.startsAt, timeZone)}
-        {e.endsAt && `–${formatTime(e.endsAt, timeZone)}`}
-        {e.location && ` · ${e.location}`}
-      </p>
-      <p className="mt-2 text-sm whitespace-pre-line">{e.description}</p>
-      {e.requiresConsent &&
-        (isGuardian(viewer) ? (
-          <GuardianConsents event={e} month={month} />
-        ) : (
-          <StaffConsentSummary event={e} />
-        ))}
-    </Card>
+    <>
+      <div className="card post">
+        <div className="media">
+          <Cover event={e} size={56} />
+        </div>
+        <div className="grid gap-2.5 p-[14px]">
+          <p className="whitespace-pre-line" style={{ padding: 0 }}>
+            {e.description}
+          </p>
+          <dl>
+            <Detail label="Tarih">{formatDate(day, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</Detail>
+            <Detail label="Saat">
+              {formatTime(e.startsAt, timeZone)}
+              {e.endsAt && `–${formatTime(e.endsAt, timeZone)}`}
+            </Detail>
+            {e.location && <Detail label="Yer">{e.location}</Detail>}
+            <Detail label="Kime">{e.groupName ?? "Tüm kurum"}</Detail>
+          </dl>
+        </div>
+      </div>
+      {e.requiresConsent && (isGuardian(viewer) ? <GuardianConsents event={e} month={month} /> : <StaffConsentSummary event={e} />)}
+    </>
   );
 }
 
@@ -135,21 +242,26 @@ function GuardianConsents({ event, month }: { event: EventDto; month: string }) 
   const canDecide = can(viewer, "POST /api/events/{eventId}/consents");
 
   return (
-    <div className="mt-3 space-y-2 rounded-lg bg-amber-50 p-3">
-      <p className="text-sm font-medium text-amber-900">Bu etkinlik için izniniz gerekiyor.</p>
+    <section className="card tint" style={{ "--cx": "var(--c2)" } as CSSProperties}>
+      <h3>Bu etkinlik için izniniz gerekiyor.</h3>
       {consents.map((c) => (
-        <div key={c.participantId} className="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <span>
-            {c.participantName}:{" "}
-            {c.decision ? <strong>{c.decision === "APPROVED" ? "Katılabilir" : "Katılamaz"}</strong> : <span className="text-stone-600">karar bekleniyor</span>}
-          </span>
+        <div key={c.participantId} className="grid gap-2">
+          <div className="row between">
+            <b>{c.participantName}</b>
+            {c.decision ? (
+              <Badge tone={c.decision === "APPROVED" ? "success" : "danger"}>{c.decision === "APPROVED" ? "Katılabilir" : "Katılamaz"}</Badge>
+            ) : (
+              <Badge tone="warning">karar bekleniyor</Badge>
+            )}
+          </div>
           {canDecide && (
-            <div className="flex gap-2">
-              {(["DECLINED", "APPROVED"] as const).map((decision) => (
+            <div className="btns">
+              {(["APPROVED", "DECLINED"] as const).map((decision) => (
                 <Button
                   key={decision}
                   size="sm"
-                  variant={c.decision === decision ? "primary" : "secondary"}
+                  variant={c.decision === decision ? "primary" : "neutral"}
+                  icon={decision === "APPROVED" ? "check" : undefined}
                   disabled={decide.isPending}
                   onClick={() => decide.mutate({ participantId: c.participantId, decision })}
                 >
@@ -161,7 +273,7 @@ function GuardianConsents({ event, month }: { event: EventDto; month: string }) 
         </div>
       ))}
       {decide.isError && <ErrorNotice error={decide.error} />}
-    </div>
+    </section>
   );
 }
 
@@ -174,39 +286,32 @@ function StaffConsentSummary({ event }: { event: EventDto }) {
     queryFn: () => unwrap(api.GET("/api/events/{eventId}/consents", { params: { path: { eventId: event.id } } })),
   });
   return (
-    <div className="mt-3 rounded-lg bg-stone-50 p-3 text-sm">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="flex flex-wrap gap-2">
-          <Badge tone="success">{event.approvedCount ?? 0} izin verdi</Badge>
-          <Badge tone="danger">{event.declinedCount ?? 0} vermedi</Badge>
-          <Badge tone="warning">{event.pendingCount ?? 0} bekliyor</Badge>
-        </span>
-        {can(viewer, "GET /api/events/{eventId}/consents") && (
-          <Button size="sm" variant="ghost" onClick={() => setOpen(!open)} aria-expanded={open}>
-            {open ? "Gizle" : "Ayrıntı"}
-          </Button>
-        )}
+    <>
+      <div className="grid3">
+        <Stat value={event.approvedCount ?? 0} label="izin verdi" color="var(--ok)" />
+        <Stat value={event.declinedCount ?? 0} label="vermedi" color="var(--danger)" />
+        <Stat value={event.pendingCount ?? 0} label="bekliyor" color="var(--c2)" />
       </div>
-      {open && (
-        <div className="mt-2">
-          <QueryView query={details}>
-            {(list) => (
-              <ul className="divide-y divide-stone-200">
-                {list.map((c) => (
-                  <li key={c.participantId} className="flex justify-between py-1">
-                    <span>{c.participantName}</span>
-                    <span className="text-stone-600">
-                      {c.decision ? (c.decision === "APPROVED" ? "İzin verdi" : "İzin vermedi") : "Bekliyor"}
-                      {c.decidedByName && ` · ${c.decidedByName}`}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </QueryView>
-        </div>
+      {can(viewer, "GET /api/events/{eventId}/consents") && (
+        <Button variant="secondary" fill onClick={() => setOpen(!open)} aria-expanded={open}>
+          {open ? "Gizle" : "Ayrıntı"}
+        </Button>
       )}
-    </div>
+      {open && (
+        <QueryView query={details}>
+          {(list) => (
+            <dl className="card flat" style={{ gap: 0 }}>
+              {list.map((c) => (
+                <Detail key={c.participantId} label={c.participantName}>
+                  {c.decision ? (c.decision === "APPROVED" ? "İzin verdi" : "İzin vermedi") : "Bekliyor"}
+                  {c.decidedByName && ` · ${c.decidedByName}`}
+                </Detail>
+              ))}
+            </dl>
+          )}
+        </QueryView>
+      )}
+    </>
   );
 }
 
@@ -215,8 +320,11 @@ function EventForm({ onDone }: { onDone: () => void }) {
   const queryClient = useQueryClient();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
-  const [startsAt, setStartsAt] = useState(`${today}T10:00`);
-  const [endsAt, setEndsAt] = useState("");
+  // Tarih ve saatler ayrı tek alanlar (uygulamadaki gibi): etkinlik aynı gün içinde başlar ve biter.
+  const [date, setDate] = useState(today);
+  const [startTime, setStartTime] = useState("10:00");
+  const [endTime, setEndTime] = useState("");
+  const endValid = !endTime || endTime > startTime;
   const [location, setLocation] = useState("");
   const [requiresConsent, setRequiresConsent] = useState(false);
   const [groupId, setGroupId] = useState(useDefaultAudience());
@@ -228,8 +336,8 @@ function EventForm({ onDone }: { onDone: () => void }) {
           body: {
             title: title.trim(),
             description: description.trim(),
-            startsAt: zonedLocalToInstant(startsAt, timeZone),
-            endsAt: endsAt ? zonedLocalToInstant(endsAt, timeZone) : null,
+            startsAt: zonedLocalToInstant(`${date}T${startTime}`, timeZone),
+            endsAt: endTime ? zonedLocalToInstant(`${date}T${endTime}`, timeZone) : null,
             location: location.trim() || null,
             groupId,
             requiresConsent,
@@ -247,30 +355,32 @@ function EventForm({ onDone }: { onDone: () => void }) {
   };
 
   return (
-    <Card title="Yeni etkinlik" className="mb-4">
-      <form onSubmit={submit} className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Başlık">{(id) => <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
-          <AudienceSelect value={groupId} onChange={setGroupId} />
-          <Field label="Başlangıç">{(id) => <Input id={id} type="datetime-local" required value={startsAt} onChange={(e) => setStartsAt(e.target.value)} />}</Field>
-          <Field label="Bitiş (isteğe bağlı)">
-            {(id) => <Input id={id} type="datetime-local" min={startsAt} value={endsAt} onChange={(e) => setEndsAt(e.target.value)} />}
-          </Field>
-          <Field label="Yer (isteğe bağlı)">{(id) => <Input id={id} value={location} onChange={(e) => setLocation(e.target.value)} />}</Field>
-        </div>
-        <Field label="Açıklama">{(id) => <Textarea id={id} required value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
-        <Checkbox label="Veli izni gereksin (izin formu)" checked={requiresConsent} onChange={(e) => setRequiresConsent(e.target.checked)} />
-        <p className="text-xs text-stone-500">Saatler kurumun saat dilimindedir ({timeZone}).</p>
-        {create.isError && <ErrorNotice error={create.error} />}
-        <div className="flex gap-2">
-          <Button type="submit" busy={create.isPending}>
-            Oluştur
-          </Button>
-          <Button variant="ghost" onClick={onDone}>
-            Vazgeç
-          </Button>
-        </div>
-      </form>
-    </Card>
+    <form onSubmit={submit} className="grid gap-3.5">
+      <Field label="Etkinlik adı">{(id) => <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+      <Field label="Tarih">{(id) => <Input id={id} type="date" required min={today} value={date} onChange={(e) => setDate(e.target.value)} />}</Field>
+      <div className="grid2">
+        <Field label="Başlangıç">{(id) => <Input id={id} type="time" required value={startTime} onChange={(e) => setStartTime(e.target.value)} />}</Field>
+        <Field label="Bitiş (isteğe bağlı)" error={endValid ? undefined : "Bitiş başlangıçtan sonra olmalı"}>
+          {(id) => <Input id={id} type="time" min={startTime} value={endTime} onChange={(e) => setEndTime(e.target.value)} />}
+        </Field>
+      </div>
+      <Field label="Yer (isteğe bağlı)">{(id) => <Input id={id} value={location} onChange={(e) => setLocation(e.target.value)} />}</Field>
+      <Field label="Açıklama">{(id) => <Textarea id={id} required value={description} onChange={(e) => setDescription(e.target.value)} />}</Field>
+      <AudienceSelect value={groupId} onChange={setGroupId} />
+      <Switch
+        label="Veli izni gereksin (izin formu)"
+        sub="Gezi gibi okul dışı etkinlikler için"
+        checked={requiresConsent}
+        onChange={(e) => setRequiresConsent(e.target.checked)}
+      />
+      <p className="note">Saatler kurumun saat dilimindedir ({timeZone}).</p>
+      {create.isError && <ErrorNotice error={create.error} />}
+      <Button type="submit" fill icon="check" busy={create.isPending} disabled={!endValid}>
+        Oluştur
+      </Button>
+      <Button variant="ghost" fill onClick={onDone}>
+        Vazgeç
+      </Button>
+    </form>
   );
 }

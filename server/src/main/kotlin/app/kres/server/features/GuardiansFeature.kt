@@ -6,6 +6,7 @@ import app.kres.shared.api.Api
 import app.kres.shared.model.*
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.like
 import java.util.UUID
@@ -21,6 +22,19 @@ import java.util.UUID
  * Her işlem işlem kaydına (record_audit) yazılır.
  */
 fun ApiRegistry.guardiansFeature(s: Services) {
+
+    // Personelin veli listesi: yalnızca kapsamındaki çocukların velileri, yalnızca o çocuklarla (KVKK ölçülülük).
+    handle(Api.guardians) {
+        if (!AccessRules.canOpenParticipant(user.role, context.permissions)) forbidden()
+        dbQuery { GuardianDirectory.list(context, s, guardianId = null) }
+    }
+
+    handle(Api.guardian) {
+        if (!AccessRules.canOpenParticipant(user.role, context.permissions)) forbidden()
+        val guardianId = pathId("userId")
+        dbQuery { GuardianDirectory.list(context, s, guardianId).singleOrNull() ?: notFound("Veli bulunamadı") }
+    }
+
 
     handle(Api.unlinkGuardian) {
         val participantId = pathId("participantId")
@@ -135,4 +149,53 @@ private fun removeChildNotifications(guardianId: UUID, participantId: UUID) {
         .map { it[Threads.id] }
     val mentions: Op<Boolean> = keys.map { key: UUID -> Notifications.data.like("%\"$key\"%") }.reduce { a: Op<Boolean>, b: Op<Boolean> -> a or b }
     Notifications.deleteWhere { (Notifications.userId eq guardianId) and mentions }
+}
+
+/**
+ * Personelin gördüğü veliler. Kapsam çocuktan okunur ([Access.staffChildScope]): servis yalnız rotasındaki çocukların
+ * velilerini, sınıfına daraltılmış öğretmen yalnız sınıfının velilerini görür. Silinen çocuk hiç görünmez; arşivlenen
+ * çocuk "ayrıldı" olarak görünür. Kapsam dışı veli "bulunamadı" döner.
+ */
+private object GuardianDirectory {
+    fun list(context: UserContext, s: Services, guardianId: UUID?): List<GuardianSummaryDto> {
+        val user = context.principal
+        val scope = Access.staffChildScope(context)
+        if (scope != null && scope.isEmpty()) return emptyList()
+        val rows = Guardianships
+            .join(Participants, JoinType.INNER, Guardianships.participantId, Participants.id)
+            .join(Users, JoinType.INNER, Guardianships.userId, Users.id)
+            .selectAll()
+            .where {
+                var op = (Participants.orgId eq user.orgId) and Participants.deletedAt.isNull() and (Users.orgId eq user.orgId)
+                if (scope != null) op = op and (Participants.id inList scope)
+                if (guardianId != null) op = op and (Users.id eq guardianId)
+                op
+            }
+            .toList()
+        val groups = groupNames(rows.map { it[Participants.groupId] })
+        val showPhone = AccessRules.canSeeGuardianContact(user.role)
+        return rows.groupBy { it[Users.id] }.map { (id, links) ->
+            val first = links.first()
+            GuardianSummaryDto(
+                userId = id.toString(),
+                displayName = first[Users.displayName],
+                phone = if (showPhone) first[Users.phone] else null,
+                photoUrl = first[Users.photoKey]?.let { s.storage.presignDownload(it) },
+                active = first[Users.active],
+                children = links
+                    .sortedWith(compareBy({ it[Participants.firstName] }, { it[Participants.lastName] }))
+                    .map {
+                        GuardianChildDto(
+                            participantId = it[Participants.id].toString(),
+                            firstName = it[Participants.firstName],
+                            lastName = it[Participants.lastName],
+                            groupName = groups[it[Participants.groupId]].orEmpty(),
+                            relation = it[Guardianships.relation],
+                            photoUrl = it[Participants.photoKey]?.let { key -> s.storage.presignDownload(key) },
+                            active = it[Participants.active],
+                        )
+                    },
+            )
+        }.sortedBy { it.displayName.lowercase() }
+    }
 }

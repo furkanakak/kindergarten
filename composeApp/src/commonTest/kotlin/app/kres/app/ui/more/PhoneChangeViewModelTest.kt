@@ -29,9 +29,9 @@ class PhoneChangeViewModelTest {
 
     @Test
     fun sendNeedsTenDigitsAndConfirmNeedsSentCode() {
-        val s = PhoneChangeViewModel.UiState(phone = "0532 123 45")
+        val s = PhoneChangeViewModel.UiState(phone = "53212345")
         assertFalse(s.canSend)
-        assertTrue(s.copy(phone = "0532 123 45 67").canSend)
+        assertTrue(s.copy(phone = "5321234567").canSend)
         assertFalse(s.copy(code = "123456").canConfirm) // kod gönderilmeden onay yok
         assertTrue(s.copy(code = "123456", sentTo = "+90").canConfirm)
         assertFalse(s.copy(code = "12345", sentTo = "+90").canConfirm)
@@ -50,9 +50,20 @@ class PhoneChangeViewModelTest {
         assertEquals("123456", vm.state.value.code)
         vm.confirm()
 
-        assertEquals(listOf("phoneChangeCode:0532 123 45 67", "confirmPhone:123456"), auth.calls)
+        assertEquals(listOf("phoneChangeCode:+90 532 123 45 67", "confirmPhone:123456"), auth.calls)
         assertTrue(vm.state.value.done)
         assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun phoneIsKeptAsNationalDigitsAndSentWithChosenCountryCode() = runTest {
+        val auth = FakeAuthRepository()
+        val vm = PhoneChangeViewModel(auth, SessionManager(auth, InMemoryTokenStore("t"), MutableSharedFlow(), backgroundScope))
+        vm.onCountryChange(app.kres.shared.model.PhoneNumbers.byIso("DE")!!)
+        vm.onPhoneChange("0151 2345 6789")
+        assertEquals("15123456789", vm.state.value.phone)
+        vm.send()
+        assertEquals("phoneChangeCode:+49 151 2345 6789", auth.calls.first())
     }
 
     @Test

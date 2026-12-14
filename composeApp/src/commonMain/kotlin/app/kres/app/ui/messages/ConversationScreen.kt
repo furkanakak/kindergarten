@@ -4,26 +4,26 @@ import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +31,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -50,6 +51,15 @@ import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KresDims
+import app.kres.app.ui.design.cardShadow
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalBrand
+import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.MessageDto
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -125,80 +135,130 @@ fun ConversationScreen(container: AppContainer, access: Access, threadId: String
     val vm = viewModel(key = threadId) { ConversationViewModel(container.messagesRepository, threadId) }
     val state by vm.state.collectAsStateWithLifecycle()
     val myId = access.me.user.id
+    val t = LocalSekerBulut.current
 
-    Page(title = title, onBack = onBack, message = state.message, onMessageShown = vm::messageShown) { padding ->
-        Box(Modifier.fillMaxSize().padding(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                Box(Modifier.weight(1f)) {
-                    LoadStateView(state.messages, onRetry = vm::refresh) { items ->
-                        val listState = rememberLazyListState()
-                        LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.lastIndex) }
-                        LazyColumn(
-                            Modifier.fillMaxSize(),
-                            state = listState,
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            if (items.isEmpty()) item { EmptyState(AppText.messagesIlkMesajiYazin()) }
-                            itemsIndexed(items, key = { _, m -> m.id }) { index, m ->
-                                val day = m.createdAt.toLocalDateTime(access.timeZone).date
-                                val previousDay = items.getOrNull(index - 1)?.createdAt?.toLocalDateTime(access.timeZone)?.date
+    Page(
+        title = title,
+        onBack = onBack,
+        message = state.message,
+        onMessageShown = vm::messageShown,
+        headerColor = moduleColor(KI.Msg),
+    ) { padding ->
+        // Liste başlığın altında kayar; yazma çubuğu listenin dışında, ekranın altına sabittir. Çubuk sistemin hareket
+        // çubuğunun üstünde durur, klavye açılınca onunla birlikte yükselir (ikisinden büyük olanı kadar boşluk).
+        val density = LocalDensity.current
+        val keyboard = WindowInsets.ime.getBottom(density)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(bottom = padding.calculateBottomPadding())
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+                LoadStateView(state.messages, onRetry = vm::refresh, modifier = Modifier.padding(top = padding.calculateTopPadding())) { items ->
+                    val listState = rememberLazyListState()
+                    // Yeni mesaj gelince ve klavye açılınca (liste kısalır) son mesaj görünür kalır.
+                    LaunchedEffect(items.size) { if (items.isNotEmpty()) listState.animateScrollToItem(items.lastIndex) }
+                    LaunchedEffect(keyboard) { if (keyboard > 0 && items.isNotEmpty()) listState.scrollToItem(items.lastIndex) }
+                    LazyColumn(
+                        Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                        state = listState,
+                        contentPadding = PaddingValues(
+                            start = KresDims.screen,
+                            end = KresDims.screen,
+                            top = padding.calculateTopPadding() + KresDims.screen,
+                            bottom = 12.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (items.isEmpty()) item { EmptyState(AppText.messagesIlkMesajiYazin()) }
+                        itemsIndexed(items, key = { _, m -> m.id }) { index, m ->
+                            val day = m.createdAt.toLocalDateTime(access.timeZone).date
+                            val previousDay = items.getOrNull(index - 1)?.createdAt?.toLocalDateTime(access.timeZone)?.date
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 if (day != previousDay) {
-                                    Text(
-                                        Format.date(day),
-                                        Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                                        textAlign = TextAlign.Center,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
+                                    Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                        Text(
+                                            Format.date(day),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = t.muted,
+                                            modifier = Modifier.background(t.surface2, RoundedCornerShape(percent = 50)).padding(horizontal = 12.dp, vertical = 4.dp),
+                                        )
+                                    }
                                 }
                                 Bubble(m, mine = m.senderId == myId, access = access)
                             }
                         }
                     }
                 }
-                Composer(state.draft, state.sending, onChange = vm::draftChanged, onSend = vm::send)
             }
+            Composer(state.draft, state.sending, onChange = vm::draftChanged, onSend = vm::send)
         }
     }
 }
 
+/**
+ * Mesaj balonu: kendi mesajı sağda marka renginde, karşı tarafınki solda yüzey renginde; ikisi de yumuşak gölgeli; köşelerden
+ * biri (gönderenin tarafındaki alt köşe) daha az yuvarlak. En fazla satırın %82'si genişlikte.
+ */
 @Composable
 private fun Bubble(message: MessageDto, mine: Boolean, access: Access) {
-    val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = if (mine) Arrangement.End else Arrangement.Start) {
+    val t = LocalSekerBulut.current
+    val b = LocalBrand.current
+    val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
+    val bg = if (mine) b.brand else t.surface
+    val fg = if (mine) b.onBrand else t.ink
+    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = if (mine) Alignment.CenterEnd else Alignment.CenterStart) {
         Column(
-            Modifier.widthIn(max = 480.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (mine) colors.primary else colors.surfaceVariant)
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+            Modifier.widthIn(max = maxWidth * 0.82f)
+                .cardShadow(shape, t.shadow)
+                .clip(shape)
+                .background(bg)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            val onColor = if (mine) colors.onPrimary else colors.onSurfaceVariant
-            if (!mine) Text(message.senderName, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = onColor)
-            Text(message.body, style = MaterialTheme.typography.bodyLarge, color = onColor)
+            if (!mine) Text(message.senderName, style = KresType.link, color = b.ink)
+            Text(message.body, style = MaterialTheme.typography.bodyLarge, color = fg)
             Text(
                 Format.time(message.createdAt, access.timeZone),
                 Modifier.align(Alignment.End),
-                style = MaterialTheme.typography.labelSmall,
-                color = onColor.copy(alpha = 0.7f),
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                color = fg.copy(alpha = 0.7f),
             )
         }
     }
 }
 
+/** Yazma çubuğu: alan ve yuvarlak gönder düğmesi; ekranın altına sabit. */
 @Composable
 private fun Composer(draft: String, sending: Boolean, onChange: (String) -> Unit, onSend: () -> Unit) {
-    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.Bottom) {
-        OutlinedTextField(
-            value = draft,
-            onValueChange = onChange,
-            modifier = Modifier.weight(1f),
-            placeholder = { Text(AppText.messagesMesajiniziYazin()) },
-            maxLines = 5,
-        )
-        Spacer(Modifier.width(8.dp))
-        FilledIconButton(onClick = onSend, enabled = draft.isNotBlank() && !sending) {
-            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = AppText.commonGonder())
+    val t = LocalSekerBulut.current
+    val canSend = draft.isNotBlank() && !sending
+    Box(Modifier.fillMaxWidth().background(t.bg), contentAlignment = Alignment.TopCenter) {
+        Row(
+            Modifier.widthIn(max = 720.dp).fillMaxWidth().padding(start = KresDims.screen, end = KresDims.screen, top = 8.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            KField(
+                value = draft,
+                onValueChange = onChange,
+                label = AppText.messagesMesajiniziYazin(),
+                modifier = Modifier.weight(1f),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+            )
+            KButton(
+                text = null,
+                onClick = onSend,
+                // Düğmenin altındaki 6'lık "kalınlık" alanla ortalansın.
+                modifier = Modifier.padding(top = 6.dp),
+                icon = KI.Send,
+                enabled = canSend,
+                loading = sending,
+                contentDescription = AppText.commonGonder(),
+            )
         }
     }
 }

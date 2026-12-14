@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { StaffModule } from "@/api/schema";
-import { can, type Viewer } from "./access";
+import { can, canOpenGuardians, type Viewer } from "./access";
 import { isRouteVisible, visibleNavigation } from "./navigation";
 
 const allFeatures = [
@@ -79,5 +79,17 @@ describe("menü", () => {
     expect(isRouteVisible("/cocuklar/123", teacher)).toBe(true);
     expect(isRouteVisible("/cocuklar/123", guardian)).toBe(false);
     expect(isRouteVisible("/ayarlar", teacher)).toBe(false);
+  });
+});
+
+describe("veli listesi", () => {
+  it("personele (çocuğu açabilene) açık, veliye kapalı", () => {
+    expect(canOpenGuardians(teacher)).toBe(true);
+    expect(canOpenGuardians(accountant)).toBe(true);
+    expect(canOpenGuardians(driver)).toBe(true);
+    expect(canOpenGuardians(guardian)).toBe(false);
+    expect(canOpenGuardians({ ...accountant, permissions: ["FEES"] })).toBe(false);
+    expect(visibleNavigation(teacher).some((n) => n.href === "/veliler")).toBe(true);
+    expect(visibleNavigation(guardian).some((n) => n.href === "/veliler")).toBe(false);
   });
 });

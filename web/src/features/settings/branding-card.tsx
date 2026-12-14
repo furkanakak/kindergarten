@@ -51,15 +51,19 @@ export function BrandingCard({ branding }: { branding: BrandingDto }) {
   const busy = palette.isPending || logo.isPending;
 
   return (
-    <Card title="Logo ve kurum rengi" className="lg:col-span-2">
-      <div className="flex flex-wrap items-center gap-4">
-        <div className="flex size-16 items-center justify-center rounded-xl border border-stone-200 bg-white">
-          {branding.logoUrl ? <RemoteImage src={branding.logoUrl} alt="Kurum logosu" className="size-14 object-contain" /> : <span className="text-xs text-stone-400">Logo yok</span>}
-        </div>
-        <div className="space-y-1 text-sm">
-          <div className="flex flex-wrap gap-2">
-            <label className="inline-flex cursor-pointer items-center rounded-lg border border-stone-300 bg-white px-3 py-1.5 hover:bg-stone-50">
-              {branding.logoUrl ? "Logoyu değiştir" : "Logo yükle"}
+    <Card title="Logo ve kurum rengi">
+      <div className="row" style={{ gap: 14, flexWrap: "nowrap" }}>
+        {branding.logoUrl ? (
+          <RemoteImage src={branding.logoUrl} alt="Kurum logosu" className="sb-logo sb-logo-l" />
+        ) : (
+          <span className="sb-avatar sb-logo-l note" style={{ borderRadius: 16 }}>
+            Logo yok
+          </span>
+        )}
+        <div className="grid min-w-0 gap-1">
+          <div className="btns">
+            <label className={`btn s sm${busy ? " opacity-60" : ""}`} style={{ cursor: busy ? "default" : "pointer" }}>
+              <span>{branding.logoUrl ? "Logoyu değiştir" : "Logo yükle"}</span>
               <input type="file" accept="image/png,image/jpeg,image/webp" className="sr-only" onChange={onLogo} disabled={busy} />
             </label>
             {branding.logoUrl && (
@@ -68,20 +72,20 @@ export function BrandingCard({ branding }: { branding: BrandingDto }) {
               </Button>
             )}
           </div>
-          <p className="text-xs text-stone-500">PNG, JPEG ya da WebP; en çok 512 KB.</p>
+          <p className="note">PNG, JPEG ya da WebP; en çok 512 KB.</p>
           {branding.logoColor && (
-            <p className="flex items-center gap-1.5 text-xs text-stone-600">
-              Logonun rengi <span className="inline-block size-3 rounded-full border border-stone-300" style={{ background: branding.logoColor }} />
+            <p className="note row" style={{ gap: 6 }}>
+              Logonun rengi <span className="inline-block size-3 rounded-full" style={{ background: branding.logoColor, boxShadow: "0 0 0 1px var(--line)" }} />
               <span className="font-mono">{branding.logoColor}</span>
             </p>
           )}
         </div>
       </div>
 
-      <p className="mt-5 mb-2 text-sm font-medium">Renk</p>
+      <div className="lbl">Renk</div>
       <QueryView query={templates}>
         {(list) => (
-          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Kurum rengi">
+          <div className="chips" style={{ flexWrap: "wrap" }} role="radiogroup" aria-label="Kurum rengi">
             <PaletteChoice label="Logodan otomatik" hint={auto ? matched(list, branding.paletteId) : undefined} selected={auto} disabled={busy} onSelect={() => palette.mutate(null)} />
             {list.map((t) => (
               <PaletteChoice
@@ -96,14 +100,16 @@ export function BrandingCard({ branding }: { branding: BrandingDto }) {
           </div>
         )}
       </QueryView>
-      <p className="mt-3 text-xs text-stone-500">
+      <p className="note">
         Uygulama simgesi ve açılış ekranı her kurumda aynıdır; kurum rengi ve logo uygulamanın ve panelin içinde görünür.
       </p>
-      <div className="mt-3 space-y-2">
-        {logoError && <p className="text-sm text-red-700">{logoError}</p>}
-        {palette.error && <ErrorNotice error={palette.error} />}
-        {logo.error && <ErrorNotice error={logo.error} />}
-      </div>
+      {logoError && (
+        <p role="alert" style={{ color: "var(--danger)", fontWeight: 700 }}>
+          {logoError}
+        </p>
+      )}
+      {palette.error && <ErrorNotice error={palette.error} />}
+      {logo.error && <ErrorNotice error={logo.error} />}
     </Card>
   );
 }
@@ -116,25 +122,18 @@ function matched(list: PaletteTemplate[], id: string | null | undefined) {
 function PaletteChoice(props: { label: string; hint?: string; colors?: string[]; selected: boolean; disabled: boolean; onSelect: () => void }) {
   const { label, hint, colors, selected, disabled, onSelect } = props;
   return (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={selected}
-      disabled={disabled}
-      onClick={onSelect}
-      className={`flex items-center gap-2 rounded-lg border px-2 py-1.5 text-sm ${selected ? "border-stone-900 ring-1 ring-stone-900" : "border-stone-200 hover:border-stone-400"}`}
-    >
+    <button type="button" role="radio" aria-checked={selected} disabled={disabled} onClick={onSelect} className={`chip${selected ? " on" : ""}`}>
       {colors ? (
         <span className="flex">
           {colors.map((c, i) => (
-            <span key={i} className="-ml-1 size-4 rounded-full border border-white first:ml-0" style={{ background: c }} />
+            <span key={i} className="-ml-1 size-4 rounded-full first:ml-0" style={{ background: c, boxShadow: "0 0 0 2px var(--surface)" }} />
           ))}
         </span>
       ) : (
-        <span aria-hidden className="size-4 rounded-full border border-dashed border-stone-400" />
+        <span aria-hidden className="size-4 rounded-full border-2 border-dashed" style={{ borderColor: "currentColor" }} />
       )}
       {label}
-      {hint && <span className="text-xs text-stone-500">({hint})</span>}
+      {hint && <span style={{ fontWeight: 600, opacity: 0.8 }}>({hint})</span>}
     </button>
   );
 }

@@ -4,9 +4,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import type { LanguageDto, TextEntryDto } from "@/api/schema";
 import { api, unwrap } from "@/lib/api/client";
+import { languageFlag } from "@/lib/phone";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
-import { Checkbox, Field, Input, Textarea } from "@/components/ui/form";
+import { bareControl, Checkbox, Field, Input, Textarea } from "@/components/ui/form";
+import { moduleColor } from "@/components/ui/icon";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
 import { usePlatformSession } from "./platform-shell";
 
@@ -30,10 +32,11 @@ export function TextsScreen() {
       <PageHeader
         title="Diller ve metinler"
         description="Uygulamadaki metinleri değiştirin ya da yeni dil ekleyin. Kaydedince yeni paket sürümü yayınlanır; uygulama bir sonraki açılışta yalnızca değişenleri indirir."
+        color={moduleColor("msg")}
       />
       <QueryView query={languages}>
         {(list) => (
-          <div className="space-y-4">
+          <div className="grid gap-[18px]">
             <LanguagesCard languages={list} selected={locale} onSelect={setLocale} canManage={can("POST /api/platform/languages")} />
             {list.some((l) => l.code === locale) && <TextsCard key={locale} language={list.find((l) => l.code === locale)!} editable={can("PUT /api/platform/texts/{locale}")} />}
           </div>
@@ -70,11 +73,11 @@ function LanguagesCard(props: { languages: LanguageDto[]; selected: string; onSe
 
   return (
     <Card title="Diller">
-      <ul className="divide-y divide-stone-100">
+      <ul className="divide-y divide-[var(--line)]">
         {props.languages.map((l) => (
           <li key={l.code} className="flex flex-wrap items-center justify-between gap-2 py-2">
-            <button type="button" onClick={() => props.onSelect(l.code)} className={`text-left ${props.selected === l.code ? "font-semibold" : ""}`}>
-              {l.name} <span className="font-mono text-xs text-stone-500">{l.code}</span>
+            <button type="button" onClick={() => props.onSelect(l.code)} className={`chip${props.selected === l.code ? " on" : ""}`} aria-pressed={props.selected === l.code}>
+              <span aria-hidden>{languageFlag(l.code)}</span> {l.name} <span className="font-mono" style={{ fontSize: 12, opacity: 0.75 }}>{l.code}</span>
             </button>
             <span className="flex flex-wrap items-center gap-2">
               <Badge>sürüm {l.version}</Badge>
@@ -91,7 +94,7 @@ function LanguagesCard(props: { languages: LanguageDto[]; selected: string; onSe
       </ul>
       {toggle.error && <ErrorNotice error={toggle.error} />}
       {props.canManage && (
-        <form onSubmit={submit} className="mt-4 grid gap-3 border-t border-stone-100 pt-4 sm:grid-cols-[120px_1fr_auto_auto] sm:items-end">
+        <form onSubmit={submit} className="grid gap-[14px] border-t border-[var(--line)] pt-4 sm:grid-cols-[120px_1fr_auto_auto] sm:items-center">
           <Field label="Kod" hint="de, ar, pt-BR">{(id) => <Input id={id} value={code} onChange={(e) => setCode(e.target.value)} maxLength={5} />}</Field>
           <Field label="Dilin kendi adıyla">{(id) => <Input id={id} value={name} onChange={(e) => setName(e.target.value)} maxLength={40} placeholder="Deutsch" />}</Field>
           <Checkbox label="Sağdan sola" checked={rtl} onChange={(e) => setRtl(e.target.checked)} />
@@ -167,7 +170,7 @@ function TextsCard({ language, editable }: { language: LanguageDto; editable: bo
       {save.error && <ErrorNotice error={save.error} />}
       {save.isSuccess && <SuccessNotice>Yayınlandı. Uygulamalar bir sonraki açılışta değişiklikleri alır.</SuccessNotice>}
       {editable && (
-        <div className="sticky bottom-0 mt-4 flex flex-wrap items-center gap-3 border-t border-stone-200 bg-white py-3">
+        <div className="sticky bottom-0 flex flex-wrap items-center gap-3 border-t border-[var(--line)] bg-[var(--surface)] py-3">
           <Button disabled={count === 0 || save.isPending} onClick={() => save.mutate()}>
             {count === 0 ? "Değişiklik yok" : `${count} değişikliği yayınla`}
           </Button>
@@ -209,18 +212,18 @@ function TextsTable(props: {
   const visible = filtered.slice(props.page * PAGE_SIZE, (props.page + 1) * PAGE_SIZE);
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap items-end gap-3">
+    <div className="grid gap-[14px]">
+      <div className="flex flex-wrap items-center gap-3">
         <Field label="Ara">{(id) => <Input id={id} inline value={props.search} onChange={(e) => props.onSearch(e.target.value)} placeholder="anahtar ya da metin" />}</Field>
         {!props.isSource && <Checkbox label="Yalnızca çevrilmemişler" checked={props.onlyMissing} onChange={(e) => props.onOnlyMissing(e.target.checked)} />}
-        <span className="text-sm text-stone-500">
+        <span className="muted">
           {filtered.length} / {rows.length} metin
         </span>
       </div>
       {visible.length === 0 ? (
         <Empty>Eşleşen metin yok</Empty>
       ) : (
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-[var(--line)]">
           {visible.map((r) => {
             const changed = r.key in changes;
             const current = changed ? changes[r.key] : r.value;
@@ -230,11 +233,11 @@ function TextsTable(props: {
             return (
               <li key={r.key} className="grid gap-2 py-3 md:grid-cols-2">
                 <div className="min-w-0">
-                  <p className="font-mono text-xs text-stone-500">{r.key}</p>
-                  <p className="text-sm">{r.source}</p>
-                  {!props.isSource && r.embedded && <p className="text-xs text-stone-500">Uygulamadaki: {r.embedded}</p>}
+                  <p className="note font-mono">{r.key}</p>
+                  <p style={{ fontWeight: 700 }}>{r.source}</p>
+                  {!props.isSource && r.embedded && <p className="note">Uygulamadaki: {r.embedded}</p>}
                 </div>
-                <div className="space-y-1">
+                <div className="grid gap-1">
                   <Textarea
                     aria-label={`${r.key} metni`}
                     rows={Math.min(4, Math.max(1, Math.ceil((current ?? fallback).length / 60)))}
@@ -242,18 +245,19 @@ function TextsTable(props: {
                     placeholder={fallback}
                     disabled={!props.editable}
                     onChange={(e) => props.onChange(r.key, e.target.value)}
-                    className={changed ? "border-amber-400 bg-amber-50" : ""}
+                    className={bareControl}
+                    style={{ minHeight: 0, padding: "10px 14px", ...(changed ? { borderColor: "var(--c2)", background: "color-mix(in srgb,var(--c2) 12%,var(--surface))" } : {}) }}
                   />
-                  <div className="flex flex-wrap items-center gap-2 text-xs">
-                    {current == null ? <span className="text-stone-500">Boş: uygulamadaki metin kullanılır</span> : <Badge tone="brand">Sunucudan</Badge>}
-                    {wrongPlaceholders && <span className="text-red-700">Yer tutucular korunmalı: {expected || "yer tutucu olmamalı"}</span>}
+                  <div className="note flex flex-wrap items-center gap-2">
+                    {current == null ? <span>Boş: uygulamadaki metin kullanılır</span> : <Badge tone="brand">Sunucudan</Badge>}
+                    {wrongPlaceholders && <span className="text-[var(--danger)]">Yer tutucular korunmalı: {expected || "yer tutucu olmamalı"}</span>}
                     {props.editable && r.value != null && !changed && (
-                      <button type="button" className="text-stone-600 underline" onClick={() => props.onChange(r.key, null)}>
+                      <button type="button" className="link" onClick={() => props.onChange(r.key, null)}>
                         Uygulamadakine dön
                       </button>
                     )}
                     {changed && (
-                      <button type="button" className="text-stone-600 underline" onClick={() => props.onRevert(r.key)}>
+                      <button type="button" className="link" onClick={() => props.onRevert(r.key)}>
                         Değişikliği geri al
                       </button>
                     )}
@@ -265,7 +269,7 @@ function TextsTable(props: {
         </ul>
       )}
       {pages > 1 && (
-        <div className="flex items-center gap-2 text-sm">
+        <div className="row">
           <Button size="sm" variant="secondary" disabled={props.page === 0} onClick={() => props.onPage(props.page - 1)}>
             Önceki
           </Button>

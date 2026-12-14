@@ -75,6 +75,33 @@ data class GuardianLinkDto(
     val active: Boolean = true,
 )
 
+/**
+ * Personelin veli listesindeki bir veli: adı, telefonu ve personelin kapsamındaki çocukları. Yalnızca personelin
+ * görebildiği çocukların velileri listelenir (servis yalnız rotasındakileri); veliye kapalıdır (KVKK ölçülülük).
+ */
+@Serializable
+data class GuardianSummaryDto(
+    val userId: String,
+    val displayName: String,
+    val phone: String? = null,
+    val photoUrl: String? = null,
+    /** Veli hesabı açık mı? Pasif veli giriş yapamaz, bildirim almaz. */
+    val active: Boolean = true,
+    val children: List<GuardianChildDto> = emptyList(),
+)
+
+/** Velinin bağlı olduğu çocuk (personelin kapsamındakiler). */
+@Serializable
+data class GuardianChildDto(
+    val participantId: String,
+    val firstName: String,
+    val lastName: String,
+    val groupName: String,
+    val relation: String,
+    val photoUrl: String? = null,
+    val active: Boolean = true,
+)
+
 @Serializable
 data class ParticipantDto(
     val id: String,

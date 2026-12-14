@@ -1,13 +1,5 @@
 package app.kres.app.ui.common
 
-import androidx.compose.ui.draw.shadow
-import app.kres.app.ui.theme.LocalSekerBulut
-import app.kres.app.ui.design.CloudBackdrop
-import app.kres.app.ui.design.LocalBottomBarInset
-import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.foundation.layout.calculateStartPadding
-import androidx.compose.foundation.layout.calculateEndPadding
-import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,51 +7,56 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import app.kres.app.ui.design.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import app.kres.app.ui.design.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.CloudPage
+import app.kres.app.ui.design.FilterChip
+import app.kres.app.ui.design.Illustration
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KLink
+import app.kres.app.ui.design.KresDims
+import app.kres.app.ui.design.LocalBottomBarInset
+import app.kres.app.ui.design.Loader
+import app.kres.app.ui.design.NavFab
+import app.kres.app.ui.design.StateMessage
+import app.kres.app.ui.design.ToastState
+import app.kres.app.ui.design.TopBarButton
+import app.kres.app.ui.theme.KresType
+import app.kres.app.ui.theme.LocalBrand
+import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.app.ui.theme.mix
+import app.kres.shared.i18n.AppText
 import coil3.compose.AsyncImage
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -67,65 +64,81 @@ import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
 /**
- * Her ekranın iskeleti: başlık çubuğu, isteğe bağlı geri düğmesi, kısa bildirim (snackbar) alanı.
- *
- * [message] gösterilecek tek seferlik bildirimdir (ör. "Kaydedildi"); gösterildikten sonra
- * [onMessageShown] çağrılır ve ViewModel mesajı temizler.
+ * Sekme kökünde büyük başlığın altına eklenen ortak içerik (çocuk / kurum seçici, bekleyen davetler). [MainShell]
+ * verir; alt sayfalarda yoktur.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+val LocalPageHeaderExtra = androidx.compose.runtime.staticCompositionLocalOf<(@Composable () -> Unit)?> { null }
+
+/**
+ * Her ekranın iskeleti (Şeker Bulut `.hd` + `.tb`): bulutlu büyük başlık içerikle kayar, küçük başlık çubuğu
+ * yaylanarak iner. Başlık zemini [headerColor] (ekranın modül rengi) ile açılır; [subtitle] başlığın üstündeki
+ * küçük satır, [header] başlığın altındaki ek içerik (ör. çip satırı).
+ *
+ * [message] gösterilecek tek seferlik bildirimdir (ör. "Kaydedildi"); üstten inen bildirim olarak görünür,
+ * ardından [onMessageShown] çağrılır ve ViewModel mesajı temizler.
+ *
+ * [floatingActionButton] verilirse sağ altta yuvarlak marka düğmesi olarak, alt menünün üstünde, hızlı işlem düğmesinin
+ * yerinde durur; o ekranda hızlı işlem düğmesi gösterilmez (aynı ekranda iki yuvarlak düğme olmaz).
+ */
 @Composable
 fun Page(
     title: String,
     onBack: (() -> Unit)? = null,
     message: String? = null,
     onMessageShown: () -> Unit = {},
-    actions: @Composable () -> Unit = {},
+    subtitle: String? = null,
+    headerColor: Color? = null,
+    header: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
-    val snackbar = remember { SnackbarHostState() }
+    val toast = remember { ToastState() }
     val bottomInset = LocalBottomBarInset.current
+    val extra = LocalPageHeaderExtra.current
+    val fullHeader: (@Composable () -> Unit)? = if (extra == null && header == null) null else {
+        {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                header?.invoke()
+                extra?.invoke()
+            }
+        }
+    }
     LaunchedEffect(message) {
         if (message != null) {
-            snackbar.showSnackbar(message)
+            toast.show(message)
             onMessageShown()
         }
     }
-    Scaffold(
-        topBar = {
-            // Şeker Bulut başlığı: marka tonunda bulutlu bant, yuvarlak alt köşeler, Baloo 2 başlık.
-            CloudBackdrop {
-                TopAppBar(
-                    title = { Text(title, style = MaterialTheme.typography.headlineSmall) },
-                    navigationIcon = {
-                        if (onBack != null) {
-                            IconButton(onClick = onBack) {
-                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = AppText.commonGeri())
-                            }
-                        }
-                    },
-                    actions = { actions() },
-                    colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                    modifier = Modifier.padding(bottom = 6.dp),
-                )
-            }
+    // Sayfanın kendi düğmesi alt menünün hızlı işlem düğmesinin yerine geçer (o düğme bu ekranda gizlenir, bkz. [ClaimAddAction]).
+    val fabBottom = if (bottomInset > 0.dp) bottomInset else 16.dp + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    CloudPage(
+        title = title,
+        subtitle = subtitle,
+        headerColor = headerColor,
+        onBack = onBack,
+        backLabel = AppText.commonGeri(),
+        actions = actions,
+        header = fullHeader,
+        toast = toast,
+        overlay = {
+            Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = fabBottom)) { floatingActionButton() }
         },
-        snackbarHost = { SnackbarHost(snackbar, Modifier.padding(bottom = bottomInset)) },
-        // FAB, yüzen cam alt menünün hemen üstünde, sağ altta durur.
-        floatingActionButton = { Box(Modifier.padding(bottom = bottomInset)) { floatingActionButton() } },
-        containerColor = MaterialTheme.colorScheme.background,
     ) { inner ->
-        val direction = LocalLayoutDirection.current
-        content(
-            PaddingValues(
-                start = inner.calculateStartPadding(direction),
-                top = inner.calculateTopPadding(),
-                end = inner.calculateEndPadding(direction),
-                bottom = inner.calculateBottomPadding() + bottomInset,
-            ),
-        )
+        content(PaddingValues(top = inner.calculateTopPadding(), bottom = bottomInset))
     }
 }
+
+/** Sayfanın kendi "ekle" düğmesi: alt menünün artısıyla aynı görünüm. Göründüğü sürece kabuğun artısı gizlenir. */
+@Composable
+fun PageFab(label: String, onClick: () -> Unit, icon: KI = KI.Plus) {
+    ClaimAddAction()
+    NavFab(open = false, onClick = onClick, label = label, icon = icon)
+}
+
+/** Başlık çubuğundaki ikon düğmesi (`.tb-b`). */
+@Composable
+fun BarAction(icon: KI, label: String, onClick: () -> Unit, dot: Boolean = false) = TopBarButton(icon, label, onClick, dot)
 
 /** [LoadState]'in üç hâlini aynı biçimde gösterir. */
 @Composable
@@ -136,9 +149,7 @@ fun <T> LoadStateView(
     content: @Composable (T) -> Unit,
 ) {
     when (state) {
-        LoadState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
-        }
+        LoadState.Loading -> Box(modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) { Loader(AppText.feedYukleniyor()) }
         is LoadState.Failed -> ErrorState(state.message, onRetry, modifier)
         is LoadState.Ready -> content(state.value)
     }
@@ -146,30 +157,19 @@ fun <T> LoadStateView(
 
 @Composable
 fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifier) {
-    Column(
-        modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(message, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
-        Spacer(Modifier.height(16.dp))
-        Button(onClick = onRetry) { Text(AppText.commonTekrarDene()) }
+    Box(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(KresDims.screen), contentAlignment = Alignment.TopCenter) {
+        StateMessage(Illustration.Error, AppText.designBirSorunOldu(), message) {
+            KButton(AppText.commonTekrarDene(), onRetry, icon = null)
+        }
     }
 }
 
 @Composable
 fun EmptyState(text: String, modifier: Modifier = Modifier) {
-    Box(modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 24.dp), contentAlignment = Alignment.Center) {
-        Text(
-            text,
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
+    StateMessage(Illustration.Empty, text, modifier = modifier)
 }
 
-/** Başlıklı beyaz kart. Ekranlar içeriği bu kartlarla bölümlere ayırır. */
+/** Başlıklı kart (`.card` + `h2`). Ekranlar içeriği bu kartlarla bölümlere ayırır. */
 @Composable
 fun SectionCard(
     title: String? = null,
@@ -177,44 +177,34 @@ fun SectionCard(
     trailing: @Composable () -> Unit = {},
     content: @Composable () -> Unit,
 ) {
-    // Yastık gibi kart: büyük köşe, çok yumuşak pembe-mor gölge (Şeker Bulut).
-    val shadow = LocalSekerBulut.current.shadow
-    Card(
-        modifier = modifier.fillMaxWidth().shadow(6.dp, MaterialTheme.shapes.large, ambientColor = shadow.copy(alpha = 0.3f), spotColor = shadow.copy(alpha = 0.3f)),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-    ) {
-        Column(Modifier.padding(16.dp)) {
-            if (title != null) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.weight(1f),
-                    )
-                    trailing()
-                }
-                Spacer(Modifier.height(10.dp))
+    Card(modifier.fillMaxWidth()) {
+        if (title != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LocalSekerBulut.current.ink,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                trailing()
             }
-            content()
         }
+        content()
     }
 }
 
-/** Renkli küçük durum etiketi: "Geldi", "Gecikmiş" gibi. */
+/** Renkli küçük durum etiketi (`.badge`): "Geldi", "Gecikmiş" gibi; zemin rengin %16'sı, yazı koyusu. */
 @Composable
 fun StatusPill(text: String, color: Color, modifier: Modifier = Modifier) {
+    val t = LocalSekerBulut.current
     Text(
         text,
-        color = color,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
+        color = mix(color, if (t.dark) 0.55f else 0.72f, if (t.dark) Color.White else Color.Black),
+        style = MaterialTheme.typography.labelSmall,
         modifier = modifier
-            .clip(RoundedCornerShape(50))
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .clip(CircleShape)
+            .background(mix(color, 0.16f, t.surface))
+            .padding(horizontal = 10.dp, vertical = 3.dp),
     )
 }
 
@@ -250,27 +240,29 @@ fun DateSwitcher(
     allowFuture: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onChange(date.minus(DatePeriod(days = 1))) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = AppText.commonOncekiGun())
-        }
+    Row(modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        val t = LocalSekerBulut.current
+        KButton(null, { onChange(date.minus(DatePeriod(days = 1))) }, kind = ButtonKind.Neutral, icon = KI.Larr, small = true, contentDescription = AppText.commonOncekiGun())
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 if (date == today) AppText.commonBugun() else Format.dayName(date.dayOfWeek),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
+                style = KresType.link,
+                color = LocalBrand.current.ink,
             )
-            Text(Format.date(date), style = MaterialTheme.typography.titleSmall)
-        }
-        IconButton(
-            onClick = { onChange(date.plus(DatePeriod(days = 1))) },
-            enabled = allowFuture || date < today,
-        ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = AppText.commonSonrakiGun())
+            Text(Format.date(date), style = MaterialTheme.typography.titleSmall, color = t.ink)
         }
         if (date != today) {
-            TextButton(onClick = { onChange(today) }) { Text(AppText.commonBugun()) }
+            KLink(AppText.commonBugun(), { onChange(today) }, Modifier.padding(end = 8.dp))
         }
+        KButton(
+            null,
+            { onChange(date.plus(DatePeriod(days = 1))) },
+            kind = ButtonKind.Neutral,
+            icon = KI.Rarr,
+            small = true,
+            enabled = allowFuture || date < today,
+            contentDescription = AppText.commonSonrakiGun(),
+        )
     }
 }
 
@@ -278,21 +270,21 @@ fun DateSwitcher(
 @Composable
 fun Avatar(name: String, photoUrl: String?, size: Int = 40) {
     Box(
-        Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+        Modifier.size(size.dp).clip(CircleShape).background(LocalBrand.current.soft),
         contentAlignment = Alignment.Center,
     ) {
+        // Baş harfler her zaman altta: fotoğraf yüklenirken ya da yüklenemezse boş daire görünmez.
+        Text(
+            name.split(' ').mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
+            style = KresType.avatar(size),
+            color = LocalBrand.current.ink,
+        )
         if (photoUrl != null) {
             AsyncImage(
                 model = photoUrl,
                 contentDescription = name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(
-                name.split(' ').mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onPrimaryContainer,
             )
         }
     }
@@ -302,48 +294,35 @@ fun Avatar(name: String, photoUrl: String?, size: Int = 40) {
 @Composable
 fun LabeledValue(label: String, value: String, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = LocalSekerBulut.current.muted, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.ExtraBold), color = LocalSekerBulut.current.ink)
     }
 }
 
 /** Ekran içeriği için standart dış boşluk. */
-val ContentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp)
+val ContentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 18.dp, bottom = 40.dp)
 
 /**
- * Gerekçe isteyen onay (kayıt iptali). Gerekçe boşken onay düğmesi kapalıdır; sunucu da boş gerekçeyi reddeder.
+ * Gerekçe isteyen onay (kayıt iptali), alt sayfa olarak. Gerekçe boşken onay düğmesi kapalıdır; sunucu da boş
+ * gerekçeyi reddeder.
  */
 @Composable
 fun ReasonDialog(title: String, text: String, label: String, confirm: String, onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     var reason by remember { mutableStateOf("") }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(text)
-                OutlinedTextField(value = reason, onValueChange = { reason = it.take(300) }, label = { Text(label) }, singleLine = false)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onConfirm(reason.trim()) }, enabled = reason.isNotBlank()) {
-                Text(confirm, color = MaterialTheme.colorScheme.error)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
-    )
+    KSheet(visible = true, onDismiss = onDismiss, title = title) {
+        Text(text, style = MaterialTheme.typography.bodyLarge, color = LocalSekerBulut.current.muted)
+        KField(value = reason, onValueChange = { reason = it.take(300) }, label = label, lines = 3, maxLength = 300)
+        KButton(confirm, { onConfirm(reason.trim()) }, kind = ButtonKind.Danger, enabled = reason.isNotBlank(), fill = true)
+        KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Neutral, fill = true)
+    }
 }
 
-/** Geri alınamayan bir işlemden (silme) önce sorulan onay. */
+/** Geri alınamayan bir işlemden (silme) önce sorulan onay, alt sayfa olarak. */
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = { Text(text) },
-        confirmButton = {
-            TextButton(onClick = onConfirm) { Text(confirm, color = MaterialTheme.colorScheme.error) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
+    // Kısa onaylar ortada açılır (alt sayfa seçenek listeleri ve formlar içindir).
+    app.kres.app.ui.design.KConfirmDialog(
+        visible = true, title = title, message = text, confirmText = confirm,
+        onConfirm = onConfirm, onDismiss = onDismiss, danger = true, icon = KI.Trash,
     )
 }

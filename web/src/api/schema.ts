@@ -826,6 +826,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/guardians": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Veliler: personelin kapsamındaki çocukların velileri ve bu çocuklar (arama istemcide; telefon yalnızca personele)
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
+         */
+        get: operations["getGuardians"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guardians/{userId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bir veli: telefonu ve personelin kapsamındaki çocukları
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
+         */
+        get: operations["getGuardiansUserId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/participants/{participantId}/guardians/{userId}/unlink": {
         parameters: {
             query?: never;
@@ -4273,12 +4313,29 @@ export interface components {
         GuardianActionRequest: {
             reason?: string | null;
         };
+        GuardianChildDto: {
+            participantId: string;
+            firstName: string;
+            lastName: string;
+            groupName: string;
+            relation: string;
+            photoUrl?: string | null;
+            active?: boolean;
+        };
         GuardianLinkDto: {
             userId: string;
             displayName: string;
             relation: string;
             phone?: string | null;
             active?: boolean;
+        };
+        GuardianSummaryDto: {
+            userId: string;
+            displayName: string;
+            phone?: string | null;
+            photoUrl?: string | null;
+            active?: boolean;
+            children?: components["schemas"]["GuardianChildDto"][];
         };
         HandoverDto: {
             id: string;
@@ -5412,7 +5469,9 @@ export type FeeReportDto = components['schemas']['FeeReportDto'];
 export type FeeStatus = components['schemas']['FeeStatus'];
 export type GroupDto = components['schemas']['GroupDto'];
 export type GuardianActionRequest = components['schemas']['GuardianActionRequest'];
+export type GuardianChildDto = components['schemas']['GuardianChildDto'];
 export type GuardianLinkDto = components['schemas']['GuardianLinkDto'];
+export type GuardianSummaryDto = components['schemas']['GuardianSummaryDto'];
 export type HandoverDto = components['schemas']['HandoverDto'];
 export type HandoverType = components['schemas']['HandoverType'];
 export type HealthCardDto = components['schemas']['HealthCardDto'];
@@ -7073,6 +7132,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getGuardians: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianSummaryDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getGuardiansUserId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuardianSummaryDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */

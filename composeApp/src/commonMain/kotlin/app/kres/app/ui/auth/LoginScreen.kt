@@ -1,35 +1,38 @@
 package app.kres.app.ui.auth
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.kres.shared.i18n.AppText
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import app.kres.app.ui.design.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,8 +41,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.session.SessionManager
+import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.userMessage
+import app.kres.app.ui.design.ButtonKind
+import app.kres.app.ui.design.Card
+import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.KTabs
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.theme.LocalSekerBulut
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -85,6 +99,11 @@ class LoginViewModel(
     }
 }
 
+/**
+ * Şeker Bulut `login`: bulutlu başlıkta "Giriş" ve kurumun adı (logo varsa altında), veli / personel sekmeleri,
+ * e-posta ve şifre kartı; veli sekmesinde davet koduyla hesap açma kartı. İki sekme de aynı e-posta girişini
+ * kullanır, yalnızca açıklama değişir.
+ */
 @Composable
 fun LoginScreen(
     container: AppContainer,
@@ -96,68 +115,97 @@ fun LoginScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     // Oturum sunucu tarafından bitirildiyse (ör. kurum askıya alındı) nedeni burada gösterilir.
     val notice by container.session.notice.collectAsStateWithLifecycle()
+    var staffTab by rememberSaveable { mutableStateOf(false) }
+    val t = LocalSekerBulut.current
+    // Gönderince klavye kapanır; yoksa giriş başarılı olunca ana ekran klavyenin altında açılır.
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val submit = {
+        focus.clearFocus()
+        keyboard?.hide()
+        vm.submit()
+    }
 
-    Column(
-        Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Column(Modifier.widthIn(max = 420.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (logoUrl != null) {
-                AsyncImage(model = logoUrl, contentDescription = title, modifier = Modifier.size(88.dp))
-                Spacer(Modifier.height(16.dp))
+    Page(
+        title = AppText.authGiris(),
+        subtitle = title,
+        header = logoUrl?.let { url ->
+            @Composable {
+                Box(Modifier.size(64.dp).clip(RoundedCornerShape(20.dp)).background(t.surface), contentAlignment = Alignment.Center) {
+                    AsyncImage(model = url, contentDescription = title, modifier = Modifier.size(52.dp))
+                }
             }
-            Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.height(4.dp))
-            Text(AppText.authVeliUygulamasiVeKurumPaneli(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Spacer(Modifier.height(32.dp))
-
-            OutlinedTextField(
-                value = state.email,
-                onValueChange = vm::onEmailChange,
-                label = { Text(AppText.authEPosta()) },
-                singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(12.dp))
-            OutlinedTextField(
-                value = state.password,
-                onValueChange = vm::onPasswordChange,
-                label = { Text(AppText.authSifre()) },
-                singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { vm.submit() }),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            notice?.let {
-                Spacer(Modifier.height(12.dp))
-                Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            }
-            state.error?.let {
-                Spacer(Modifier.height(12.dp))
-                Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-            }
-
-            Spacer(Modifier.height(20.dp))
-            Button(onClick = vm::submit, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(AppText.authGirisYap())
-            }
-            Spacer(Modifier.height(12.dp))
-            OutlinedButton(onClick = onInvite, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text(AppText.authDavetKodumVar())
-            }
-
-            if (container.config.isLocalServer) {
-                Spacer(Modifier.height(24.dp))
-                Text(
-                    AppText.authGelistirmeSunucusu(container.config.apiBaseUrl),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Column(
+                Modifier
+                    .widthIn(max = 480.dp)
+                    .fillMaxSize()
+                    .imePadding()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 18.dp, end = 18.dp, top = padding.calculateTopPadding() + 18.dp, bottom = padding.calculateBottomPadding() + 40.dp),
+                verticalArrangement = Arrangement.spacedBy(18.dp),
+            ) {
+                KTabs(
+                    titles = listOf(AppText.authVeliGirisi(), AppText.authPersonelGirisi()),
+                    selected = if (staffTab) 1 else 0,
+                    onSelect = { staffTab = it == 1 },
                 )
+                Card(spacing = 14.dp) {
+                    Text(
+                        if (staffTab) AppText.authOgretmenVePersonel() else AppText.authHosGeldiniz(),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = t.ink,
+                    )
+                    Text(
+                        if (staffTab) AppText.authPersonelGirisAciklama() else AppText.authVeliGirisAciklama(),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = t.muted,
+                    )
+                    KField(
+                        value = state.email,
+                        onValueChange = vm::onEmailChange,
+                        label = AppText.authEPosta(),
+                        icon = KI.User,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                    )
+                    KField(
+                        value = state.password,
+                        onValueChange = vm::onPasswordChange,
+                        label = AppText.authSifre(),
+                        icon = KI.Lock,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
+                    )
+                    notice?.let { FormError(it) }
+                    state.error?.let { FormError(it) }
+                    KButton(AppText.authGirisYap(), onClick = submit, fill = true, enabled = state.canSubmit, loading = state.busy)
+                }
+                if (container.config.isLocalServer) {
+                    Note(AppText.authGelistirmeSunucusu(container.config.apiBaseUrl), Modifier.fillMaxWidth(), center = true)
+                }
+                if (!staffTab) {
+                    Card(tint = moduleColor(KI.Form)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            KIcon(KI.Form, size = 36.dp)
+                            Text(AppText.authKresinizinSizeGonderdigiDavetKodunu(), style = MaterialTheme.typography.bodyMedium, color = t.ink, modifier = Modifier.weight(1f))
+                        }
+                        KButton(AppText.authDavetKodumVar(), onClick = onInvite, kind = ButtonKind.Secondary, small = true, fill = true)
+                    }
+                }
             }
         }
+    }
+}
+
+/** Formun altındaki hata satırı (`.fld-e`): kırmızı çarpı ve kalın kırmızı yazı. */
+@Composable
+internal fun FormError(text: String, modifier: Modifier = Modifier) {
+    val t = LocalSekerBulut.current
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        KIcon(KI.X, size = 16.dp, tint = t.danger)
+        Text(text, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold), color = t.danger)
     }
 }

@@ -8,7 +8,8 @@ import { consentPurposeLabel, legalKindLabel } from "@/lib/labels";
 import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, QueryView } from "@/components/ui/feedback";
-import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { Icon, moduleColor } from "@/components/ui/icon";
+import { Badge, PageHeader } from "@/components/ui/layout";
 import { allRequiredDecided } from "./consent-rules";
 
 export const legalDocumentsKey = ["legal-documents"] as const;
@@ -24,15 +25,18 @@ export function ConsentDocuments({ mode }: { mode: "gate" | "review" }) {
   const documents = useQuery({ queryKey: legalDocumentsKey, queryFn: () => unwrap(api.GET("/api/legal/documents")) });
 
   return (
-    <div className="space-y-4">
-      <PageHeader
-        title={mode === "gate" ? "Devam etmeden önce" : "Gizlilik ve onaylar"}
-        description={
-          mode === "gate"
-            ? "Kişisel verilerin korunması (KVKK) kapsamında aşağıdaki metinleri okuyup kararınızı bildirmeniz gerekiyor."
-            : "Verdiğiniz kararlar burada. Açık rızanızı istediğiniz zaman geri alabilir ya da yeniden verebilirsiniz."
-        }
-      />
+    <>
+      <PageHeader title={mode === "gate" ? "Devam etmeden önce" : "Gizlilik ve onaylar"} description="KVKK" color={moduleColor("lock")} />
+      <div className="card tint">
+        <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+          <Icon name="lock" size={36} />
+          <p style={{ flex: 1 }}>
+            {mode === "gate"
+              ? "Kişisel verilerin korunması (KVKK) kapsamında aşağıdaki metinleri okuyup kararınızı bildirmeniz gerekiyor."
+              : "Verdiğiniz kararlar burada. Açık rızanızı istediğiniz zaman geri alabilir ya da yeniden verebilirsiniz."}
+          </p>
+        </div>
+      </div>
       <QueryView query={documents}>
         {(docs) => (
           <>
@@ -43,7 +47,7 @@ export function ConsentDocuments({ mode }: { mode: "gate" | "review" }) {
           </>
         )}
       </QueryView>
-    </div>
+    </>
   );
 }
 
@@ -62,54 +66,68 @@ function LegalDocumentCard({ doc }: { doc: LegalDocumentDto }) {
   const isNotice = doc.kind === "PRIVACY_NOTICE";
 
   return (
-    <Card
-      title={doc.title}
-      actions={
-        <div className="flex flex-wrap gap-1">
-          <Badge>{legalKindLabel[doc.kind]}</Badge>
-          {!isNotice && <Badge tone="brand">{consentPurposeLabel[doc.purpose]}</Badge>}
-          <Badge>Sürüm {doc.version}</Badge>
-        </div>
-      }
-    >
-      <div className="max-h-72 space-y-3 overflow-y-auto rounded-lg bg-stone-50 p-3 text-sm leading-relaxed">
+    <section className="card">
+      <div className="row" style={{ gap: 12, alignItems: "flex-start" }}>
+        <Icon name={isNotice ? "doc" : "okay"} size={40} />
+        <span style={{ flex: 1, minWidth: 0 }}>
+          <h2 className="sb-card-t" style={{ fontSize: 16.5 }}>
+            {doc.title}
+          </h2>
+          <small className="muted" aria-live="polite">
+            {decision
+              ? `${decision.accepted ? (isNotice ? "Okudunuz" : "Onay verdiniz") : "Onay vermediniz"} · ${formatDateTime(decision.decidedAt, timeZone)}`
+              : "Henüz karar vermediniz."}
+          </small>
+        </span>
+        {decision ? (
+          <Badge tone={decision.accepted ? "success" : "danger"}>{decision.accepted ? (isNotice ? "Okundu" : "Onaylandı") : "Onaylanmadı"}</Badge>
+        ) : (
+          <Badge tone="warning">Bekliyor</Badge>
+        )}
+      </div>
+      <div className="role-r">
+        <Badge>{legalKindLabel[doc.kind]}</Badge>
+        {!isNotice && <Badge tone="brand">{consentPurposeLabel[doc.purpose]}</Badge>}
+        <Badge>Sürüm {doc.version}</Badge>
+      </div>
+      <div className="grid max-h-72 gap-3 overflow-y-auto" style={{ background: "var(--surface2)", borderRadius: 16, padding: 14, fontSize: 14.5, lineHeight: 1.55 }}>
         {doc.body.split(/\n\s*\n/).map((paragraph, i) => (
           <p key={i} className="whitespace-pre-line">
             {paragraph}
           </p>
         ))}
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-stone-600" aria-live="polite">
-          {decision
-            ? `${decision.accepted ? (isNotice ? "Okudunuz" : "Onay verdiniz") : "Onay vermediniz"} · ${formatDateTime(decision.decidedAt, timeZone)}`
-            : "Henüz karar vermediniz."}
-        </p>
-        <div className="flex gap-2">
-          {isNotice ? (
-            !decision?.accepted && (
-              <Button busy={decide.isPending} onClick={() => decide.mutate(true)}>
-                Okudum, anladım
-              </Button>
-            )
-          ) : (
-            <>
-              <Button variant={decision?.accepted === false ? "primary" : "secondary"} busy={decide.isPending && decide.variables === false} disabled={decide.isPending} onClick={() => decide.mutate(false)}>
-                Onaylamıyorum
-              </Button>
-              <Button variant={decision?.accepted === true ? "primary" : "secondary"} busy={decide.isPending && decide.variables === true} disabled={decide.isPending} onClick={() => decide.mutate(true)}>
-                Onaylıyorum
-              </Button>
-            </>
-          )}
-        </div>
+      <div className="btns">
+        {isNotice ? (
+          !decision?.accepted && (
+            <Button icon="check" busy={decide.isPending} onClick={() => decide.mutate(true)}>
+              Okudum, anladım
+            </Button>
+          )
+        ) : (
+          <>
+            <Button
+              icon="check"
+              variant={decision?.accepted === true ? "primary" : "secondary"}
+              busy={decide.isPending && decide.variables === true}
+              disabled={decide.isPending}
+              onClick={() => decide.mutate(true)}
+            >
+              Onaylıyorum
+            </Button>
+            <Button
+              variant={decision?.accepted === false ? "primary" : "neutral"}
+              busy={decide.isPending && decide.variables === false}
+              disabled={decide.isPending}
+              onClick={() => decide.mutate(false)}
+            >
+              Onaylamıyorum
+            </Button>
+          </>
+        )}
       </div>
-      {decide.isError && (
-        <div className="mt-3">
-          <ErrorNotice error={decide.error} />
-        </div>
-      )}
-    </Card>
+      {decide.isError && <ErrorNotice error={decide.error} />}
+    </section>
   );
 }
 
@@ -117,9 +135,13 @@ function GateFooter({ docs }: { docs: LegalDocumentDto[] }) {
   const queryClient = useQueryClient();
   const ready = allRequiredDecided(docs);
   return (
-    <div className="flex flex-wrap items-center justify-end gap-3">
-      {!ready && <p className="text-sm text-stone-600">Devam etmek için her metne kararınızı bildirin.</p>}
-      <Button disabled={!ready} onClick={() => queryClient.invalidateQueries({ queryKey: ["me"] })}>
+    <div className="grid gap-2">
+      {!ready && (
+        <p className="note" style={{ textAlign: "center" }}>
+          Devam etmek için her metne kararınızı bildirin.
+        </p>
+      )}
+      <Button fill icon="rarr" disabled={!ready} onClick={() => queryClient.invalidateQueries({ queryKey: ["me"] })}>
         Devam et
       </Button>
     </div>
