@@ -60,21 +60,25 @@ class KvkkAccessTest {
     @Test
     fun `velinin telefonu servis ve izinsiz personele gitmez`() = TestServer.run {
         val admin = login("mudur@papatya.test")
-        val group = json(get("/api/groups", admin)).jsonArray.first().str("id")
-        val child = json(get("/api/groups/$group/participants", admin)).jsonArray.first().str("id")
+        val driver = login("servis@papatya.test")
+        // Servis rotasındaki bir çocuk.
+        val child = json(get("/api/transport/routes", driver)).jsonArray.first().jsonObject.getValue("stops").jsonArray.first().str("participantId")
 
         val adminView = json(get("/api/participants/$child", admin))
         assertTrue(adminView.jsonObject.getValue("guardians").jsonArray.any { it.optStr("phone") != null })
 
         // Servis, teslim alacak kişiyi bilmek için velinin adını görür; telefonunu ve sağlık bilgisini görmez.
-        val driverView = json(get("/api/participants/$child", login("servis@papatya.test")))
+        val driverView = json(get("/api/participants/$child", driver))
         val guardians = driverView.jsonObject.getValue("guardians").jsonArray
         assertTrue(guardians.isNotEmpty())
         guardians.forEach { assertNull(it.optStr("phone")) }
         assertNull(driverView.jsonObject.getValue("participant").optStr("allergies"))
 
-        // Kayıt izni olmayan personel çocuk ayrıntısını hiç açamaz.
-        assertEquals(403, get("/api/participants/$child", login("muhasebe@papatya.test")).status.value)
+        // Muhasebe kayıt bilgisini (velinin telefonu dahil) görür; sağlık bilgisini görmez.
+        val accountantView = json(get("/api/participants/$child", login("muhasebe@papatya.test")))
+        assertTrue(accountantView.jsonObject.getValue("guardians").jsonArray.any { it.optStr("phone") != null })
+        assertNull(accountantView.jsonObject.getValue("participant").optStr("allergies"))
+        assertNull(accountantView.jsonObject.getValue("participant").optStr("notes"))
     }
 
     @Test

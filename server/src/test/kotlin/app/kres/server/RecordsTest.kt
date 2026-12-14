@@ -20,8 +20,9 @@ class RecordsTest {
 
         val elif = login("elif@papatya.test") // Defne, Elif'in sınıfında
         assertTrue(json(get("/api/participants/$child/vaccinations", elif)).jsonArray.any { it.str("id") == vaccination.str("id") })
-        // Öğretmen aşı kaydını değiştiremez; sözleşme yalnızca veli ve yöneticiye açık.
-        assertEquals(403, send("DELETE", "/api/vaccinations/${vaccination.str("id")}", elif, "").status.value)
+        // Başka veli dokunamaz (kaydın varlığı da sızmaz); muhasebe sağlık verisine hiç erişemez.
+        assertEquals(404, send("DELETE", "/api/vaccinations/${vaccination.str("id")}", login("veli2@papatya.test"), "").status.value)
+        assertEquals(403, send("DELETE", "/api/vaccinations/${vaccination.str("id")}", login("muhasebe@papatya.test"), "").status.value)
 
         val done = send("PUT", "/api/vaccinations/${vaccination.str("id")}", veli, """{"vaccine":"KKK","doseLabel":"2. doz","administeredOn":"2026-01-10"}""")
         assertEquals("DONE", json(done).str("status"))
@@ -49,16 +50,19 @@ class RecordsTest {
     }
 
     @Test
-    fun `duyuruyu yazan ya da yonetici duzeltir, baska ogretmen silemez`() = TestServer.run {
+    fun `duyuruyu sinif personeli duzeltir, veli ve muhasebe dokunamaz`() = TestServer.run {
         val elif = login("elif@papatya.test")
-        val group = json(get("/api/me", elif)).jsonObject.getValue("groups").jsonArray.single().str("id")
+        val group = json(get("/api/me", elif)).jsonObject.getValue("assignedGroupIds").jsonArray.single().jsonPrimitive.content
         val id = json(send("POST", "/api/announcements", elif, """{"title":"Deneme","body":"Metin","groupId":"$group"}""")).str("id")
 
         val edited = send("PUT", "/api/announcements/$id", elif, """{"title":"Düzeltildi","body":"Yeni metin"}""")
         assertEquals("Düzeltildi", json(edited).str("title"))
 
-        // Başka sınıfın öğretmeni (Burak) Elif'in duyurusuna dokunamaz.
-        assertEquals(403, send("DELETE", "/api/announcements/$id", login("burak@papatya.test"), "").status.value)
+        // Öğretmen temel roldür: başka sınıfın öğretmeni (Burak) da düzeltebilir; veli ve muhasebe dokunamaz.
+        assertEquals(403, send("DELETE", "/api/announcements/$id", login("veli@papatya.test"), "").status.value)
+        assertEquals(403, send("DELETE", "/api/announcements/$id", login("muhasebe@papatya.test"), "").status.value)
+        val burak = send("PUT", "/api/announcements/$id", login("burak@papatya.test"), """{"title":"Burak düzeltti","body":"Metin"}""")
+        assertEquals(200, burak.status.value, burak.toString())
         assertEquals(200, send("DELETE", "/api/announcements/$id", login("mudur@papatya.test"), "").status.value)
         assertTrue(json(get("/api/announcements", elif)).jsonArray.none { it.str("id") == id })
     }

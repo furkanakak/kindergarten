@@ -27,7 +27,7 @@ fun ApiRegistry.mediaFeature(s: Services) {
 
         dbQuery {
             val groupId = parseUuid(req.groupId, "groupId")
-            Access.requireStaffGroup(user, groupId)
+            Access.requireStaffGroup(context, groupId)
             val tagged = req.participantIds.map { parseUuid(it, "participantId") }.toSet()
             val inGroup = Participants.select(Participants.id)
                 .where { (Participants.id inList tagged) and (Participants.groupId eq groupId) and (Participants.active eq true) }
@@ -72,7 +72,7 @@ fun ApiRegistry.mediaFeature(s: Services) {
         val mediaId = pathId("mediaId")
         val (row, groupId) = dbQuery {
             val row = Media.selectAll().where { (Media.id eq mediaId) and (Media.orgId eq user.orgId) }.singleOrNull() ?: notFound("Medya bulunamadı")
-            Access.requireStaffGroup(user, row[Media.groupId])
+            Access.requireStaffGroup(context, row[Media.groupId])
             row to row[Media.groupId]
         }
         val key = row[Media.storageKey]
@@ -107,8 +107,8 @@ fun ApiRegistry.mediaFeature(s: Services) {
         val mediaId = pathId("mediaId")
         val key = dbQuery {
             val row = Media.selectAll().where { (Media.id eq mediaId) and (Media.orgId eq user.orgId) }.singleOrNull() ?: notFound("Medya bulunamadı")
-            Access.requireStaffGroup(user, row[Media.groupId])
-            Access.requireAuthorOrAdmin(user, row[Media.uploadedBy])
+            Access.requireStaffGroup(context, row[Media.groupId])
+            Access.requireAuthorOrClassroom(user, row[Media.uploadedBy])
             Media.deleteWhere { Media.id eq mediaId } // Etiketler ON DELETE CASCADE ile silinir.
             row[Media.storageKey]
         }
@@ -119,7 +119,7 @@ fun ApiRegistry.mediaFeature(s: Services) {
 
     handle(Api.media) {
         val limit = (queryInt("limit") ?: 30).coerceIn(1, 100)
-        dbQuery { mediaPage(s, user, queryId("groupId"), queryId("participantId"), query("cursor"), limit) }
+        dbQuery { mediaPage(s, context, queryId("groupId"), queryId("participantId"), query("cursor"), limit) }
     }
 }
 
@@ -127,14 +127,15 @@ fun ApiRegistry.mediaFeature(s: Services) {
  * Medya akışı. Veli için yalnızca çocuğunun etiketli olduğu medya döner ve etiket listesinde
  * yalnızca kendi çocukları görünür (sınıftaki diğer çocukların adları sızmaz).
  */
-fun mediaPage(s: Services, user: UserPrincipal, groupId: UUID?, participantId: UUID?, cursor: String?, limit: Int): MediaPage {
+fun mediaPage(s: Services, context: UserContext, groupId: UUID?, participantId: UUID?, cursor: String?, limit: Int): MediaPage {
+    val user = context.principal
     val visibleChildren: Set<UUID>? = if (user.isGuardian) Access.childIds(user) else null
-    participantId?.let { Access.requireParticipant(user, it) }
-    groupId?.let { if (!user.isGuardian) Access.requireStaffGroup(user, it) }
+    participantId?.let { Access.requireParticipant(context, it) }
+    groupId?.let { if (!user.isGuardian) Access.requireStaffGroup(context, it) }
     // Veliyi etiket süzgeci sınırlar (çocuğu sınıftan ayrılsa da kendi fotoğraflarını görür); personeli sınıfları.
     var condition: Op<Boolean> = (Media.orgId eq user.orgId) and (Media.status eq "READY")
     if (!user.isGuardian) {
-        val groups = Access.groupIds(user)
+        val groups = Access.groupIds(context)
         if (groups.isEmpty()) return MediaPage(emptyList())
         condition = condition and (Media.groupId inList groups)
     }

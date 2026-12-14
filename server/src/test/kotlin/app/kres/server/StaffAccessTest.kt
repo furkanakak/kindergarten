@@ -4,7 +4,7 @@ import kotlinx.serialization.json.*
 import kotlin.test.*
 
 /**
- * Personel yetkileri: "personel yönetimi" izni, sistemden çıkarma / geri açma, son yönetici kuralı,
+ * Personel yetkileri: personel yönetimi yalnız müdürde, paketler (muhasebe, servis), sistemden çıkarma / geri açma, son yönetici kuralı,
  * Platform Yönetimi'nden rol ve izin değişikliği ve değişiklik kaydı. Her denetim sunucuda yapılır;
  * testler doğrudan API'yi çağırır (arayüzde gizlemek yetmez).
  *
@@ -54,36 +54,28 @@ class StaffAccessTest {
     }
 
     @Test
-    fun `personel yonetimi izni verilen ogretmen personeli yonetir ama yoneticiye dokunamaz`() = TestServer.run {
+    fun `personel yonetimi yalniz mudurde, yalnizca paket verilir, roller birlesir`() = TestServer.run {
         val admin = login("mudur@papatya.test")
-        val managerAccount = newStaff(admin, "TEACHER", """["STAFF"]""")
-        val manager = loginWith(managerAccount.email, "GizliSifre1")
-        acceptAll(manager)
-        assertEquals(200, get("/api/staff", manager).status.value)
 
-        // Yönetici açamaz, sahip olmadığı izni veremez.
-        assertEquals(403, send("POST", "/api/staff", manager, """{"displayName":"X","email":"x.${System.nanoTime()}@papatya.test","role":"ADMIN"}""").status.value)
-        assertEquals(403, send("POST", "/api/staff", manager, """{"displayName":"X","email":"x.${System.nanoTime()}@papatya.test","role":"STAFF","permissions":["FEES"]}""").status.value)
+        // Personel yönetimi ve kurum ayarları devredilemez: paket dışı izin istenirse 400.
+        val notPackage = send("POST", "/api/staff", admin, """{"displayName":"X","email":"x.${System.nanoTime()}@papatya.test","role":"TEACHER","permissions":["STAFF"]}""")
+        assertEquals(400, notPackage.status.value, notPackage.toString())
+        assertEquals(400, send("POST", "/api/staff", admin, """{"displayName":"X","email":"x.${System.nanoTime()}@papatya.test","role":"TEACHER","permissions":["SETTINGS"]}""").status.value)
 
-        // Yönetici hesabına dokunamaz.
-        val adminId = adminId(admin)
-        assertEquals(403, send("POST", "/api/staff/$adminId/deactivate", manager, "{}").status.value)
-        assertEquals(403, send("PUT", "/api/staff/$adminId", manager, """{"displayName":"X","role":"ADMIN"}""").status.value)
-        assertEquals(403, send("POST", "/api/staff/$adminId/password-reset", manager, "{}").status.value)
+        // Servis paketi verilen öğretmen: iki rolün birleşimi.
+        val combined = newStaff(admin, "TEACHER", """["TRANSPORT"]""")
+        val session = loginWith(combined.email, "GizliSifre1")
+        acceptAll(session)
+        val me = json(get("/api/me", session)).jsonObject.getValue("user").jsonObject
+        assertEquals(setOf("TEACHER", "DRIVER"), me.getValue("roles").jsonArray.map { it.jsonPrimitive.content }.toSet())
+        assertEquals(200, get("/api/transport/routes", session).status.value)
+        assertEquals(403, get("/api/staff", session).status.value)
+        assertEquals(403, get("/api/organization/settings", session).status.value)
 
-        // Kendini yönetici yapamaz.
-        assertEquals(403, send("PUT", "/api/staff/${managerAccount.id}", manager, """{"displayName":"X","role":"ADMIN"}""").status.value)
-
-        // Yetkisi olmadığı izin, düzenlediği kişide olduğu gibi kalır.
-        val accountant = newStaff(admin, "STAFF", """["FEES"]""")
-        val edited = send("PUT", "/api/staff/${accountant.id}", manager, """{"displayName":"Muhasebe 2","role":"STAFF","permissions":[]}""")
-        assertEquals(200, edited.status.value, edited.toString())
-        assertEquals(listOf("FEES"), json(edited).jsonObject.getValue("grantedPermissions").jsonArray.map { it.jsonPrimitive.content })
-
-        // Personeli sistemden çıkarır.
-        val out = send("POST", "/api/staff/${accountant.id}/deactivate", manager, """{"reason":"İşten ayrıldı"}""")
-        assertEquals(200, out.status.value, out.toString())
-        assertFalse(json(out).bool("active"))
+        // Sınıfa yalnızca öğretmen atanır; servis görevlisi rotaya atanır.
+        val group = json(get("/api/groups", admin)).jsonArray.first().str("id")
+        val driverWithGroup = send("POST", "/api/staff", admin, """{"displayName":"X","email":"x.${System.nanoTime()}@papatya.test","role":"DRIVER","groupIds":["$group"]}""")
+        assertEquals(400, driverWithGroup.status.value)
     }
 
     @Test
@@ -151,9 +143,9 @@ class StaffAccessTest {
         assertEquals(401, get("/api/me", session).status.value) // rol değişince oturum düşer
 
         // İzin verme ve geri alma.
-        val granted = send("PUT", "/api/platform/organizations/$org/staff/${account.id}/access", platform, """{"role":"TEACHER","permissions":["STAFF","FEES"]}""")
-        assertEquals(listOf("FEES", "STAFF"), json(granted).jsonObject.getValue("grantedPermissions").jsonArray.map { it.jsonPrimitive.content })
-        send("PUT", "/api/platform/organizations/$org/staff/${account.id}/access", platform, """{"role":"TEACHER","permissions":["STAFF"]}""")
+        val granted = send("PUT", "/api/platform/organizations/$org/staff/${account.id}/access", platform, """{"role":"TEACHER","permissions":["TRANSPORT","FEES"]}""")
+        assertEquals(listOf("FEES", "TRANSPORT"), json(granted).jsonObject.getValue("grantedPermissions").jsonArray.map { it.jsonPrimitive.content })
+        send("PUT", "/api/platform/organizations/$org/staff/${account.id}/access", platform, """{"role":"TEACHER","permissions":["TRANSPORT"]}""")
 
         // Çıkarma ve geri açma, ek izin gerekmeden.
         assertEquals(200, send("POST", "/api/platform/organizations/$org/staff/${account.id}/deactivate", platform, """{"reason":"Kurumun isteği"}""").status.value)

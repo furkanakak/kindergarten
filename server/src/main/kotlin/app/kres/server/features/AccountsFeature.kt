@@ -60,7 +60,7 @@ fun ApiRegistry.accountsFeature(s: Services) {
     }
 
     // ---------- Personel ve izin yönetimi ----------
-    // Uç noktalar personel yönetimi iznini ister (Permission.STAFF; yönetici varsayılan olarak sahiptir).
+    // Uç noktalar personel yönetimi yetkisini ister (Permission.STAFF): yalnızca müdürde, rolden gelir.
     // Rol, izin ve çıkarma kuralları StaffAccess'tedir; Platform Yönetimi aynı kuralı kullanır.
 
     handle(Api.staff) {
@@ -175,10 +175,14 @@ private fun requireOwnGroups(orgId: UUID, ids: List<String>): Set<UUID> {
     return groups
 }
 
-/** Sınıf ataması yalnızca sınıfa bağlı çalışan roller (öğretmen, servis) için anlamlıdır. */
+/**
+ * Öğretmeni sınıfa atama (yalnızca müdür). Öğretmen bütün sınıfları görür; atama sınıfın öğretmeni olarak adının
+ * görünmesini ve bildirimlerin yönlenmesini sağlar. Servis görevlisi sınıfa değil rotaya atanır.
+ */
 private fun writeGroups(userId: UUID, role: Role, groups: Set<UUID>) {
+    ensure(role == Role.TEACHER || groups.isEmpty()) { "Sınıfa yalnızca öğretmen atanır; servis görevlisi rotaya atanır" }
     StaffGroups.deleteWhere { StaffGroups.userId eq userId }
-    if (role == Role.TEACHER || role == Role.DRIVER) StaffGroups.batchInsert(groups) { g ->
+    if (role == Role.TEACHER) StaffGroups.batchInsert(groups) { g ->
         this[StaffGroups.userId] = userId
         this[StaffGroups.groupId] = g
     }

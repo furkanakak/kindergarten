@@ -896,10 +896,7 @@
                 "operationId": "getStaff",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "ADMIN"
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
@@ -907,7 +904,7 @@
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "description": "Roller: ADMIN · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -943,10 +940,7 @@
                 "operationId": "postStaff",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "ADMIN"
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
@@ -954,7 +948,7 @@
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "description": "Roller: ADMIN · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -999,10 +993,7 @@
                 "operationId": "putStaffUserId",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "ADMIN"
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
@@ -1010,7 +1001,7 @@
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "description": "Roller: ADMIN · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -1065,10 +1056,7 @@
                 "operationId": "postStaffUserIdPasswordReset",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "ADMIN"
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
@@ -1076,7 +1064,7 @@
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "description": "Roller: ADMIN · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -1131,10 +1119,7 @@
                 "operationId": "postStaffUserIdDeactivate",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "ADMIN"
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
@@ -1142,7 +1127,7 @@
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "description": "Roller: ADMIN · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -1197,10 +1182,7 @@
                 "operationId": "postStaffUserIdReactivate",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "ADMIN"
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
@@ -1208,7 +1190,7 @@
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "description": "Roller: ADMIN · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -1263,10 +1245,7 @@
                 "operationId": "getStaffAccessLog",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "ADMIN"
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
@@ -1274,7 +1253,7 @@
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "description": "Roller: ADMIN · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -1467,7 +1446,7 @@
                 "x-realm": "organization",
                 "x-kres-permission": "ENROLLMENT",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Çocuk kaydını güncelle ya da arşivle",
+                "summary": "Çocuk kaydını güncelle; sınıf değiştirme ve arşivleme (kayıt silme) yalnızca müdür",
                 "tags": [
                     "Kurum"
                 ],
@@ -1525,13 +1504,15 @@
             "post": {
                 "operationId": "postParticipants",
                 "x-realm": "organization",
-                "x-kres-permission": "ENROLLMENT",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Yeni çocuk kaydı",
+                "summary": "Yeni çocuk kaydı ve sınıfa atama (yalnızca müdür)",
                 "tags": [
                     "Kurum"
                 ],
-                "description": "İzin: ENROLLMENT",
+                "description": "Roller: ADMIN",
                 "security": [
                     {
                         "bearer": []
@@ -2203,8 +2184,9 @@
                 "operationId": "postParticipantsParticipantIdMedications",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "GUARDIAN",
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
                 ],
                 "x-kres-feature": "MEDICATION",
                 "x-kres-rate-limit": "STANDARD",
@@ -2212,7 +2194,7 @@
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: GUARDIAN, ADMIN · Modül: MEDICATION",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2267,8 +2249,9 @@
                 "operationId": "putMedicationsMedicationId",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "GUARDIAN",
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
                 ],
                 "x-kres-feature": "MEDICATION",
                 "x-kres-rate-limit": "STANDARD",
@@ -2276,7 +2259,7 @@
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: GUARDIAN, ADMIN · Modül: MEDICATION",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2329,8 +2312,9 @@
                 "operationId": "deleteMedicationsMedicationId",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "GUARDIAN",
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
                 ],
                 "x-kres-feature": "MEDICATION",
                 "x-kres-rate-limit": "STANDARD",
@@ -2338,7 +2322,7 @@
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Roller: GUARDIAN, ADMIN · Modül: MEDICATION",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -2570,8 +2554,9 @@
                 "operationId": "postParticipantsParticipantIdVaccinations",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "GUARDIAN",
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
                 ],
                 "x-kres-feature": "VACCINATION",
                 "x-kres-rate-limit": "STANDARD",
@@ -2579,7 +2564,7 @@
                 "tags": [
                     "Aşı"
                 ],
-                "description": "Roller: GUARDIAN, ADMIN · Modül: VACCINATION",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
                 "security": [
                     {
                         "bearer": []
@@ -2634,8 +2619,9 @@
                 "operationId": "putVaccinationsVaccinationId",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "GUARDIAN",
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
                 ],
                 "x-kres-feature": "VACCINATION",
                 "x-kres-rate-limit": "STANDARD",
@@ -2643,7 +2629,7 @@
                 "tags": [
                     "Aşı"
                 ],
-                "description": "Roller: GUARDIAN, ADMIN · Modül: VACCINATION",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
                 "security": [
                     {
                         "bearer": []
@@ -2696,8 +2682,9 @@
                 "operationId": "deleteVaccinationsVaccinationId",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "GUARDIAN",
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
                 ],
                 "x-kres-feature": "VACCINATION",
                 "x-kres-rate-limit": "STANDARD",
@@ -2705,7 +2692,7 @@
                 "tags": [
                     "Aşı"
                 ],
-                "description": "Roller: GUARDIAN, ADMIN · Modül: VACCINATION",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
                 "security": [
                     {
                         "bearer": []
@@ -3901,6 +3888,276 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/transport/routes": {
+            "get": {
+                "operationId": "getTransportRoutes",
+                "x-realm": "organization",
+                "x-kres-permission": "TRANSPORT",
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Rotalar (servis görevlisi yalnızca kendi rotalarını görür)",
+                "tags": [
+                    "Servis"
+                ],
+                "description": "İzin: TRANSPORT · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/TransportRouteDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postTransportRoutes",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Rota oluştur: görevli ve duraklar (yalnızca müdür)",
+                "tags": [
+                    "Servis"
+                ],
+                "description": "Roller: ADMIN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveRouteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TransportRouteDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/transport/routes/{routeId}": {
+            "put": {
+                "operationId": "putTransportRoutesRouteId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Rotayı yenile (yalnızca müdür)",
+                "tags": [
+                    "Servis"
+                ],
+                "description": "Roller: ADMIN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "routeId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveRouteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/TransportRouteDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteTransportRoutesRouteId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Rotayı sil (yalnızca müdür); teslim kayıtları kalır",
+                "tags": [
+                    "Servis"
+                ],
+                "description": "Roller: ADMIN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "routeId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/transport/routes/{routeId}/day": {
+            "get": {
+                "operationId": "getTransportRoutesRouteIdDay",
+                "x-realm": "organization",
+                "x-kres-permission": "TRANSPORT",
+                "x-kres-feature": "HANDOVER",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Rotanın günü: duraklar, yoklama durumu, teslim zinciri",
+                "tags": [
+                    "Servis"
+                ],
+                "description": "İzin: TRANSPORT · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "routeId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "required": false,
+                        "description": "YYYY-AA-GG; verilmezse kurumun bugünü",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/RouteDayDto"
                                 }
                             }
                         }
@@ -8909,6 +9166,12 @@
                             "$ref": "#/components/schemas/GroupDto"
                         }
                     },
+                    "assignedGroupIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
                     "children": {
                         "type": "array",
                         "items": {
@@ -9824,17 +10087,21 @@
                 "type": "string",
                 "enum": [
                     "FEES",
+                    "TRANSPORT",
                     "ENROLLMENT",
                     "ORG_BROADCAST",
                     "MENU",
+                    "REPORTS",
                     "SETTINGS",
                     "STAFF"
                 ],
                 "x-enum-labels": {
-                    "FEES": "Aidat yönetimi",
-                    "ENROLLMENT": "Kayıt ve davet",
+                    "FEES": "Muhasebe paketi",
+                    "TRANSPORT": "Servis paketi",
+                    "ENROLLMENT": "Kayıt bilgisi ve davet",
                     "ORG_BROADCAST": "Kurum geneli paylaşım",
                     "MENU": "Yemek listesi düzenleme",
+                    "REPORTS": "Raporlar",
                     "SETTINGS": "Kurum ayarları",
                     "STAFF": "Personel yönetimi"
                 }
@@ -10461,6 +10728,145 @@
                     "GUARDIAN": "Veli"
                 }
             },
+            "RouteDayDto": {
+                "type": "object",
+                "properties": {
+                    "route": {
+                        "$ref": "#/components/schemas/TransportRouteDto"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "stops": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RouteDayStopDto"
+                        }
+                    }
+                },
+                "required": [
+                    "route",
+                    "date",
+                    "stops"
+                ]
+            },
+            "RouteDayStopDto": {
+                "type": "object",
+                "properties": {
+                    "stop": {
+                        "$ref": "#/components/schemas/RouteStopDto"
+                    },
+                    "attendance": {
+                        "$ref": "#/components/schemas/AttendanceStatus"
+                    },
+                    "guardianNote": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "handovers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HandoverDto"
+                        }
+                    }
+                },
+                "required": [
+                    "stop",
+                    "attendance",
+                    "handovers"
+                ]
+            },
+            "RouteDriverDto": {
+                "type": "object",
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "userId",
+                    "displayName"
+                ]
+            },
+            "RouteStopDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "type": "string"
+                    },
+                    "photoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "stopName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "position": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "participantName",
+                    "groupId",
+                    "groupName",
+                    "position"
+                ]
+            },
+            "RouteStopInput": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "stopName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId"
+                ]
+            },
             "SavePlanRequest": {
                 "type": "object",
                 "properties": {
@@ -10500,6 +10906,31 @@
                     "name",
                     "monthlyPriceKurus",
                     "features"
+                ]
+            },
+            "SaveRouteRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "driverIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "stops": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RouteStopInput"
+                        }
+                    }
+                },
+                "required": [
+                    "name",
+                    "driverIds",
+                    "stops"
                 ]
             },
             "SaveVaccinationRequest": {
@@ -11017,6 +11448,35 @@
                     "unreadCount"
                 ]
             },
+            "TransportRouteDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "drivers": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RouteDriverDto"
+                        }
+                    },
+                    "stops": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/RouteStopDto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "drivers",
+                    "stops"
+                ]
+            },
             "UpdateAnnouncementRequest": {
                 "type": "object",
                 "properties": {
@@ -11485,6 +11945,12 @@
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Permission"
+                        }
+                    },
+                    "roles": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Role"
                         }
                     }
                 },

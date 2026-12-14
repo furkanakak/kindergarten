@@ -19,7 +19,7 @@ export const enumLabels = {
   Mood: {"HAPPY":"Neşeli","CALM":"Sakin","TIRED":"Yorgun","UPSET":"Huzursuz","SICK":"Hasta"},
   OrganizationStatus: {"TRIAL":"Deneme","ACTIVE":"Aktif","SUSPENDED":"Pasif","CANCELLED":"Kapatıldı"},
   PasswordTokenPurpose: {"SETUP":"Hesap açılışı","RESET":"Şifre sıfırlama"},
-  Permission: {"FEES":"Aidat yönetimi","ENROLLMENT":"Kayıt ve davet","ORG_BROADCAST":"Kurum geneli paylaşım","MENU":"Yemek listesi düzenleme","SETTINGS":"Kurum ayarları","STAFF":"Personel yönetimi"},
+  Permission: {"FEES":"Muhasebe paketi","TRANSPORT":"Servis paketi","ENROLLMENT":"Kayıt bilgisi ve davet","ORG_BROADCAST":"Kurum geneli paylaşım","MENU":"Yemek listesi düzenleme","REPORTS":"Raporlar","SETTINGS":"Kurum ayarları","STAFF":"Personel yönetimi"},
   PlatformRole: {"ADMIN":"Platform yöneticisi","SUPPORT":"Destek","FINANCE":"Finans"},
   Role: {"ADMIN":"Yönetici","TEACHER":"Öğretmen","STAFF":"Personel","DRIVER":"Servis görevlisi","GUARDIAN":"Veli"},
   StaffAccessAction: {"CREATED":"Hesap açıldı","ROLE_CHANGED":"Rol değişti","PERMISSION_GRANTED":"İzin verildi","PERMISSION_REVOKED":"İzin geri alındı","DEACTIVATED":"Sistemden çıkarıldı","REACTIVATED":"Hesap geri açıldı"},

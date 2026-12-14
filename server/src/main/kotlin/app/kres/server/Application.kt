@@ -190,6 +190,7 @@ fun Application.kresModule(s: Services) {
         feesFeature(s)
         notificationsFeature(s)
         vaccinationsFeature(s)
+        transportFeature(s)
         textsFeature(s)
         platformFeature(s)
         lifecycleFeature(s)

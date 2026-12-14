@@ -2,20 +2,20 @@ import { describe, expect, it } from "vitest";
 import { assignableRoles, canManageStaff, grantablePermissions } from "./staff-access";
 
 describe("personel yönetimi kuralları", () => {
-  it("yönetici olmayan yönetici hesabına dokunamaz", () => {
+  it("personel hesabına yalnızca müdür dokunur", () => {
     expect(canManageStaff("ADMIN", "ADMIN")).toBe(true);
-    expect(canManageStaff("TEACHER", "ADMIN")).toBe(false);
-    expect(canManageStaff("TEACHER", "STAFF")).toBe(true);
+    expect(canManageStaff("ADMIN", "STAFF")).toBe(true);
+    expect(canManageStaff("TEACHER", "STAFF")).toBe(false);
   });
 
-  it("yönetici olmayan yönetici atayamaz", () => {
+  it("rolleri yalnızca müdür atar", () => {
     expect(assignableRoles("ADMIN")).toContain("ADMIN");
-    expect(assignableRoles("TEACHER")).not.toContain("ADMIN");
-    expect(assignableRoles("TEACHER")).toContain("DRIVER");
+    expect(assignableRoles("ADMIN")).toContain("DRIVER");
+    expect(assignableRoles("TEACHER")).toEqual([]);
   });
 
-  it("yalnızca sahip olunan izin verilebilir", () => {
-    expect(grantablePermissions("ADMIN", [])).toContain("FEES");
-    expect(grantablePermissions("TEACHER", ["STAFF"])).toEqual(["STAFF"]);
+  it("yalnızca paketler verilir", () => {
+    expect(grantablePermissions("ADMIN", [])).toEqual(["FEES", "TRANSPORT"]);
+    expect(grantablePermissions("TEACHER", ["ENROLLMENT"])).toEqual([]);
   });
 });

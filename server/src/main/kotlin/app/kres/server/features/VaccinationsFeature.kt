@@ -19,7 +19,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
     handle(Api.participantVaccinations) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(user, participantId)
+            Access.requireParticipant(context, participantId)
             val today = s.clock.today(orgTimezone(user))
             vaccinationDtos(Vaccinations.selectAll().where { Vaccinations.participantId eq participantId }.toList(), today)
         }
@@ -29,7 +29,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body.validated()
         val (dto, groupId, name) = dbQuery {
-            val child = Access.requireActiveParticipant(user, participantId)
+            val child = Access.requireActiveParticipant(context, participantId)
             Access.requireHealthConsent(user.orgId, participantId, child.participantName)
             val id = UUID.randomUUID()
             val now = s.clock.now()
@@ -60,7 +60,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
         val id = pathId("vaccinationId")
         val req = body.validated()
         dbQuery {
-            requireOwnVaccination(user, id)
+            requireOwnVaccination(context, id)
             Vaccinations.update({ Vaccinations.id eq id }) {
                 it[vaccine] = req.vaccine
                 it[doseLabel] = req.doseLabel
@@ -76,7 +76,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
     handle(Api.deleteVaccination) {
         val id = pathId("vaccinationId")
         dbQuery {
-            requireOwnVaccination(user, id)
+            requireOwnVaccination(context, id)
             Vaccinations.deleteWhere { Vaccinations.id eq id }
         }
         OkResponse()
@@ -90,10 +90,10 @@ private fun SaveVaccinationRequest.validated(): SaveVaccinationRequest {
     return copy(vaccine = vaccine.trim(), doseLabel = doseLabel?.trim()?.ifBlank { null }, note = note?.trim()?.ifBlank { null })
 }
 
-private fun requireOwnVaccination(user: UserPrincipal, id: UUID): ResultRow {
+private fun requireOwnVaccination(context: UserContext, id: UUID): ResultRow {
     val row = Vaccinations.selectAll().where { Vaccinations.id eq id }.singleOrNull() ?: notFound("Aşı kaydı bulunamadı")
-    Access.requireParticipant(user, row[Vaccinations.participantId])
-    Access.requireAuthorOrAdmin(user, row[Vaccinations.createdBy])
+    Access.requireParticipant(context, row[Vaccinations.participantId])
+    Access.requireAuthorOrClassroom(context.principal, row[Vaccinations.createdBy])
     return row
 }
 

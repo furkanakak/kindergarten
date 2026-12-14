@@ -31,9 +31,8 @@ enum class AccessViewer { INSTITUTION, PLATFORM }
  * Kurum Paneli ve Platform Yönetimi bu fonksiyonları çağırır; denetimlerin hepsi buradadır, arayüz yalnızca gizler.
  *
  * Kurallar:
- *  - Kurum içinden yalnızca personel yönetimi izni olan yapabilir (uç nokta düzeyinde [Permission.STAFF]).
- *    Yönetici olmayan; yönetici hesabına dokunamaz, yönetici atayamaz, kendinde olmayan izni veremez
- *    (bkz. [AccessRules.canManageStaff], [AccessRules.assignableRoles], [AccessRules.grantablePermissions]).
+ *  - Kurum içinden yalnızca müdür yapabilir (uç nokta düzeyinde [Permission.STAFF], rolden gelir, devredilemez).
+ *  - Verilebilen yalnızca paketlerdir (muhasebe, servis); diğer yetkiler rolden hesaplanır (bkz. [effectivePermissions]).
  *  - Kurumda en az bir etkin yönetici kalır: son yöneticiyi kimse (platform dahil) yöneticilikten alamaz ya da
  *    çıkaramaz. Müdür ayrıldığında önce yeni yönetici atanır, sonra eskisi çıkarılır.
  *  - Kimse kendini sistemden çıkaramaz ve kendi yöneticiliğini kaldıramaz.
@@ -95,7 +94,7 @@ object StaffAccess {
         if (oldRole != role) {
             Users.update({ Users.id eq userId }) { it[Users.role] = role.name }
             // Sınıf ataması yalnızca sınıfa bağlı çalışan roller için anlamlıdır.
-            if (role != Role.TEACHER && role != Role.DRIVER) StaffGroups.deleteWhere { StaffGroups.userId eq userId }
+            if (role != Role.TEACHER) StaffGroups.deleteWhere { StaffGroups.userId eq userId }
             // Rol değişince açık oturumlar kapanır; izin değişikliği zaten her istekte okunur.
             Sessions.revokeAllForUser(userId, now)
             log(orgId, userId, StaffAccessAction.ROLE_CHANGED, "${oldRole.title} → ${role.title}", actor, reason, now)
@@ -184,6 +183,8 @@ object StaffAccess {
     }
 
     private fun resolvePermissions(actor: AccessActor, role: Role, requested: Set<Permission>, current: Set<Permission>): Set<Permission> {
+        val notPackages = requested.filterNot { it.grantable }
+        if (notPackages.isNotEmpty()) badRequest("Yalnızca paket verilebilir (${Permission.packages.joinToString { it.title }}); ${notPackages.joinToString { it.title }} rolden gelir")
         if (actor is AccessActor.Institution) {
             if (role !in AccessRules.assignableRoles(actor.role)) forbidden("Yönetici hesabını yalnızca kurum yöneticisi açabilir ya da atayabilir")
             val grantable = AccessRules.grantablePermissions(actor.role, actor.context.permissions)

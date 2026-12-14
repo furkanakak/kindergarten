@@ -33,38 +33,73 @@ enum class Feature(val title: String) {
 }
 
 /**
- * Personel izinleri. Yönetici (ADMIN) hepsine sahiptir; diğer personele tek tek verilir.
- * Veli izin taşımaz: velinin erişimi "kendi çocuğu" kuralıyla belirlenir.
+ * Personel izinleri. İki çeşittir:
+ *
+ *  - **Paket** ([grantable] = true): müdürün personele verdiği ek görev. Öğretmene eklenebilir ya da tek başına
+ *    verilir; roller birleşir (öğretmen + servis paketi ikisinin ekranlarını da görür).
+ *      - [FEES] muhasebe paketi: aidat ve kayıt bilgisi.
+ *      - [TRANSPORT] servis paketi: kendi rotası ve teslim bilgisi.
+ *  - **Rolden gelen yetki** ([grantable] = false): kimseye ayrıca verilmez, rolden hesaplanır
+ *    (bkz. [effectivePermissions]). Uç noktalar ve ekranlar bunlara bakar; kural tek yerde kalır.
+ *
+ * Yönetici (müdür) hepsine sahiptir. Veli izin taşımaz: velinin erişimi "kendi çocuğu" kuralıyla belirlenir.
  */
 @Serializable
-enum class Permission(val title: String) {
-    /** Aidat ekranı, ödeme işaretleme, hatırlatma gönderme (müdür, muhasebe). */
-    FEES("Aidat yönetimi"),
-    /** Çocuk kaydı ve veli daveti. */
-    ENROLLMENT("Kayıt ve davet"),
-    /** Tüm kuruma duyuru, etkinlik ve anket. */
-    ORG_BROADCAST("Kurum geneli paylaşım"),
-    /** Yemek listesi. */
-    MENU("Yemek listesi düzenleme"),
-    /** Modülleri, KVKK metinlerini ve kurum ayarlarını yönetme. */
-    SETTINGS("Kurum ayarları"),
-    /**
-     * Personel ekleme, düzenleme, sistemden çıkarma ve geri açma. Yönetici varsayılan olarak sahiptir;
-     * istediği öğretmene ya da personele verebilir. Yönetici olmayan bu izinle yönetici hesaplarına dokunamaz
-     * ve yalnızca kendi sahip olduğu izinleri verebilir (bkz. [AccessRules.canManageStaff]).
-     */
-    STAFF("Personel yönetimi"),
+enum class Permission(val title: String, val grantable: Boolean) {
+    /** Muhasebe paketi: aidat ekranı, ödeme kaydı, hatırlatma; kayıt bilgisi (çocuk ve veli iletişim) açılır. */
+    FEES("Muhasebe paketi", true),
+    /** Servis paketi: kendi rotasındaki çocuklar, yoklama durumu ve teslim zinciri. */
+    TRANSPORT("Servis paketi", true),
+    /** Çocuk ve veli kayıt bilgisi, veli daveti (öğretmen, müdür, muhasebe). Sınıfa atama ve arşivleme müdürdedir. */
+    ENROLLMENT("Kayıt bilgisi ve davet", false),
+    /** Tüm kuruma duyuru, etkinlik ve anket (öğretmen, müdür). */
+    ORG_BROADCAST("Kurum geneli paylaşım", false),
+    /** Yemek listesi (öğretmen, müdür). */
+    MENU("Yemek listesi düzenleme", false),
+    /** Kurum raporları (öğretmen, müdür, muhasebe; servis görmez). Aidat raporu ayrıca muhasebe paketi ister. */
+    REPORTS("Raporlar", false),
+    /** Modüller, KVKK metinleri ve kurum ayarları: yalnızca müdür. */
+    SETTINGS("Kurum ayarları", false),
+    /** Personel ekleme, düzenleme, sınıfa atama, paket verme, sistemden çıkarma: yalnızca müdür. */
+    STAFF("Personel yönetimi", false),
+    ;
+
+    companion object {
+        /** Müdürün personele verebildiği paketler. */
+        val packages: List<Permission> = entries.filter { it.grantable }
+    }
 }
 
 /**
- * Bir kullanıcının etkin izinleri. Sunucu yetki denetiminde, uygulama ekranları gösterirken
- * aynı fonksiyonu kullanır; kural tek yerde durur.
+ * Bir kullanıcının etkin izinleri: rolünden gelenler + verilen paketler. Sunucu yetki denetiminde, uygulama ekranları
+ * gösterirken aynı fonksiyonu kullanır; kural tek yerde durur.
+ *
+ * | Rol                | Rolden gelen                           | Paket      |
+ * |--------------------|----------------------------------------|------------|
+ * | ADMIN (müdür)      | hepsi                                  | —          |
+ * | TEACHER (öğretmen) | ENROLLMENT, ORG_BROADCAST, MENU, REPORTS | FEES, TRANSPORT eklenebilir |
+ * | STAFF (personel)   | yok; muhasebe paketi ENROLLMENT ve REPORTS'u açar | FEES, TRANSPORT |
+ * | DRIVER (servis)    | TRANSPORT; muhasebe paketi eklenirse onunkiler | FEES        |
+ * | GUARDIAN (veli)    | yok                                    | —          |
  */
-fun effectivePermissions(role: Role, granted: Collection<Permission>): Set<Permission> = when (role) {
-    Role.ADMIN -> Permission.entries.toSet()
-    Role.GUARDIAN -> emptySet()
-    Role.TEACHER, Role.STAFF, Role.DRIVER -> granted.toSet()
+fun effectivePermissions(role: Role, granted: Collection<Permission>): Set<Permission> {
+    val packages = granted.filter { it.grantable }.toSet()
+    val accounting = if (Permission.FEES in packages) setOf(Permission.ENROLLMENT, Permission.REPORTS) else emptySet()
+    return when (role) {
+        Role.ADMIN -> Permission.entries.toSet()
+        Role.GUARDIAN -> emptySet()
+        Role.TEACHER -> setOf(Permission.ENROLLMENT, Permission.ORG_BROADCAST, Permission.MENU, Permission.REPORTS) + packages
+        Role.STAFF -> packages + accounting
+        Role.DRIVER -> packages + Permission.TRANSPORT + accounting
+    }
 }
+
+/**
+ * Rollerin birleşimi: temel rol + paketten gelen rol. Servis paketi verilen öğretmen hem öğretmen hem servis
+ * görevlisidir. Uç noktaların rol kümeleri bu birleşime göre denetlenir.
+ */
+fun effectiveRoles(role: Role, permissions: Collection<Permission>): Set<Role> =
+    if (Permission.TRANSPORT in permissions && role != Role.GUARDIAN && role != Role.ADMIN) setOf(role, Role.DRIVER) else setOf(role)
 
 /**
  * Kurumun markası: ad, logo ve renk paleti. Uygulama ve web girişte ve her açılışta bunu sunucudan alır;

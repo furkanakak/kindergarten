@@ -11,11 +11,12 @@ import kotlinx.serialization.Serializable
  */
 
 /**
- * Tek uygulama, beş rol. Ekranlar rol + izin + açık modüllere göre gösterilir.
- * - ADMIN: müdür; tüm izinler.
- * - TEACHER: öğretmen; atandığı sınıflar.
- * - STAFF: diğer personel (muhasebe, sekreter); yalnızca verilen izinler.
- * - DRIVER: servis görevlisi; atandığı sınıfların teslim zinciri.
+ * Tek uygulama, iki giriş (veli, personel), beş temel rol. Ekranlar rol + paket + açık modüllere göre gösterilir
+ * (bkz. [effectivePermissions], [effectiveRoles], [AccessRules]).
+ * - ADMIN: müdür; öğretmenin her şeyi + yalnız müdüre ait işler (kayıt arşivleme, sınıfa atama, personel, ayarlar).
+ * - TEACHER: öğretmen; temel rol, bütün sınıflar ve modüller (aidat ve servis paketleri hariç).
+ * - STAFF: paket personeli (ör. muhasebe); yalnızca verilen paketin ekranları.
+ * - DRIVER: servis görevlisi; servis paketi rolüne dahildir, yalnızca kendi rotası.
  * - GUARDIAN: veli; yalnızca kendi çocukları.
  */
 @Serializable
@@ -36,6 +37,8 @@ data class UserDto(
     val phone: String? = null,
     /** Kullanıcının etkin izinleri (yönetici için hepsi). Ekranlar bunlara göre açılır. */
     val permissions: List<Permission> = emptyList(),
+    /** Birleşik roller: temel rol + paketten gelen (servis paketli öğretmen: TEACHER, DRIVER). */
+    val roles: List<Role> = listOf(role),
 )
 
 @Serializable
@@ -94,6 +97,8 @@ data class MeResponse(
     val organization: OrganizationDto,
     /** Öğretmen ve yönetici için erişilebilen gruplar; veli için çocuklarının grupları. */
     val groups: List<GroupDto>,
+    /** Müdürün öğretmene atadığı sınıflar (öğretmen bütün sınıfları görür; ekranlar bunu varsayılan seçim için kullanır). */
+    val assignedGroupIds: List<String> = emptyList(),
     /** Veli için kendi çocukları; diğer roller için boş. */
     val children: List<ParticipantDto>,
     val unreadNotifications: Int,

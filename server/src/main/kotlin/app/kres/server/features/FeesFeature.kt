@@ -133,7 +133,7 @@ fun ApiRegistry.feesFeature(s: Services) {
     handle(Api.participantFees) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(user, participantId)
+            Access.requireParticipant(context, participantId)
             chargeDtos(s, user.orgId) { FeeCharges.participantId eq participantId }.sortedByDescending { it.dueDate }
         }
     }

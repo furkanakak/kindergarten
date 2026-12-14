@@ -17,7 +17,7 @@ fun ApiRegistry.messagesFeature(s: Services) {
 
     handle(Api.threads) {
         dbQuery {
-            val rows = Threads.selectAll().where { visibleThreads(user) }.toList()
+            val rows = Threads.selectAll().where { visibleThreads(context) }.toList()
             threadDtos(user, rows).sortedByDescending { it.lastMessageAt }
         }
     }
@@ -26,7 +26,7 @@ fun ApiRegistry.messagesFeature(s: Services) {
         val req = body
         dbQuery {
             val participantId = parseUuid(req.participantId, "participantId")
-            Access.requireParticipant(user, participantId)
+            Access.requireParticipant(context, participantId)
             val guardianId = if (user.isGuardian) user.userId else {
                 val guardians = Guardianships.select(Guardianships.userId).where { Guardianships.participantId eq participantId }
                     .map { it[Guardianships.userId] }
@@ -54,7 +54,7 @@ fun ApiRegistry.messagesFeature(s: Services) {
     handle(Api.threadMessages) {
         val threadId = pathId("threadId")
         dbQuery {
-            requireThread(user, threadId)
+            requireThread(context, threadId)
             val rows = Messages.selectAll().where { Messages.threadId eq threadId }.orderBy(Messages.createdAt).toList()
             markRead(threadId, user.userId, s.clock.now())
             messageDtos(rows)
@@ -67,7 +67,7 @@ fun ApiRegistry.messagesFeature(s: Services) {
         ensure(text.isNotEmpty()) { "Mesaj boş olamaz" }
         ensure(text.length <= 4000) { "Mesaj en fazla 4000 karakter olabilir" }
         val (dto, recipients, childName) = dbQuery {
-            val thread = requireThread(user, threadId)
+            val thread = requireThread(context, threadId)
             val id = UUID.randomUUID()
             val now = s.clock.now()
             Messages.insert {
@@ -92,23 +92,17 @@ fun ApiRegistry.messagesFeature(s: Services) {
     }
 }
 
-private fun SqlExpressionBuilder.visibleThreads(user: UserPrincipal): Op<Boolean> {
+/** Veli kendi konuşmalarını, personel kapsamındaki çocukların konuşmalarını görür (öğretmen ve müdür: hepsi). */
+private fun SqlExpressionBuilder.visibleThreads(context: UserContext): Op<Boolean> {
+    val user = context.principal
     val base = Threads.orgId eq user.orgId
-    return when {
-        user.isGuardian -> base and (Threads.guardianId eq user.userId)
-        user.isAdmin -> base
-        else -> {
-            val groups = Access.groupIds(user)
-            base and exists(
-                Participants.select(Participants.id)
-                    .where { (Participants.id eq Threads.participantId) and (Participants.groupId inList groups) }
-            )
-        }
-    }
+    if (user.isGuardian) return base and (Threads.guardianId eq user.userId)
+    val scope = Access.staffChildScope(context) ?: return base
+    return base and (Threads.participantId inList scope)
 }
 
-private fun requireThread(user: UserPrincipal, threadId: UUID): ResultRow =
-    Threads.selectAll().where { (Threads.id eq threadId) and visibleThreads(user) }.singleOrNull()
+private fun requireThread(context: UserContext, threadId: UUID): ResultRow =
+    Threads.selectAll().where { (Threads.id eq threadId) and visibleThreads(context) }.singleOrNull()
         ?: notFound("Konuşma bulunamadı")
 
 private fun markRead(threadId: UUID, userId: UUID, at: kotlinx.datetime.Instant) {

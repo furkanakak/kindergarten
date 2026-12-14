@@ -22,7 +22,7 @@ fun ApiRegistry.communityFeature(s: Services) {
 
     handle(Api.announcements) {
         dbQuery {
-            val groups = Access.groupIds(user)
+            val groups = Access.groupIds(context)
             val rows = Announcements.selectAll()
                 .where { (Announcements.orgId eq user.orgId) and audience(Announcements.groupId, groups) }
                 .orderBy(Announcements.createdAt, SortOrder.DESC).limit(100).toList()
@@ -98,11 +98,11 @@ fun ApiRegistry.communityFeature(s: Services) {
             val today = s.clock.today(tz.id)
             val from = (queryDate("from") ?: today.plus(DatePeriod(days = -30))).atStartOfDayIn(tz)
             val to = (queryDate("to") ?: today.plus(DatePeriod(days = 90))).plus(DatePeriod(days = 1)).atStartOfDayIn(tz)
-            val groups = Access.groupIds(user)
+            val groups = Access.groupIds(context)
             val rows = Events.selectAll()
                 .where { (Events.orgId eq user.orgId) and audience(Events.groupId, groups) and (Events.startsAt greaterEq from) and (Events.startsAt less to) }
                 .orderBy(Events.startsAt).toList()
-            eventDtos(user, rows)
+            eventDtos(context, rows)
         }
     }
 
@@ -127,7 +127,7 @@ fun ApiRegistry.communityFeature(s: Services) {
                 it[createdBy] = user.userId
                 it[createdAt] = s.clock.now()
             }
-            eventDtos(user, Events.selectAll().where { Events.id eq id }.toList()).single() to guardiansOfAudience(user, groupId)
+            eventDtos(context, Events.selectAll().where { Events.id eq id }.toList()).single() to guardiansOfAudience(user, groupId)
         }
         val suffix = if (dto.requiresConsent) " İzin formunu onaylamayı unutmayın." else ""
         s.notifier.notify(recipients, NotificationType.EVENT, "Yeni etkinlik: ${dto.title}", dto.description.take(120) + suffix, mapOf("eventId" to dto.id))
@@ -148,7 +148,7 @@ fun ApiRegistry.communityFeature(s: Services) {
                 it[endsAt] = req.endsAt
                 it[location] = req.location?.trim()?.ifBlank { null }
             }
-            eventDtos(user, Events.selectAll().where { Events.id eq id }.toList()).single()
+            eventDtos(context, Events.selectAll().where { Events.id eq id }.toList()).single()
         }
     }
 
@@ -166,8 +166,8 @@ fun ApiRegistry.communityFeature(s: Services) {
         dbQuery {
             val event = Events.selectAll().where { (Events.id eq eventId) and (Events.orgId eq user.orgId) }.singleOrNull() ?: notFound("Etkinlik bulunamadı")
             // Kurum geneli etkinlikte öğretmen yalnızca kendi sınıflarının durumunu görür (eventChildren süzer).
-            event[Events.groupId]?.let { Access.requireStaffGroup(user, it) }
-            val children = eventChildren(user, event)
+            event[Events.groupId]?.let { Access.requireStaffGroup(context, it) }
+            val children = eventChildren(context, event)
             consentsFor(eventId, children)
         }
     }
@@ -179,7 +179,7 @@ fun ApiRegistry.communityFeature(s: Services) {
             val event = Events.selectAll().where { (Events.id eq eventId) and (Events.orgId eq user.orgId) }.singleOrNull() ?: notFound("Etkinlik bulunamadı")
             ensure(event[Events.requiresConsent]) { "Bu etkinlik izin formu gerektirmiyor" }
             val pid = parseUuid(req.participantId, "participantId")
-            val child = Access.requireActiveParticipant(user, pid)
+            val child = Access.requireActiveParticipant(context, pid)
             // Etkinlik başladıktan sonra izin kararı değişmez: öğretmen çıkışta listeye güvenir.
             if (event[Events.startsAt] <= s.clock.now()) conflict("Etkinlik başladı; izin kararı artık değiştirilemez", "event_started")
             ensure(event[Events.groupId] == null || event[Events.groupId] == child[Participants.groupId]) { "Bu etkinlik çocuğunuzun sınıfı için değil" }
@@ -230,7 +230,7 @@ fun ApiRegistry.communityFeature(s: Services) {
 
     handle(Api.polls) {
         dbQuery {
-            val groups = Access.groupIds(user)
+            val groups = Access.groupIds(context)
             val ids = Polls.select(Polls.id)
                 .where { (Polls.orgId eq user.orgId) and audience(Polls.groupId, groups) }
                 .orderBy(Polls.createdAt, SortOrder.DESC).limit(50).map { it[Polls.id] }
@@ -284,7 +284,7 @@ fun ApiRegistry.communityFeature(s: Services) {
         dbQuery {
             val poll = Polls.selectAll().where { (Polls.id eq pollId) and (Polls.orgId eq user.orgId) }.singleOrNull() ?: notFound("Anket bulunamadı")
             val groupId = poll[Polls.groupId]
-            if (groupId != null && groupId !in Access.groupIds(user)) notFound("Anket bulunamadı")
+            if (groupId != null && groupId !in Access.groupIds(context)) notFound("Anket bulunamadı")
             poll[Polls.closesAt]?.let { if (it < s.clock.now()) conflict("Anket kapandı", "poll_closed") }
             val chosen = req.optionIds.map { parseUuid(it, "optionId") }.toSet()
             ensure(chosen.isNotEmpty()) { "En az bir seçenek seçin" }
@@ -324,7 +324,7 @@ private fun requireEditable(
     val idColumn = table.primaryKey!!.columns.single() as Column<UUID>
     val row = table.selectAll().where { (idColumn eq id) and (orgColumn eq context.principal.orgId) }.singleOrNull() ?: notFound()
     requireAudience(context, row[groupColumn])
-    Access.requireAuthorOrAdmin(context.principal, row[authorColumn])
+    Access.requireAuthorOrClassroom(context.principal, row[authorColumn])
     return row
 }
 
@@ -332,7 +332,7 @@ private fun requireAudience(context: UserContext, groupId: UUID?) {
     if (groupId == null) {
         if (!context.has(Permission.ORG_BROADCAST)) forbidden("Tüm kuruma paylaşım için izniniz yok; bir sınıf seçin")
     } else {
-        Access.requireStaffGroup(context.principal, groupId)
+        Access.requireStaffGroup(context, groupId)
     }
 }
 
@@ -346,16 +346,16 @@ private fun guardiansOfAudience(user: UserPrincipal, groupId: UUID?): Set<UUID> 
 
 // ---------- Etkinlik yardımcıları ----------
 
-private fun eventChildren(user: UserPrincipal, event: ResultRow): List<ResultRow> {
+private fun eventChildren(context: UserContext, event: ResultRow): List<ResultRow> {
+    val user = context.principal
     val groupId = event[Events.groupId]
     return if (user.isGuardian) {
         val mine = Access.childIds(user)
         Participants.selectAll().where { Participants.id inList mine }
             .filter { groupId == null || it[Participants.groupId] == groupId }
     } else {
-        val groups = if (groupId != null) setOf(groupId) else Access.groupIds(user)
-        Participants.selectAll().where { (Participants.groupId inList groups) and (Participants.active eq true) }
-            .orderBy(Participants.firstName).toList()
+        val groups = if (groupId != null) setOf(groupId) else Access.groupIds(context)
+        groups.flatMap { Access.visibleChildrenOf(context, it) }.sortedBy { it[Participants.firstName] }
     }
 }
 
@@ -373,10 +373,11 @@ private fun consentsFor(eventId: UUID, children: List<ResultRow>): List<ConsentD
     }
 }
 
-private fun eventDtos(user: UserPrincipal, rows: List<ResultRow>): List<EventDto> {
+private fun eventDtos(context: UserContext, rows: List<ResultRow>): List<EventDto> {
+    val user = context.principal
     val groupNames = groupNames(rows.map { it[Events.groupId] })
     return rows.map { e ->
-        val consents = if (e[Events.requiresConsent]) consentsFor(e[Events.id], eventChildren(user, e)) else emptyList()
+        val consents = if (e[Events.requiresConsent]) consentsFor(e[Events.id], eventChildren(context, e)) else emptyList()
         EventDto(
             id = e[Events.id].toString(),
             groupId = e[Events.groupId]?.toString(),

@@ -31,37 +31,54 @@ fotoğraf, ilaç, mesaj, aidat...) tek yerde toplar. Tek sunucu, tek API sözle�
 uygulamadır; müdür, muhasebe ya da servis için ayrı uygulama yoktur. Kimin hangi ekranı göreceğini üç şey belirler:
 
 1. **Rol** (`Role`, `Models.kt`)
-2. **İzin** (`Permission`, `Platform.kt`; yalnızca personelde)
+2. **Paket** (`Permission`, `Platform.kt`; müdürün personele verdiği muhasebe ya da servis paketi)
 3. **Kurumun açtığı modüller** (`Feature`, `Platform.kt`)
 
-Platform Yönetimi ayrı bir girişle (`/platform/giris`) ve ayrı oturumla çalışır; çocuk verisine hiç erişemez.
+Kuralların hepsi `shared/.../model/AccessRules.kt` ve `Platform.kt` › `effectivePermissions` / `effectiveRoles`
+içindedir. Sunucu her uç noktada bunları zorunlu kılar (`ApiRouting` + `server/.../core/Access.kt`); uygulama ve web
+aynı kuralla yalnızca ekranları gizler. Platform Yönetimi ayrı bir girişle (`/platform/giris`) ve ayrı oturumla
+çalışır; çocuk verisine hiç erişemez (yalnızca çocuk sayısı ve depolama toplamı görür).
 
 ### Kurum rolleri
 
 | Rol (kod) | Ürün adı | Ne yapar |
 | --- | --- | --- |
-| `ADMIN` | Yönetici (müdür) | Her şey; bütün izinlere kendiliğinden sahiptir |
-| `TEACHER` | Öğretmen | Kendi sınıfı: yoklama, rapor, ilaç, fotoğraf, mesaj |
-| `STAFF` | Personel | Yalnızca kendisine verilen izinler (ör. muhasebe: `FEES`) |
-| `DRIVER` | Servis görevlisi | Teslim zinciri ve yoklama; sağlık, rapor, fotoğraf görmez |
-| `GUARDIAN` | Veli | Yalnızca kendi çocuğu; izin taşımaz |
+| `TEACHER` | Öğretmen | **Temel rol.** Bütün sınıflar ve modüller, bütün işlemler (sınıf kısıtı yok). Aidat ve servis ancak paketle |
+| `ADMIN` | Müdür | Öğretmen + yalnız müdüre ait işler: çocuk kaydı açma ve sınıfa atama, sınıf değiştirme, kaydı arşivleme (silme), öğretmeni sınıfa atama, personel ekleme / düzenleme / sistemden çıkarma, ön kayıt onayı, kurum ayarları, servis rotaları |
+| `STAFF` | Paket personeli | Yalnızca verilen paketin ekranları (ör. yalnız muhasebe) |
+| `DRIVER` | Servis görevlisi | Servis paketi rolüne dahildir: yalnızca kendi rotası |
+| `GUARDIAN` | Veli | Yalnızca kendi çocuğu |
 
-### Personel izinleri (`Permission`)
+### Paketler ve rolden gelen yetkiler (`Permission`)
 
-| İzin | Anlamı |
+Müdür personele yalnızca iki **paket** verir; öğretmene eklenebilir ya da tek başına verilir ve **roller birleşir**
+(servis paketli öğretmen hem öğretmen hem servis ekranlarını görür):
+
+| Paket | Açtığı | Kapalı kalan |
+| --- | --- | --- |
+| `FEES` Muhasebe | Aidat ekranları, ödeme, hatırlatma; kayıt bilgisi (çocuk, veli iletişimi); raporlar | Sağlık, ilaç, aşı, günlük bakım, fotoğraf/video, mesajlaşma |
+| `TRANSPORT` Servis | Kendi rotasındaki çocuklar, o günkü yoklama durumu, teslim zinciri | Yukarıdakilere ek olarak aidat ve raporlar |
+
+Diğer yetkiler kimseye ayrıca verilmez, rolden hesaplanır:
+
+| Yetki | Kimde |
 | --- | --- |
-| `FEES` | Aidat ekranı, ödeme işaretleme, hatırlatma |
-| `ENROLLMENT` | Çocuk kaydı ve veli daveti |
-| `ORG_BROADCAST` | Tüm kuruma duyuru, etkinlik, anket |
-| `MENU` | Yemek listesi düzenleme |
-| `SETTINGS` | Modüller, KVKK metinleri, kurum ayarları |
-| `STAFF` | Personel ekleme, düzenleme, sistemden çıkarma |
+| `ENROLLMENT` Kayıt bilgisi ve davet | Öğretmen, müdür, muhasebe paketi |
+| `ORG_BROADCAST` Kurum geneli paylaşım | Öğretmen, müdür |
+| `MENU` Yemek listesi | Öğretmen, müdür |
+| `REPORTS` Raporlar | Öğretmen, müdür, muhasebe paketi |
+| `SETTINGS` Kurum ayarları | Yalnızca müdür |
+| `STAFF` Personel yönetimi | Yalnızca müdür |
 
 Kurallar:
 
-- Yönetici olmayan biri `STAFF` izniyle bile **yönetici hesabına dokunamaz** (`AccessRules.canManageStaff`).
-- Herkes yalnızca **kendi sahip olduğu izinleri** başkasına verebilir (`grantablePermissions`).
+- Muhasebe paketli servis aidatı ve kayıt bilgisini görür ama yoklama ve teslimde yine yalnızca kendi rotasını
+  (kayıt kapsamı ile bakım kapsamı ayrıdır: `Access.staffChildScope` ve `UserContext.care`).
+- Başkasının girdiği kaydı (duyuru, ilaç, aşı) müdür ve öğretmen düzeltebilir; veli yalnızca kendi girdiğini.
 - Her yetki değişikliği kayda geçer: `GET /api/staff/access-log`.
+- **İleride:** hukuki görüşe göre "öğretmen yalnızca kendi sınıfı" kurum ayarı gerekebilir. Kapsamın tek noktası
+  `Access.teacherScope` (şimdilik herkes için `TeacherScope.ALL_CLASSES`); ayar eklenince yalnızca bu değer kurum
+  ayarından okunur, uç noktalar değişmez.
 
 ### Platform rolleri (`PlatformRole`)
 
@@ -100,7 +117,8 @@ Kurum yöneticisi yalnızca **paketine dahil** modülleri açabilir; platform ek
 | Aidat (`FEES`) | Dönem açma (tüm aktif çocuklara borç yazılır), ödendi/ödenmedi, şablonlu hatırlatma; veli kendi borcunu görür | `FEES` izni, veli | ✅ |
 | Bildirimler | Uygulama içi bildirim kutusu + anlık bildirim altyapısı (12 bildirim türü, `NotificationType`) | Herkes | ✅ |
 | KVKK onayları | Aydınlatma metni ve açık rıza (`MEDIA`, `HEALTH`); sürümlü, onaylanmadan uygulama açılmaz | Herkes; `SETTINGS` yayınlar | ✅ |
-| Personel ve izin yönetimi | Personel hesabı, rol, izin, sınıf, şifre linki, sistemden çıkarma / geri açma, değişiklik kaydı | `STAFF` izni | ✅ |
+| Personel ve paket yönetimi | Personel hesabı, rol, paket, öğretmenin sınıfı, şifre linki, sistemden çıkarma / geri açma, değişiklik kaydı | Müdür | ✅ |
+| Servis rotaları | Müdür rotayı ve görevlisini kurar; servis yalnızca kendi rotasını, yoklama durumunu ve teslim zincirini görür | Müdür, servis paketi | ✅ (sunucu) |
 | Kayıt ve davet | Çocuk kaydı, veliye davet kodu | `ENROLLMENT` izni | ✅ |
 | Marka (white label) | Kurum adı, kısa ad (`/giris?kurum=...`), logo, renk paleti (kontrast denetimli); yeni sürüm gerekmez | Platform (destek) | ✅ |
 | Uzaktan metin ve dil | Ekran metinleri sunucudan değişir, yeni dil eklenir; cihaz sürümlü paket indirir (bkz. [metinler ve diller](docs/metinler-ve-diller.md)) | Platform (destek, yönetici) | ✅ |
@@ -320,7 +338,7 @@ biri diğerinde `401` alır. Kapalı modül `403`, eksik KVKK onayı `403 consen
 | --- | --- | --- |
 | GET | `/staff` | Personel, izinleri, sınıfları |
 | POST | `/staff` | Personel hesabı aç; şifre linki döner |
-| PUT | `/staff/{userId}` | Rol, izin, sınıf |
+| PUT | `/staff/{userId}` | Rol, paket, öğretmenin sınıfı |
 | POST | `/staff/{userId}/password-reset` | Şifre sıfırlama linki |
 | POST | `/staff/{userId}/deactivate` | Sistemden çıkar (oturumlar düşer) |
 | POST | `/staff/{userId}/reactivate` | Geri aç |
@@ -402,6 +420,16 @@ Hepsi `STAFF` izni ister.
 | GET | `/participants/{participantId}/handovers` | Çocuğun teslim zinciri |
 | POST | `/participants/{participantId}/handovers` | Okula ulaştı / veliye teslim |
 | DELETE | `/handovers/{handoverId}` | Bugünkü yanlış kaydı geri al |
+
+### Servis rotaları
+
+| Metot | Yol | Ne yapar |
+| --- | --- | --- |
+| GET | `/transport/routes` | Rotalar (servis yalnızca kendi rotalarını görür) |
+| POST | `/transport/routes` | Rota oluştur: görevli ve duraklar (müdür) |
+| PUT | `/transport/routes/{routeId}` | Rotayı yenile (müdür) |
+| DELETE | `/transport/routes/{routeId}` | Rotayı sil (müdür) |
+| GET | `/transport/routes/{routeId}/day` | Rotanın günü: duraklar, yoklama durumu, teslim zinciri |
 
 ### Mesajlaşma
 

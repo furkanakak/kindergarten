@@ -25,8 +25,8 @@ import kotlin.random.Random
  * Giriş bilgileri (şifre hepsinde [DemoData.PASSWORD]):
  *  - mudur@papatya.test     Yönetici
  *  - elif@papatya.test      Öğretmen (Papatyalar)
- *  - muhasebe@papatya.test  Personel, aidat izni
- *  - servis@papatya.test    Servis görevlisi
+ *  - muhasebe@papatya.test  Personel, muhasebe paketi (aidat ve kayıt bilgisi; sağlık ve bakım kapalı)
+ *  - servis@papatya.test    Servis görevlisi: yalnızca "Sabah servisi" rotasındaki çocuklar
  *  - veli@papatya.test      Veli: iki çocuğu var, KVKK onaylı
  *  - veli2@papatya.test     Veli: KVKK onayı bekliyor (onay ekranını görmek için)
  *
@@ -149,6 +149,9 @@ class DemoSeeder(private val s: Services) {
 
         // ---------- Çocuklar ve veliler (önce bellekte planla) ----------
         val children = buildChildren()
+        // Servisle gelen çocuklar: her üç çocuktan biri (veli@'nin ilk çocuğu dahil, rota ekranı boş kalmasın).
+        val busChildren = children.filterIndexed { i, _ -> i % 3 == 0 }
+        val busChildIds = busChildren.map { it.id }.toSet()
         val ayse = Guardian(UUID.randomUUID(), "Ayşe Çelik", "Anne", "veli@papatya.test")
         val tolga = Guardian(UUID.randomUUID(), "Tolga Çelik", "Baba", "tolga.celik@ornek.test")
         val murat = Guardian(UUID.randomUUID(), "Murat Arslan", "Baba", "veli2@papatya.test")
@@ -212,7 +215,6 @@ class DemoSeeder(private val s: Services) {
             UserPermissions.insert { it[userId] = accountantId; it[permission] = Permission.FEES.name }
             groupIds.forEachIndexed { i, gid ->
                 StaffGroups.insert { it[userId] = teacherIds[i]; it[groupId] = gid }
-                StaffGroups.insert { it[userId] = driverId; it[groupId] = gid }
             }
 
             // ---------- Çocuklar ----------
@@ -231,6 +233,15 @@ class DemoSeeder(private val s: Services) {
             }
             Guardianships.batchInsert(children.flatMap { c -> c.guardians.map { c to it } }) { (c, g) ->
                 this[Guardianships.userId] = g.id; this[Guardianships.participantId] = c.id; this[Guardianships.relation] = g.relation
+            }
+
+            // ---------- Servis rotası: her sınıftan birkaç çocuk ----------
+            val routeId = UUID.randomUUID()
+            TransportRoutes.insert { it[id] = routeId; it[TransportRoutes.orgId] = orgId; it[name] = "Sabah servisi"; it[createdAt] = now }
+            RouteDrivers.insert { it[RouteDrivers.routeId] = routeId; it[userId] = driverId }
+            RouteStops.batchInsert(busChildren.withIndex()) { (i, c) ->
+                this[RouteStops.routeId] = routeId; this[RouteStops.participantId] = c.id
+                this[RouteStops.position] = i; this[RouteStops.stopName] = DemoData.busStops[i % DemoData.busStops.size]
             }
 
             // ---------- KVKK ----------
@@ -290,7 +301,7 @@ class DemoSeeder(private val s: Services) {
                     if (status != AttendanceStatus.PRESENT) continue
                     presentDays.getOrPut(c.id) { mutableSetOf() } += day
 
-                    val byBus = r.nextInt(100) < 35
+                    val byBus = c.id in busChildIds
                     Handovers.insert {
                         it[id] = UUID.randomUUID(); it[participantId] = c.id; it[Handovers.day] = day; it[type] = HandoverType.ARRIVED.name
                         it[at] = arrival; it[recordedBy] = if (byBus) driverId else teacher

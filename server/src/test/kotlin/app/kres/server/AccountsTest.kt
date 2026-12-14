@@ -43,7 +43,7 @@ class AccountsTest {
         assertEquals(409, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$token","password":"BaskaSifre2"}""").status.value)
 
         val teacher = loginWith(email, "GizliSifre1")
-        assertEquals(listOf(group), json(get("/api/me", teacher)).jsonObject.getValue("groups").jsonArray.map { it.str("id") })
+        assertEquals(listOf(group), json(get("/api/me", teacher)).jsonObject.getValue("assignedGroupIds").jsonArray.map { it.jsonPrimitive.content })
     }
 
     @Test

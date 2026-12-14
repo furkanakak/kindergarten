@@ -21,6 +21,14 @@ describe("can", () => {
     expect(can(teacher, "GET /api/fees/periods")).toBe(false);
   });
 
+  it("roller birleşir: servis paketli öğretmen servis uçlarını da çağırır", () => {
+    const teacherDriver: Viewer = { role: "TEACHER", roles: ["TEACHER", "DRIVER"], permissions: ["TRANSPORT"], features: allFeatures };
+    expect(can(teacherDriver, "GET /api/transport/routes")).toBe(true);
+    expect(can(teacherDriver, "PUT /api/groups/{groupId}/attendance")).toBe(true);
+    expect(can(teacher, "GET /api/transport/routes")).toBe(false);
+    expect(can(teacherDriver, "POST /api/transport/routes")).toBe(false);
+  });
+
   it("kurumda kapalı modül hiç kimseye görünmez", () => {
     const withoutFees: Viewer = { ...accountant, features: allFeatures.filter((f) => f !== "FEES") };
     expect(can(withoutFees, "GET /api/fees/periods")).toBe(false);
