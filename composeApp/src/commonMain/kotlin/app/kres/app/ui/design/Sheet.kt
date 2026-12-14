@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -68,6 +70,8 @@ fun KSheet(
             shown = false
         }
     }
+    // Arkadaki ekran alt sayfa açıldıkça bulanıklaşır (`.sh-bd` backdrop-filter).
+    ReportBackdrop { progress.value }
     if (!shown) return
     val t = LocalSekerBulut.current
     val scope = rememberCoroutineScope()
@@ -82,7 +86,8 @@ fun KSheet(
                     .background(Color(0x40141028))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             )
-            val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            // Klavye açılınca sayfa onun üstüne çıkar; yoksa sayfadaki alanlar klavyenin altında kalır.
+            val bottom = WindowInsets.navigationBars.union(WindowInsets.ime).asPaddingValues().calculateBottomPadding()
             Column(
                 Modifier
                     .align(Alignment.BottomCenter)

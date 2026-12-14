@@ -594,12 +594,15 @@ svg{flex:none}
 .sb-shell{min-height:100vh}
 .sb-main{display:grid;gap:18px;align-content:start;padding:0 18px 160px;max-width:980px;margin:0 auto;width:100%}
 .sb-main.nonav{padding-bottom:40px;max-width:640px}
-.sb-main>.sb-head{margin:0 -18px}
-/* başlık: küçük çubuk yapışkan; büyük başlık onun altından başlar */
-.sb-head{position:relative;--p:0;--hdbg:color-mix(in srgb,var(--hc,var(--brand)) 16%,var(--bg))}
+/* başlık: küçük çubuk yapışkan; büyük başlık onun altından başlar. Kap `display:contents`: çubuk sayfa sütununa
+   yapışsın diye. Kap kutu olsaydı çubuk yalnızca başlık boyunca yapışır, başlıkla birlikte ekrandan çıkardı. */
+.sb-head{display:contents;--p:0;--hdbg:color-mix(in srgb,var(--hc,var(--brand)) 16%,var(--bg));--hgap:0px}
+.sb-main>.sb-head{--hgap:18px}
+.sb-main>.sb-head>.tb,.sb-main>.sb-head>.hd{margin-left:-18px;margin-right:-18px}
 /* bulut rengi de başlığın rengine göre (prototipte .scr üzerinde hesaplanır) */
 .t-a.dark .sb-head{--cloud:color-mix(in srgb,var(--surface) 82%,var(--hc,var(--brand)))}
-.sb-head .tb{position:sticky;top:0;margin-bottom:calc(-1 * (var(--top) + 56px))}
+/* çubuk büyük başlığın üstüne biner: kendi yüksekliği ve ızgara aralığı kadar geri çekilir */
+.sb-head .tb{position:sticky;top:0;margin-bottom:calc(-1 * (var(--top) + 56px + var(--hgap)))}
 .sb-head.mini .tb-deco,.sb-head.mini .tb-deco g{transform:none}
 .t-a .sb-head.mini .tb-t{opacity:1;transform:none;transition-delay:.06s}
 .sb-head .tb-t{padding-left:10px}

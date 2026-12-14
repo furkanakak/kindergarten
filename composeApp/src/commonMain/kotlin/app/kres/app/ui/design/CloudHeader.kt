@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LocalContentColor
@@ -241,7 +242,9 @@ fun CloudPage(
     // onunla birlikte geri gelmeli, yoksa içerik başlığın altında kalır.
     var offset by rememberSaveable { mutableFloatStateOf(0f) }
     var mini by rememberSaveable { mutableStateOf(false) }
-    val maxCollapse = max(0f, headerPx - with(density) { barHeight.toPx() })
+    // Büyük başlık prototipteki gibi tamamen kayıp gider; daraldığında yalnızca küçük bulutlu çubuk kalır. Başlık çubuk
+    // yüksekliğinde bırakılırsa 40'lık yuvarlak alt kenarı çubuğun altından görünür ve iki katlı ağır bir blok oluşur.
+    val maxCollapse = headerPx.toFloat()
     val limit by rememberUpdatedState(maxCollapse)
     val off = offset.coerceAtMost(maxCollapse)
     val p = (off / with(density) { 90.dp.toPx() }).coerceIn(0f, 1f)
@@ -271,7 +274,8 @@ fun CloudPage(
 
     Box(modifier.fillMaxSize().background(t.bg).nestedScroll(connection)) {
         val visibleHeader = with(density) { (headerPx - off).coerceAtLeast(0f).toDp() }
-        content(PaddingValues(top = max(visibleHeader, barHeight)))
+        // İçerik, görünen başlık kadar aşağıdan başlar; başlık gidince opak çubuğun altından kayar (`.scr` içindeki `.tb`).
+        content(PaddingValues(top = visibleHeader))
 
         // Büyük başlık
         Box(
@@ -331,6 +335,9 @@ fun CloudPage(
             Box(
                 Modifier
                     .fillMaxWidth()
+                    // `.tb-deco{top:-30px}`: zemin çubuğun 30 üstünden başlar (yaylanırken boşluk görünmesin). Kap çubuk
+                    // yüksekliğinde olduğundan sınırı aşmasına izin verilir; yoksa zemin 30 kısa kalır ve yazı kenara biner.
+                    .wrapContentHeight(Alignment.Top, unbounded = true)
                     .height(barHeight + 30.dp)
                     .offset(y = (-30).dp)
                     .graphicsLayer { translationY = drop * size.height }

@@ -1,5 +1,6 @@
 package app.kres.app.ui.theme
 
+import app.kres.app.ui.design.BackdropHost
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -66,7 +67,7 @@ fun KresTheme(palette: BrandPalette?, dark: Boolean = ForcedDarkTheme ?: isSyste
                 large = RoundedCornerShape(26.dp),
                 extraLarge = RoundedCornerShape(34.dp),
             ),
-            content = content,
+            content = { BackdropHost(content) },
         )
     }
 }

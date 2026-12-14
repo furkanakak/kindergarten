@@ -1,5 +1,6 @@
 package app.kres.app.ui.design
 
+import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
@@ -18,6 +19,9 @@ internal actual fun SheetWindow(onDismiss: () -> Unit, content: @Composable () -
         SideEffect {
             window?.setDimAmount(0f)
             window?.setWindowAnimations(0)
+            // Klavye payını alt sayfa kendisi bırakır (WindowInsets.ime); pencere kaydırılmaz.
+            @Suppress("DEPRECATION")
+            window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
         content()
     }
