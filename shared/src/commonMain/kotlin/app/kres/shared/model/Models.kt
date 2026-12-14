@@ -182,7 +182,11 @@ data class SwitchContextRequest(val membershipId: String)
 
 /** Girişli hesabın davet kodunu kabul etmesi. */
 @Serializable
-data class AcceptInviteRequest(val code: String)
+data class AcceptInviteRequest(
+    val code: String,
+    /** Davetteki numaraya gönderilen doğrulama kodu (SMS açıksa gerekir; bkz. [InvitePreviewResponse.phoneVerification]). */
+    val phoneCode: String? = null,
+)
 
 /** Bağlam listesindeki kurum: kimliği, adı ve markası. Kurumun içeriği burada yoktur. */
 @Serializable
@@ -226,6 +230,8 @@ data class RedeemInviteRequest(
     val displayName: String,
     val email: String,
     val password: String,
+    /** Davetteki numaraya gönderilen doğrulama kodu (SMS açıksa gerekir). */
+    val phoneCode: String? = null,
 )
 
 @Serializable
@@ -234,13 +240,51 @@ data class InvitePreviewResponse(
     val participantFirstName: String,
     val relation: String,
     val expiresAt: Instant,
+    /** true: kabulden önce davetteki numaraya gelen kod istenir. */
+    val phoneVerification: Boolean = false,
+    /** Kodun gideceği numara, gizlenmiş ("+90 5•• ••• •• 33"). */
+    val maskedPhone: String? = null,
 )
+
+/** Doğrulama kodu gönderildi: hangi numaraya, ne zamana kadar geçerli. */
+@Serializable
+data class PhoneCodeSentResponse(val maskedPhone: String, val expiresAt: Instant)
+
+/** Hesabın telefon numarasını değiştirme, 1. adım: yeni numaraya kod gönderilir. */
+@Serializable
+data class StartPhoneChangeRequest(val phone: String)
+
+/** 2. adım: yeni numaraya gelen kod; doğruysa numara değişir (hesap ve çocuklar aynı kalır). */
+@Serializable
+data class ConfirmPhoneChangeRequest(val code: String)
 
 @Serializable
 data class AuthResponse(val token: String, val expiresAt: Instant, val user: UserDto)
 
 @Serializable
-data class CreateInviteRequest(val participantId: String, val relation: String)
+data class CreateInviteRequest(
+    val participantId: String,
+    /** Yakınlık: Anne, Baba, Babaanne ... */
+    val relation: String,
+    /** Velinin cep numarası. Her velinin daveti kendi numarasına bağlıdır; kabulde bu numaraya kod gider. */
+    val phone: String? = null,
+    /** Velinin adı (panelde listede görünür; hesabı açarken veli kendisi yazar). */
+    val guardianName: String? = null,
+    /** true: davet linki SMS ile de gönderilir (SMS kanalı açıksa). Link panelden kopyalanıp paylaşılabilir. */
+    val sendSms: Boolean = false,
+)
+
+/** Daveti yeniden gönder: eski link geçersiz olur, aynı veliye yeni link üretilir. */
+@Serializable
+data class ResendInviteRequest(val sendSms: Boolean = false)
+
+@Serializable
+enum class InviteStatus(val title: String) {
+    OPEN("Bekliyor"),
+    USED("Kabul edildi"),
+    EXPIRED("Süresi doldu"),
+    CANCELED("İptal edildi"),
+}
 
 @Serializable
 data class InviteDto(
@@ -251,6 +295,12 @@ data class InviteDto(
     val usedAt: Instant? = null,
     /** Veliye gönderilecek link; uygulama ve web bu linki açınca kod hazır gelir. */
     val link: String,
+    val phone: String? = null,
+    val guardianName: String? = null,
+    val canceledAt: Instant? = null,
+    val status: InviteStatus = InviteStatus.OPEN,
+    /** Bu işlemde link SMS ile gönderildi mi (SMS kanalı kapalıysa false; link paylaşılır). */
+    val smsSent: Boolean = false,
 )
 
 @Serializable

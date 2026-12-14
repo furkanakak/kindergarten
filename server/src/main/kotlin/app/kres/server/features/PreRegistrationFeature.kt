@@ -1,5 +1,6 @@
 package app.kres.server.features
 
+import app.kres.server.notify.SmsText
 import app.kres.server.core.*
 import app.kres.server.db.*
 import app.kres.server.notify.Emails
@@ -107,7 +108,11 @@ fun ApiRegistry.preRegistrationFeature(s: Services) {
                 it[active] = true
                 it[createdAt] = now
             }
-            val invite = createInvite(s, user.orgId, participantId, row[PreRegistrations.guardianRelation], createdBy = user.userId)
+            val invite = GuardianInvites.create(
+                s, user.orgId, participantId, row[PreRegistrations.guardianRelation],
+                phone = SmsText.normalizeTurkishMobile(row[PreRegistrations.guardianPhone]),
+                guardianName = row[PreRegistrations.guardianName], createdBy = user.userId,
+            )
             PreRegistrations.update({ PreRegistrations.id eq id }) {
                 it[status] = PreRegistrationStatus.APPROVED.name
                 it[decidedBy] = user.userId
@@ -212,9 +217,7 @@ private fun preRegistrationDtos(s: Services, rows: List<ResultRow>): List<PreReg
             decisionNote = row[PreRegistrations.decisionNote],
             participantId = row[PreRegistrations.participantId]?.toString(),
             invite = row[PreRegistrations.inviteCode]?.let { code ->
-                invites[code]?.let {
-                    InviteDto(code, it[Invites.participantId].toString(), it[Invites.relation], it[Invites.expiresAt], it[Invites.usedAt], inviteLink(s, code))
-                }
+                invites[code]?.let { GuardianInvites.toDto(s, it) }
             },
         )
     }

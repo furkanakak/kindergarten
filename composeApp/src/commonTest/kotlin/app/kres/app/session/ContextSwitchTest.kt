@@ -74,7 +74,13 @@ class ContextSwitchTest {
             membership = membershipId
             return AuthResponse("token-$membershipId", Instant.fromEpochSeconds(0), meFor(membershipId).user)
         }
-        override suspend fun acceptInvite(code: String): AuthResponse = error("kullanılmıyor")
+        override suspend fun acceptInvite(code: String, phoneCode: String?): AuthResponse = error("kullanılmıyor")
+        override suspend fun sendInvitePhoneCode(code: String): app.kres.shared.model.PhoneCodeSentResponse = error("kullanılmıyor")
+        override suspend fun sendPhoneChangeCode(phone: String): app.kres.shared.model.PhoneCodeSentResponse = error("kullanılmıyor")
+        override suspend fun confirmPhoneChange(code: String) = error("kullanılmıyor")
+        /** Kapanan bağlamlar listeden düşer (sunucunun açık bağlam listesi gibi). */
+        val closed = mutableSetOf<String>()
+        override suspend fun contexts(): List<ContextDto> = meFor(membership).contexts.filter { it.membershipId !in closed }
     }
 
     @Test
@@ -119,6 +125,26 @@ class ContextSwitchTest {
         val back = assertIs<SessionState.SignedIn>(session.state.value).access
         assertEquals("o-papatya", back.me.organization.id)
         assertEquals("kerem", back.selectedChild?.id)
+    }
+
+    @Test
+    fun closedContextMovesToOpenOneInsteadOfSigningOut() = runTest(UnconfinedTestDispatcher()) {
+        val server = FakeServer(::meFor)
+        server.membership = "m-lale"
+        val tokens = InMemoryTokenStore("token-m-lale")
+        val expired = MutableSharedFlow<SessionEnd>()
+        val session = SessionManager(server, tokens, expired, backgroundScope)
+        session.restore()
+        assertEquals("o-lale", assertIs<SessionState.SignedIn>(session.state.value).access.me.organization.id)
+
+        // Lale'deki erişim kapandı (ör. çocuk ayrıldı); hesabın Papatya bağlamı açık.
+        server.closed += "m-lale"
+        expired.emit(SessionEnd(notice = "Bu kurumdaki erişiminiz değişti", contextClosed = true))
+
+        val access = assertIs<SessionState.SignedIn>(session.state.value).access
+        assertEquals("o-papatya", access.me.organization.id)
+        assertEquals("token-m-papatya", tokens.read())
+        assertEquals("Bu kurumdaki erişiminiz değişti", session.notice.value)
     }
 
     @Test

@@ -13,6 +13,10 @@ import app.kres.shared.model.OkResponse
 import app.kres.shared.model.RedeemInviteRequest
 import app.kres.shared.model.AcceptInviteRequest
 import app.kres.shared.model.SwitchContextRequest
+import app.kres.shared.model.ContextDto
+import app.kres.shared.model.ConfirmPhoneChangeRequest
+import app.kres.shared.model.PhoneCodeSentResponse
+import app.kres.shared.model.StartPhoneChangeRequest
 
 /*
  * Repository'ler ekranların veriye eriştiği arayüzlerdir. Ekranlar (ViewModel'ler) yalnızca bu arayüzleri bilir;
@@ -28,11 +32,21 @@ interface AuthRepository {
     suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse
     suspend fun me(): MeResponse
 
+    /** Hesabın açık bağlamları (kurum üyelikleri). */
+    suspend fun contexts(): List<ContextDto>
+
     /** Aynı oturumda başka bir bağlama (kurum üyeliğine) geçer; yeni token döner. */
     suspend fun switchContext(membershipId: String): AuthResponse
 
     /** Girişli hesap davet kodunu kabul eder; çocuğun bağlandığı bağlama geçilmiş token döner. */
-    suspend fun acceptInvite(code: String): AuthResponse
+    suspend fun acceptInvite(code: String, phoneCode: String?): AuthResponse
+
+    /** Davetteki numaraya doğrulama kodu gönderir. */
+    suspend fun sendInvitePhoneCode(code: String): PhoneCodeSentResponse
+
+    /** Numara değiştirme: yeni numaraya kod gönderir, sonra kodla onaylanır. */
+    suspend fun sendPhoneChangeCode(phone: String): PhoneCodeSentResponse
+    suspend fun confirmPhoneChange(code: String)
 
     /** Oturumu sunucuda kapatır: token o anda geçersiz olur. */
     suspend fun logout()
@@ -53,11 +67,23 @@ class RemoteAuthRepository(private val api: ApiClient) : AuthRepository {
 
     override suspend fun me() = api.get(Api.me)
 
+    override suspend fun contexts() = api.get(Api.contexts)
+
     override suspend fun switchContext(membershipId: String) =
         api.send(Api.switchContext, SwitchContextRequest(membershipId))
 
-    override suspend fun acceptInvite(code: String) =
-        api.send(Api.acceptInvite, AcceptInviteRequest(code.trim()))
+    override suspend fun acceptInvite(code: String, phoneCode: String?) =
+        api.send(Api.acceptInvite, AcceptInviteRequest(code.trim(), phoneCode))
+
+    override suspend fun sendInvitePhoneCode(code: String) =
+        api.send(Api.invitePhoneCode, OkResponse(), path = mapOf("code" to code.trim()))
+
+    override suspend fun sendPhoneChangeCode(phone: String) =
+        api.send(Api.phoneChangeCode, StartPhoneChangeRequest(phone.trim()))
+
+    override suspend fun confirmPhoneChange(code: String) {
+        api.send(Api.changePhone, ConfirmPhoneChangeRequest(code.trim()))
+    }
 
     override suspend fun logout() {
         api.send(Api.logout, OkResponse())

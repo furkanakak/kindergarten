@@ -60,16 +60,16 @@ class AccountContextsTest {
         val email = "iki.kurum.$tag@ornek.test"
         val pGroup = json(get("/api/groups", papatyaAdmin)).arr.first().str("id")
         val pChild = json(send("POST", "/api/participants", papatyaAdmin, """{"groupId":"$pGroup","firstName":"Papatyalı","lastName":"K$tag"}""")).str("id")
-        val pCode = json(send("POST", "/api/invites", papatyaAdmin, """{"participantId":"$pChild","relation":"Anne"}""")).str("code")
-        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$pCode","displayName":"İki Kurum","email":"$email","password":"GizliSifre1"}""").status.value)
+        val pCode = invite(papatyaAdmin, "$pChild", "Anne")
+        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$pCode","phoneCode":"${phoneCode(pCode)}","displayName":"İki Kurum","email":"$email","password":"GizliSifre1"}""").status.value)
         val pToken = loginWith(email, "GizliSifre1")
         acceptConsents(pToken)
 
         val lGroup = json(get("/api/groups", laleAdmin)).arr.first().str("id")
         val lChild = json(send("POST", "/api/participants", laleAdmin, """{"groupId":"$lGroup","firstName":"Laleli","lastName":"K$tag"}""")).str("id")
-        val lCode = json(send("POST", "/api/invites", laleAdmin, """{"participantId":"$lChild","relation":"Anne"}""")).str("code")
+        val lCode = invite(laleAdmin, "$lChild", "Anne")
         // Girişli hesap kodu kabul eder: yeni bağlam açılır ve o bağlama geçilir.
-        val accepted = send("POST", "/api/auth/invites/accept", pToken, """{"code":"$lCode"}""")
+        val accepted = send("POST", "/api/auth/invites/accept", pToken, """{"code":"$lCode","phoneCode":"${phoneCode(lCode)}"}""")
         assertEquals(200, accepted.status.value, accepted.toString())
         val lToken = json(accepted).str("token")
         acceptConsents(lToken)
@@ -129,25 +129,28 @@ class AccountContextsTest {
         val first = json(send("POST", "/api/participants", admin, child("Bir"))).str("id")
         val second = json(send("POST", "/api/participants", admin, child("Iki"))).str("id")
         val third = json(send("POST", "/api/participants", admin, child("Uc"))).str("id")
-        suspend fun code(pid: String) = json(send("POST", "/api/invites", admin, """{"participantId":"$pid","relation":"Baba"}""")).str("code")
-        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"${code(first)}","displayName":"Davet Baba","email":"$email","password":"GizliSifre1"}""").status.value)
+        suspend fun code(pid: String) = invite(admin, "$pid", "Baba")
+        val c1 = code(first)
+        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$c1","phoneCode":"${phoneCode(c1)}","displayName":"Davet Baba","email":"$email","password":"GizliSifre1"}""").status.value)
         val token = loginWith(email, "GizliSifre1")
         acceptConsents(token)
         val membership = json(get("/api/me", token)).obj("user").str("id")
 
         // Oturumsuz kabul: aynı e-posta, yanlış şifre → 401; doğru şifre → aynı bağlama eklenir.
-        val wrong = send("POST", "/api/auth/invites/redeem", "", """{"code":"${code(second)}","displayName":"X","email":"$email","password":"YanlisSifre9"}""")
-        assertEquals(401, wrong.status.value)
         val c2 = code(second)
-        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$c2","displayName":"X","email":"$email","password":"GizliSifre1"}""").status.value)
+        val pc2 = phoneCode(c2) // yanlış şifrede kod harcanmaz; aynı kod yeniden kullanılır
+        val wrong = send("POST", "/api/auth/invites/redeem", "", """{"code":"$c2","phoneCode":"$pc2","displayName":"X","email":"$email","password":"YanlisSifre9"}""")
+        assertEquals(401, wrong.status.value)
+        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$c2","phoneCode":"$pc2","displayName":"X","email":"$email","password":"GizliSifre1"}""").status.value)
         // Girişli kabul: aynı kurumda yeni bağlam açılmaz, çocuk aynı bağlama eklenir.
-        val accepted = json(send("POST", "/api/auth/invites/accept", token, """{"code":"${code(third)}"}"""))
+        val c3 = code(third)
+        val accepted = json(send("POST", "/api/auth/invites/accept", token, """{"code":"$c3","phoneCode":"${phoneCode(c3)}"}"""))
         assertEquals(membership, accepted.obj("user").str("id"))
         val ctx = contexts(token)
         assertEquals(1, ctx.size)
         assertEquals(setOf(first, second, third), ctx.single().obj("children").arr.map { it.str("id") }.toSet())
         // Kod tek kullanımlıktır.
-        assertEquals(409, send("POST", "/api/auth/invites/accept", token, """{"code":"$c2"}""").status.value)
+        assertEquals(409, send("POST", "/api/auth/invites/accept", token, """{"code":"$c2","phoneCode":"000000"}""").status.value)
     }
 
     @Test
@@ -158,14 +161,14 @@ class AccountContextsTest {
         val email = "ayrilan.$tag@ornek.test"
         val pGroup = json(get("/api/groups", papatyaAdmin)).arr.first().str("id")
         val pChild = json(send("POST", "/api/participants", papatyaAdmin, """{"groupId":"$pGroup","firstName":"P","lastName":"A$tag"}""")).str("id")
-        val pCode = json(send("POST", "/api/invites", papatyaAdmin, """{"participantId":"$pChild","relation":"Anne"}""")).str("code")
-        send("POST", "/api/auth/invites/redeem", "", """{"code":"$pCode","displayName":"Ayrılan","email":"$email","password":"GizliSifre1"}""")
+        val pCode = invite(papatyaAdmin, "$pChild", "Anne")
+        send("POST", "/api/auth/invites/redeem", "", """{"code":"$pCode","phoneCode":"${phoneCode(pCode)}","displayName":"Ayrılan","email":"$email","password":"GizliSifre1"}""")
         val pToken = loginWith(email, "GizliSifre1")
         acceptConsents(pToken)
         val lGroup = json(get("/api/groups", laleAdmin)).arr.first().str("id")
         val lChild = json(send("POST", "/api/participants", laleAdmin, """{"groupId":"$lGroup","firstName":"L","lastName":"A$tag"}""")).str("id")
-        val lCode = json(send("POST", "/api/invites", laleAdmin, """{"participantId":"$lChild","relation":"Anne"}""")).str("code")
-        val lToken = json(send("POST", "/api/auth/invites/accept", pToken, """{"code":"$lCode"}""")).str("token")
+        val lCode = invite(laleAdmin, "$lChild", "Anne")
+        val lToken = json(send("POST", "/api/auth/invites/accept", pToken, """{"code":"$lCode","phoneCode":"${phoneCode(lCode)}"}""")).str("token")
         val lMembership = json(get("/api/me", lToken)).obj("user").str("id")
         val pMembership = json(get("/api/me", pToken)).obj("user").str("id")
 
@@ -179,7 +182,10 @@ class AccountContextsTest {
 
         // Lale müdürü veli hesabını pasife alır: Lale token'ı reddedilir ama kişi Papatya'ya geçebilir, girişi sürer.
         assertEquals(200, send("POST", "/api/guardians/$lMembership/deactivate", laleAdmin, "{}").status.value)
-        assertEquals(401, get("/api/me", lToken).status.value)
+        val closed = get("/api/me", lToken)
+        assertEquals(401, closed.status.value)
+        // Oturum sürer: istemci bu kodu görünce çıkış yapmaz, hesabın açık bağlamına geçer.
+        assertEquals("context_closed", json(closed).str("code"))
         assertEquals(200, get("/api/me", pToken).status.value)
         val switched = switchTo(lToken, pMembership)
         assertEquals(200, get("/api/participants/$pChild", switched).status.value)
@@ -202,16 +208,22 @@ class AccountContextsTest {
         val setupToken = created.obj("passwordLink").str("link").substringAfterLast('/')
         assertEquals(200, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$setupToken","password":"GizliSifre1"}""").status.value)
         // Henüz yalnız Papatya'da: müdür sıfırlama linki üretebilir.
-        assertEquals(200, send("POST", "/api/staff/$staffId/password-reset", papatyaAdmin, "{}").status.value)
+        val early = send("POST", "/api/staff/$staffId/password-reset", papatyaAdmin, "{}")
+        assertEquals(200, early.status.value)
+        val earlyToken = json(early).str("link").substringAfterLast('/')
         // Öğretmenin kendi çocuğu Lale'de: aynı hesap iki kurumda.
         val lGroup = json(get("/api/groups", laleAdmin)).arr.first().str("id")
         val lChild = json(send("POST", "/api/participants", laleAdmin, """{"groupId":"$lGroup","firstName":"Ö","lastName":"Ç$tag"}""")).str("id")
-        val lCode = json(send("POST", "/api/invites", laleAdmin, """{"participantId":"$lChild","relation":"Baba"}""")).str("code")
-        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$lCode","displayName":"X","email":"$email","password":"GizliSifre1"}""").status.value)
+        val lCode = invite(laleAdmin, "$lChild", "Baba")
+        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$lCode","phoneCode":"${phoneCode(lCode)}","displayName":"X","email":"$email","password":"GizliSifre1"}""").status.value)
         // Artık Papatya müdürünün ürettiği link öbür kurumdaki çocuğun verisine kapı açardı: reddedilir.
         val reset = send("POST", "/api/staff/$staffId/password-reset", papatyaAdmin, "{}")
         assertEquals(409, reset.status.value)
         assertEquals("account_shared", json(reset).str("code"))
+        // Hesap paylaşılmadan önce üretilmiş link de artık çalışmaz (kurum, öbür kurumdaki çocuklara erişen şifreyi belirleyemez).
+        val late = send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$earlyToken","password":"Ele6Gecir99"}""")
+        assertEquals(409, late.status.value)
+        assertEquals(401, send("POST", "/api/auth/login", "", """{"email":"$email","password":"Ele6Gecir99"}""").status.value)
         // Kişi öğretmen ve veli bağlamlarını birlikte görür.
         val roles = contexts(loginWith(email, "GizliSifre1")).map { it.str("role") }.toSet()
         assertEquals(setOf("TEACHER", "GUARDIAN"), roles)

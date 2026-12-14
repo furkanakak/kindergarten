@@ -173,7 +173,7 @@ class AccessModelTest {
         val child = json(get("/api/me", veli)).jsonObject.getValue("children").arr.first().str("id")
         val guardianId = json(get("/api/me", veli)).jsonObject.getValue("user").str("id")
         val thread = json(send("POST", "/api/threads", veli, """{"participantId":"$child"}""")).str("id")
-        val invite = json(send("POST", "/api/invites", admin, """{"participantId":"$child","relation":"Teyze"}""")).str("code")
+        val invite = invite(admin, "$child", "Teyze")
         assertTrue(json(get("/api/fees/charges", muhasebe)).arr.any { it.str("participantId") == child })
 
         assertEquals(200, send("DELETE", "/api/participants/$child", admin, "").status.value)

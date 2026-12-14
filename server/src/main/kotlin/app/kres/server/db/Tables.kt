@@ -162,7 +162,25 @@ object Invites : Table("invites") {
     val expiresAt = timestamp("expires_at")
     val usedAt = timestamp("used_at").nullable()
     val usedBy = uuid("used_by").nullable()
+    /** Velinin numarası (+90...); kabulde bu numaraya kod gider. Eski davetlerde boş. */
+    val phone = text("phone").nullable()
+    val guardianName = text("guardian_name").nullable()
+    val canceledAt = timestamp("canceled_at").nullable()
     override val primaryKey = PrimaryKey(code)
+}
+
+/** SMS doğrulama kodları (bkz. PhoneCodes). */
+object PhoneCodesTable : Table("phone_codes") {
+    val id = uuid("id")
+    val purpose = text("purpose")
+    val subject = text("subject")
+    val phone = text("phone")
+    val codeHash = text("code_hash")
+    val createdAt = timestamp("created_at")
+    val expiresAt = timestamp("expires_at")
+    val attempts = integer("attempts")
+    val consumedAt = timestamp("consumed_at").nullable()
+    override val primaryKey = PrimaryKey(id)
 }
 
 object Attendance : Table("attendance") {
@@ -406,7 +424,8 @@ object Notifications : Table("notifications") {
 
 object DeviceTokens : Table("device_tokens") {
     val token = text("token")
-    val userId = uuid("user_id")
+    /** Kaydedildiği andaki üyelik (bilgi amaçlı); bildirim hesaba gider (bkz. Notifier). */
+    val userId = uuid("user_id").nullable()
     val accountId = uuid("account_id")
     val platform = text("platform")
     val updatedAt = timestamp("updated_at")

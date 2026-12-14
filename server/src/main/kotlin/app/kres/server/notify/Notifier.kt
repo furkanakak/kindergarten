@@ -1,5 +1,8 @@
 package app.kres.server.notify
 
+import app.kres.server.db.Organizations
+import app.kres.shared.model.Role
+import app.kres.server.core.Policy
 import app.kres.server.core.AppClock
 import app.kres.server.db.DeviceTokens
 import app.kres.server.db.Users
@@ -71,9 +74,12 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
             else {
                 // Cihaz hesabındır: kişinin bütün kurumlarındaki bildirimleri alır. Kapalı üyeliğe anlık bildirim gitmez.
                 // Yükteki "membershipId", uygulamanın bildirime dokununca doğru bağlama geçmesi içindir.
+                // Askıya alınmış ya da kapatılmış kurumun bildirimi de gitmez (çok kurumlu hesabın cihazı açık kalır).
                 DeviceTokens.join(Users, JoinType.INNER, DeviceTokens.accountId, Users.accountId)
-                    .select(DeviceTokens.token, DeviceTokens.platform, Users.id)
+                    .join(Organizations, JoinType.INNER, Users.orgId, Organizations.id)
+                    .select(DeviceTokens.token, DeviceTokens.platform, Users.id, Users.role, Organizations.status)
                     .where { (Users.id inList pushTo) and (Users.active eq true) }
+                    .filter { Policy.isOrganizationOpen(it[Organizations.status], Role.valueOf(it[Users.role])) }
                     .map { Triple(it[DeviceTokens.token], it[DeviceTokens.platform], it[Users.id]) }
                     .distinctBy { it.first }
             }

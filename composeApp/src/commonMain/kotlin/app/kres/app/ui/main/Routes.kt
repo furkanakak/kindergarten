@@ -21,6 +21,9 @@ import kotlinx.serialization.Serializable
 @Serializable data object MessagesRoute
 @Serializable data object NotificationsRoute
 @Serializable data object PrivacyRoute
+/** Girişli hesapla davet kodu: başka bir çocuğu (aynı ya da başka kurumdan) hesaba ekler. */
+@Serializable data object AddChildRoute
+@Serializable data object PhoneChangeRoute
 @Serializable data object LanguageRoute
 @Serializable data object ChildMedicationsRoute
 @Serializable data object ChildVaccinationsRoute

@@ -5,6 +5,10 @@ import app.kres.shared.model.Role
 import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNotNull
 import java.util.UUID
 
 /**
@@ -41,6 +45,13 @@ object AccountStore {
 
     /** Hesaba bir kurumda üyelik açar. Ad ve iletişim bilgisi kurumun göreceği kopyadır. */
     fun addMembership(accountId: UUID, orgId: UUID, role: Role, displayName: String, email: String?, phone: String?, now: Instant): UUID {
+        // Hesap artık birden çok kurumda: kurumların daha önce ürettiği, kullanılmamış şifre linkleri geçersiz olur.
+        val memberships = Users.select(Users.id).where { (Users.accountId eq accountId) and (Users.orgId neq orgId) }.map { it[Users.id] }
+        if (memberships.isNotEmpty()) {
+            PasswordTokens.update({
+                (PasswordTokens.userId inList memberships) and PasswordTokens.usedAt.isNull() and PasswordTokens.createdByUser.isNotNull()
+            }) { it[usedAt] = now }
+        }
         val id = UUID.randomUUID()
         Users.insert {
             it[Users.id] = id

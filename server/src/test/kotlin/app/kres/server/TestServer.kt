@@ -112,6 +112,31 @@ class ApiClient(private val http: HttpClient) {
         }
 
     suspend fun json(response: HttpResponse): JsonElement = ApiJson.parseToJsonElement(response.bodyAsText())
+
+    /** Müdürün [participantId] için velinin numarasına bağlı davet açması; davet kodunu döner. */
+    suspend fun invite(token: String, participantId: String, relation: String, phone: String = nextPhone()): String {
+        val r = send("POST", "/api/invites", token, """{"participantId":"$participantId","relation":"$relation","phone":"$phone"}""")
+        check(r.status.value == 200) { "Davet açılamadı: ${r.bodyAsText()}" }
+        return ApiJson.parseToJsonElement(r.bodyAsText()).jsonObject.getValue("code").jsonPrimitive.content
+    }
+
+    /** Davetteki numaraya doğrulama kodu ister ve (test SMS kutusundan) okur. */
+    suspend fun phoneCode(inviteCode: String): String {
+        val r = send("POST", "/api/auth/invites/$inviteCode/phone-code", "", "{}")
+        check(r.status.value == 200) { "Kod gönderilemedi: ${r.bodyAsText()}" }
+        return lastSmsCode()
+    }
+
+    /** Test SMS kutusundaki son doğrulama kodu. */
+    fun lastSmsCode(): String =
+        TestServer.sms.all().last { it.text.startsWith("Doğrulama kodunuz") }.text.filter(Char::isDigit).take(6)
+
+    companion object {
+        private val phones = java.util.concurrent.atomic.AtomicLong(System.nanoTime() % 1_000_000)
+
+        /** Her çağrıda farklı bir test cep numarası (+90 555 ...). */
+        fun nextPhone(): String = "+90555" + (phones.incrementAndGet() % 10_000_000).toString().padStart(7, '0')
+    }
 }
 
 /** Gönderilecek SMS'leri bellekte toplar. */

@@ -30,8 +30,8 @@ class GuardianLinksTest {
         val second = json(send("POST", "/api/participants", admin, child(g2, "İkinci"))).str("id")
         val email = "aile.$tag@ornek.test"
         for (pid in listOf(first, second)) {
-            val code = json(send("POST", "/api/invites", admin, """{"participantId":"$pid","relation":"Anne"}""")).str("code")
-            val redeemed = send("POST", "/api/auth/invites/redeem", "", """{"code":"$code","displayName":"Aile Annesi","email":"$email","password":"GizliSifre1"}""")
+            val code = invite(admin, "$pid", "Anne")
+            val redeemed = send("POST", "/api/auth/invites/redeem", "", """{"code":"$code","phoneCode":"${phoneCode(code)}","displayName":"Aile Annesi","email":"$email","password":"GizliSifre1"}""")
             assertEquals(200, redeemed.status.value, redeemed.toString())
         }
         val token = loginWith(email, "GizliSifre1")
@@ -110,7 +110,7 @@ class GuardianLinksTest {
         suspend fun inboxAbout(id: String) = json(get("/api/notifications", f.token)).arr.count { n -> n.jsonObject["data"]?.toString()?.contains(id) == true }
         assertTrue(inboxAbout(thread) > 0)
         // Bekleyen bir davet (ör. diğer ebeveyne verilmiş) ayrılmadan önce üretilmiş olsun.
-        val pending = json(send("POST", "/api/invites", admin, """{"participantId":"${f.first}","relation":"Baba"}""")).str("code")
+        val pending = invite(admin, "${f.first}", "Baba")
 
         assertEquals(200, send("POST", "/api/participants/${f.first}/guardians/${f.guardianId}/unlink", admin, "{}").status.value)
         // Kutudaki o çocuğa ait eski bildirimler kalkar; personel eski konuşmaya yazsa da veliye bildirim gitmez.
@@ -120,7 +120,7 @@ class GuardianLinksTest {
         assertEquals(0, inboxAbout(thread))
 
         // Bekleyen davet kodu müdürün ayırdığı bağlantıyı geri açamaz.
-        val redeem = send("POST", "/api/auth/invites/redeem", "", """{"code":"$pending","displayName":"Aile Annesi","email":"${f.email}","password":"GizliSifre1"}""")
+        val redeem = send("POST", "/api/auth/invites/redeem", "", """{"code":"$pending","phoneCode":"${phoneCode(pending)}","displayName":"Aile Annesi","email":"${f.email}","password":"GizliSifre1"}""")
         assertEquals(409, redeem.status.value)
         assertEquals(404, get("/api/participants/${f.first}", f.token).status.value)
 
@@ -138,9 +138,9 @@ class GuardianLinksTest {
     fun `pasif hesap davetle cocuk ekleyemez, diger veli hesap durumunu gormez`() = TestServer.run {
         val admin = login("mudur@papatya.test")
         val f = newFamily()
-        val coCode = json(send("POST", "/api/invites", admin, """{"participantId":"${f.first}","relation":"Baba"}""")).str("code")
+        val coCode = invite(admin, "${f.first}", "Baba")
         val coEmail = "baba.${System.nanoTime()}@ornek.test"
-        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$coCode","displayName":"Aile Babası","email":"$coEmail","password":"GizliSifre1"}""").status.value)
+        assertEquals(200, send("POST", "/api/auth/invites/redeem", "", """{"code":"$coCode","phoneCode":"${phoneCode(coCode)}","displayName":"Aile Babası","email":"$coEmail","password":"GizliSifre1"}""").status.value)
         val co = loginWith(coEmail, "GizliSifre1")
         json(get("/api/legal/documents", co)).arr.forEach { send("POST", "/api/legal/decisions", co, """{"documentId":"${it.str("id")}","accepted":true}""") }
 
@@ -150,8 +150,8 @@ class GuardianLinksTest {
         assertTrue(seenByCo.jsonObject.getValue("active").jsonPrimitive.boolean)
         // Kapalı hesap yeni davetle çocuk ekleyemez.
         val other = json(get("/api/groups/${f.firstGroup}/participants", admin)).arr.map { it.str("id") }.first { it != f.first && it != f.second }
-        val code = json(send("POST", "/api/invites", admin, """{"participantId":"$other","relation":"Anne"}""")).str("code")
-        val redeem = send("POST", "/api/auth/invites/redeem", "", """{"code":"$code","displayName":"Aile Annesi","email":"${f.email}","password":"GizliSifre1"}""")
+        val code = invite(admin, "$other", "Anne")
+        val redeem = send("POST", "/api/auth/invites/redeem", "", """{"code":"$code","phoneCode":"${phoneCode(code)}","displayName":"Aile Annesi","email":"${f.email}","password":"GizliSifre1"}""")
         assertEquals(403, redeem.status.value)
         assertEquals(200, send("POST", "/api/guardians/${f.guardianId}/reactivate", admin, "{}").status.value)
         val again = loginWith(f.email, "GizliSifre1")

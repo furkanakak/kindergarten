@@ -4,7 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import type { InviteDto } from "@/api/schema";
+import type { InviteDto, InviteStatus } from "@/api/schema";
+import { inviteMessage, whatsappUrl } from "@/lib/invite-share";
+import { enumLabels } from "@/api/labels.generated";
 import { useSession } from "@/components/app/session-context";
 import { VaccinationList } from "@/features/vaccination/vaccinations";
 import { MedicationForm } from "@/features/medication/medication-form";
@@ -70,7 +72,7 @@ export function ChildDetail() {
                 </ul>
               )}
             </Card>
-            {can(viewer, "GET /api/participants/{participantId}/invites") && <Invites participantId={p.id} />}
+            {can(viewer, "GET /api/participants/{participantId}/invites") && <Invites participantId={p.id} childName={p.firstName} />}
             {can(viewer, "GET /api/participants/{participantId}/daily-reports") && <ReportHistory participantId={p.id} />}
             {can(viewer, "GET /api/participants/{participantId}/medications") && (
               <Card title="İlaç talimatları">
@@ -128,22 +130,47 @@ function ReportHistory({ participantId }: { participantId: string }) {
   );
 }
 
-function Invites({ participantId }: { participantId: string }) {
-  const { viewer, timeZone } = useSession();
+/**
+ * Velileri davet etme (müdür). Bir çocuğa birden çok veli bağlanabilir: her veliye kendi numarasıyla ayrı davet
+ * açılır, her biri kendi hesabıyla aynı uygulamayı kullanır. Link tek kullanımlık ve 14 gün geçerlidir; veli açınca
+ * numarasına gelen kodla bağlanır. Link SMS ile gönderilebilir ya da kopyalanıp WhatsApp vb. ile paylaşılabilir.
+ */
+function Invites({ participantId, childName }: { participantId: string; childName: string }) {
+  const { viewer, timeZone, me } = useSession();
   const queryClient = useQueryClient();
   const [relation, setRelation] = useState("");
+  const [guardianName, setGuardianName] = useState("");
+  const [phone, setPhone] = useState("");
+  const [sendSms, setSendSms] = useState(false);
   const queryKey = ["invites", participantId];
   const invites = useQuery({
     queryKey,
     queryFn: () => unwrap(api.GET("/api/participants/{participantId}/invites", { params: { path: { participantId } } })),
   });
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
   const create = useMutation({
-    mutationFn: () => unwrap(api.POST("/api/invites", { body: { participantId, relation: relation.trim() } })),
-    onSuccess: (invite) => {
+    mutationFn: () =>
+      unwrap(
+        api.POST("/api/invites", {
+          body: { participantId, relation: relation.trim(), phone: phone.trim(), guardianName: guardianName.trim() || undefined, sendSms },
+        }),
+      ),
+    onSuccess: () => {
       setRelation("");
-      queryClient.setQueryData<InviteDto[]>(queryKey, (list) => [invite, ...(list ?? [])]);
+      setGuardianName("");
+      setPhone("");
+      void refresh();
     },
   });
+  const resend = useMutation({
+    mutationFn: (code: string) => unwrap(api.POST("/api/invites/{code}/resend", { params: { path: { code } }, body: { sendSms } })),
+    onSuccess: refresh,
+  });
+  const cancel = useMutation({
+    mutationFn: (code: string) => unwrap(api.POST("/api/invites/{code}/cancel", { params: { path: { code } }, body: {} })),
+    onSuccess: refresh,
+  });
+  const manage = can(viewer, "POST /api/invites");
   const submit = (event: FormEvent) => {
     event.preventDefault();
     create.mutate();
@@ -151,17 +178,28 @@ function Invites({ participantId }: { participantId: string }) {
 
   return (
     <Card title="Veli davetleri">
-      {can(viewer, "POST /api/invites") && (
-        <form onSubmit={submit} className="mb-4 flex items-end gap-2">
-          <div className="flex-1">
-            <Field label="Yakınlık">{(id) => <Input id={id} required placeholder="ör. Anne" value={relation} onChange={(e) => setRelation(e.target.value)} />}</Field>
-          </div>
+      {manage && (
+        <form onSubmit={submit} className="mb-4 grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto] sm:items-end">
+          <Field label="Yakınlık">{(id) => <Input id={id} required placeholder="ör. Anne" value={relation} onChange={(e) => setRelation(e.target.value)} />}</Field>
+          <Field label="Velinin adı">{(id) => <Input id={id} placeholder="isteğe bağlı" value={guardianName} onChange={(e) => setGuardianName(e.target.value)} />}</Field>
+          <Field label="Cep numarası">
+            {(id) => <Input id={id} required type="tel" inputMode="tel" placeholder="05xx xxx xx xx" value={phone} onChange={(e) => setPhone(e.target.value)} />}
+          </Field>
           <Button type="submit" busy={create.isPending}>
             Davet oluştur
           </Button>
+          <label className="flex items-center gap-2 text-sm sm:col-span-4">
+            <input type="checkbox" checked={sendSms} onChange={(e) => setSendSms(e.target.checked)} />
+            Linki SMS ile de gönder
+          </label>
         </form>
       )}
-      {create.isError && <ErrorNotice error={create.error} />}
+      {[create, resend, cancel].map((m, i) => m.isError && <ErrorNotice key={i} error={m.error} />)}
+      {sendSms && (create.data ?? resend.data) && (
+        <p className="mb-2 text-sm text-stone-600">
+          {(create.data ?? resend.data)?.smsSent ? "Link velinin numarasına SMS ile gönderildi." : "SMS gönderilemedi; linki kopyalayıp ya da WhatsApp ile paylaşın."}
+        </p>
+      )}
       <QueryView query={invites}>
         {(list) =>
           list.length === 0 ? (
@@ -169,21 +207,87 @@ function Invites({ participantId }: { participantId: string }) {
           ) : (
             <ul className="divide-y divide-stone-100 text-sm">
               {list.map((inv) => (
-                <li key={inv.code} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                  <span>
-                    <strong>{inv.relation}</strong> · kod <code>{inv.code}</code>
-                    <span className="block text-xs text-stone-500">
-                      {inv.usedAt ? `Kullanıldı ${formatDateTime(inv.usedAt, timeZone)}` : `Son geçerlilik ${formatDateTime(inv.expiresAt, timeZone)}`}
-                    </span>
-                  </span>
-                  {!inv.usedAt && <CopyButton text={inv.link} />}
-                </li>
+                <InviteRow
+                  key={inv.code}
+                  invite={inv}
+                  timeZone={timeZone}
+                  manage={manage}
+                  message={inviteMessage(me.organization.name, childName, inv.link)}
+                  busy={resend.isPending || cancel.isPending}
+                  onResend={() => resend.mutate(inv.code)}
+                  onCancel={() => cancel.mutate(inv.code)}
+                />
               ))}
             </ul>
           )
         }
       </QueryView>
     </Card>
+  );
+}
+
+
+const inviteStatusTone = { OPEN: "brand", USED: "success", EXPIRED: "neutral", CANCELED: "neutral" } as const satisfies Record<InviteStatus, string>;
+
+function InviteRow(props: {
+  invite: InviteDto;
+  timeZone: string;
+  manage: boolean;
+  message: string;
+  busy: boolean;
+  onResend: () => void;
+  onCancel: () => void;
+}) {
+  const { invite: inv, timeZone, manage, message, busy, onResend, onCancel } = props;
+  const status = inv.status ?? "OPEN";
+  const open = status === "OPEN";
+  const share = async () => {
+    // Telefonda sistemin paylaş menüsü açılır; desteklemeyen tarayıcıda metin panoya kopyalanır.
+    if (navigator.share) await navigator.share({ text: message }).catch(() => undefined);
+    else await navigator.clipboard.writeText(message);
+  };
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-2 py-2">
+      <span>
+        <strong>{inv.relation}</strong>
+        {inv.guardianName && <> · {inv.guardianName}</>}
+        {inv.phone && <span className="text-stone-600"> · {inv.phone}</span>}
+        <span className="ml-2">
+          <Badge tone={inviteStatusTone[status]}>{enumLabels.InviteStatus[status]}</Badge>
+        </span>
+        <span className="block text-xs text-stone-500">
+          {inv.usedAt ? `Kabul ${formatDateTime(inv.usedAt, timeZone)}` : `Son geçerlilik ${formatDateTime(inv.expiresAt, timeZone)}`} · kod <code>{inv.code}</code>
+        </span>
+      </span>
+      <span className="flex flex-wrap gap-2">
+        {open && <CopyButton text={inv.link} />}
+        {open && (
+          <Button size="sm" variant="secondary" onClick={share}>
+            Paylaş
+          </Button>
+        )}
+        {open && (
+          <a
+            href={whatsappUrl(inv.phone, message)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center rounded-lg border border-stone-300 bg-white px-3 py-1 text-sm hover:bg-stone-50"
+          >
+            WhatsApp
+          </a>
+        )}
+        {manage && status !== "USED" && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onResend}>
+            Yeniden gönder
+          </Button>
+        )}
+        {manage && open && (
+          <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+            İptal et
+          </Button>
+        )}
+      </span>
+    </li>
   );
 }
 

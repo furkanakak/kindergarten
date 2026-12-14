@@ -16,9 +16,30 @@ object LogoColors {
     private const val SAMPLE = 96
     private const val HUE_BUCKETS = 24
 
-    fun dominant(bytes: ByteArray): String? {
-        val image = runCatching { ImageIO.read(ByteArrayInputStream(bytes)) }.getOrNull() ?: return null
-        return dominant(image)
+    /** Bundan büyük görsellerde alt örnekleme yapılır; görsel hiçbir zaman tam çözünürlükte belleğe açılmaz. */
+    private const val MAX_DECODED_SIDE = 512
+
+    fun dominant(bytes: ByteArray): String? = runCatching { decodeSmall(bytes) }.getOrNull()?.let(::dominant)
+
+    /**
+     * Küçük dosyada dev boyutlu görsel (ör. 20000×20000 boş PNG) belleği doldurmasın: önce yalnızca başlıktaki
+     * boyut okunur, sonra görsel her kenarı en çok [MAX_DECODED_SIDE] piksel olacak şekilde seyreltilerek açılır.
+     */
+    private fun decodeSmall(bytes: ByteArray): BufferedImage? {
+        ImageIO.createImageInputStream(ByteArrayInputStream(bytes)).use { input ->
+            val reader = ImageIO.getImageReaders(input).asSequence().firstOrNull() ?: return null
+            try {
+                reader.input = input
+                val width = reader.getWidth(0)
+                val height = reader.getHeight(0)
+                if (width <= 0 || height <= 0) return null
+                val step = max(1, (max(width, height) + MAX_DECODED_SIDE - 1) / MAX_DECODED_SIDE)
+                val param = reader.defaultReadParam.apply { setSourceSubsampling(step, step, 0, 0) }
+                return reader.read(0, param)
+            } finally {
+                reader.dispose()
+            }
+        }
     }
 
     fun dominant(image: BufferedImage): String? {

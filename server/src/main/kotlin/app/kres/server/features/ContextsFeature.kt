@@ -1,5 +1,6 @@
 package app.kres.server.features
 
+import app.kres.server.auth.LoginThrottle
 import app.kres.server.auth.Passwords
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.core.*
@@ -33,8 +34,9 @@ fun ApiRegistry.contextsFeature(s: Services) {
     handle(Api.acceptInvite) {
         val scope = account
         val code = body.code
+        val verified = Invitations.verifyPhone(s, code, body.phoneCode)
         dbQuery {
-            val membershipId = Invitations.redeem(s, code, scope.accountId)
+            val membershipId = Invitations.redeem(s, code, scope.accountId, verified)
             Contexts.switchTo(s, scope, membershipId)
         }
     }
@@ -131,18 +133,44 @@ object Invitations {
         val invite = Invites.selectAll().where { Invites.code eq code.trim().uppercase() }.forUpdate().singleOrNull()
             ?: notFound("Davet kodu bulunamadı")
         if (invite[Invites.usedAt] != null) conflict("Bu davet kodu daha önce kullanılmış", "invite_used")
+        if (invite[Invites.canceledAt] != null) conflict("Bu davet iptal edildi; kurumdan yeni davet isteyin", "invite_canceled")
         if (invite[Invites.expiresAt] < now) conflict("Davet kodunun süresi dolmuş", "invite_expired")
         val deleted = Participants.select(Participants.deletedAt).where { Participants.id eq invite[Invites.participantId] }.single()[Participants.deletedAt]
         if (deleted != null) notFound("Davet kodu bulunamadı")
         return invite
     }
 
-    /** Daveti [accountId] hesabına bağlar; çocuğun bağlandığı veli üyeliğinin kimliğini döner. */
-    fun redeem(s: Services, code: String, accountId: UUID): UUID {
+    /** Kabulden önce davetteki numaraya gelen kod istenir mi: davet bir numaraya bağlı ve SMS kanalı açık. */
+    fun needsPhoneCode(s: Services, invite: ResultRow) = invite[Invites.phone] != null && s.sms != null
+
+    /**
+     * Davet numaraya bağlıysa kodu doğrular (yanlış denemeler kalıcı olarak sayılır); gerekmiyorsa null.
+     * Kod, kabul işleminde [redeem] ile harcanır.
+     */
+    suspend fun verifyPhone(s: Services, code: String, phoneCode: String?): PhoneCodes.Verified? {
+        val now = s.clock.now()
+        val invite = dbQuery { requireUsable(code, now) }
+        if (!needsPhoneCode(s, invite)) return null
+        return PhoneCodes.verify(PhoneCodes.Purpose.INVITE, invite[Invites.code], phoneCode, now)
+    }
+
+    /**
+     * Daveti [accountId] hesabına bağlar; çocuğun bağlandığı veli üyeliğinin kimliğini döner.
+     * [verified]: davetteki numaraya gelen doğrulanmış kod (bkz. [verifyPhone]); gerekiyorsa yoksa hata.
+     */
+    fun redeem(s: Services, code: String, accountId: UUID, verified: PhoneCodes.Verified?): UUID {
         val now = s.clock.now()
         val invite = requireUsable(code, now)
+        if (needsPhoneCode(s, invite)) {
+            if (verified == null || verified.phone != invite[Invites.phone]) badRequest("Telefonunuza gelen kodu yazın", "phone_code_required")
+            PhoneCodes.consume(verified, now)
+            // Numaranın sahibi doğrulandı: hesapta numara yoksa bu numara yazılır.
+            Accounts.update({ (Accounts.id eq accountId) and Accounts.phone.isNull() }) { it[phone] = verified.phone }
+        }
         val orgId = invite[Invites.orgId]
         val participantId = invite[Invites.participantId]
+        // Aynı hesabın eşzamanlı iki kabulü aynı kurumda iki üyelik açmasın: hesap satırı kilitlenir.
+        Accounts.selectAll().where { Accounts.id eq accountId }.forUpdate().single()
         val existing = AccountStore.guardianMembership(accountId, orgId)
         val membershipId = if (existing != null) {
             if (!existing[Users.active]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
@@ -172,16 +200,22 @@ object Invitations {
      * Oturumsuz kabul: e-postanın hesabı varsa şifresi doğrulanır (yanlışsa 401), yoksa yeni hesap açılır.
      * Davetin geçerliliği hesap açılmadan önce denetlenir.
      */
-    fun redeemWithCredentials(s: Services, req: RedeemInviteRequest, email: String): UUID {
+    fun redeemWithCredentials(s: Services, req: RedeemInviteRequest, email: String, verified: PhoneCodes.Verified?): UUID {
         requireUsable(req.code, s.clock.now())
         val account = AccountStore.byEmail(email)
         val accountId = if (account != null) {
-            if (!Passwords.verify(req.password, account[Accounts.passwordHash]))
+            // Girişle aynı e-posta başına deneme sınırı: davet kodu, başka hesapların şifresini denemeye açılmaz.
+            val throttleKey = LoginThrottle.organizationKey(email)
+            s.loginThrottle.ensureAllowed(throttleKey)
+            if (!Passwords.verifyOrBurn(req.password, account[Accounts.passwordHash])) {
+                s.loginThrottle.failed(throttleKey)
                 unauthorized("Bu e-posta ile hesabınız var; mevcut şifrenizi yazın")
+            }
+            s.loginThrottle.succeeded(throttleKey)
             account[Accounts.id]
         } else {
             AccountStore.createAccount(req.displayName.trim(), email, null, Passwords.hash(req.password), s.clock.now())
         }
-        return redeem(s, req.code, accountId)
+        return redeem(s, req.code, accountId, verified)
     }
 }

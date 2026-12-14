@@ -234,6 +234,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/invites/{code}/phone-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Davetteki numaraya doğrulama kodu gönderir (10 dakika geçerli, en çok 5 deneme) */
+        post: operations["postAuthInvitesCodeIdPhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/phone/code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Telefon numarasını değiştirme: yeni numaraya doğrulama kodu gönderir */
+        post: operations["postMePhoneCode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/me/phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Yeni numaraya gelen kodla telefon numarasını değiştirir; hesap ve çocuklar aynı kalır */
+        put: operations["putMePhone"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organization/export": {
         parameters: {
             query?: never;
@@ -865,10 +916,50 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Veli için davet kodu üretir
-         * @description İzin: ENROLLMENT
+         * Velinin numarasına bağlı tek kullanımlık davet (yalnızca müdür); aynı numaranın açık daveti varsa o iptal edilir
+         * @description Roller: ADMIN
          */
         post: operations["postInvites"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{code}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Daveti yeniden gönder: eski link geçersiz olur, yenisi üretilir (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postInvitesCodeIdResend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/invites/{code}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kullanılmamış daveti iptal et (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postInvitesCodeIdCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3451,6 +3542,7 @@ export interface components {
     schemas: {
         AcceptInviteRequest: {
             code: string;
+            phoneCode?: string | null;
         };
         AddNoteRequest: {
             body: string;
@@ -3700,6 +3792,9 @@ export interface components {
             /** Format: int32 */
             smsFailed?: number;
         };
+        ConfirmPhoneChangeRequest: {
+            code: string;
+        };
         /** @enum {string} */
         ConsentDecision: "APPROVED" | "DECLINED";
         ConsentDecisionDto: {
@@ -3791,6 +3886,9 @@ export interface components {
         CreateInviteRequest: {
             participantId: string;
             relation: string;
+            phone?: string | null;
+            guardianName?: string | null;
+            sendSms?: boolean;
         };
         CreateInvoiceRequest: {
             organizationId: string;
@@ -4216,6 +4314,11 @@ export interface components {
             expiresAt: string;
             usedAt?: string | null;
             link: string;
+            phone?: string | null;
+            guardianName?: string | null;
+            canceledAt?: string | null;
+            status?: components["schemas"]["InviteStatus"];
+            smsSent?: boolean;
         };
         InvitePreviewResponse: {
             organizationName: string;
@@ -4223,7 +4326,11 @@ export interface components {
             relation: string;
             /** Format: date-time */
             expiresAt: string;
+            phoneVerification?: boolean;
+            maskedPhone?: string | null;
         };
+        /** @enum {string} */
+        InviteStatus: "OPEN" | "USED" | "EXPIRED" | "CANCELED";
         InvoiceDto: {
             id: string;
             organizationId?: string | null;
@@ -4528,6 +4635,11 @@ export interface components {
         PaymentMethod: "CASH" | "TRANSFER" | "CARD";
         /** @enum {string} */
         Permission: "FEES" | "TRANSPORT" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "REPORTS" | "SETTINGS" | "STAFF";
+        PhoneCodeSentResponse: {
+            maskedPhone: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
         PickupPersonDto: {
             id: string;
             kind: components["schemas"]["PickupPersonKind"];
@@ -4728,6 +4840,7 @@ export interface components {
             displayName: string;
             email: string;
             password: string;
+            phoneCode?: string | null;
         };
         RegisterDeviceRequest: {
             token: string;
@@ -4740,6 +4853,9 @@ export interface components {
             /** Format: date */
             date: string;
             reason?: string | null;
+        };
+        ResendInviteRequest: {
+            sendSms?: boolean;
         };
         RespondApprovalRequest: {
             participantId: string;
@@ -4944,6 +5060,9 @@ export interface components {
         };
         StartPasswordResetRequest: {
             email: string;
+        };
+        StartPhoneChangeRequest: {
+            phone: string;
         };
         SubmitPreRegistrationRequest: {
             childFirstName: string;
@@ -5175,6 +5294,7 @@ export type ComposePreviewDto = components['schemas']['ComposePreviewDto'];
 export type ComposeRecipientDto = components['schemas']['ComposeRecipientDto'];
 export type ComposeRequest = components['schemas']['ComposeRequest'];
 export type ComposeResultDto = components['schemas']['ComposeResultDto'];
+export type ConfirmPhoneChangeRequest = components['schemas']['ConfirmPhoneChangeRequest'];
 export type ConsentDecision = components['schemas']['ConsentDecision'];
 export type ConsentDecisionDto = components['schemas']['ConsentDecisionDto'];
 export type ConsentDto = components['schemas']['ConsentDto'];
@@ -5243,6 +5363,7 @@ export type InstitutionAdminResponse = components['schemas']['InstitutionAdminRe
 export type InstitutionNoticeDto = components['schemas']['InstitutionNoticeDto'];
 export type InviteDto = components['schemas']['InviteDto'];
 export type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
+export type InviteStatus = components['schemas']['InviteStatus'];
 export type InvoiceDto = components['schemas']['InvoiceDto'];
 export type InvoiceStatus = components['schemas']['InvoiceStatus'];
 export type LanguageDto = components['schemas']['LanguageDto'];
@@ -5288,6 +5409,7 @@ export type PasswordTokenPreview = components['schemas']['PasswordTokenPreview']
 export type PasswordTokenPurpose = components['schemas']['PasswordTokenPurpose'];
 export type PaymentMethod = components['schemas']['PaymentMethod'];
 export type Permission = components['schemas']['Permission'];
+export type PhoneCodeSentResponse = components['schemas']['PhoneCodeSentResponse'];
 export type PickupPersonDto = components['schemas']['PickupPersonDto'];
 export type PickupPersonKind = components['schemas']['PickupPersonKind'];
 export type PlanDto = components['schemas']['PlanDto'];
@@ -5316,6 +5438,7 @@ export type RedeemInviteRequest = components['schemas']['RedeemInviteRequest'];
 export type RegisterDeviceRequest = components['schemas']['RegisterDeviceRequest'];
 export type RejectPreRegistrationRequest = components['schemas']['RejectPreRegistrationRequest'];
 export type ReportAbsenceRequest = components['schemas']['ReportAbsenceRequest'];
+export type ResendInviteRequest = components['schemas']['ResendInviteRequest'];
 export type RespondApprovalRequest = components['schemas']['RespondApprovalRequest'];
 export type Role = components['schemas']['Role'];
 export type RouteDayDto = components['schemas']['RouteDayDto'];
@@ -5353,6 +5476,7 @@ export type StaffModule = components['schemas']['StaffModule'];
 export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto'];
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
+export type StartPhoneChangeRequest = components['schemas']['StartPhoneChangeRequest'];
 export type SubmitPreRegistrationRequest = components['schemas']['SubmitPreRegistrationRequest'];
 export type SwitchContextRequest = components['schemas']['SwitchContextRequest'];
 export type SyncOpStatus = components['schemas']['SyncOpStatus'];
@@ -5783,6 +5907,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postAuthInvitesCodeIdPhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCodeSentResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postMePhoneCode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StartPhoneChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PhoneCodeSentResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putMePhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmPhoneChangeRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -6947,6 +7172,76 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["CreateInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postInvitesCodeIdResend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postInvitesCodeIdCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
             };
         };
         responses: {
@@ -12458,6 +12753,7 @@ export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["sch
 export const feeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeeStatus"]> = ["PAID", "UNPAID", "OVERDUE"];
 export const handoverTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HandoverType"]> = ["ARRIVED", "PICKED_UP"];
 export const imageUploadPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImageUploadPurpose"]> = ["USER_PHOTO", "PARTICIPANT_PHOTO", "EVENT_COVER", "VIDEO_THUMBNAIL"];
+export const inviteStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InviteStatus"]> = ["OPEN", "USED", "EXPIRED", "CANCELED"];
 export const invoiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceStatus"]> = ["PAID", "OPEN", "OVERDUE"];
 export const legalDocumentKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegalDocumentKind"]> = ["PRIVACY_NOTICE", "EXPLICIT_CONSENT"];
 export const mealAmountValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["MealAmount"]> = ["ALL", "MOST", "HALF", "LITTLE", "NONE"];

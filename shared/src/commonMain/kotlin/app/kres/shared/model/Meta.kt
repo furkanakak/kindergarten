@@ -109,6 +109,7 @@ object EnumLabels {
         "AllergySeverity" to AllergySeverity.entries.associate { it.name to it.title },
         "PickupPersonKind" to PickupPersonKind.entries.associate { it.name to it.title },
         "PreRegistrationStatus" to PreRegistrationStatus.entries.associate { it.name to it.title },
+        "InviteStatus" to InviteStatus.entries.associate { it.name to it.title },
         "PaymentMethod" to PaymentMethod.entries.associate { it.name to it.title },
         "PollKind" to PollKind.entries.associate { it.name to it.title },
         "NotificationCategory" to NotificationCategory.entries.associate { it.name to it.title },

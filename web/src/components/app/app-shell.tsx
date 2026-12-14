@@ -86,9 +86,11 @@ export function ContextSwitcher({ contexts }: { contexts: ContextDto[] }) {
     setError(null);
     try {
       await switchContext(membershipId);
+      // Önceki kurumun verisi bir an bile görünmesin: önce önbellek boşaltılır (açık sorgular yeni kurumla yeniden
+      // yüklenir), sonra ana sayfaya gidilir.
+      const reloaded = queryClient.resetQueries();
       router.replace("/");
-      // Önceki kurumun verisi ekranda kalmasın: önbellek sıfırlanır, açık sorgular yeni kurumla yeniden yüklenir.
-      await queryClient.resetQueries();
+      await reloaded;
     } catch (e) {
       setError(e instanceof Error ? e.message : "Kurum değiştirilemedi.");
     } finally {

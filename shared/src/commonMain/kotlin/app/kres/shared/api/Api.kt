@@ -94,6 +94,19 @@ object Api {
         "Girişli hesap davet kodunu kabul eder: çocuk bu hesaba bağlanır (başka kurumdaysa yeni bağlam açılır) ve o bağlama geçilir",
         accountLevel = true, rateLimit = RateLimit.SENSITIVE,
     )
+    val invitePhoneCode = send<OkResponse, PhoneCodeSentResponse>(
+        HttpVerb.POST, "/api/auth/invites/{code}/phone-code", "Oturum",
+        "Davetteki numaraya doğrulama kodu gönderir (10 dakika geçerli, en çok 5 deneme)",
+        authenticated = false, rateLimit = RateLimit.SENSITIVE,
+    )
+    val phoneChangeCode = send<StartPhoneChangeRequest, PhoneCodeSentResponse>(
+        HttpVerb.POST, "/api/me/phone/code", "Oturum", "Telefon numarasını değiştirme: yeni numaraya doğrulama kodu gönderir",
+        accountLevel = true, rateLimit = RateLimit.SENSITIVE,
+    )
+    val changePhone = send<ConfirmPhoneChangeRequest, OkResponse>(
+        HttpVerb.PUT, "/api/me/phone", "Oturum", "Yeni numaraya gelen kodla telefon numarasını değiştirir; hesap ve çocuklar aynı kalır",
+        accountLevel = true, rateLimit = RateLimit.SENSITIVE,
+    )
     val passwordTokenPreview = get<PasswordTokenPreview>("/api/auth/password-tokens/{token}", "Oturum", "Şifre belirleme linkinin kime ait olduğunu gösterir", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val completePassword = send<CompletePasswordRequest, AuthResponse>(HttpVerb.POST, "/api/auth/password-tokens/complete", "Oturum", "Linkle yeni şifre belirler; eski oturumlar kapanır", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val exportOrganization = send<OkResponse, OrganizationExportDto>(
@@ -167,7 +180,16 @@ object Api {
     val reactivateGuardian = send<GuardianActionRequest, OkResponse>(
         HttpVerb.POST, "/api/guardians/{userId}/reactivate", "Kurum", "Pasif veli hesabını yeniden aç (yalnızca müdür)", ADMIN_ONLY,
     )
-    val createInvite = send<CreateInviteRequest, InviteDto>(HttpVerb.POST, "/api/invites", "Kurum", "Veli için davet kodu üretir", permission = Permission.ENROLLMENT)
+    val createInvite = send<CreateInviteRequest, InviteDto>(
+        HttpVerb.POST, "/api/invites", "Kurum",
+        "Velinin numarasına bağlı tek kullanımlık davet (yalnızca müdür); aynı numaranın açık daveti varsa o iptal edilir", ADMIN_ONLY,
+    )
+    val resendInvite = send<ResendInviteRequest, InviteDto>(
+        HttpVerb.POST, "/api/invites/{code}/resend", "Kurum", "Daveti yeniden gönder: eski link geçersiz olur, yenisi üretilir (yalnızca müdür)", ADMIN_ONLY,
+    )
+    val cancelInvite = send<OkResponse, InviteDto>(
+        HttpVerb.POST, "/api/invites/{code}/cancel", "Kurum", "Kullanılmamış daveti iptal et (yalnızca müdür)", ADMIN_ONLY,
+    )
     val invites = get<List<InviteDto>>("/api/participants/{participantId}/invites", "Kurum", "Çocuğun davet kodları", permission = Permission.ENROLLMENT)
 
     // ---- Veli ana ekranı ----
@@ -390,11 +412,11 @@ object Api {
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, exportOrganization, passwordTokenPreview, completePassword, meta,
+        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, invitePhoneCode, phoneChangeCode, changePhone, exportOrganization, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, saveHealthScope, organizationPaletteTemplates, organizationPalette, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
-        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, invites,
+        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites,
         childToday,
         groupAttendance, saveAttendance, syncAttendance, reportAbsence,
         uploadMyPhoto, deleteMyPhoto, uploadParticipantPhoto, deleteParticipantPhoto, uploadEventCover, setEventCoverPreset,

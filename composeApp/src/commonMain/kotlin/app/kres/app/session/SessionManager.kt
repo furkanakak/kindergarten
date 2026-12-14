@@ -4,6 +4,7 @@ import app.kres.app.data.network.ApiException
 import app.kres.app.data.network.SessionEnd
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.data.storage.TokenStore
+import app.kres.shared.i18n.AppText
 import app.kres.shared.model.AuthResponse
 import app.kres.shared.model.MeResponse
 import kotlinx.coroutines.CoroutineScope
@@ -65,7 +66,9 @@ class SessionManager(
     val notice: StateFlow<String?> = _notice.asStateFlow()
 
     init {
-        scope.launch { sessionExpired.collect { end -> endLocally(end.notice) } }
+        scope.launch {
+            sessionExpired.collect { end -> if (end.contextClosed) moveToOpenContext(end.notice) else endLocally(end.notice) }
+        }
     }
 
     /** Uygulama açılışında bir kez çağrılır. */
@@ -90,6 +93,8 @@ class SessionManager(
             SessionState.SignedIn(Access(auth.me(), selectedChildId))
         } catch (e: ApiException) {
             when {
+                // Bağlam kapandı, hesap açık: başka bağlama geçişi oturum sonu akışı yapar (bkz. init).
+                e.code == ApiException.CONTEXT_CLOSED -> return
                 e.status == 401 -> {
                     tokens.write(null)
                     SessionState.SignedOut
@@ -143,12 +148,33 @@ class SessionManager(
         }
     }
 
+    /**
+     * Bulunulan kurumdaki erişim kapandı (çocuk ayrıldı, veli pasife alındı, kurum askıya alındı) ama hesabın başka
+     * açık bağlamı var: çıkış yapılmaz, en son kullanılan açık bağlama geçilir ve kullanıcıya kısa bir not gösterilir.
+     */
+    private suspend fun moveToOpenContext(notice: String?) {
+        if (_switching.value) return
+        _switching.value = true
+        try {
+            val next = auth.contexts().firstOrNull() ?: return endLocally(notice)
+            tokens.write(auth.switchContext(next.membershipId).token)
+            selectedChildId = null
+            _notice.value = notice
+            refresh()
+        } catch (e: ApiException) {
+            endLocally(notice)
+        } finally {
+            _switching.value = false
+        }
+    }
+
     /** Girişli hesapla davet kodu: çocuk hesaba eklenir ve onun bağlamına geçilir. Hata ekrana iletilir. */
-    suspend fun acceptInvite(code: String) {
-        val response = auth.acceptInvite(code)
+    suspend fun acceptInvite(code: String, phoneCode: String?) {
+        val response = auth.acceptInvite(code, phoneCode)
         tokens.write(response.token)
         selectedChildId = null
         refresh()
+        _notice.value = AppText.moreCocukEklendi()
     }
 
     /**

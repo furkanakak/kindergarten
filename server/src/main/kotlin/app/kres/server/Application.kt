@@ -172,6 +172,14 @@ fun Application.kresModule(s: Services) {
             call.respondText(ApiJson.encodeToString(ErrorResponse.serializer(), ErrorResponse(e.code, e.message)), ContentType.Application.Json, e.status)
         }
         exception<Throwable> { call, e ->
+            // Eşzamanlı iki istek aynı benzersiz kaydı açmaya çalıştı (ör. aynı e-postayla iki kayıt): 500 değil 409.
+            if (generateSequence(e) { it.cause }.any { it is java.sql.SQLException && it.sqlState == "23505" }) {
+                call.respondText(
+                    ApiJson.encodeToString(ErrorResponse.serializer(), ErrorResponse("conflict", "Bu kayıt az önce başka bir istekle oluşturuldu; yeniden deneyin")),
+                    ContentType.Application.Json, HttpStatusCode.Conflict,
+                )
+                return@exception
+            }
             serverLog.error("Beklenmeyen hata: {} {}", call.request.local.method.value, call.request.path(), e)
             call.respondText(
                 ApiJson.encodeToString(ErrorResponse.serializer(), ErrorResponse("internal", "Beklenmeyen bir hata oluştu")),
@@ -199,6 +207,7 @@ fun Application.kresModule(s: Services) {
         settingsFeature(s)
         guardiansFeature(s)
         contextsFeature(s)
+    invitesFeature(s)
         dailyFeature(s)
         mediaFeature(s)
         sharingFeature(s)

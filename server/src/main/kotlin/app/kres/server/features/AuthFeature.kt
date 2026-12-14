@@ -54,14 +54,15 @@ fun ApiRegistry.authFeature(s: Services) {
     handle(Api.invitePreview) {
         val code = pathString("code").uppercase()
         dbQuery {
-            val invite = Invites.selectAll().where { Invites.code eq code }.singleOrNull() ?: notFound("Davet kodu bulunamadı")
-            if (invite[Invites.usedAt] != null) conflict("Bu davet kodu daha önce kullanılmış", "invite_used")
-            if (invite[Invites.expiresAt] < s.clock.now()) conflict("Davet kodunun süresi dolmuş", "invite_expired")
+            // Kullanılmış, iptal edilmiş, süresi dolmuş ya da çocuğu silinmiş davet hata döner (çocuğun adı da gösterilmez).
+            val invite = Invitations.requireUsable(code, s.clock.now())
             val org = Organizations.selectAll().where { Organizations.id eq invite[Invites.orgId] }.single()
             val child = Participants.selectAll().where { Participants.id eq invite[Invites.participantId] }.single()
-            // Silinen çocuğun daveti geçersizdir (adı da gösterilmez).
-            if (child[Participants.deletedAt] != null) notFound("Davet kodu bulunamadı")
-            InvitePreviewResponse(org[Organizations.name], child[Participants.firstName], invite[Invites.relation], invite[Invites.expiresAt])
+            InvitePreviewResponse(
+                org[Organizations.name], child[Participants.firstName], invite[Invites.relation], invite[Invites.expiresAt],
+                phoneVerification = Invitations.needsPhoneCode(s, invite),
+                maskedPhone = invite[Invites.phone]?.let(PhoneCodes::mask),
+            )
         }
     }
 
@@ -72,8 +73,9 @@ fun ApiRegistry.authFeature(s: Services) {
         ensure(EMAIL.matches(email)) { "Geçerli bir e-posta adresi yazın" }
         ensure(req.password.length >= PASSWORD_MIN_LENGTH) { "Şifre en az $PASSWORD_MIN_LENGTH karakter olmalı" }
         val agent = call.request.userAgent()
+        val verified = Invitations.verifyPhone(s, req.code, req.phoneCode)
         dbQuery {
-            val membershipId = Invitations.redeemWithCredentials(s, req, email)
+            val membershipId = Invitations.redeemWithCredentials(s, req, email, verified)
             openUserSession(s, Users.selectAll().where { Users.id eq membershipId }.single(), agent)
         }
     }
@@ -322,46 +324,6 @@ fun ApiRegistry.authFeature(s: Services) {
             participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single()
         }
     }
-
-    handle(Api.createInvite) {
-        val req = body
-        ensure(req.relation.isNotBlank()) { "Yakınlık gerekli (ör. Anne, Baba)" }
-        dbQuery {
-            val participantId = parseUuid(req.participantId, "participantId")
-            Access.requireActiveParticipant(context, participantId)
-            createInvite(s, user.orgId, participantId, req.relation.trim(), createdBy = user.userId)
-        }
-    }
-
-    handle(Api.invites) {
-        val participantId = pathId("participantId")
-        dbQuery {
-            Access.requireParticipant(context, participantId)
-            Invites.selectAll().where { Invites.participantId eq participantId }.orderBy(Invites.createdAt, SortOrder.DESC)
-                .map {
-                    InviteDto(it[Invites.code], participantId.toString(), it[Invites.relation], it[Invites.expiresAt], it[Invites.usedAt], inviteLink(s, it[Invites.code]))
-                }
-        }
-    }
-}
-
-fun inviteLink(s: Services, code: String) = "${s.config.webBaseUrl}/davet/$code"
-
-/** Veli daveti: 14 gün geçerli, tek kullanımlık kod. Bir `dbQuery` içinden çağrılır. */
-fun createInvite(s: Services, orgId: UUID, participantId: UUID, relation: String, createdBy: UUID): InviteDto {
-    val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
-    val now = s.clock.now()
-    val expiresAt = now + 14.days
-    Invites.insert {
-        it[Invites.code] = code
-        it[Invites.orgId] = orgId
-        it[Invites.participantId] = participantId
-        it[Invites.relation] = relation
-        it[Invites.createdBy] = createdBy
-        it[createdAt] = now
-        it[Invites.expiresAt] = expiresAt
-    }
-    return InviteDto(code, participantId.toString(), relation, expiresAt, null, inviteLink(s, code))
 }
 
 /** Rolüne göre kullanıcının görebildiği gruplar, öğretmen adları ve çocuk sayılarıyla. */

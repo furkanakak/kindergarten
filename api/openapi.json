@@ -583,6 +583,155 @@
                 }
             }
         },
+        "/api/auth/invites/{code}/phone-code": {
+            "post": {
+                "operationId": "postAuthInvitesCodeIdPhoneCode",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Davetteki numaraya doğrulama kodu gönderir (10 dakika geçerli, en çok 5 deneme)",
+                "tags": [
+                    "Oturum"
+                ],
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PhoneCodeSentResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/phone/code": {
+            "post": {
+                "operationId": "postMePhoneCode",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Telefon numarasını değiştirme: yeni numaraya doğrulama kodu gönderir",
+                "tags": [
+                    "Oturum"
+                ],
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StartPhoneChangeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PhoneCodeSentResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/phone": {
+            "put": {
+                "operationId": "putMePhone",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Yeni numaraya gelen kodla telefon numarasını değiştirir; hesap ve çocuklar aynı kalır",
+                "tags": [
+                    "Oturum"
+                ],
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmPhoneChangeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/organization/export": {
             "post": {
                 "operationId": "postOrganizationExport",
@@ -2457,13 +2606,15 @@
             "post": {
                 "operationId": "postInvites",
                 "x-realm": "organization",
-                "x-kres-permission": "ENROLLMENT",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Veli için davet kodu üretir",
+                "summary": "Velinin numarasına bağlı tek kullanımlık davet (yalnızca müdür); aynı numaranın açık daveti varsa o iptal edilir",
                 "tags": [
                     "Kurum"
                 ],
-                "description": "İzin: ENROLLMENT",
+                "description": "Roller: ADMIN",
                 "security": [
                     {
                         "bearer": []
@@ -2475,6 +2626,130 @@
                         "application/json": {
                             "schema": {
                                 "$ref": "#/components/schemas/CreateInviteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InviteDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/invites/{code}/resend": {
+            "post": {
+                "operationId": "postInvitesCodeIdResend",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Daveti yeniden gönder: eski link geçersiz olur, yenisi üretilir (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResendInviteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InviteDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/invites/{code}/cancel": {
+            "post": {
+                "operationId": "postInvitesCodeIdCancel",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kullanılmamış daveti iptal et (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
                             }
                         }
                     }
@@ -12073,6 +12348,16 @@
                 "properties": {
                     "code": {
                         "type": "string"
+                    },
+                    "phoneCode": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -13226,6 +13511,17 @@
                     "smsSkippedNoPhone"
                 ]
             },
+            "ConfirmPhoneChangeRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
             "ConsentDecision": {
                 "type": "string",
                 "enum": [
@@ -13652,6 +13948,29 @@
                     },
                     "relation": {
                         "type": "string"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "guardianName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "sendSms": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -15661,6 +15980,43 @@
                     },
                     "link": {
                         "type": "string"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "guardianName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "canceledAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/InviteStatus"
+                    },
+                    "smsSent": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
@@ -15686,6 +16042,19 @@
                     "expiresAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "phoneVerification": {
+                        "type": "boolean"
+                    },
+                    "maskedPhone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -15694,6 +16063,21 @@
                     "relation",
                     "expiresAt"
                 ]
+            },
+            "InviteStatus": {
+                "type": "string",
+                "enum": [
+                    "OPEN",
+                    "USED",
+                    "EXPIRED",
+                    "CANCELED"
+                ],
+                "x-enum-labels": {
+                    "OPEN": "Bekliyor",
+                    "USED": "Kabul edildi",
+                    "EXPIRED": "Süresi doldu",
+                    "CANCELED": "İptal edildi"
+                }
             },
             "InvoiceDto": {
                 "type": "object",
@@ -17059,6 +17443,22 @@
                     "STAFF": "Personel yönetimi"
                 }
             },
+            "PhoneCodeSentResponse": {
+                "type": "object",
+                "properties": {
+                    "maskedPhone": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "maskedPhone",
+                    "expiresAt"
+                ]
+            },
             "PickupPersonDto": {
                 "type": "object",
                 "properties": {
@@ -18088,6 +18488,16 @@
                     },
                     "password": {
                         "type": "string"
+                    },
+                    "phoneCode": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -18148,6 +18558,14 @@
                 "required": [
                     "date"
                 ]
+            },
+            "ResendInviteRequest": {
+                "type": "object",
+                "properties": {
+                    "sendSms": {
+                        "type": "boolean"
+                    }
+                }
             },
             "RespondApprovalRequest": {
                 "type": "object",
@@ -19213,6 +19631,17 @@
                 },
                 "required": [
                     "email"
+                ]
+            },
+            "StartPhoneChangeRequest": {
+                "type": "object",
+                "properties": {
+                    "phone": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "phone"
                 ]
             },
             "SubmitPreRegistrationRequest": {
