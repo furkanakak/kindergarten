@@ -50,8 +50,10 @@ java -jar kres-server.jar              # ortam değişkenleriyle
 Önüne HTTPS sağlayan bir ters vekil (Caddy, Nginx ya da Cloudflare Tunnel) koy. `PUBLIC_BASE_URL` bu adres olmalı.
 
 ### 5. İstemciler
-- **Web:** `web/.env.production` içinde `NEXT_PUBLIC_API_BASE_URL` sunucu adresi olur.
-- **Mobil ve masaüstü:** `client` derlemesindeki API adresi derleme ayarından gelir (bkz. `client/README.md`).
+- **Web:** Next.js sunucusunda `API_BASE_URL` sunucu adresi olur (tarayıcı API'ye doğrudan değil, web'in BFF'si üzerinden gider;
+  bkz. `web/README.md`). Sunucuda `WEB_BASE_URL` ve `CORS_ORIGINS` web adresini göstermeli.
+- **Mobil ve masaüstü:** API adresi derlemede `-Pkres.apiBaseUrl=https://...` ile verilir; yerel adresle canlı paket
+  üretilemez (bkz. `composeApp/README.md`).
 
 ### 6. Platform Yönetimi ve kurum açılışı
 Canlıda demo kurum ve demo platform hesabı yoktur.
@@ -63,3 +65,8 @@ Canlıda demo kurum ve demo platform hesabı yoktur.
 3. Kurum yöneticisi şifresini belirler, Kurum Paneli'nden sınıfları, personeli ve KVKK metinlerini ekler.
    KVKK metinleri yayınlanmadan veliler fotoğraf ve sağlık rızası veremez; fotoğraf etiketlenemez, ilaç ve aşı girilemez
    (bkz. `docs/kvkk.md`).
+
+### 7. Birden çok sunucu
+Giriş deneme sınırı (hesap başına 15 dakikada 10 hatalı deneme) sayaçlarını sunucunun belleğinde tutar. Tek sunucuda
+yeterlidir; yatay ölçeklemede `AttemptStore` paylaşımlı bir depoyla (Redis ya da Postgres) değiştirilmelidir,
+yoksa sınır sunucu sayısıyla çarpılır.
