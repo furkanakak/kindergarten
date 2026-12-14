@@ -11,10 +11,15 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.*
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.readRawBytes
 import io.ktor.http.ContentType
 import io.ktor.http.contentType
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import app.kres.server.notify.EmailMessage
+import app.kres.server.notify.Mailer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.jsonObject
@@ -38,8 +43,12 @@ object TestServer {
         val database = DatabaseFactory(config.database)
         database.start()
         Runtime.getRuntime().addShutdownHook(Thread { database.close(); dir.toFile().deleteRecursively() })
-        createServices(config).also { runBlocking { DemoSeeder(it).seedIfEmpty() } }
+        createServices(config, mailer = mails, mailScope = CoroutineScope(Dispatchers.Unconfined))
+            .also { runBlocking { DemoSeeder(it).seedIfEmpty() } }
     }
+
+    /** Gönderilen e-postalar (testler gönderilmesi gerekeni buradan denetler). */
+    val mails = RecordingMailer()
 
     /** Ktor'un bellek içi test sunucusunda [block]'u çalıştırır. */
     fun run(block: suspend ApiClient.() -> Unit) = testApplication {
@@ -75,6 +84,13 @@ class ApiClient(private val http: HttpClient) {
         setBody(json)
     }
 
+    /** Süreli indirme linkinden dosyayı indirir (yerel depolama; adresin yalnızca yolu kullanılır). */
+    suspend fun download(url: String): ByteArray =
+        http.get(java.net.URI(url).let { it.rawPath + "?" + it.rawQuery }).let { response ->
+            check(response.status.value == 200) { "İndirme başarısız: ${response.status}" }
+            response.readRawBytes()
+        }
+
     /** Süreli yükleme linkine ham dosya gönderir (yerel depolama; adresin yalnızca yolu kullanılır). */
     suspend fun upload(url: String, headers: Map<String, String>, bytes: ByteArray): HttpResponse =
         http.request(java.net.URI(url).let { it.rawPath + "?" + it.rawQuery }) {
@@ -85,4 +101,12 @@ class ApiClient(private val http: HttpClient) {
         }
 
     suspend fun json(response: HttpResponse): JsonElement = ApiJson.parseToJsonElement(response.bodyAsText())
+}
+
+/** Gönderilecek e-postaları bellekte toplar. */
+class RecordingMailer : Mailer {
+    private val sent = java.util.concurrent.CopyOnWriteArrayList<EmailMessage>()
+    override suspend fun send(message: EmailMessage) { sent += message }
+    fun to(address: String): List<EmailMessage> = sent.filter { it.to == address }
+    fun all(): List<EmailMessage> = sent.toList()
 }

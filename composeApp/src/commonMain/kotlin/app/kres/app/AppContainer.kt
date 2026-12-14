@@ -3,6 +3,9 @@ package app.kres.app
 import androidx.compose.ui.text.intl.Locale
 import app.kres.app.config.AppConfig
 import app.kres.app.data.network.ApiClient
+import app.kres.app.data.push.PushRegistration
+import app.kres.app.data.push.PushTokenSource
+import app.kres.shared.api.Api
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.data.repository.BrandingCache
 import app.kres.app.data.repository.RemoteTextSource
@@ -69,6 +72,12 @@ class AppContainer(
     val navigator = AppNavigator()
 
     val session = SessionManager(authRepository, platform.tokenStore, api.sessionExpired, scope)
+
+    init {
+        platform.pushTokens?.let { source ->
+            PushRegistration(source) { api.send(Api.registerDevice, it) }.start(session.state, scope)
+        }
+    }
 }
 
 /** Her platformun kendi giriş noktasında (MainActivity, main.kt, MainViewController) verdiği parçalar. */
@@ -81,4 +90,6 @@ class PlatformDependencies(
     val cacheStore: CacheStore = InMemoryCacheStore(),
     /** Cihazın dili ("tr-TR", "en-US"); kullanıcı dil seçmediyse bununla başlanır. */
     val deviceLanguage: () -> String = { Locale.current.toLanguageTag() },
+    /** Anlık bildirim token'ı; Firebase projesi açılana kadar yok (uygulama bildirimsiz çalışır). */
+    val pushTokens: PushTokenSource? = null,
 )

@@ -46,6 +46,17 @@ object PlatformApi {
     val organization = pget<PlatformOrganizationDetailDto>("/api/platform/organizations/{organizationId}", "Kurum ayrıntısı: modüller, notlar, yöneticiler")
     val createOrganization = psend<CreateOrganizationRequest, CreateOrganizationResponse>(HttpVerb.POST, "/api/platform/organizations", "Kurum aç; yönetici hesabı ve şifre linki üretilir", SUPPORT_DESK)
     val updateOrganization = psend<UpdateOrganizationRequest, PlatformOrganizationDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}", "Durum (askıya al / aç), paket, deneme ve abonelik tarihleri")
+    val closeOrganization = psend<CloseOrganizationRequest, PlatformOrganizationDto>(
+        HttpVerb.POST, "/api/platform/organizations/{organizationId}/close",
+        "Kurumu kapat: giriş kapanır, ${LifecycleRules.GRACE_DAYS} gün sonra veriler kalıcı silinir (o sürede yönetici dışa aktarabilir)", setOf(ADMIN),
+    )
+    val reopenOrganization = psend<OkResponse, PlatformOrganizationDto>(
+        HttpVerb.POST, "/api/platform/organizations/{organizationId}/reopen", "Kapatılan kurumu bekleme süresi içinde geri aç (aktif)", setOf(ADMIN),
+    )
+    val deleteOrganization = psend<DeleteOrganizationRequest, OrganizationDeletionDto>(
+        HttpVerb.POST, "/api/platform/organizations/{organizationId}/delete", "Kurumu beklemeden kalıcı sil (medya dahil). Geri alınamaz; kurum adı yazılarak onaylanır", setOf(ADMIN),
+    )
+    val deletions = pget<List<OrganizationDeletionDto>>("/api/platform/deletions", "KVKK silme kayıtları: silinen kurumlar, kim ve ne zaman", SUPPORT_DESK)
     val updateFeatureOverrides = psend<UpdateFeatureOverridesRequest, PlatformOrganizationDetailDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/features", "Kuruma özel modül aç / kapat (paket varsayılanının üstüne)", SUPPORT_DESK)
     val addNote = psend<AddNoteRequest, OrganizationNoteDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/notes", "Kuruma iç not ekle")
 
@@ -96,7 +107,7 @@ object PlatformApi {
 
     val all: List<Endpoint<*, *>> = listOf(
         login, logout, me,
-        organizations, organization, createOrganization, updateOrganization, updateFeatureOverrides, addNote,
+        organizations, organization, createOrganization, updateOrganization, closeOrganization, reopenOrganization, deleteOrganization, deletions, updateFeatureOverrides, addNote,
         paletteTemplates, organizationBranding, updateBranding, updateLogo,
         platformLanguages, createLanguage, updateLanguage, texts, updateTexts,
         createInstitutionAdmin, organizationStaff, deactivateStaff, reactivateStaff, updateStaffAccess, organizationStaffLog, startPasswordReset,

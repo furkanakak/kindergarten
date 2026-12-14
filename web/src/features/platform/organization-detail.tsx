@@ -16,6 +16,7 @@ import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Badge, Card, Detail, PageHeader } from "@/components/ui/layout";
 import { detailKey, organizationsKey, statusTone } from "./organizations";
 import { OrganizationBrandingCard } from "./organization-branding";
+import { OrganizationLifecycleCard } from "./organization-lifecycle";
 import { OrganizationStaffCard, OrganizationStaffLogCard } from "./organization-staff";
 import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
 
@@ -75,6 +76,7 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
           {can("GET /api/platform/organizations/{organizationId}/staff") && <OrganizationStaffCard organizationId={o.id} />}
           <NotesCard detail={detail} />
           {can("GET /api/platform/organizations/{organizationId}/staff-log") && <OrganizationStaffLogCard organizationId={o.id} />}
+          <OrganizationLifecycleCard organization={o} />
         </div>
       </div>
     </>
@@ -83,7 +85,8 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
 
 /**
  * Durum, paket ve tarihler. Görev ayrımı sunucuda: kurum bilgisi ve durumu destek, paket ve tarihler finans
- * değiştirir (yönetici hepsini). Askıya alınan kurumun kullanıcıları hemen çıkarılır ve giremez; veri silinmez.
+ * değiştirir (yönetici hepsini). Pasife alınan kurumun kullanıcıları hemen çıkarılır ve giremez; veri silinmez.
+ * Kapatma ve geri açma burada değil, {@link OrganizationLifecycleCard}'da (bekleme süresi ve silme tarihi orada).
  */
 function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
   const queryClient = useQueryClient();
@@ -109,7 +112,7 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
       void queryClient.invalidateQueries({ queryKey: organizationsKey });
     },
   });
-  const closing = (status === "SUSPENDED" || status === "CANCELLED") && status !== o.status;
+  const closing = status === "SUSPENDED" && status !== o.status;
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (closing && !window.confirm(`${o.name} ${organizationStatusLabel[status].toLowerCase()} durumuna alınacak. Kurumdaki herkesin oturumu kapanır ve giremez. Devam edilsin mi?`)) return;
@@ -124,8 +127,8 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
           <Field label="Şehir / ilçe">{(id) => <Input id={id} value={city} onChange={(e) => setCity(e.target.value)} />}</Field>
           <Field label="Durum">
             {(id) => (
-              <Select id={id} value={status} onChange={(e) => setStatus(e.target.value as OrganizationStatus)}>
-                {organizationStatusValues.map((s) => (
+              <Select id={id} value={status} disabled={o.status === "CANCELLED"} onChange={(e) => setStatus(e.target.value as OrganizationStatus)}>
+                {organizationStatusValues.filter((s) => (s === "CANCELLED") === (o.status === "CANCELLED")).map((s) => (
                   <option key={s} value={s}>
                     {organizationStatusLabel[s]}
                   </option>
@@ -146,14 +149,14 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
               </Select>
             )}
           </Field>
-          <Field label="Deneme bitişi" hint="Süre dolunca kurum otomatik kapanmaz; buradan değiştirilir.">
+          <Field label="Deneme bitişi" hint="Süre dolunca kurum kendiliğinden pasife düşer (veriler korunur). Uzatmak için tarihi değiştirip durumu Deneme yapın.">
             {(id) => <Input id={id} type="date" value={trialEndsAt} onChange={(e) => setTrialEndsAt(e.target.value)} />}
           </Field>
           <Field label="Abonelik bitişi">{(id) => <Input id={id} type="date" value={paidUntil} onChange={(e) => setPaidUntil(e.target.value)} />}</Field>
         </div>
         {closing && (
           <p className="rounded-lg bg-red-50 p-2 text-sm text-red-800">
-            Kaydedince kurumdaki herkesin oturumu kapanır ve giriş yapamaz. Veriler silinmez; durumu geri alınca hesaplar yeniden açılır.
+            Kaydedince kurumdaki herkesin oturumu kapanır ve giriş yapamaz. Veriler silinmez; durumu Aktif ya da Deneme yapınca hesaplar yeniden açılır.
           </p>
         )}
         {save.isError && <ErrorNotice error={save.error} />}

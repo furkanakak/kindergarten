@@ -119,6 +119,9 @@ class ApiRegistry(private val clock: AppClock) {
         ep.roles?.let { roles -> if (principal.role !in roles) forbidden() }
         ep.permission?.let { if (!context.has(it)) forbidden("Bu işlem için \"${it.title}\" izni gerekiyor") }
         ep.feature?.let { if (!context.has(it)) throw ApiException(HttpStatusCode.Forbidden, "feature_disabled", "${it.title} modülü kurumunuzda kapalı") }
+        if (context.closure != null && !ep.allowWhenClosed) {
+            throw ApiException(HttpStatusCode.Forbidden, "organization_closed", "Kurumunuz kapatıldı. Bu sürede yalnızca verilerinizi dışa aktarabilirsiniz.")
+        }
         if (context.consentRequired && !ep.allowWithoutConsent) {
             throw ApiException(HttpStatusCode.Forbidden, "consent_required", "Devam etmek için KVKK metinlerini onaylamanız gerekiyor")
         }

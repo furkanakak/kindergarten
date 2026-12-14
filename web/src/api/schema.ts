@@ -183,6 +183,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/organization/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kurumun bütün verisini (kayıtlar JSON, medya dosyaları) tek ZIP olarak hazırlar; süreli indirme linki döner. Kurum kapatıldıktan sonraki 30 günde de çalışır
+         * @description Roller: ADMIN · KVKK onayı beklenirken de çağrılabilir
+         */
+        post: operations["postOrganizationExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/password-tokens/{token}": {
         parameters: {
             query?: never;
@@ -1496,6 +1516,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/organizations/{organizationId}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kurumu kapat: giriş kapanır, 30 gün sonra veriler kalıcı silinir (o sürede yönetici dışa aktarabilir)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        post: operations["postPlatformOrganizationsOrganizationIdClose"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kapatılan kurumu bekleme süresi içinde geri aç (aktif)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        post: operations["postPlatformOrganizationsOrganizationIdReopen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kurumu beklemeden kalıcı sil (medya dahil). Geri alınamaz; kurum adı yazılarak onaylanır
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        post: operations["postPlatformOrganizationsOrganizationIdDelete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/deletions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * KVKK silme kayıtları: silinen kurumlar, kim ve ne zaman
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformDeletions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/organizations/{organizationId}/features": {
         parameters: {
             query?: never;
@@ -2032,6 +2132,9 @@ export interface components {
             menu?: components["schemas"]["MenuDayDto"] | null;
             latestMedia: components["schemas"]["MediaDto"][];
         };
+        CloseOrganizationRequest: {
+            reason: string;
+        };
         CompletePasswordRequest: {
             token: string;
             password: string;
@@ -2185,6 +2288,11 @@ export interface components {
             documentId: string;
             accepted: boolean;
         };
+        DeleteOrganizationRequest: {
+            confirmName: string;
+        };
+        /** @enum {string} */
+        DeletionMode: "SCHEDULED" | "IMMEDIATE";
         EventDto: {
             id: string;
             groupId?: string | null;
@@ -2308,7 +2416,7 @@ export interface components {
         };
         InvoiceDto: {
             id: string;
-            organizationId: string;
+            organizationId?: string | null;
             organizationName: string;
             number: string;
             periodLabel: string;
@@ -2363,6 +2471,7 @@ export interface components {
             unreadNotifications: number;
             enabledFeatures: components["schemas"]["Feature"][];
             consentRequired: boolean;
+            closure?: components["schemas"]["OrganizationClosureDto"] | null;
         };
         /** @enum {string} */
         MealAmount: "ALL" | "MOST" | "HALF" | "LITTLE" | "NONE";
@@ -2469,6 +2578,24 @@ export interface components {
             participantId: string;
             guardianId?: string | null;
         };
+        OrganizationClosureDto: {
+            /** Format: date-time */
+            closedAt: string;
+            /** Format: date-time */
+            deletionDueAt: string;
+        };
+        OrganizationDeletionDto: {
+            id: string;
+            organizationId: string;
+            organizationName: string;
+            mode: components["schemas"]["DeletionMode"];
+            closedAt?: string | null;
+            closedReason?: string | null;
+            deletedBy: string;
+            /** Format: date-time */
+            deletedAt: string;
+            summary: string;
+        };
         OrganizationDto: {
             id: string;
             name: string;
@@ -2476,6 +2603,17 @@ export interface components {
             timezone: string;
             city?: string | null;
             branding: components["schemas"]["BrandingDto"];
+        };
+        OrganizationExportDto: {
+            url: string;
+            /** Format: date-time */
+            expiresAt: string;
+            /** Format: int64 */
+            sizeBytes: number;
+            /** Format: int32 */
+            tables: number;
+            /** Format: int32 */
+            mediaFiles: number;
         };
         OrganizationNoteDto: {
             id: string;
@@ -2596,6 +2734,9 @@ export interface components {
             usage: components["schemas"]["OrganizationUsageDto"];
             /** Format: int32 */
             overdueInvoices?: number;
+            closedAt?: string | null;
+            closedReason?: string | null;
+            deletionDueAt?: string | null;
         };
         /** @enum {string} */
         PlatformRole: "ADMIN" | "SUPPORT" | "FINANCE";
@@ -2920,6 +3061,7 @@ export type BrandingDto = components['schemas']['BrandingDto'];
 export type BulkAttendanceRequest = components['schemas']['BulkAttendanceRequest'];
 export type BulkDailyReportRequest = components['schemas']['BulkDailyReportRequest'];
 export type ChildTodayDto = components['schemas']['ChildTodayDto'];
+export type CloseOrganizationRequest = components['schemas']['CloseOrganizationRequest'];
 export type CompletePasswordRequest = components['schemas']['CompletePasswordRequest'];
 export type ConsentDecision = components['schemas']['ConsentDecision'];
 export type ConsentDecisionDto = components['schemas']['ConsentDecisionDto'];
@@ -2944,6 +3086,8 @@ export type CreateUploadRequest = components['schemas']['CreateUploadRequest'];
 export type DailyReportDto = components['schemas']['DailyReportDto'];
 export type DailyReportFields = components['schemas']['DailyReportFields'];
 export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
+export type DeleteOrganizationRequest = components['schemas']['DeleteOrganizationRequest'];
+export type DeletionMode = components['schemas']['DeletionMode'];
 export type EventDto = components['schemas']['EventDto'];
 export type Feature = components['schemas']['Feature'];
 export type FeatureOverrideDto = components['schemas']['FeatureOverrideDto'];
@@ -2982,7 +3126,10 @@ export type NotificationDto = components['schemas']['NotificationDto'];
 export type NotificationTypeDto = components['schemas']['NotificationTypeDto'];
 export type OkResponse = components['schemas']['OkResponse'];
 export type OpenThreadRequest = components['schemas']['OpenThreadRequest'];
+export type OrganizationClosureDto = components['schemas']['OrganizationClosureDto'];
+export type OrganizationDeletionDto = components['schemas']['OrganizationDeletionDto'];
 export type OrganizationDto = components['schemas']['OrganizationDto'];
+export type OrganizationExportDto = components['schemas']['OrganizationExportDto'];
 export type OrganizationNoteDto = components['schemas']['OrganizationNoteDto'];
 export type OrganizationSettingsDto = components['schemas']['OrganizationSettingsDto'];
 export type OrganizationStatus = components['schemas']['OrganizationStatus'];
@@ -3356,6 +3503,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postOrganizationExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationExportDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
@@ -6104,6 +6284,140 @@ export interface operations {
             };
         };
     };
+    postPlatformOrganizationsOrganizationIdClose: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOrganizationDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformOrganizationsOrganizationIdReopen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformOrganizationDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformOrganizationsOrganizationIdDelete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeleteOrganizationRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDeletionDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformDeletions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrganizationDeletionDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     putPlatformOrganizationsOrganizationIdFeatures: {
         parameters: {
             query?: never;
@@ -7011,6 +7325,7 @@ type ReadonlyArray<T> = [
 export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttendanceStatus"]> = ["PRESENT", "ABSENT", "REPORTED_ABSENT", "UNKNOWN"];
 export const consentDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentDecision"]> = ["APPROVED", "DECLINED"];
 export const consentPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentPurpose"]> = ["GENERAL", "MEDIA", "HEALTH"];
+export const deletionModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeletionMode"]> = ["SCHEDULED", "IMMEDIATE"];
 export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Feature"]> = ["ATTENDANCE", "DAILY_REPORT", "MEDICATION", "MEDIA", "ANNOUNCEMENTS", "EVENTS", "MENU", "HANDOVER", "POLLS", "MESSAGES", "FEES", "VACCINATION"];
 export const feeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeeStatus"]> = ["PAID", "UNPAID", "OVERDUE"];
 export const handoverTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HandoverType"]> = ["ARRIVED", "PICKED_UP"];

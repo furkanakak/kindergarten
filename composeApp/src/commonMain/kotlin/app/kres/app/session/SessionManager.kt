@@ -30,6 +30,9 @@ sealed interface SessionState {
      */
     data class SignedIn(val access: Access) : SessionState {
         val needsConsent: Boolean get() = access.me.consentRequired
+
+        /** Kurum kapatıldıysa (yalnızca yönetici girebilir) silme tarihi; uygulama bilgi ekranı gösterir. */
+        val closure get() = access.me.closure
     }
 }
 

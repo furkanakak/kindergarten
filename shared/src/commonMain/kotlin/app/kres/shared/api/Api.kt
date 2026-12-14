@@ -31,9 +31,10 @@ private inline fun <reified Res : Any> get(
     path: String, tag: String, summary: String,
     roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null,
     query: List<QueryParam> = emptyList(), authenticated: Boolean = true, allowWithoutConsent: Boolean = false,
+    allowWhenClosed: Boolean = false,
 ) = Endpoint<Nothing, Res>(
     HttpVerb.GET, path, null, serializer<Res>(), tag, summary,
-    authenticated, roles, permission, feature, allowWithoutConsent, query,
+    authenticated, roles, permission, feature, allowWithoutConsent, query, allowWhenClosed = allowWhenClosed,
 )
 
 /** Gövdesiz silme. */
@@ -48,10 +49,10 @@ private fun delete(
 private inline fun <reified Req : Any, reified Res : Any> send(
     method: HttpVerb, path: String, tag: String, summary: String,
     roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null,
-    authenticated: Boolean = true, allowWithoutConsent: Boolean = false,
+    authenticated: Boolean = true, allowWithoutConsent: Boolean = false, allowWhenClosed: Boolean = false,
 ) = Endpoint<Req, Res>(
     method, path, serializer<Req>(), serializer<Res>(), tag, summary,
-    authenticated, roles, permission, feature, allowWithoutConsent,
+    authenticated, roles, permission, feature, allowWithoutConsent, allowWhenClosed = allowWhenClosed,
 )
 
 private fun date() = QueryParam("date", ParamType.DATE, description = "YYYY-AA-GG; verilmezse kurumun bugünü")
@@ -71,11 +72,16 @@ object Api {
         query = listOf(QueryParam("since", ParamType.INT, description = "Cihazdaki paket sürümü; 0 ya da yoksa tamamı")),
         authenticated = false, allowWithoutConsent = true,
     )
-    val me = get<MeResponse>("/api/me", "Oturum", "Kullanıcı, kurum, izinler, açık modüller, gruplar ve çocuklar", allowWithoutConsent = true)
+    val me = get<MeResponse>("/api/me", "Oturum", "Kullanıcı, kurum, izinler, açık modüller, gruplar ve çocuklar", allowWithoutConsent = true, allowWhenClosed = true)
     val registerDevice = send<RegisterDeviceRequest, OkResponse>(HttpVerb.POST, "/api/me/devices", "Oturum", "Anlık bildirim için cihaz kaydı", allowWithoutConsent = true)
-    val logout = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/auth/logout", "Oturum", "Bu oturumu kapatır; token sunucuda iptal edilir", allowWithoutConsent = true)
+    val logout = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/auth/logout", "Oturum", "Bu oturumu kapatır; token sunucuda iptal edilir", allowWithoutConsent = true, allowWhenClosed = true)
     val passwordTokenPreview = get<PasswordTokenPreview>("/api/auth/password-tokens/{token}", "Oturum", "Şifre belirleme linkinin kime ait olduğunu gösterir", authenticated = false)
     val completePassword = send<CompletePasswordRequest, AuthResponse>(HttpVerb.POST, "/api/auth/password-tokens/complete", "Oturum", "Linkle yeni şifre belirler; eski oturumlar kapanır", authenticated = false)
+    val exportOrganization = send<OkResponse, OrganizationExportDto>(
+        HttpVerb.POST, "/api/organization/export", "Oturum",
+        "Kurumun bütün verisini (kayıtlar JSON, medya dosyaları) tek ZIP olarak hazırlar; süreli indirme linki döner. Kurum kapatıldıktan sonraki 30 günde de çalışır",
+        roles = setOf(Role.ADMIN), allowWithoutConsent = true, allowWhenClosed = true,
+    )
     val meta = get<MetaDto>("/api/meta", "Oturum", "Enum etiketleri, yükleme kuralları, bildirim türleri", authenticated = false)
 
     // ---- KVKK ----
@@ -204,7 +210,7 @@ object Api {
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, passwordTokenPreview, completePassword, meta,
+        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, exportOrganization, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, staffAccessLog,

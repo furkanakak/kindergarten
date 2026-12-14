@@ -24,14 +24,37 @@ enum class PlatformRole(val title: String) {
     FINANCE("Finans"),
 }
 
+/**
+ * Kurumun yaşam döngüsü:
+ *
+ * ```
+ * TRIAL ──(deneme biter, otomatik)──▶ SUSPENDED ◀──(elle)──▶ ACTIVE
+ *   │                                     │                    │
+ *   └──────────────(kapat)────────────────┴──────▶ CANCELLED ◀─┘
+ *                                                     │  30 gün: yönetici verileri dışa aktarabilir,
+ *                                                     │  platform yöneticisi geri açabilir
+ *                                                     ▼
+ *                                         kalıcı silinir (medya dahil)
+ * ```
+ */
 @Serializable
 enum class OrganizationStatus(val title: String) {
     TRIAL("Deneme"),
     ACTIVE("Aktif"),
-    /** Askıda: kurum kullanıcıları giriş yapamaz; veri saklanır. */
-    SUSPENDED("Askıda"),
-    /** Sözleşme bitti: giriş kapalı; veri saklama süresi sonunda silinmek üzere bekler. */
-    CANCELLED("İptal"),
+    /** Pasif: kurum kullanıcıları giriş yapamaz; veri saklanır. Deneme bitince kurum buraya düşer. */
+    SUSPENDED("Pasif"),
+    /** Kapatıldı: silinmeyi bekliyor. Yalnızca kurum yöneticisi girip verileri dışa aktarabilir. */
+    CANCELLED("Kapatıldı"),
+}
+
+/** Yaşam döngüsü süreleri. Sunucu ve arayüz aynı sayıları kullanır. */
+object LifecycleRules {
+    /** Kapatılan kurumun verileri bu kadar gün sonra kalıcı silinir. */
+    const val GRACE_DAYS = 30
+    /** Deneme bitişinden bu kadar gün önce kuruma ve platforma uyarı gider. */
+    const val TRIAL_WARNING_DAYS = 3
+    /** Kalıcı silmeden bu kadar gün önce platform yöneticilerine uyarı gider. */
+    const val DELETION_WARNING_DAYS = 3
 }
 
 @Serializable
@@ -97,6 +120,10 @@ data class PlatformOrganizationDto(
     val usage: OrganizationUsageDto,
     /** Ödenmemiş ve vadesi geçmiş fatura sayısı. */
     val overdueInvoices: Int = 0,
+    /** Kapatıldıysa: ne zaman, neden ve verilerin kalıcı silineceği an. */
+    val closedAt: Instant? = null,
+    val closedReason: String? = null,
+    val deletionDueAt: Instant? = null,
 )
 
 /** Kuruma özel modül ayarı: [enabled] null ise paket varsayılanı geçerlidir. */
@@ -158,6 +185,41 @@ data class UpdateOrganizationRequest(
     val paidUntil: LocalDate? = null,
 )
 
+/** Kurumu kapatır: giriş kapanır, 30 günlük bekleme başlar. */
+@Serializable
+data class CloseOrganizationRequest(val reason: String)
+
+/** Beklemeden kalıcı silme. Geri alınamaz; onay için kurumun adı aynen yazılır. */
+@Serializable
+data class DeleteOrganizationRequest(val confirmName: String)
+
+@Serializable
+enum class DeletionMode(val title: String) {
+    /** Bekleme süresi bitti, sistem sildi. */
+    SCHEDULED("Bekleme süresi sonunda"),
+    /** Platform yöneticisi beklemeden sildi. */
+    IMMEDIATE("Platform yöneticisi hemen sildi"),
+}
+
+/**
+ * KVKK silme kaydı: kurum silindikten sonra da saklanır. Kişisel veri içermez; yalnızca kurumun adı,
+ * kimin ne zaman sildiği ve silinen kayıtların sayısı.
+ */
+@Serializable
+data class OrganizationDeletionDto(
+    val id: String,
+    val organizationId: String,
+    val organizationName: String,
+    val mode: DeletionMode,
+    val closedAt: Instant? = null,
+    val closedReason: String? = null,
+    /** Kapatan / silen platform kullanıcısı; otomatik silmede "Sistem". */
+    val deletedBy: String,
+    val deletedAt: Instant,
+    /** Silinen kayıt sayıları, ör. "çocuk: 24, kullanıcı: 51, medya: 310". */
+    val summary: String,
+)
+
 @Serializable
 data class UpdateFeatureOverridesRequest(val overrides: List<FeatureOverrideDto>)
 
@@ -203,7 +265,8 @@ enum class InvoiceStatus(val title: String) {
 @Serializable
 data class InvoiceDto(
     val id: String,
-    val organizationId: String,
+    /** Kurum silindiyse boş; fatura yasal saklama için kalır, adı [organizationName]'de durur. */
+    val organizationId: String? = null,
     val organizationName: String,
     val number: String,
     /** ör. "Aralık 2026". */

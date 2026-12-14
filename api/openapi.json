@@ -436,6 +436,57 @@
                 }
             }
         },
+        "/api/organization/export": {
+            "post": {
+                "operationId": "postOrganizationExport",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Kurumun bütün verisini (kayıtlar JSON, medya dosyaları) tek ZIP olarak hazırlar; süreli indirme linki döner. Kurum kapatıldıktan sonraki 30 günde de çalışır",
+                "tags": [
+                    "Oturum"
+                ],
+                "description": "Roller: ADMIN · KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationExportDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/auth/password-tokens/{token}": {
             "get": {
                 "operationId": "getAuthPasswordTokensTokenId",
@@ -5007,6 +5058,234 @@
                 }
             }
         },
+        "/api/platform/organizations/{organizationId}/close": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdClose",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Kurumu kapat: giriş kapanır, 30 gün sonra veriler kalıcı silinir (o sürede yönetici dışa aktarabilir)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CloseOrganizationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformOrganizationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/reopen": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdReopen",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Kapatılan kurumu bekleme süresi içinde geri aç (aktif)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformOrganizationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/delete": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdDelete",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Kurumu beklemeden kalıcı sil (medya dahil). Geri alınamaz; kurum adı yazılarak onaylanır",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/DeleteOrganizationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationDeletionDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/deletions": {
+            "get": {
+                "operationId": "getPlatformDeletions",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "KVKK silme kayıtları: silinen kurumlar, kim ve ne zaman",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/OrganizationDeletionDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/platform/organizations/{organizationId}/features": {
             "put": {
                 "operationId": "putPlatformOrganizationsOrganizationIdFeatures",
@@ -6962,6 +7241,17 @@
                     "latestMedia"
                 ]
             },
+            "CloseOrganizationRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "reason"
+                ]
+            },
             "CompletePasswordRequest": {
                 "type": "object",
                 "properties": {
@@ -7695,6 +7985,28 @@
                     "accepted"
                 ]
             },
+            "DeleteOrganizationRequest": {
+                "type": "object",
+                "properties": {
+                    "confirmName": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "confirmName"
+                ]
+            },
+            "DeletionMode": {
+                "type": "string",
+                "enum": [
+                    "SCHEDULED",
+                    "IMMEDIATE"
+                ],
+                "x-enum-labels": {
+                    "SCHEDULED": "Bekleme süresi sonunda",
+                    "IMMEDIATE": "Platform yöneticisi hemen sildi"
+                }
+            },
             "EventDto": {
                 "type": "object",
                 "properties": {
@@ -8264,7 +8576,14 @@
                         "type": "string"
                     },
                     "organizationId": {
-                        "type": "string"
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "organizationName": {
                         "type": "string"
@@ -8314,7 +8633,6 @@
                 },
                 "required": [
                     "id",
-                    "organizationId",
                     "organizationName",
                     "number",
                     "periodLabel",
@@ -8483,6 +8801,16 @@
                     },
                     "consentRequired": {
                         "type": "boolean"
+                    },
+                    "closure": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/OrganizationClosureDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -8941,6 +9269,80 @@
                     "participantId"
                 ]
             },
+            "OrganizationClosureDto": {
+                "type": "object",
+                "properties": {
+                    "closedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "deletionDueAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "closedAt",
+                    "deletionDueAt"
+                ]
+            },
+            "OrganizationDeletionDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "organizationId": {
+                        "type": "string"
+                    },
+                    "organizationName": {
+                        "type": "string"
+                    },
+                    "mode": {
+                        "$ref": "#/components/schemas/DeletionMode"
+                    },
+                    "closedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "closedReason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "deletedBy": {
+                        "type": "string"
+                    },
+                    "deletedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "summary": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "organizationId",
+                    "organizationName",
+                    "mode",
+                    "deletedBy",
+                    "deletedAt",
+                    "summary"
+                ]
+            },
             "OrganizationDto": {
                 "type": "object",
                 "properties": {
@@ -8976,6 +9378,37 @@
                     "kind",
                     "timezone",
                     "branding"
+                ]
+            },
+            "OrganizationExportDto": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "sizeBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "tables": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "mediaFiles": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "url",
+                    "expiresAt",
+                    "sizeBytes",
+                    "tables",
+                    "mediaFiles"
                 ]
             },
             "OrganizationNoteDto": {
@@ -9037,8 +9470,8 @@
                 "x-enum-labels": {
                     "TRIAL": "Deneme",
                     "ACTIVE": "Aktif",
-                    "SUSPENDED": "Askıda",
-                    "CANCELLED": "İptal"
+                    "SUSPENDED": "Pasif",
+                    "CANCELLED": "Kapatıldı"
                 }
             },
             "OrganizationUsageDto": {
@@ -9518,6 +9951,38 @@
                     "overdueInvoices": {
                         "type": "integer",
                         "format": "int32"
+                    },
+                    "closedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "closedReason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "deletionDueAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
