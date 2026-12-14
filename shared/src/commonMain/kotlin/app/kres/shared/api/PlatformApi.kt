@@ -1,0 +1,87 @@
+package app.kres.shared.api
+
+import app.kres.shared.model.*
+import app.kres.shared.model.PlatformRole.*
+import kotlinx.serialization.serializer
+
+/*
+ * Platform Yönetimi (bizim panel) uç noktaları. Hepsi `/api/platform/` altındadır ve yalnızca
+ * platform oturumuyla çağrılır; kurum oturumu (veli, öğretmen, kurum yöneticisi) 401 alır.
+ *
+ * Bu uç noktalar hiçbir zaman çocuğun fotoğrafını, raporunu, sağlık verisini ya da mesajını döndürmez.
+ * Kurum hakkında yalnızca durum, paket, sayılar (kullanım) ve kurum yöneticilerinin hesap bilgisi görünür.
+ */
+
+private const val TAG = "Platform Yönetimi"
+
+private val SUPPORT_DESK = setOf(ADMIN, SUPPORT)
+private val BILLING = setOf(ADMIN, FINANCE)
+
+private inline fun <reified Res : Any> pget(
+    path: String, summary: String, roles: Set<PlatformRole>? = null, query: List<QueryParam> = emptyList(),
+) = Endpoint<Nothing, Res>(
+    HttpVerb.GET, path, null, serializer<Res>(), TAG, summary,
+    query = query, realm = Realm.PLATFORM, platformRoles = roles,
+)
+
+private inline fun <reified Req : Any, reified Res : Any> psend(
+    method: HttpVerb, path: String, summary: String, roles: Set<PlatformRole>? = null, authenticated: Boolean = true,
+) = Endpoint<Req, Res>(
+    method, path, serializer<Req>(), serializer<Res>(), TAG, summary,
+    authenticated = authenticated, realm = Realm.PLATFORM, platformRoles = roles,
+)
+
+object PlatformApi {
+    // ---- Oturum ----
+    val login = psend<LoginRequest, PlatformAuthResponse>(HttpVerb.POST, "/api/platform/auth/login", "Platform ekibi girişi", authenticated = false)
+    val logout = psend<OkResponse, OkResponse>(HttpVerb.POST, "/api/platform/auth/logout", "Platform oturumunu kapatır")
+    val me = pget<PlatformUserDto>("/api/platform/me", "Oturumdaki platform kullanıcısı")
+
+    // ---- Kurumlar ----
+    val organizations = pget<List<PlatformOrganizationDto>>(
+        "/api/platform/organizations", "Kurumlar, durum ve kullanım özetiyle",
+        query = listOf(QueryParam("status", description = "TRIAL, ACTIVE, SUSPENDED veya CANCELLED")),
+    )
+    val organization = pget<PlatformOrganizationDetailDto>("/api/platform/organizations/{organizationId}", "Kurum ayrıntısı: modüller, notlar, yöneticiler")
+    val createOrganization = psend<CreateOrganizationRequest, CreateOrganizationResponse>(HttpVerb.POST, "/api/platform/organizations", "Kurum aç; yönetici hesabı ve şifre linki üretilir", SUPPORT_DESK)
+    val updateOrganization = psend<UpdateOrganizationRequest, PlatformOrganizationDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}", "Durum (askıya al / aç), paket, deneme ve abonelik tarihleri")
+    val updateFeatureOverrides = psend<UpdateFeatureOverridesRequest, PlatformOrganizationDetailDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/features", "Kuruma özel modül aç / kapat (paket varsayılanının üstüne)", SUPPORT_DESK)
+    val addNote = psend<AddNoteRequest, OrganizationNoteDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/notes", "Kuruma iç not ekle")
+
+    // ---- Destek ----
+    val createInstitutionAdmin = psend<CreateInstitutionAdminRequest, InstitutionAdminResponse>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/admins", "Kurum yöneticisi hesabı aç", SUPPORT_DESK)
+    val startPasswordReset = psend<StartPasswordResetRequest, PasswordLinkDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/password-resets", "Kurum personeli için şifre sıfırlama linki üret (veli hesapları hariç)", SUPPORT_DESK)
+
+    // ---- Paketler ----
+    val plans = pget<List<PlanDto>>("/api/platform/plans", "Paketler ve varsayılan modülleri")
+    val createPlan = psend<SavePlanRequest, PlanDto>(HttpVerb.POST, "/api/platform/plans", "Paket oluştur", setOf(ADMIN))
+    val updatePlan = psend<SavePlanRequest, PlanDto>(HttpVerb.PUT, "/api/platform/plans/{planId}", "Paketi güncelle (mevcut kurumların açık modülleri değişmez)", setOf(ADMIN))
+
+    // ---- Duyurular ----
+    val announcements = pget<List<PlatformAnnouncementDto>>("/api/platform/announcements", "Kurumlara yapılan duyurular")
+    val createAnnouncement = psend<CreatePlatformAnnouncementRequest, PlatformAnnouncementDto>(HttpVerb.POST, "/api/platform/announcements", "Kurum yöneticilerine duyuru", SUPPORT_DESK)
+
+    // ---- Faturalar ----
+    val invoices = pget<List<InvoiceDto>>(
+        "/api/platform/invoices", "Faturalar", BILLING,
+        query = listOf(QueryParam("organizationId"), QueryParam("status", description = "PAID, OPEN veya OVERDUE")),
+    )
+    val createInvoice = psend<CreateInvoiceRequest, InvoiceDto>(HttpVerb.POST, "/api/platform/invoices", "Fatura kaydı ekle (fatura kesmez; muhasebe sistemindeki faturayı takip eder)", BILLING)
+    val setInvoicePayment = psend<SetInvoicePaymentRequest, InvoiceDto>(HttpVerb.POST, "/api/platform/invoices/{invoiceId}/payment", "Ödendi / ödenmedi işaretle", BILLING)
+
+    // ---- Değişiklik kaydı ----
+    val audit = pget<List<AuditEntryDto>>(
+        "/api/platform/audit", "Platform ekibinin yaptığı değişiklikler, yeniden eskiye", setOf(ADMIN),
+        query = listOf(QueryParam("organizationId"), QueryParam("limit", ParamType.INT)),
+    )
+
+    val all: List<Endpoint<*, *>> = listOf(
+        login, logout, me,
+        organizations, organization, createOrganization, updateOrganization, updateFeatureOverrides, addNote,
+        createInstitutionAdmin, startPasswordReset,
+        plans, createPlan, updatePlan,
+        announcements, createAnnouncement,
+        invoices, createInvoice, setInvoicePayment,
+        audit,
+    )
+}

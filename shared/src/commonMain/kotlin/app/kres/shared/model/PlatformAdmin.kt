@@ -1,0 +1,246 @@
+package app.kres.shared.model
+
+import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
+import kotlinx.serialization.Serializable
+
+/*
+ * Platform Yönetimi: bizim ekibin kurumları, paketleri, kullanımı, destek işlemlerini ve
+ * faturaları yönettiği panel.
+ *
+ * Platform kullanıcıları kurum kullanıcılarından ayrı bir tabloda tutulur ve ayrı bir oturumla girer.
+ * Kurum uç noktaları platform oturumunu hiç tanımaz: bu yüzden platform ekibi çocukların fotoğrafını,
+ * günlük raporunu, sağlık verisini ve mesajlarını sözleşme gereği göremez. Kullanım ekranı yalnızca
+ * sayılar gösterir (çocuk sayısı, aktif veli sayısı, depolama), kişi listesi göstermez.
+ */
+
+@Serializable
+enum class PlatformRole(val title: String) {
+    /** Her şey: kurum, paket, fatura, destek. */
+    ADMIN("Platform yöneticisi"),
+    /** Kurum durumu, notlar, destek işlemleri, duyurular. Paket fiyatı ve fatura değiştiremez. */
+    SUPPORT("Destek"),
+    /** Faturalar ve abonelik tarihleri. Destek işlemi yapamaz. */
+    FINANCE("Finans"),
+}
+
+@Serializable
+enum class OrganizationStatus(val title: String) {
+    TRIAL("Deneme"),
+    ACTIVE("Aktif"),
+    /** Askıda: kurum kullanıcıları giriş yapamaz; veri saklanır. */
+    SUSPENDED("Askıda"),
+    /** Sözleşme bitti: giriş kapalı; veri saklama süresi sonunda silinmek üzere bekler. */
+    CANCELLED("İptal"),
+}
+
+@Serializable
+data class PlatformUserDto(val id: String, val displayName: String, val email: String, val role: PlatformRole)
+
+@Serializable
+data class PlatformAuthResponse(val token: String, val expiresAt: Instant, val user: PlatformUserDto)
+
+// ---------- Paketler ----------
+
+@Serializable
+data class PlanDto(
+    val id: String,
+    val code: String,
+    val name: String,
+    /** Aylık liste fiyatı, kuruş. */
+    val monthlyPriceKurus: Long,
+    /** Pakete dahil (yeni kurumda varsayılan açık) modüller. */
+    val features: List<Feature>,
+    /** null: sınırsız. */
+    val maxParticipants: Int? = null,
+    val active: Boolean,
+    val organizationCount: Int = 0,
+)
+
+@Serializable
+data class SavePlanRequest(
+    val code: String,
+    val name: String,
+    val monthlyPriceKurus: Long,
+    val features: List<Feature>,
+    val maxParticipants: Int? = null,
+    val active: Boolean = true,
+)
+
+// ---------- Kurumlar ----------
+
+/** Kurumun kullanım özeti. Yalnızca sayılardır; kişi verisi içermez. */
+@Serializable
+data class OrganizationUsageDto(
+    val participants: Int,
+    /** Son 30 günde en az bir kez giriş yapan veli sayısı. */
+    val activeGuardians30d: Int,
+    val guardians: Int,
+    val staff: Int,
+    val storageBytes: Long,
+    /** Kurumdaki herhangi bir kullanıcının son girişi. */
+    val lastLoginAt: Instant? = null,
+)
+
+@Serializable
+data class PlatformOrganizationDto(
+    val id: String,
+    val name: String,
+    val city: String? = null,
+    val status: OrganizationStatus,
+    val planId: String? = null,
+    val planName: String? = null,
+    val trialEndsAt: LocalDate? = null,
+    /** Ödenmiş abonelik bitişi. */
+    val paidUntil: LocalDate? = null,
+    val createdAt: Instant,
+    val usage: OrganizationUsageDto,
+    /** Ödenmemiş ve vadesi geçmiş fatura sayısı. */
+    val overdueInvoices: Int = 0,
+)
+
+/** Kuruma özel modül ayarı: [enabled] null ise paket varsayılanı geçerlidir. */
+@Serializable
+data class FeatureOverrideDto(val feature: Feature, val enabled: Boolean? = null)
+
+@Serializable
+data class OrganizationNoteDto(val id: String, val body: String, val authorName: String, val createdAt: Instant)
+
+/** Kurum yöneticisi hesabı. Platform yalnızca yöneticileri görür; veli ve çocuk listesi göstermez. */
+@Serializable
+data class InstitutionAdminDto(
+    val id: String,
+    val displayName: String,
+    val email: String? = null,
+    val active: Boolean,
+    val passwordSet: Boolean,
+    val lastLoginAt: Instant? = null,
+)
+
+@Serializable
+data class PlatformOrganizationDetailDto(
+    val organization: PlatformOrganizationDto,
+    /** Paket + kuruma özel ayar sonucu kurumun kullanabileceği modüller. */
+    val entitledFeatures: List<Feature>,
+    /** Kurumun kendi açtığı modüller (her zaman [entitledFeatures] içindedir). */
+    val enabledFeatures: List<Feature>,
+    val overrides: List<FeatureOverrideDto>,
+    val notes: List<OrganizationNoteDto>,
+    val admins: List<InstitutionAdminDto>,
+)
+
+@Serializable
+data class CreateOrganizationRequest(
+    val name: String,
+    val city: String? = null,
+    val timezone: String = "Europe/Istanbul",
+    val planId: String? = null,
+    /** 0 ise deneme yok, kurum doğrudan aktif açılır. */
+    val trialDays: Int = 14,
+    val adminName: String,
+    val adminEmail: String,
+)
+
+@Serializable
+data class CreateOrganizationResponse(
+    val organization: PlatformOrganizationDto,
+    /** Kurum yöneticisinin şifresini belirleyeceği tek kullanımlık link; e-postayla gönderilmez, destek iletir. */
+    val adminPasswordLink: PasswordLinkDto,
+)
+
+@Serializable
+data class UpdateOrganizationRequest(
+    val name: String,
+    val city: String? = null,
+    val status: OrganizationStatus,
+    val planId: String? = null,
+    val trialEndsAt: LocalDate? = null,
+    val paidUntil: LocalDate? = null,
+)
+
+@Serializable
+data class UpdateFeatureOverridesRequest(val overrides: List<FeatureOverrideDto>)
+
+@Serializable
+data class AddNoteRequest(val body: String)
+
+@Serializable
+data class CreateInstitutionAdminRequest(val displayName: String, val email: String)
+
+@Serializable
+data class InstitutionAdminResponse(val admin: InstitutionAdminDto, val passwordLink: PasswordLinkDto)
+
+/** Kurum personelinden birinin şifre sıfırlamasını başlatır. Veli hesapları için kullanılamaz. */
+@Serializable
+data class StartPasswordResetRequest(val email: String)
+
+// ---------- Duyurular ----------
+
+@Serializable
+data class PlatformAnnouncementDto(
+    val id: String,
+    val title: String,
+    val body: String,
+    /** null: tüm kurumlar. */
+    val organizationId: String? = null,
+    val organizationName: String? = null,
+    val publishedAt: Instant,
+    val authorName: String,
+)
+
+@Serializable
+data class CreatePlatformAnnouncementRequest(val title: String, val body: String, val organizationId: String? = null)
+
+// ---------- Faturalar ----------
+
+@Serializable
+enum class InvoiceStatus(val title: String) {
+    PAID("Ödendi"),
+    OPEN("Bekliyor"),
+    OVERDUE("Gecikti"),
+}
+
+@Serializable
+data class InvoiceDto(
+    val id: String,
+    val organizationId: String,
+    val organizationName: String,
+    val number: String,
+    /** ör. "Aralık 2026". */
+    val periodLabel: String,
+    val amountKurus: Long,
+    val issuedOn: LocalDate,
+    val dueOn: LocalDate,
+    val status: InvoiceStatus,
+    val paidAt: Instant? = null,
+    val note: String? = null,
+)
+
+@Serializable
+data class CreateInvoiceRequest(
+    val organizationId: String,
+    val number: String,
+    val periodLabel: String,
+    val amountKurus: Long,
+    val issuedOn: LocalDate,
+    val dueOn: LocalDate,
+    val note: String? = null,
+)
+
+@Serializable
+data class SetInvoicePaymentRequest(val paid: Boolean, val note: String? = null)
+
+// ---------- Değişiklik kaydı ----------
+
+@Serializable
+data class AuditEntryDto(
+    val id: String,
+    val at: Instant,
+    val actorName: String,
+    /** Makine okunur eylem, ör. "organization.suspend". */
+    val action: String,
+    val organizationId: String? = null,
+    val organizationName: String? = null,
+    /** İnsan okunur özet. Kişisel veri içermez. */
+    val summary: String,
+)

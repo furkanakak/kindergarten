@@ -1,10 +1,13 @@
 package app.kres.server.core
 
+import app.kres.server.auth.AuthPrincipal
+import app.kres.server.auth.PlatformPrincipal
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.db.dbQuery
 import app.kres.shared.api.Api
 import app.kres.shared.api.Endpoint
 import app.kres.shared.api.HttpVerb
+import app.kres.shared.api.Realm
 import io.ktor.http.ContentType
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
@@ -30,11 +33,15 @@ val ApiJson = Json {
 class ApiCall<Req : Any>(
     val call: ApplicationCall,
     private val contextOrNull: UserContext?,
+    private val platformOrNull: PlatformContext?,
     private val bodyOrNull: Req?,
 ) {
-    /** Oturumdaki kullanıcının izinleri, açık modülleri ve KVKK durumu. */
+    /** Oturumdaki kurum kullanıcısının izinleri, açık modülleri ve KVKK durumu. */
     val context: UserContext get() = contextOrNull ?: unauthorized()
     val user: UserPrincipal get() = context.principal
+
+    /** Oturumdaki platform ekibi üyesi (yalnızca Platform Yönetimi uç noktalarında). */
+    val platform: PlatformContext get() = platformOrNull ?: unauthorized()
     val body: Req get() = bodyOrNull ?: badRequest("İstek gövdesi eksik")
 
     fun pathId(name: String): UUID = parseUuid(call.parameters[name] ?: notFound(), name)
@@ -56,7 +63,7 @@ typealias Handler<Req, Res> = suspend ApiCall<Req>.() -> Res
  * İşleyicileri [Api] sözleşmesine bağlar. Oturum, rol, izin, modül ve KVKK denetimi; gövde çözme ve
  * yanıt kodlama burada yapılır. Böylece her özellik dosyası yalnızca kendi iş mantığını yazar.
  */
-class ApiRegistry {
+class ApiRegistry(private val clock: AppClock) {
     private class Entry(val endpoint: Endpoint<*, *>, val handler: Handler<Any, Any>)
 
     private val entries = LinkedHashMap<Endpoint<*, *>, Entry>()
@@ -84,7 +91,9 @@ class ApiRegistry {
         val ep = entry.endpoint as Endpoint<Any, Any>
         route(ep.path, ep.method.toKtor()) {
             handle {
-                val context = if (ep.authenticated) authorize(ep, call.principal<UserPrincipal>()) else null
+                val principal = call.principal<AuthPrincipal>()
+                val context = if (ep.authenticated && ep.realm == Realm.ORGANIZATION) authorize(ep, principal as? UserPrincipal) else null
+                val platform = if (ep.authenticated && ep.realm == Realm.PLATFORM) authorizePlatform(ep, principal as? PlatformPrincipal) else null
                 val body: Any? = ep.request?.let { serializer ->
                     val text = call.receiveText()
                     if (text.isBlank()) badRequest("İstek gövdesi eksik")
@@ -96,7 +105,7 @@ class ApiRegistry {
                         badRequest("İstek gövdesi okunamadı: ${e.message?.lineSequence()?.firstOrNull()}")
                     }
                 }
-                val result = entry.handler(ApiCall(call, context, body))
+                val result = entry.handler(ApiCall(call, context, platform, body))
                 call.respondText(ApiJson.encodeToString(ep.response, result), ContentType.Application.Json, HttpStatusCode.OK)
             }
         }
@@ -104,14 +113,22 @@ class ApiRegistry {
 
     /** Sözleşmedeki kuralları sırayla uygular; ilk uymayan kural isteği reddeder. */
     private suspend fun authorize(ep: Endpoint<*, *>, principal: UserPrincipal?): UserContext {
+        // Platform oturumu kurum uç noktasında hiç tanınmaz: aynı yanıt, oturum yokmuş gibi.
         if (principal == null) unauthorized()
-        val context = dbQuery { Policy.load(principal) } ?: unauthorized("Hesabınız kapatılmış")
+        val context = dbQuery { Policy.load(principal, clock.now()) } ?: unauthorized("Oturumunuz kapanmış, yeniden giriş yapın")
         ep.roles?.let { roles -> if (principal.role !in roles) forbidden() }
         ep.permission?.let { if (!context.has(it)) forbidden("Bu işlem için \"${it.title}\" izni gerekiyor") }
         ep.feature?.let { if (!context.has(it)) throw ApiException(HttpStatusCode.Forbidden, "feature_disabled", "${it.title} modülü kurumunuzda kapalı") }
         if (context.consentRequired && !ep.allowWithoutConsent) {
             throw ApiException(HttpStatusCode.Forbidden, "consent_required", "Devam etmek için KVKK metinlerini onaylamanız gerekiyor")
         }
+        return context
+    }
+
+    private suspend fun authorizePlatform(ep: Endpoint<*, *>, principal: PlatformPrincipal?): PlatformContext {
+        if (principal == null) unauthorized()
+        val context = dbQuery { Policy.loadPlatform(principal, clock.now()) } ?: unauthorized("Oturumunuz kapanmış, yeniden giriş yapın")
+        ep.platformRoles?.let { roles -> if (principal.role !in roles) forbidden("Bu işlem için platform rolünüz yetmiyor") }
         return context
     }
 

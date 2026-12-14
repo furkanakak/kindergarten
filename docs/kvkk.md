@@ -21,6 +21,25 @@ Açık rızanın amacı (`purpose`) sunucuda denetlenir:
 - Kod yerleri: `server/.../core/Policy.kt` (kurallar), `server/.../features/SettingsFeature.kt` (uç noktalar),
   `shared/.../model/Platform.kt` (modeller).
 
+## Kim hangi veriyi görür
+
+Kural tek yerdedir: `shared/.../model/AccessRules.kt`. Testleri: `server/src/test/.../KvkkAccessTest.kt` ve `PlatformTest.kt`.
+
+| Veri | Veli (kendi çocuğu) | Öğretmen (kendi sınıfı) | Yönetici | Servis | Diğer personel | Platform ekibi |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ad, fotoğraf, sınıf | ✓ | ✓ | ✓ | ✓ (atandığı sınıflar) | ✓ (kayıt/aidat işi için) | — |
+| Alerji, çocuk notu | ✓ | ✓ | ✓ | — | — | — |
+| İlaç, aşı | ✓ | ✓ | ✓ | — | — | — |
+| Günlük rapor, çocuğun günü | ✓ | ✓ | ✓ | — | — | — |
+| Fotoğraf / video galerisi | ✓ (etiketli olduğu) | ✓ | ✓ | — | — | — |
+| Velinin adı | ✓ | ✓ | ✓ | ✓ (teslim için) | ✓ (kayıt izniyle) | — |
+| Velinin telefonu | — (başka velininki) | ✓ | ✓ | — | ✓ (kayıt izniyle) | — |
+| Mesajlar | ✓ | ✓ | ✓ | — | — | — |
+| Kurum kullanım sayıları | — | — | — | — | — | ✓ (yalnızca sayı) |
+
+- Sağlık verisi (ilaç, aşı) **girilmeden önce** velinin güncel sağlık açık rızası denetlenir; yoksa `409 health_consent_missing`.
+- Platform ekibi ayrı bir oturumla girer; kurum uç noktaları bu oturumu tanımaz. Destek ekibi veli hesaplarının şifresini sıfırlayamaz.
+
 ## Canlıya çıkmadan önce
 
 `server/.../seed/DemoData.kt` içindeki metinler yalnızca **şablondur**. Hukuki metin değildir.

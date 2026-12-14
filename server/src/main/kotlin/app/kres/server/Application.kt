@@ -1,7 +1,6 @@
 package app.kres.server
 
 import app.kres.server.auth.JwtService
-import app.kres.server.auth.UserPrincipal
 import app.kres.server.config.AppConfig
 import app.kres.server.config.PushDriver
 import app.kres.server.config.StorageDriver
@@ -17,7 +16,6 @@ import app.kres.server.storage.LocalObjectStorage
 import app.kres.server.storage.ObjectStorage
 import app.kres.server.storage.S3ObjectStorage
 import app.kres.shared.model.ErrorResponse
-import app.kres.shared.model.Role
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
@@ -41,7 +39,6 @@ import kotlinx.coroutines.runBlocking
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 import java.util.TimeZone
-import java.util.UUID
 
 private val serverLog = LoggerFactory.getLogger("app.kres.server")
 
@@ -124,12 +121,8 @@ fun Application.kresModule(s: Services) {
     install(Authentication) {
         jwt(AUTH_JWT) {
             verifier(s.jwt.verifier)
-            validate { credential ->
-                val p = credential.payload
-                runCatching {
-                    UserPrincipal(UUID.fromString(p.subject), UUID.fromString(p.getClaim("org").asString()), Role.valueOf(p.getClaim("role").asString()))
-                }.getOrNull()
-            }
+            // Kurum ya da platform kimliği; oturumun iptal edilmediği her istekte ApiRegistry'de denetlenir.
+            validate { credential -> s.jwt.principalOf(credential.payload) }
             challenge { _, _ ->
                 call.respondText(
                     ApiJson.encodeToString(ErrorResponse.serializer(), ErrorResponse("unauthorized", "Oturumunuzun süresi doldu, yeniden giriş yapın")),
@@ -139,8 +132,9 @@ fun Application.kresModule(s: Services) {
         }
     }
 
-    val registry = ApiRegistry().apply {
+    val registry = ApiRegistry(s.clock).apply {
         authFeature(s)
+        accountsFeature(s)
         settingsFeature(s)
         dailyFeature(s)
         mediaFeature(s)
@@ -148,6 +142,8 @@ fun Application.kresModule(s: Services) {
         messagesFeature(s)
         feesFeature(s)
         notificationsFeature(s)
+        vaccinationsFeature(s)
+        platformFeature(s)
         verifyComplete()
     }
 

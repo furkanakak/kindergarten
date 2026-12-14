@@ -3,12 +3,13 @@
     "info": {
         "title": "Kreş API",
         "version": "1",
-        "description": "shared/src/commonMain/kotlin/app/kres/shared/api/Api.kt sözleşmesinden otomatik üretilir."
+        "description": "shared/src/commonMain/kotlin/app/kres/shared/api/Api.kt ve PlatformApi.kt sözleşmesinden otomatik üretilir. Yüzler: Veli Uygulaması (parent), Kurum Paneli (institution), Platform Yönetimi (platform). Enum'ların Türkçe etiketleri x-enum-labels alanındadır; aynı bilgi GET /api/meta ile de alınır."
     },
     "paths": {
         "/api/auth/login": {
             "post": {
                 "operationId": "postAuthLogin",
+                "x-realm": "organization",
                 "summary": "E-posta ve şifreyle giriş",
                 "tags": [
                     "Oturum"
@@ -50,6 +51,7 @@
         "/api/auth/invites/{code}": {
             "get": {
                 "operationId": "getAuthInvitesCodeId",
+                "x-realm": "organization",
                 "summary": "Davet kodunun hangi çocuğa ait olduğunu gösterir",
                 "tags": [
                     "Oturum"
@@ -91,6 +93,7 @@
         "/api/auth/invites/redeem": {
             "post": {
                 "operationId": "postAuthInvitesRedeem",
+                "x-realm": "organization",
                 "summary": "Veli davet koduyla hesabını açar",
                 "tags": [
                     "Oturum"
@@ -132,6 +135,7 @@
         "/api/organizations/{organizationId}/branding": {
             "get": {
                 "operationId": "getOrganizationsOrganizationIdBranding",
+                "x-realm": "organization",
                 "summary": "Giriş ekranı için kurum markası (kuruma özel uygulama derlemesi kullanır)",
                 "tags": [
                     "Oturum"
@@ -173,6 +177,7 @@
         "/api/me": {
             "get": {
                 "operationId": "getMe",
+                "x-realm": "organization",
                 "summary": "Kullanıcı, kurum, izinler, açık modüller, gruplar ve çocuklar",
                 "tags": [
                     "Oturum"
@@ -210,6 +215,7 @@
         "/api/me/devices": {
             "post": {
                 "operationId": "postMeDevices",
+                "x-realm": "organization",
                 "summary": "Anlık bildirim için cihaz kaydı",
                 "tags": [
                     "Oturum"
@@ -254,9 +260,174 @@
                 }
             }
         },
+        "/api/auth/logout": {
+            "post": {
+                "operationId": "postAuthLogout",
+                "x-realm": "organization",
+                "summary": "Bu oturumu kapatır; token sunucuda iptal edilir",
+                "tags": [
+                    "Oturum"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/password-tokens/{token}": {
+            "get": {
+                "operationId": "getAuthPasswordTokensTokenId",
+                "x-realm": "organization",
+                "summary": "Şifre belirleme linkinin kime ait olduğunu gösterir",
+                "tags": [
+                    "Oturum"
+                ],
+                "parameters": [
+                    {
+                        "name": "token",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PasswordTokenPreview"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/password-tokens/complete": {
+            "post": {
+                "operationId": "postAuthPasswordTokensComplete",
+                "x-realm": "organization",
+                "summary": "Linkle yeni şifre belirler; eski oturumlar kapanır",
+                "tags": [
+                    "Oturum"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CompletePasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meta": {
+            "get": {
+                "operationId": "getMeta",
+                "x-realm": "organization",
+                "summary": "Enum etiketleri, yükleme kuralları, bildirim türleri",
+                "tags": [
+                    "Oturum"
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MetaDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/legal/documents": {
             "get": {
                 "operationId": "getLegalDocuments",
+                "x-realm": "organization",
                 "summary": "Yürürlükteki aydınlatma metni ve açık rıza metinleri, kullanıcının kararıyla",
                 "tags": [
                     "KVKK"
@@ -295,6 +466,8 @@
             },
             "post": {
                 "operationId": "postLegalDocuments",
+                "x-realm": "organization",
+                "x-kres-permission": "SETTINGS",
                 "summary": "Metnin yeni sürümünü yayınla; herkesten yeniden onay istenir",
                 "tags": [
                     "KVKK"
@@ -342,6 +515,7 @@
         "/api/legal/decisions": {
             "post": {
                 "operationId": "postLegalDecisions",
+                "x-realm": "organization",
                 "summary": "Metni onayla ya da açık rızayı reddet",
                 "tags": [
                     "KVKK"
@@ -389,6 +563,8 @@
         "/api/organization/settings": {
             "get": {
                 "operationId": "getOrganizationSettings",
+                "x-realm": "organization",
+                "x-kres-permission": "SETTINGS",
                 "summary": "Kurum bilgisi ve modüller",
                 "tags": [
                     "Kurum"
@@ -426,7 +602,9 @@
         "/api/organization/features": {
             "put": {
                 "operationId": "putOrganizationFeatures",
-                "summary": "Modülleri aç / kapat",
+                "x-realm": "organization",
+                "x-kres-permission": "SETTINGS",
+                "summary": "Paketteki modülleri aç / kapat",
                 "tags": [
                     "Kurum"
                 ],
@@ -470,9 +648,269 @@
                 }
             }
         },
+        "/api/organization/notices": {
+            "get": {
+                "operationId": "getOrganizationNotices",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Platform ekibinin kuruma duyuruları",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/InstitutionNoticeDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/staff": {
+            "get": {
+                "operationId": "getStaff",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Personel hesapları, izinleri ve sınıfları",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/StaffMemberDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postStaff",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Personel hesabı açar; şifre belirleme linki döner",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateStaffRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StaffAccountResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/staff/{userId}": {
+            "put": {
+                "operationId": "putStaffUserId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Rol, izin, sınıf; hesabı kapatma",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateStaffRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StaffMemberDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/staff/{userId}/password-reset": {
+            "post": {
+                "operationId": "postStaffUserIdPasswordReset",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Personel için şifre sıfırlama linki üretir",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PasswordLinkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/groups": {
             "get": {
                 "operationId": "getGroups",
+                "x-realm": "organization",
                 "summary": "Erişilebilen gruplar (sınıflar)",
                 "tags": [
                     "Kurum"
@@ -512,7 +950,14 @@
         "/api/groups/{groupId}/participants": {
             "get": {
                 "operationId": "getGroupsGroupIdParticipants",
-                "summary": "Gruptaki çocuklar",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "summary": "Gruptaki çocuklar (alerji ve not yalnızca sınıf personeline)",
                 "tags": [
                     "Kurum"
                 ],
@@ -529,6 +974,15 @@
                         "required": true,
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "includeInactive",
+                        "in": "query",
+                        "required": false,
+                        "description": "Arşivlenmiş kayıtlar da gelsin (yalnızca ENROLLMENT)",
+                        "schema": {
+                            "type": "boolean"
                         }
                     }
                 ],
@@ -562,7 +1016,8 @@
         "/api/participants/{participantId}": {
             "get": {
                 "operationId": "getParticipantsParticipantId",
-                "summary": "Çocuk ayrıntısı ve velileri",
+                "x-realm": "organization",
+                "summary": "Çocuk ayrıntısı ve velileri (telefon yalnızca sınıf ve kayıt personeline)",
                 "tags": [
                     "Kurum"
                 ],
@@ -603,11 +1058,70 @@
                         }
                     }
                 }
+            },
+            "put": {
+                "operationId": "putParticipantsParticipantId",
+                "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
+                "summary": "Çocuk kaydını güncelle ya da arşivle",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "İzin: ENROLLMENT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateParticipantRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ParticipantDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         "/api/participants": {
             "post": {
                 "operationId": "postParticipants",
+                "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
                 "summary": "Yeni çocuk kaydı",
                 "tags": [
                     "Kurum"
@@ -655,6 +1169,8 @@
         "/api/invites": {
             "post": {
                 "operationId": "postInvites",
+                "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
                 "summary": "Veli için davet kodu üretir",
                 "tags": [
                     "Kurum"
@@ -702,6 +1218,8 @@
         "/api/participants/{participantId}/invites": {
             "get": {
                 "operationId": "getParticipantsParticipantIdInvites",
+                "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
                 "summary": "Çocuğun davet kodları",
                 "tags": [
                     "Kurum"
@@ -752,10 +1270,17 @@
         "/api/participants/{participantId}/today": {
             "get": {
                 "operationId": "getParticipantsParticipantIdToday",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
                 "summary": "Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir)",
                 "tags": [
                     "Veli"
                 ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN",
                 "security": [
                     {
                         "bearer": []
@@ -808,6 +1333,13 @@
         "/api/groups/{groupId}/attendance": {
             "get": {
                 "operationId": "getGroupsGroupIdAttendance",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "ATTENDANCE",
                 "summary": "Grubun günlük yoklaması",
                 "tags": [
                     "Yoklama"
@@ -866,6 +1398,12 @@
             },
             "put": {
                 "operationId": "putGroupsGroupIdAttendance",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ATTENDANCE",
                 "summary": "Toplu yoklama kaydı",
                 "tags": [
                     "Yoklama"
@@ -926,6 +1464,11 @@
         "/api/participants/{participantId}/absence": {
             "post": {
                 "operationId": "postParticipantsParticipantIdAbsence",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "ATTENDANCE",
                 "summary": "Veli: bugün gelmiyor bildirimi",
                 "tags": [
                     "Yoklama"
@@ -983,6 +1526,12 @@
         "/api/groups/{groupId}/daily-reports": {
             "get": {
                 "operationId": "getGroupsGroupIdDailyReports",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DAILY_REPORT",
                 "summary": "Grubun günlük raporları",
                 "tags": [
                     "Günlük rapor"
@@ -1041,6 +1590,12 @@
             },
             "put": {
                 "operationId": "putGroupsGroupIdDailyReports",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DAILY_REPORT",
                 "summary": "Toplu giriş: varsayılan + istisnalar",
                 "tags": [
                     "Günlük rapor"
@@ -1101,11 +1656,18 @@
         "/api/participants/{participantId}/daily-reports": {
             "get": {
                 "operationId": "getParticipantsParticipantIdDailyReports",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "DAILY_REPORT",
                 "summary": "Çocuğun rapor geçmişi",
                 "tags": [
                     "Günlük rapor"
                 ],
-                "description": "Modül: DAILY_REPORT",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: DAILY_REPORT",
                 "security": [
                     {
                         "bearer": []
@@ -1169,11 +1731,18 @@
         "/api/participants/{participantId}/medications": {
             "get": {
                 "operationId": "getParticipantsParticipantIdMedications",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Çocuğun ilaç talimatları",
                 "tags": [
                     "İlaç"
                 ],
-                "description": "Modül: MEDICATION",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION",
                 "security": [
                     {
                         "bearer": []
@@ -1217,7 +1786,13 @@
             },
             "post": {
                 "operationId": "postParticipantsParticipantIdMedications",
-                "summary": "Veli ilaç talimatı girer",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "MEDICATION",
+                "summary": "Veli ilaç talimatı girer (sağlık rızası gerekir)",
                 "tags": [
                     "İlaç"
                 ],
@@ -1271,9 +1846,129 @@
                 }
             }
         },
+        "/api/medications/{medicationId}": {
+            "put": {
+                "operationId": "putMedicationsMedicationId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "MEDICATION",
+                "summary": "Talimatı düzelt ya da erken bitir (giren veli veya yönetici)",
+                "tags": [
+                    "İlaç"
+                ],
+                "description": "Roller: GUARDIAN, ADMIN · Modül: MEDICATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "medicationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateMedicationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MedicationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteMedicationsMedicationId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "MEDICATION",
+                "summary": "Henüz doz verilmemiş talimatı sil (giren veli veya yönetici)",
+                "tags": [
+                    "İlaç"
+                ],
+                "description": "Roller: GUARDIAN, ADMIN · Modül: MEDICATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "medicationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/groups/{groupId}/medication-doses": {
             "get": {
                 "operationId": "getGroupsGroupIdMedicationDoses",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Grubun o günkü verilecek ilaçları",
                 "tags": [
                     "İlaç"
@@ -1334,6 +2029,12 @@
         "/api/medications/{medicationId}/doses": {
             "post": {
                 "operationId": "postMedicationsMedicationIdDoses",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Öğretmen 'verildi' işaretler, veliye bildirim gider",
                 "tags": [
                     "İlaç"
@@ -1388,9 +2089,247 @@
                 }
             }
         },
+        "/api/participants/{participantId}/vaccinations": {
+            "get": {
+                "operationId": "getParticipantsParticipantIdVaccinations",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "VACCINATION",
+                "summary": "Çocuğun aşı kayıtları ve planı",
+                "tags": [
+                    "Aşı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/VaccinationDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postParticipantsParticipantIdVaccinations",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "VACCINATION",
+                "summary": "Aşı kaydı ekle (sağlık rızası gerekir)",
+                "tags": [
+                    "Aşı"
+                ],
+                "description": "Roller: GUARDIAN, ADMIN · Modül: VACCINATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveVaccinationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/VaccinationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/vaccinations/{vaccinationId}": {
+            "put": {
+                "operationId": "putVaccinationsVaccinationId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "VACCINATION",
+                "summary": "Aşı kaydını düzelt",
+                "tags": [
+                    "Aşı"
+                ],
+                "description": "Roller: GUARDIAN, ADMIN · Modül: VACCINATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "vaccinationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveVaccinationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/VaccinationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteVaccinationsVaccinationId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "VACCINATION",
+                "summary": "Aşı kaydını sil",
+                "tags": [
+                    "Aşı"
+                ],
+                "description": "Roller: GUARDIAN, ADMIN · Modül: VACCINATION",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "vaccinationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/media/uploads": {
             "post": {
                 "operationId": "postMediaUploads",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDIA",
                 "summary": "Yükleme için süreli link alır",
                 "tags": [
                     "Medya"
@@ -1438,6 +2377,12 @@
         "/api/media/{mediaId}/complete": {
             "post": {
                 "operationId": "postMediaMediaIdComplete",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDIA",
                 "summary": "Yükleme bitti; etiketli çocukların velilerine bildirim",
                 "tags": [
                     "Medya"
@@ -1492,14 +2437,74 @@
                 }
             }
         },
+        "/api/media/{mediaId}": {
+            "delete": {
+                "operationId": "deleteMediaMediaId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDIA",
+                "summary": "Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir",
+                "tags": [
+                    "Medya"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEDIA",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "mediaId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/media": {
             "get": {
                 "operationId": "getMedia",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MEDIA",
                 "summary": "Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)",
                 "tags": [
                     "Medya"
                 ],
-                "description": "Modül: MEDIA",
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDIA",
                 "security": [
                     {
                         "bearer": []
@@ -1567,6 +2572,8 @@
         "/api/announcements": {
             "get": {
                 "operationId": "getAnnouncements",
+                "x-realm": "organization",
+                "x-kres-feature": "ANNOUNCEMENTS",
                 "summary": "Duyurular, yeniden eskiye",
                 "tags": [
                     "Duyuru"
@@ -1605,6 +2612,12 @@
             },
             "post": {
                 "operationId": "postAnnouncements",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
                 "summary": "Duyuru yayınla (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Duyuru"
@@ -1649,9 +2662,125 @@
                 }
             }
         },
+        "/api/announcements/{announcementId}": {
+            "put": {
+                "operationId": "putAnnouncementsAnnouncementId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
+                "summary": "Duyuruyu düzelt (yazan ya da yönetici)",
+                "tags": [
+                    "Duyuru"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "announcementId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateAnnouncementRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnouncementDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteAnnouncementsAnnouncementId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
+                "summary": "Duyuruyu sil (yazan ya da yönetici)",
+                "tags": [
+                    "Duyuru"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "announcementId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/events": {
             "get": {
                 "operationId": "getEvents",
+                "x-realm": "organization",
+                "x-kres-feature": "EVENTS",
                 "summary": "Etkinlik takvimi",
                 "tags": [
                     "Etkinlik"
@@ -1710,6 +2839,12 @@
             },
             "post": {
                 "operationId": "postEvents",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "Etkinlik oluştur (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Etkinlik"
@@ -1754,9 +2889,129 @@
                 }
             }
         },
+        "/api/events/{eventId}": {
+            "put": {
+                "operationId": "putEventsEventId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
+                "summary": "Etkinliği düzelt (oluşturan ya da yönetici)",
+                "tags": [
+                    "Etkinlik"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "eventId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateEventRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EventDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteEventsEventId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
+                "summary": "Etkinliği sil; izin formları da silinir",
+                "tags": [
+                    "Etkinlik"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: EVENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "eventId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/events/{eventId}/consents": {
             "get": {
                 "operationId": "getEventsEventIdConsents",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "İzin formu durumu",
                 "tags": [
                     "Etkinlik"
@@ -1805,6 +3060,11 @@
             },
             "post": {
                 "operationId": "postEventsEventIdConsents",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "Veli izin verir ya da vermez",
                 "tags": [
                     "Etkinlik"
@@ -1862,6 +3122,8 @@
         "/api/menus": {
             "get": {
                 "operationId": "getMenus",
+                "x-realm": "organization",
+                "x-kres-feature": "MENU",
                 "summary": "Aylık yemek listesi",
                 "tags": [
                     "Yemek"
@@ -1911,6 +3173,9 @@
             },
             "put": {
                 "operationId": "putMenus",
+                "x-realm": "organization",
+                "x-kres-permission": "MENU",
+                "x-kres-feature": "MENU",
                 "summary": "Yemek listesini kaydet",
                 "tags": [
                     "Yemek"
@@ -1961,6 +3226,13 @@
         "/api/groups/{groupId}/handovers": {
             "get": {
                 "operationId": "getGroupsGroupIdHandovers",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HANDOVER",
                 "summary": "Grubun teslim kayıtları",
                 "tags": [
                     "Teslim"
@@ -2021,11 +3293,19 @@
         "/api/participants/{participantId}/handovers": {
             "get": {
                 "operationId": "getParticipantsParticipantIdHandovers",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HANDOVER",
                 "summary": "Çocuğun teslim zinciri",
                 "tags": [
                     "Teslim"
                 ],
-                "description": "Modül: HANDOVER",
+                "description": "Roller: ADMIN, TEACHER, DRIVER, GUARDIAN · Modül: HANDOVER",
                 "security": [
                     {
                         "bearer": []
@@ -2079,6 +3359,13 @@
             },
             "post": {
                 "operationId": "postParticipantsParticipantIdHandovers",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HANDOVER",
                 "summary": "Okula ulaştı / veliye teslim edildi",
                 "tags": [
                     "Teslim"
@@ -2133,9 +3420,65 @@
                 }
             }
         },
+        "/api/handovers/{handoverId}": {
+            "delete": {
+                "operationId": "deleteHandoversHandoverId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "summary": "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)",
+                "tags": [
+                    "Teslim"
+                ],
+                "description": "Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "handoverId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/polls": {
             "get": {
                 "operationId": "getPolls",
+                "x-realm": "organization",
+                "x-kres-feature": "POLLS",
                 "summary": "Anketler",
                 "tags": [
                     "Anket"
@@ -2174,6 +3517,12 @@
             },
             "post": {
                 "operationId": "postPolls",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "POLLS",
                 "summary": "Anket oluştur (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Anket"
@@ -2218,9 +3567,67 @@
                 }
             }
         },
+        "/api/polls/{pollId}": {
+            "delete": {
+                "operationId": "deletePollsPollId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "POLLS",
+                "summary": "Anketi sil (oluşturan ya da yönetici)",
+                "tags": [
+                    "Anket"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: POLLS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "pollId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/polls/{pollId}/votes": {
             "post": {
                 "operationId": "postPollsPollIdVotes",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "POLLS",
                 "summary": "Oy ver (önceki oy değiştirilir)",
                 "tags": [
                     "Anket"
@@ -2278,6 +3685,13 @@
         "/api/threads": {
             "get": {
                 "operationId": "getThreads",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Konuşmalar",
                 "tags": [
                     "Mesaj"
@@ -2316,6 +3730,13 @@
             },
             "post": {
                 "operationId": "postThreads",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Konuşmayı aç ya da var olanı getir",
                 "tags": [
                     "Mesaj"
@@ -2363,6 +3784,13 @@
         "/api/threads/{threadId}/messages": {
             "get": {
                 "operationId": "getThreadsThreadIdMessages",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Mesajlar, eskiden yeniye; okundu işaretlenir",
                 "tags": [
                     "Mesaj"
@@ -2411,6 +3839,13 @@
             },
             "post": {
                 "operationId": "postThreadsThreadIdMessages",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Mesaj gönder",
                 "tags": [
                     "Mesaj"
@@ -2468,6 +3903,9 @@
         "/api/fees/periods": {
             "get": {
                 "operationId": "getFeesPeriods",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Aidat dönemleri",
                 "tags": [
                     "Aidat"
@@ -2506,6 +3944,9 @@
             },
             "post": {
                 "operationId": "postFeesPeriods",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Dönem aç; tüm aktif çocuklara borç yazılır",
                 "tags": [
                     "Aidat"
@@ -2553,6 +3994,9 @@
         "/api/fees/charges": {
             "get": {
                 "operationId": "getFeesCharges",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Borçlar",
                 "tags": [
                     "Aidat"
@@ -2612,6 +4056,9 @@
         "/api/fees/charges/{chargeId}/payment": {
             "post": {
                 "operationId": "postFeesChargesChargeIdPayment",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Ödendi / ödenmedi işaretle",
                 "tags": [
                     "Aidat"
@@ -2669,6 +4116,9 @@
         "/api/fees/templates": {
             "get": {
                 "operationId": "getFeesTemplates",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Hazır hatırlatma şablonları",
                 "tags": [
                     "Aidat"
@@ -2709,6 +4159,9 @@
         "/api/fees/reminders": {
             "post": {
                 "operationId": "postFeesReminders",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Toplu ya da kişiye özel hatırlatma",
                 "tags": [
                     "Aidat"
@@ -2756,6 +4209,11 @@
         "/api/participants/{participantId}/fees": {
             "get": {
                 "operationId": "getParticipantsParticipantIdFees",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "FEES",
                 "summary": "Velinin kendi çocuğunun aidat durumu",
                 "tags": [
                     "Aidat"
@@ -2806,6 +4264,7 @@
         "/api/notifications": {
             "get": {
                 "operationId": "getNotifications",
+                "x-realm": "organization",
                 "summary": "Uygulama içi bildirimler",
                 "tags": [
                     "Bildirim"
@@ -2846,6 +4305,7 @@
         "/api/notifications/read": {
             "post": {
                 "operationId": "postNotificationsRead",
+                "x-realm": "organization",
                 "summary": "Okundu işaretle",
                 "tags": [
                     "Bildirim"
@@ -2889,6 +4349,1065 @@
                     }
                 }
             }
+        },
+        "/api/platform/auth/login": {
+            "post": {
+                "operationId": "postPlatformAuthLogin",
+                "x-realm": "platform",
+                "summary": "Platform ekibi girişi",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LoginRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformAuthResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/auth/logout": {
+            "post": {
+                "operationId": "postPlatformAuthLogout",
+                "x-realm": "platform",
+                "summary": "Platform oturumunu kapatır",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/me": {
+            "get": {
+                "operationId": "getPlatformMe",
+                "x-realm": "platform",
+                "summary": "Oturumdaki platform kullanıcısı",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformUserDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations": {
+            "get": {
+                "operationId": "getPlatformOrganizations",
+                "x-realm": "platform",
+                "summary": "Kurumlar, durum ve kullanım özetiyle",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "description": "TRIAL, ACTIVE, SUSPENDED veya CANCELLED",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PlatformOrganizationDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPlatformOrganizations",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurum aç; yönetici hesabı ve şifre linki üretilir",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateOrganizationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/CreateOrganizationResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}": {
+            "get": {
+                "operationId": "getPlatformOrganizationsOrganizationId",
+                "x-realm": "platform",
+                "summary": "Kurum ayrıntısı: modüller, notlar, yöneticiler",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformOrganizationDetailDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putPlatformOrganizationsOrganizationId",
+                "x-realm": "platform",
+                "summary": "Durum (askıya al / aç), paket, deneme ve abonelik tarihleri",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateOrganizationRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformOrganizationDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/features": {
+            "put": {
+                "operationId": "putPlatformOrganizationsOrganizationIdFeatures",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kuruma özel modül aç / kapat (paket varsayılanının üstüne)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateFeatureOverridesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformOrganizationDetailDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/notes": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdNotes",
+                "x-realm": "platform",
+                "summary": "Kuruma iç not ekle",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AddNoteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OrganizationNoteDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/admins": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdAdmins",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurum yöneticisi hesabı aç",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateInstitutionAdminRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InstitutionAdminResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/password-resets": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdPasswordResets",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurum personeli için şifre sıfırlama linki üret (veli hesapları hariç)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StartPasswordResetRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PasswordLinkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/plans": {
+            "get": {
+                "operationId": "getPlatformPlans",
+                "x-realm": "platform",
+                "summary": "Paketler ve varsayılan modülleri",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PlanDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPlatformPlans",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Paket oluştur",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SavePlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlanDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/plans/{planId}": {
+            "put": {
+                "operationId": "putPlatformPlansPlanId",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Paketi güncelle (mevcut kurumların açık modülleri değişmez)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "planId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SavePlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlanDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/announcements": {
+            "get": {
+                "operationId": "getPlatformAnnouncements",
+                "x-realm": "platform",
+                "summary": "Kurumlara yapılan duyurular",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PlatformAnnouncementDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPlatformAnnouncements",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurum yöneticilerine duyuru",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreatePlatformAnnouncementRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformAnnouncementDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/invoices": {
+            "get": {
+                "operationId": "getPlatformInvoices",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "FINANCE"
+                ],
+                "summary": "Faturalar",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, FINANCE",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "description": "PAID, OPEN veya OVERDUE",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/InvoiceDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPlatformInvoices",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "FINANCE"
+                ],
+                "summary": "Fatura kaydı ekle (fatura kesmez; muhasebe sistemindeki faturayı takip eder)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, FINANCE",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateInvoiceRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InvoiceDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/invoices/{invoiceId}/payment": {
+            "post": {
+                "operationId": "postPlatformInvoicesInvoiceIdPayment",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "FINANCE"
+                ],
+                "summary": "Ödendi / ödenmedi işaretle",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, FINANCE",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "invoiceId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetInvoicePaymentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InvoiceDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/audit": {
+            "get": {
+                "operationId": "getPlatformAudit",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Platform ekibinin yaptığı değişiklikler, yeniden eskiye",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AuditEntryDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
     },
     "components": {
@@ -2900,6 +5419,17 @@
             }
         },
         "schemas": {
+            "AddNoteRequest": {
+                "type": "object",
+                "properties": {
+                    "body": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "body"
+                ]
+            },
             "AnnouncementDto": {
                 "type": "object",
                 "properties": {
@@ -3035,6 +5565,60 @@
                     "ABSENT",
                     "REPORTED_ABSENT",
                     "UNKNOWN"
+                ],
+                "x-enum-labels": {
+                    "PRESENT": "Geldi",
+                    "ABSENT": "Gelmedi",
+                    "REPORTED_ABSENT": "Veli bildirdi: gelmeyecek",
+                    "UNKNOWN": "İşaretlenmedi"
+                }
+            },
+            "AuditEntryDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "actorName": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "type": "string"
+                    },
+                    "organizationId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "organizationName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "summary": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "at",
+                    "actorName",
+                    "action",
+                    "summary"
                 ]
             },
             "AuthResponse": {
@@ -3186,12 +5770,31 @@
                     "latestMedia"
                 ]
             },
+            "CompletePasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    },
+                    "password": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "token",
+                    "password"
+                ]
+            },
             "ConsentDecision": {
                 "type": "string",
                 "enum": [
                     "APPROVED",
                     "DECLINED"
-                ]
+                ],
+                "x-enum-labels": {
+                    "APPROVED": "İzin verildi",
+                    "DECLINED": "İzin verilmedi"
+                }
             },
             "ConsentDecisionDto": {
                 "type": "object",
@@ -3261,7 +5864,12 @@
                     "GENERAL",
                     "MEDIA",
                     "HEALTH"
-                ]
+                ],
+                "x-enum-labels": {
+                    "GENERAL": "Genel",
+                    "MEDIA": "Fotoğraf ve video paylaşımı",
+                    "HEALTH": "Sağlık verisi (ilaç, alerji)"
+                }
             },
             "ConsentRequest": {
                 "type": "object",
@@ -3378,6 +5986,21 @@
                     "dueDate"
                 ]
             },
+            "CreateInstitutionAdminRequest": {
+                "type": "object",
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "displayName",
+                    "email"
+                ]
+            },
             "CreateInviteRequest": {
                 "type": "object",
                 "properties": {
@@ -3391,6 +6014,50 @@
                 "required": [
                     "participantId",
                     "relation"
+                ]
+            },
+            "CreateInvoiceRequest": {
+                "type": "object",
+                "properties": {
+                    "organizationId": {
+                        "type": "string"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "periodLabel": {
+                        "type": "string"
+                    },
+                    "amountKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "issuedOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "dueOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "organizationId",
+                    "number",
+                    "periodLabel",
+                    "amountKurus",
+                    "issuedOn",
+                    "dueOn"
                 ]
             },
             "CreateMedicationRequest": {
@@ -3430,6 +6097,67 @@
                     "timeOfDay",
                     "startDate",
                     "endDate"
+                ]
+            },
+            "CreateOrganizationRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "timezone": {
+                        "type": "string"
+                    },
+                    "planId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "trialDays": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "adminName": {
+                        "type": "string"
+                    },
+                    "adminEmail": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name",
+                    "adminName",
+                    "adminEmail"
+                ]
+            },
+            "CreateOrganizationResponse": {
+                "type": "object",
+                "properties": {
+                    "organization": {
+                        "$ref": "#/components/schemas/PlatformOrganizationDto"
+                    },
+                    "adminPasswordLink": {
+                        "$ref": "#/components/schemas/PasswordLinkDto"
+                    }
+                },
+                "required": [
+                    "organization",
+                    "adminPasswordLink"
                 ]
             },
             "CreateParticipantRequest": {
@@ -3482,6 +6210,31 @@
                     "lastName"
                 ]
             },
+            "CreatePlatformAnnouncementRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "organizationId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "title",
+                    "body"
+                ]
+            },
             "CreatePollRequest": {
                 "type": "object",
                 "properties": {
@@ -3522,6 +6275,47 @@
                 "required": [
                     "question",
                     "options"
+                ]
+            },
+            "CreateStaffRequest": {
+                "type": "object",
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/Role"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Permission"
+                        }
+                    },
+                    "groupIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "displayName",
+                    "email",
+                    "role"
                 ]
             },
             "CreateUploadRequest": {
@@ -3791,7 +6585,43 @@
                     "HANDOVER",
                     "POLLS",
                     "MESSAGES",
-                    "FEES"
+                    "FEES",
+                    "VACCINATION"
+                ],
+                "x-enum-labels": {
+                    "ATTENDANCE": "Yoklama",
+                    "DAILY_REPORT": "Günlük rapor",
+                    "MEDICATION": "İlaç takibi",
+                    "MEDIA": "Fotoğraf ve video",
+                    "ANNOUNCEMENTS": "Duyurular",
+                    "EVENTS": "Etkinlik ve izin formu",
+                    "MENU": "Yemek listesi",
+                    "HANDOVER": "Teslim zinciri",
+                    "POLLS": "Anket",
+                    "MESSAGES": "Mesajlaşma",
+                    "FEES": "Aidat takibi",
+                    "VACCINATION": "Aşı takibi"
+                }
+            },
+            "FeatureOverrideDto": {
+                "type": "object",
+                "properties": {
+                    "feature": {
+                        "$ref": "#/components/schemas/Feature"
+                    },
+                    "enabled": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "feature"
                 ]
             },
             "FeeChargeDto": {
@@ -3917,7 +6747,12 @@
                     "PAID",
                     "UNPAID",
                     "OVERDUE"
-                ]
+                ],
+                "x-enum-labels": {
+                    "PAID": "Ödendi",
+                    "UNPAID": "Ödenmedi",
+                    "OVERDUE": "Gecikmiş"
+                }
             },
             "GroupDto": {
                 "type": "object",
@@ -4060,6 +6895,93 @@
                 "enum": [
                     "ARRIVED",
                     "PICKED_UP"
+                ],
+                "x-enum-labels": {
+                    "ARRIVED": "Okula ulaştı",
+                    "PICKED_UP": "Teslim edildi"
+                }
+            },
+            "InstitutionAdminDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "passwordSet": {
+                        "type": "boolean"
+                    },
+                    "lastLoginAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "displayName",
+                    "active",
+                    "passwordSet"
+                ]
+            },
+            "InstitutionAdminResponse": {
+                "type": "object",
+                "properties": {
+                    "admin": {
+                        "$ref": "#/components/schemas/InstitutionAdminDto"
+                    },
+                    "passwordLink": {
+                        "$ref": "#/components/schemas/PasswordLinkDto"
+                    }
+                },
+                "required": [
+                    "admin",
+                    "passwordLink"
+                ]
+            },
+            "InstitutionNoticeDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "publishedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "body",
+                    "publishedAt"
                 ]
             },
             "InviteDto": {
@@ -4125,6 +7047,86 @@
                     "expiresAt"
                 ]
             },
+            "InvoiceDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "organizationId": {
+                        "type": "string"
+                    },
+                    "organizationName": {
+                        "type": "string"
+                    },
+                    "number": {
+                        "type": "string"
+                    },
+                    "periodLabel": {
+                        "type": "string"
+                    },
+                    "amountKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "issuedOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "dueOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/InvoiceStatus"
+                    },
+                    "paidAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "organizationId",
+                    "organizationName",
+                    "number",
+                    "periodLabel",
+                    "amountKurus",
+                    "issuedOn",
+                    "dueOn",
+                    "status"
+                ]
+            },
+            "InvoiceStatus": {
+                "type": "string",
+                "enum": [
+                    "PAID",
+                    "OPEN",
+                    "OVERDUE"
+                ],
+                "x-enum-labels": {
+                    "PAID": "Ödendi",
+                    "OPEN": "Bekliyor",
+                    "OVERDUE": "Gecikti"
+                }
+            },
             "LegalDocumentDto": {
                 "type": "object",
                 "properties": {
@@ -4177,7 +7179,11 @@
                 "enum": [
                     "PRIVACY_NOTICE",
                     "EXPLICIT_CONSENT"
-                ]
+                ],
+                "x-enum-labels": {
+                    "PRIVACY_NOTICE": "Aydınlatma metni",
+                    "EXPLICIT_CONSENT": "Açık rıza"
+                }
             },
             "LoginRequest": {
                 "type": "object",
@@ -4261,7 +7267,14 @@
                     "HALF",
                     "LITTLE",
                     "NONE"
-                ]
+                ],
+                "x-enum-labels": {
+                    "ALL": "Hepsini yedi",
+                    "MOST": "Çoğunu yedi",
+                    "HALF": "Yarısını yedi",
+                    "LITTLE": "Az yedi",
+                    "NONE": "Yemedi"
+                }
             },
             "MediaDto": {
                 "type": "object",
@@ -4328,7 +7341,11 @@
                 "enum": [
                     "PHOTO",
                     "VIDEO"
-                ]
+                ],
+                "x-enum-labels": {
+                    "PHOTO": "Fotoğraf",
+                    "VIDEO": "Video"
+                }
             },
             "MediaPage": {
                 "type": "object",
@@ -4535,6 +7552,46 @@
                     "body"
                 ]
             },
+            "MetaDto": {
+                "type": "object",
+                "properties": {
+                    "labels": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "object",
+                            "additionalProperties": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "upload": {
+                        "$ref": "#/components/schemas/UploadRulesDto"
+                    },
+                    "notificationTypes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationTypeDto"
+                        }
+                    },
+                    "surfaces": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "passwordMinLength": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "labels",
+                    "upload",
+                    "notificationTypes",
+                    "surfaces",
+                    "passwordMinLength"
+                ]
+            },
             "Mood": {
                 "type": "string",
                 "enum": [
@@ -4543,7 +7600,14 @@
                     "TIRED",
                     "UPSET",
                     "SICK"
-                ]
+                ],
+                "x-enum-labels": {
+                    "HAPPY": "Neşeli",
+                    "CALM": "Sakin",
+                    "TIRED": "Yorgun",
+                    "UPSET": "Huzursuz",
+                    "SICK": "Hasta"
+                }
             },
             "NotificationDto": {
                 "type": "object",
@@ -4588,6 +7652,28 @@
                     "title",
                     "body",
                     "createdAt"
+                ]
+            },
+            "NotificationTypeDto": {
+                "type": "object",
+                "properties": {
+                    "type": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "dataKeys": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "type",
+                    "title",
+                    "dataKeys"
                 ]
             },
             "OkResponse": {
@@ -4656,6 +7742,30 @@
                     "branding"
                 ]
             },
+            "OrganizationNoteDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "authorName": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "body",
+                    "authorName",
+                    "createdAt"
+                ]
+            },
             "OrganizationSettingsDto": {
                 "type": "object",
                 "properties": {
@@ -4667,11 +7777,75 @@
                         "items": {
                             "$ref": "#/components/schemas/Feature"
                         }
+                    },
+                    "availableFeatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Feature"
+                        }
                     }
                 },
                 "required": [
                     "organization",
                     "enabledFeatures"
+                ]
+            },
+            "OrganizationStatus": {
+                "type": "string",
+                "enum": [
+                    "TRIAL",
+                    "ACTIVE",
+                    "SUSPENDED",
+                    "CANCELLED"
+                ],
+                "x-enum-labels": {
+                    "TRIAL": "Deneme",
+                    "ACTIVE": "Aktif",
+                    "SUSPENDED": "Askıda",
+                    "CANCELLED": "İptal"
+                }
+            },
+            "OrganizationUsageDto": {
+                "type": "object",
+                "properties": {
+                    "participants": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "activeGuardians30d": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "guardians": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "staff": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "storageBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "lastLoginAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participants",
+                    "activeGuardians30d",
+                    "guardians",
+                    "staff",
+                    "storageBytes"
                 ]
             },
             "ParticipantDetailDto": {
@@ -4781,6 +7955,57 @@
                     "fields"
                 ]
             },
+            "PasswordLinkDto": {
+                "type": "object",
+                "properties": {
+                    "link": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "link",
+                    "expiresAt"
+                ]
+            },
+            "PasswordTokenPreview": {
+                "type": "object",
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "organizationName": {
+                        "type": "string"
+                    },
+                    "purpose": {
+                        "$ref": "#/components/schemas/PasswordTokenPurpose"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "displayName",
+                    "organizationName",
+                    "purpose",
+                    "expiresAt"
+                ]
+            },
+            "PasswordTokenPurpose": {
+                "type": "string",
+                "enum": [
+                    "SETUP",
+                    "RESET"
+                ],
+                "x-enum-labels": {
+                    "SETUP": "Hesap açılışı",
+                    "RESET": "Şifre sıfırlama"
+                }
+            },
             "Permission": {
                 "type": "string",
                 "enum": [
@@ -4789,6 +8014,297 @@
                     "ORG_BROADCAST",
                     "MENU",
                     "SETTINGS"
+                ],
+                "x-enum-labels": {
+                    "FEES": "Aidat yönetimi",
+                    "ENROLLMENT": "Kayıt ve davet",
+                    "ORG_BROADCAST": "Kurum geneli paylaşım",
+                    "MENU": "Yemek listesi düzenleme",
+                    "SETTINGS": "Kurum ayarları"
+                }
+            },
+            "PlanDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "monthlyPriceKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "features": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Feature"
+                        }
+                    },
+                    "maxParticipants": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "organizationCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "id",
+                    "code",
+                    "name",
+                    "monthlyPriceKurus",
+                    "features",
+                    "active"
+                ]
+            },
+            "PlatformAnnouncementDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "organizationId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "organizationName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "publishedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "authorName": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "body",
+                    "publishedAt",
+                    "authorName"
+                ]
+            },
+            "PlatformAuthResponse": {
+                "type": "object",
+                "properties": {
+                    "token": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/PlatformUserDto"
+                    }
+                },
+                "required": [
+                    "token",
+                    "expiresAt",
+                    "user"
+                ]
+            },
+            "PlatformOrganizationDetailDto": {
+                "type": "object",
+                "properties": {
+                    "organization": {
+                        "$ref": "#/components/schemas/PlatformOrganizationDto"
+                    },
+                    "entitledFeatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Feature"
+                        }
+                    },
+                    "enabledFeatures": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Feature"
+                        }
+                    },
+                    "overrides": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FeatureOverrideDto"
+                        }
+                    },
+                    "notes": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/OrganizationNoteDto"
+                        }
+                    },
+                    "admins": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/InstitutionAdminDto"
+                        }
+                    }
+                },
+                "required": [
+                    "organization",
+                    "entitledFeatures",
+                    "enabledFeatures",
+                    "overrides",
+                    "notes",
+                    "admins"
+                ]
+            },
+            "PlatformOrganizationDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/OrganizationStatus"
+                    },
+                    "planId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "planName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "trialEndsAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "paidUntil": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "usage": {
+                        "$ref": "#/components/schemas/OrganizationUsageDto"
+                    },
+                    "overdueInvoices": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "status",
+                    "createdAt",
+                    "usage"
+                ]
+            },
+            "PlatformRole": {
+                "type": "string",
+                "enum": [
+                    "ADMIN",
+                    "SUPPORT",
+                    "FINANCE"
+                ],
+                "x-enum-labels": {
+                    "ADMIN": "Platform yöneticisi",
+                    "SUPPORT": "Destek",
+                    "FINANCE": "Finans"
+                }
+            },
+            "PlatformUserDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/PlatformRole"
+                    }
+                },
+                "required": [
+                    "id",
+                    "displayName",
+                    "email",
+                    "role"
                 ]
             },
             "PollDto": {
@@ -5033,6 +8549,107 @@
                     "STAFF",
                     "DRIVER",
                     "GUARDIAN"
+                ],
+                "x-enum-labels": {
+                    "ADMIN": "Yönetici",
+                    "TEACHER": "Öğretmen",
+                    "STAFF": "Personel",
+                    "DRIVER": "Servis görevlisi",
+                    "GUARDIAN": "Veli"
+                }
+            },
+            "SavePlanRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "monthlyPriceKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "features": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Feature"
+                        }
+                    },
+                    "maxParticipants": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "code",
+                    "name",
+                    "monthlyPriceKurus",
+                    "features"
+                ]
+            },
+            "SaveVaccinationRequest": {
+                "type": "object",
+                "properties": {
+                    "vaccine": {
+                        "type": "string"
+                    },
+                    "doseLabel": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "administeredOn": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "dueOn": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "vaccine"
                 ]
             },
             "SendFeeReminderRequest": {
@@ -5083,6 +8700,27 @@
                     "body"
                 ]
             },
+            "SetInvoicePaymentRequest": {
+                "type": "object",
+                "properties": {
+                    "paid": {
+                        "type": "boolean"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "paid"
+                ]
+            },
             "SetPaymentRequest": {
                 "type": "object",
                 "properties": {
@@ -5102,6 +8740,104 @@
                 },
                 "required": [
                     "paid"
+                ]
+            },
+            "StaffAccountResponse": {
+                "type": "object",
+                "properties": {
+                    "member": {
+                        "$ref": "#/components/schemas/StaffMemberDto"
+                    },
+                    "passwordLink": {
+                        "$ref": "#/components/schemas/PasswordLinkDto"
+                    }
+                },
+                "required": [
+                    "member",
+                    "passwordLink"
+                ]
+            },
+            "StaffMemberDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/Role"
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "grantedPermissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Permission"
+                        }
+                    },
+                    "groupIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "passwordSet": {
+                        "type": "boolean"
+                    },
+                    "lastLoginAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "displayName",
+                    "role",
+                    "grantedPermissions",
+                    "groupIds",
+                    "active",
+                    "passwordSet"
+                ]
+            },
+            "StartPasswordResetRequest": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "email"
                 ]
             },
             "ThreadDto": {
@@ -5157,6 +8893,76 @@
                     "unreadCount"
                 ]
             },
+            "UpdateAnnouncementRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "title",
+                    "body"
+                ]
+            },
+            "UpdateEventRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endsAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "location": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "title",
+                    "description",
+                    "startsAt"
+                ]
+            },
+            "UpdateFeatureOverridesRequest": {
+                "type": "object",
+                "properties": {
+                    "overrides": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FeatureOverrideDto"
+                        }
+                    }
+                },
+                "required": [
+                    "overrides"
+                ]
+            },
             "UpdateFeaturesRequest": {
                 "type": "object",
                 "properties": {
@@ -5169,6 +8975,217 @@
                 },
                 "required": [
                     "enabled"
+                ]
+            },
+            "UpdateMedicationRequest": {
+                "type": "object",
+                "properties": {
+                    "dosage": {
+                        "type": "string"
+                    },
+                    "instructions": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "timeOfDay": {
+                        "type": "string"
+                    },
+                    "endDate": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "dosage",
+                    "timeOfDay",
+                    "endDate"
+                ]
+            },
+            "UpdateOrganizationRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "city": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/OrganizationStatus"
+                    },
+                    "planId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "trialEndsAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "paidUntil": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "name",
+                    "status"
+                ]
+            },
+            "UpdateParticipantRequest": {
+                "type": "object",
+                "properties": {
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "lastName": {
+                        "type": "string"
+                    },
+                    "birthDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "allergies": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "groupId",
+                    "firstName",
+                    "lastName"
+                ]
+            },
+            "UpdateStaffRequest": {
+                "type": "object",
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/Role"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Permission"
+                        }
+                    },
+                    "groupIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "displayName",
+                    "role"
+                ]
+            },
+            "UploadRulesDto": {
+                "type": "object",
+                "properties": {
+                    "photoContentTypes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "videoContentTypes": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "maxBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "captionMaxLength": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "photoContentTypes",
+                    "videoContentTypes",
+                    "maxBytes",
+                    "captionMaxLength"
                 ]
             },
             "UploadTicket": {
@@ -5260,6 +9277,93 @@
                     "displayName",
                     "role"
                 ]
+            },
+            "VaccinationDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "vaccine": {
+                        "type": "string"
+                    },
+                    "doseLabel": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "administeredOn": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "dueOn": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/VaccinationStatus"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "recordedByName": {
+                        "type": "string"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "participantId",
+                    "vaccine",
+                    "status",
+                    "recordedByName",
+                    "updatedAt"
+                ]
+            },
+            "VaccinationStatus": {
+                "type": "string",
+                "enum": [
+                    "DONE",
+                    "PLANNED",
+                    "OVERDUE"
+                ],
+                "x-enum-labels": {
+                    "DONE": "Yapıldı",
+                    "PLANNED": "Planlandı",
+                    "OVERDUE": "Gecikti"
+                }
             },
             "VoteRequest": {
                 "type": "object",

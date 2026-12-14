@@ -1,15 +1,18 @@
 package app.kres.server.core
 
+import app.kres.server.auth.PlatformPrincipal
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.db.*
 import app.kres.shared.model.*
+import io.ktor.http.HttpStatusCode
+import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
 import java.util.UUID
 
 /**
  * Bir isteği yapan kullanıcının o anki durumu: izinleri, kurumunda açık modüller ve
- * bekleyen KVKK onayı. Token yalnızca kimliği taşır; bunlar her istekte veritabanından okunur,
- * böylece yönetici bir izni ya da modülü kapattığında etkisi hemen görülür.
+ * bekleyen KVKK onayı. Token yalnızca kimliği ve oturumu taşır; bunlar her istekte veritabanından okunur,
+ * böylece yönetici bir izni ya da modülü kapattığında, oturum iptal edildiğinde etkisi hemen görülür.
  */
 data class UserContext(
     val principal: UserPrincipal,
@@ -21,12 +24,22 @@ data class UserContext(
     fun has(feature: Feature) = feature in features
 }
 
+/** Platform Yönetimi isteğini yapan ekip üyesi. */
+data class PlatformContext(val principal: PlatformPrincipal, val displayName: String)
+
 object Policy {
 
-    /** Kullanıcı pasifleştirildiyse null döner (oturumu artık geçersizdir). */
-    fun load(principal: UserPrincipal): UserContext? {
-        val active = Users.select(Users.active).where { Users.id eq principal.userId }.singleOrNull()?.get(Users.active) ?: return null
-        if (!active) return null
+    /**
+     * Oturum iptal edilmişse, süresi dolmuşsa ya da kullanıcı kapatılmışsa null döner (istek 401 alır).
+     * Kurum askıdaysa ya da iptal edildiyse 403 `organization_suspended` fırlatır.
+     */
+    fun load(principal: UserPrincipal, now: Instant): UserContext? {
+        if (!Sessions.isActive(principal.sessionId, now)) return null
+        val row = Users.join(Organizations, JoinType.INNER, Users.orgId, Organizations.id)
+            .select(Users.active, Users.orgId, Organizations.status)
+            .where { Users.id eq principal.userId }.singleOrNull() ?: return null
+        if (!row[Users.active] || row[Users.orgId] != principal.orgId) return null
+        requireOrganizationOpen(row[Organizations.status])
         return UserContext(
             principal = principal,
             permissions = permissionsOf(principal.userId, principal.role),
@@ -41,10 +54,42 @@ object Policy {
         return effectivePermissions(role, granted)
     }
 
+    fun loadPlatform(principal: PlatformPrincipal, now: Instant): PlatformContext? {
+        if (!Sessions.isActive(principal.sessionId, now)) return null
+        val row = PlatformUsers.select(PlatformUsers.active, PlatformUsers.displayName, PlatformUsers.role)
+            .where { PlatformUsers.id eq principal.userId }.singleOrNull() ?: return null
+        if (!row[PlatformUsers.active] || row[PlatformUsers.role] != principal.role.name) return null
+        return PlatformContext(principal, row[PlatformUsers.displayName])
+    }
+
+    /** Askıdaki ya da iptal edilmiş kurumun kullanıcıları giriş yapamaz ve API'yi kullanamaz. */
+    fun requireOrganizationOpen(status: String) {
+        if (status == OrganizationStatus.SUSPENDED.name || status == OrganizationStatus.CANCELLED.name) {
+            throw ApiException(HttpStatusCode.Forbidden, "organization_suspended", "Kurumunuzun hesabı şu anda kapalı. Kurum yönetiminizle iletişime geçin.")
+        }
+    }
+
+    /**
+     * Kurumda çalışan modüller: kurumun açtıkları ile paketinin izin verdiklerinin kesişimi.
+     * Platform bir modülü kuruma kapatırsa kurum yöneticisinin ayarı ne olursa olsun kapanır.
+     */
     fun enabledFeatures(orgId: UUID): Set<Feature> =
         OrganizationFeatures.select(OrganizationFeatures.feature).where { OrganizationFeatures.orgId eq orgId }
             .mapNotNull { row -> Feature.entries.find { it.name == row[OrganizationFeatures.feature] } }
-            .toSet()
+            .toSet() intersect entitledFeatures(orgId)
+
+    /** Kurumun kullanabileceği modüller: paket (paket yoksa hepsi) + kuruma özel açılanlar - kapatılanlar. */
+    fun entitledFeatures(orgId: UUID): Set<Feature> {
+        val planId = Organizations.select(Organizations.planId).where { Organizations.id eq orgId }.singleOrNull()?.get(Organizations.planId)
+        val base = if (planId == null) Feature.entries.toSet() else planFeatures(planId)
+        val overrides = OrganizationFeatureOverrides.selectAll().where { OrganizationFeatureOverrides.orgId eq orgId }
+            .mapNotNull { row -> Feature.entries.find { it.name == row[OrganizationFeatureOverrides.feature] }?.let { it to row[OrganizationFeatureOverrides.enabled] } }
+        return base + overrides.filter { it.second }.map { it.first } - overrides.filter { !it.second }.map { it.first }.toSet()
+    }
+
+    fun planFeatures(planId: UUID): Set<Feature> =
+        PlanFeatures.select(PlanFeatures.feature).where { PlanFeatures.planId eq planId }
+            .mapNotNull { row -> Feature.entries.find { it.name == row[PlanFeatures.feature] } }.toSet()
 
     // ---------- KVKK ----------
 
@@ -97,10 +142,17 @@ object Policy {
      * Çocuğun fotoğraf/video rızası: güncel MEDIA açık rıza metnine en az bir veli onay vermiş
      * ve hiçbir veli reddetmemiş olmalı. Kurum metni yayınlamadıysa rıza yok sayılır.
      */
-    fun mediaConsent(orgId: UUID, participantIds: Collection<UUID>): Map<UUID, Boolean> {
+    fun mediaConsent(orgId: UUID, participantIds: Collection<UUID>): Map<UUID, Boolean> =
+        explicitConsent(orgId, ConsentPurpose.MEDIA, participantIds)
+
+    /** Çocuğun sağlık verisi (ilaç, aşı) rızası; kural [mediaConsent] ile aynıdır. */
+    fun healthConsent(orgId: UUID, participantIds: Collection<UUID>): Map<UUID, Boolean> =
+        explicitConsent(orgId, ConsentPurpose.HEALTH, participantIds)
+
+    private fun explicitConsent(orgId: UUID, purpose: ConsentPurpose, participantIds: Collection<UUID>): Map<UUID, Boolean> {
         if (participantIds.isEmpty()) return emptyMap()
         val doc = currentDocuments(orgId).firstOrNull {
-            it[LegalDocuments.kind] == LegalDocumentKind.EXPLICIT_CONSENT.name && it[LegalDocuments.purpose] == ConsentPurpose.MEDIA.name
+            it[LegalDocuments.kind] == LegalDocumentKind.EXPLICIT_CONSENT.name && it[LegalDocuments.purpose] == purpose.name
         } ?: return participantIds.associateWith { false }
         val docId = doc[LegalDocuments.id]
 

@@ -3,6 +3,9 @@ package app.kres.server.openapi
 import app.kres.shared.api.Api
 import app.kres.shared.api.Endpoint
 import app.kres.shared.api.ParamType
+import app.kres.shared.api.Realm
+import app.kres.shared.model.AppSurface
+import app.kres.shared.model.EnumLabels
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.descriptors.PolymorphicKind
 import kotlinx.serialization.descriptors.PrimitiveKind
@@ -38,7 +41,12 @@ object OpenApi {
             putJsonObject("info") {
                 put("title", "Kreş API")
                 put("version", "1")
-                put("description", "shared/src/commonMain/kotlin/app/kres/shared/api/Api.kt sözleşmesinden otomatik üretilir.")
+                put(
+                    "description",
+                    "shared/src/commonMain/kotlin/app/kres/shared/api/Api.kt ve PlatformApi.kt sözleşmesinden otomatik üretilir. " +
+                        "Yüzler: " + AppSurface.entries.joinToString { "${it.title} (${it.name.lowercase()})" } + ". " +
+                        "Enum'ların Türkçe etiketleri x-enum-labels alanındadır; aynı bilgi GET /api/meta ile de alınır.",
+                )
             }
             if (serverUrl != null) putJsonArray("servers") { addJsonObject { put("url", serverUrl) } }
             putJsonObject("paths") {
@@ -58,9 +66,17 @@ object OpenApi {
 
     private fun operation(ep: Endpoint<*, *>, schemas: MutableMap<String, JsonObject>) = buildJsonObject {
         put("operationId", ep.operationId)
+        put("x-realm", ep.realm.name.lowercase())
+        // Erişim kuralları makine okunur biçimde de yazılır (istemciler açıklama metnini ayrıştırmasın).
+        ep.roles?.let { roles -> putJsonArray("x-kres-roles") { roles.forEach { add(it.name) } } }
+        ep.permission?.let { put("x-kres-permission", it.name) }
+        ep.feature?.let { put("x-kres-feature", it.name) }
+        ep.platformRoles?.let { roles -> putJsonArray("x-kres-platform-roles") { roles.forEach { add(it.name) } } }
         put("summary", ep.summary)
         putJsonArray("tags") { add(ep.tag) }
         val notes = buildList {
+            if (ep.realm == Realm.PLATFORM) add("Platform Yönetimi oturumu gerekir")
+            ep.platformRoles?.let { add("Platform rolleri: " + it.joinToString { r -> r.name }) }
             ep.roles?.let { add("Roller: " + it.joinToString { r -> r.name }) }
             ep.permission?.let { add("İzin: ${it.name}") }
             ep.feature?.let { add("Modül: ${it.name}") }
@@ -129,6 +145,9 @@ object OpenApi {
                     buildJsonObject {
                         put("type", "string")
                         putJsonArray("enum") { (0 until d.elementsCount).forEach { add(d.getElementName(it)) } }
+                        val labels = EnumLabels.all[d.serialName.removeSuffix("?").substringAfterLast('.')]
+                            ?: error("${d.serialName} için Türkçe etiket yok; shared/model/Meta.kt › EnumLabels'a ekleyin")
+                        putJsonObject("x-enum-labels") { labels.forEach { (k, v) -> put(k, v) } }
                     }
                 }
                 StructureKind.CLASS, StructureKind.OBJECT -> ref(d, schemas) { classSchema(d, schemas) }
