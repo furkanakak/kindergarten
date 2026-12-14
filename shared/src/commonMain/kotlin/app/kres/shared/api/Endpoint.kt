@@ -59,7 +59,7 @@ data class QueryParam(
  * [path] Ktor biçiminde yol parametreleri içerir: `/api/groups/{groupId}/attendance`.
  * [request] null ise istek gövdesi yoktur.
  */
-class Endpoint<Req : Any, Res : Any>(
+class Endpoint<Req : Any, Res>(
     val method: HttpVerb,
     val path: String,
     val request: KSerializer<Req>?,

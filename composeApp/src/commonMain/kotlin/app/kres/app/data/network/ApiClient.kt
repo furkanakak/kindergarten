@@ -69,7 +69,7 @@ class ApiClient(
     val sessionExpired: SharedFlow<SessionEnd> = _sessionExpired.asSharedFlow()
 
     /** Gövdesiz (GET) uç nokta. [query] içindeki null değerler gönderilmez. */
-    suspend fun <Res : Any> get(
+    suspend fun <Res> get(
         endpoint: Endpoint<Nothing, Res>,
         path: Map<String, String> = emptyMap(),
         query: Map<String, Any?> = emptyMap(),
@@ -109,7 +109,7 @@ class ApiClient(
         }
     }
 
-    private suspend fun <Req : Any, Res : Any> execute(
+    private suspend fun <Req : Any, Res> execute(
         endpoint: Endpoint<Req, Res>,
         body: Req?,
         path: Map<String, String>,

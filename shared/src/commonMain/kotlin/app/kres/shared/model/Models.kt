@@ -673,6 +673,41 @@ data class RecordHandoverRequest(
     val pickupPersonId: String? = null,
 )
 
+/** Velinin "bugün çocuğu kim alacak?" seçimi. */
+@Serializable
+enum class PickupPlanWho(val title: String) {
+    MOTHER("Anne"),
+    FATHER("Baba"),
+    OTHER("Başka biri"),
+}
+
+/**
+ * Velinin bugünkü teslim planı (çocuk + gün başına tek kayıt; yeniden seçilince üzerine yazılır). Öğretmen teslim
+ * ederken görür. [OTHER] için ad ve yakınlık isteğe bağlıdır.
+ */
+@Serializable
+data class PickupPlanDto(
+    val participantId: String,
+    val date: LocalDate,
+    val who: PickupPlanWho,
+    val personName: String? = null,
+    val relation: String? = null,
+    val setByName: String,
+    val setAt: Instant,
+)
+
+/** Gün her zaman kurumun bugünüdür (kurum saat dilimine göre). */
+@Serializable
+data class PickupPlanRequest(
+    val who: PickupPlanWho,
+    val personName: String? = null,
+    val relation: String? = null,
+) {
+    companion object {
+        const val MAX_TEXT = 100
+    }
+}
+
 // ---------- Anket ----------
 
 @Serializable
@@ -901,4 +936,6 @@ data class ChildTodayDto(
     val menu: MenuDayDto? = null,
     val latestMedia: List<MediaDto>,
     val sleep: List<SleepRecordDto> = emptyList(),
+    /** Velinin bugün için bildirdiği teslim planı (yoksa ya da teslim modülü kapalıysa null). */
+    val pickupPlan: PickupPlanDto? = null,
 )

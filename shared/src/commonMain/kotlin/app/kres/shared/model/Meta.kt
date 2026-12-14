@@ -134,6 +134,7 @@ object EnumLabels {
         "MediaKind" to MediaKind.entries.associate { it.name to it.title },
         "ConsentDecision" to ConsentDecision.entries.associate { it.name to it.title },
         "HandoverType" to HandoverType.entries.associate { it.name to it.title },
+        "PickupPlanWho" to PickupPlanWho.entries.associate { it.name to it.title },
         "FeeStatus" to FeeStatus.entries.associate { it.name to it.title },
         "LegalDocumentKind" to LegalDocumentKind.entries.associate { it.name to it.title },
         "ConsentPurpose" to ConsentPurpose.entries.associate { it.name to it.title },

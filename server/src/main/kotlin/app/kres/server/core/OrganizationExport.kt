@@ -72,6 +72,7 @@ object OrganizationExport {
         Part(HealthConditions) { HealthConditions.participantId inSubQuery participants(it) },
         Part(EmergencyContacts) { EmergencyContacts.participantId inSubQuery participants(it) },
         Part(PickupPeople) { PickupPeople.participantId inSubQuery participants(it) },
+        Part(PickupPlans) { PickupPlans.participantId inSubQuery participants(it) },
         Part(SleepRecords) { SleepRecords.participantId inSubQuery participants(it) },
         Part(PreRegistrations) { PreRegistrations.orgId eq it },
         Part(Media) { Media.orgId eq it },
