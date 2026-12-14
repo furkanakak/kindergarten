@@ -58,6 +58,11 @@ import kotlin.test.Test
 @OptIn(ExperimentalComposeUiApi::class)
 class ScreenshotTour {
     private val outDir: File? = System.getProperty("kres.screenshots.dir")?.takeIf { it.isNotBlank() }?.let(::File)
+    /** Yalnızca bazı boyutlar için (ör. -Pkres.screenshots.devices=iphone,mac); verilmezse hepsi. */
+    private val devices: List<Device> = System.getProperty("kres.screenshots.devices")?.takeIf { it.isNotBlank() }
+        ?.split(',')?.map { it.trim().lowercase() }
+        ?.let { wanted -> Device.entries.filter { d -> wanted.any { d.folder.startsWith(it) } } }
+        ?: Device.entries
     private val apiBaseUrl: String = System.getProperty("kres.apiBaseUrl")?.takeIf { it.isNotBlank() } ?: "http://localhost:8080"
 
     private enum class Device(val folder: String, val width: Int, val height: Int, val density: Float, val phone: Boolean) {
@@ -84,7 +89,7 @@ class ScreenshotTour {
     @Test
     fun captureMainScreens() {
         val dir = outDir ?: return // Belge üretimi istenmedi.
-        for (device in Device.entries) {
+        for (device in devices) {
             captureLogin(dir, device)
             for (persona in personas) capture(dir, device, persona)
         }

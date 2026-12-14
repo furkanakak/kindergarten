@@ -205,7 +205,7 @@ fun javaFxClassifier(): String {
 
 // Ekran görüntüsü turu (bkz. desktopTest › ScreenshotTour): yalnızca -Pkres.screenshots.dir verilince çalışır.
 tasks.withType<Test>().configureEach {
-    listOf("kres.screenshots.dir", "kres.apiBaseUrl").forEach { key ->
+    listOf("kres.screenshots.dir", "kres.screenshots.devices", "kres.apiBaseUrl").forEach { key ->
         providers.gradleProperty(key).orNull?.let { value ->
             systemProperty(key, if (key.endsWith(".dir")) rootProject.file(value).absolutePath else value)
         }
