@@ -78,10 +78,13 @@ object Api {
     val institutionNotices = get<List<InstitutionNoticeDto>>("/api/organization/notices", "Kurum", "Platform ekibinin kuruma duyuruları", ADMIN_ONLY)
 
     // ---- Personel ve izin yönetimi (yalnızca yönetici rolü; izinle devredilemez) ----
-    val staff = get<List<StaffMemberDto>>("/api/staff", "Personel", "Personel hesapları, izinleri ve sınıfları", ADMIN_ONLY)
-    val createStaff = send<CreateStaffRequest, StaffAccountResponse>(HttpVerb.POST, "/api/staff", "Personel", "Personel hesabı açar; şifre belirleme linki döner", ADMIN_ONLY)
-    val updateStaff = send<UpdateStaffRequest, StaffMemberDto>(HttpVerb.PUT, "/api/staff/{userId}", "Personel", "Rol, izin, sınıf; hesabı kapatma", ADMIN_ONLY)
-    val staffPasswordReset = send<OkResponse, PasswordLinkDto>(HttpVerb.POST, "/api/staff/{userId}/password-reset", "Personel", "Personel için şifre sıfırlama linki üretir", ADMIN_ONLY)
+    val staff = get<List<StaffMemberDto>>("/api/staff", "Personel", "Personel hesapları, izinleri ve sınıfları", ALL_STAFF, Permission.STAFF)
+    val createStaff = send<CreateStaffRequest, StaffAccountResponse>(HttpVerb.POST, "/api/staff", "Personel", "Personel hesabı açar; şifre belirleme linki döner", ALL_STAFF, Permission.STAFF)
+    val updateStaff = send<UpdateStaffRequest, StaffMemberDto>(HttpVerb.PUT, "/api/staff/{userId}", "Personel", "Rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)", ALL_STAFF, Permission.STAFF)
+    val staffPasswordReset = send<OkResponse, PasswordLinkDto>(HttpVerb.POST, "/api/staff/{userId}/password-reset", "Personel", "Personel için şifre sıfırlama linki üretir", ALL_STAFF, Permission.STAFF)
+    val deactivateStaff = send<StaffStatusRequest, StaffMemberDto>(HttpVerb.POST, "/api/staff/{userId}/deactivate", "Personel", "Kişiyi sistemden çıkarır: hesap pasife alınır, oturumları hemen düşer; kayıt silinmez", ALL_STAFF, Permission.STAFF)
+    val reactivateStaff = send<StaffStatusRequest, StaffMemberDto>(HttpVerb.POST, "/api/staff/{userId}/reactivate", "Personel", "Sistemden çıkarılan kişinin hesabını geri açar", ALL_STAFF, Permission.STAFF)
+    val staffAccessLog = get<List<StaffAccessEventDto>>("/api/staff/access-log", "Personel", "Yetki değişiklik kaydı: hesap açma, rol, izin, çıkarma ve geri açma; kim, kime, ne zaman (yeniden eskiye)", ALL_STAFF, Permission.STAFF)
 
     // ---- Kurum, grup, çocuk ----
     val groups = get<List<GroupDto>>("/api/groups", "Kurum", "Erişilebilen gruplar (sınıflar)")
@@ -193,7 +196,7 @@ object Api {
         login, invitePreview, redeemInvite, branding, me, registerDevice, logout, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, institutionNotices,
-        staff, createStaff, updateStaff, staffPasswordReset,
+        staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, staffAccessLog,
         groups, groupParticipants, participant, createParticipant, updateParticipant, createInvite, invites,
         childToday,
         groupAttendance, saveAttendance, reportAbsence,

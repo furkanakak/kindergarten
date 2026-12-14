@@ -296,13 +296,13 @@ export interface paths {
         };
         /**
          * Personel hesapları, izinleri ve sınıfları
-         * @description Roller: ADMIN
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
          */
         get: operations["getStaff"];
         put?: never;
         /**
          * Personel hesabı açar; şifre belirleme linki döner
-         * @description Roller: ADMIN
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
          */
         post: operations["postStaff"];
         delete?: never;
@@ -320,8 +320,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Rol, izin, sınıf; hesabı kapatma
-         * @description Roller: ADMIN
+         * Rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
          */
         put: operations["putStaffUserId"];
         post?: never;
@@ -342,9 +342,69 @@ export interface paths {
         put?: never;
         /**
          * Personel için şifre sıfırlama linki üretir
-         * @description Roller: ADMIN
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
          */
         post: operations["postStaffUserIdPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/{userId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kişiyi sistemden çıkarır: hesap pasife alınır, oturumları hemen düşer; kayıt silinmez
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         */
+        post: operations["postStaffUserIdDeactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/{userId}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sistemden çıkarılan kişinin hesabını geri açar
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         */
+        post: operations["postStaffUserIdReactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/staff/access-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Yetki değişiklik kaydı: hesap açma, rol, izin, çıkarma ve geri açma; kim, kime, ne zaman (yeniden eskiye)
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         */
+        get: operations["getStaffAccessLog"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1445,6 +1505,106 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/organizations/{organizationId}/staff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kurumun öğretmen ve personeli: ad, rol, son giriş, durum (çocuk verisi yok)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformOrganizationsOrganizationIdStaff"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/staff/{userId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Personeli sistemden çıkar: hesap pasife alınır, oturumları hemen düşer
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        post: operations["postPlatformOrganizationsOrganizationIdStaffUserIdDeactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/staff/{userId}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sistemden çıkarılan personelin hesabını geri aç
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        post: operations["postPlatformOrganizationsOrganizationIdStaffUserIdReactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/staff/{userId}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Personelin rolünü ve izinlerini değiştir (ör. yeni müdür ata, personel yönetimi iznini ver / geri al)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        put: operations["putPlatformOrganizationsOrganizationIdStaffUserIdAccess"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/staff-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kurumun personel yetki değişiklik kaydı
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformOrganizationsOrganizationIdStaffLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/organizations/{organizationId}/password-resets": {
         parameters: {
             query?: never;
@@ -2170,7 +2330,7 @@ export interface components {
         /** @enum {string} */
         PasswordTokenPurpose: "SETUP" | "RESET";
         /** @enum {string} */
-        Permission: "FEES" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "SETTINGS";
+        Permission: "FEES" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "SETTINGS" | "STAFF";
         PlanDto: {
             id: string;
             code: string;
@@ -2224,6 +2384,16 @@ export interface components {
         };
         /** @enum {string} */
         PlatformRole: "ADMIN" | "SUPPORT" | "FINANCE";
+        PlatformStaffMemberDto: {
+            id: string;
+            displayName: string;
+            role: components["schemas"]["Role"];
+            grantedPermissions: components["schemas"]["Permission"][];
+            active: boolean;
+            passwordSet: boolean;
+            lastLoginAt?: string | null;
+            lastStatusChange?: components["schemas"]["StaffStatusChangeDto"] | null;
+        };
         PlatformUserDto: {
             id: string;
             displayName: string;
@@ -2322,6 +2492,24 @@ export interface components {
             paid: boolean;
             note?: string | null;
         };
+        /** @enum {string} */
+        StaffAccessAction: "CREATED" | "ROLE_CHANGED" | "PERMISSION_GRANTED" | "PERMISSION_REVOKED" | "DEACTIVATED" | "REACTIVATED";
+        StaffAccessEventDto: {
+            id: string;
+            userId: string;
+            userName: string;
+            action: components["schemas"]["StaffAccessAction"];
+            detail?: string | null;
+            by: string;
+            /** Format: date-time */
+            at: string;
+            reason?: string | null;
+        };
+        StaffAccessRequest: {
+            role: components["schemas"]["Role"];
+            permissions?: components["schemas"]["Permission"][];
+            reason?: string | null;
+        };
         StaffAccountResponse: {
             member: components["schemas"]["StaffMemberDto"];
             passwordLink: components["schemas"]["PasswordLinkDto"];
@@ -2337,6 +2525,17 @@ export interface components {
             active: boolean;
             passwordSet: boolean;
             lastLoginAt?: string | null;
+            lastStatusChange?: components["schemas"]["StaffStatusChangeDto"] | null;
+        };
+        StaffStatusChangeDto: {
+            active: boolean;
+            by: string;
+            /** Format: date-time */
+            at: string;
+            reason?: string | null;
+        };
+        StaffStatusRequest: {
+            reason?: string | null;
         };
         StartPasswordResetRequest: {
             email: string;
@@ -2400,7 +2599,6 @@ export interface components {
             phone?: string | null;
             permissions?: components["schemas"]["Permission"][];
             groupIds?: string[];
-            active?: boolean;
         };
         UploadRulesDto: {
             photoContentTypes: string[];
@@ -2549,6 +2747,7 @@ export type PlatformAuthResponse = components['schemas']['PlatformAuthResponse']
 export type PlatformOrganizationDetailDto = components['schemas']['PlatformOrganizationDetailDto'];
 export type PlatformOrganizationDto = components['schemas']['PlatformOrganizationDto'];
 export type PlatformRole = components['schemas']['PlatformRole'];
+export type PlatformStaffMemberDto = components['schemas']['PlatformStaffMemberDto'];
 export type PlatformUserDto = components['schemas']['PlatformUserDto'];
 export type PollDto = components['schemas']['PollDto'];
 export type PollOptionDto = components['schemas']['PollOptionDto'];
@@ -2566,8 +2765,13 @@ export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResp
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
 export type SetInvoicePaymentRequest = components['schemas']['SetInvoicePaymentRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
+export type StaffAccessAction = components['schemas']['StaffAccessAction'];
+export type StaffAccessEventDto = components['schemas']['StaffAccessEventDto'];
+export type StaffAccessRequest = components['schemas']['StaffAccessRequest'];
 export type StaffAccountResponse = components['schemas']['StaffAccountResponse'];
 export type StaffMemberDto = components['schemas']['StaffMemberDto'];
+export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto'];
+export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
 export type ThreadDto = components['schemas']['ThreadDto'];
 export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
@@ -3209,6 +3413,105 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PasswordLinkDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postStaffUserIdDeactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postStaffUserIdReactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffMemberDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getStaffAccessLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccessEventDto"][];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
@@ -5552,6 +5855,176 @@ export interface operations {
             };
         };
     };
+    getPlatformOrganizationsOrganizationIdStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformStaffMemberDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformOrganizationsOrganizationIdStaffUserIdDeactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformStaffMemberDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformOrganizationsOrganizationIdStaffUserIdReactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformStaffMemberDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putPlatformOrganizationsOrganizationIdStaffUserIdAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffAccessRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformStaffMemberDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformOrganizationsOrganizationIdStaffLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffAccessEventDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     postPlatformOrganizationsOrganizationIdPasswordResets: {
         parameters: {
             query?: never;
@@ -5901,7 +6374,8 @@ export const mediaKindValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const moodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Mood"]> = ["HAPPY", "CALM", "TIRED", "UPSET", "SICK"];
 export const organizationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OrganizationStatus"]> = ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"];
 export const passwordTokenPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PasswordTokenPurpose"]> = ["SETUP", "RESET"];
-export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "ENROLLMENT", "ORG_BROADCAST", "MENU", "SETTINGS"];
+export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "ENROLLMENT", "ORG_BROADCAST", "MENU", "SETTINGS", "STAFF"];
 export const platformRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformRole"]> = ["ADMIN", "SUPPORT", "FINANCE"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["ADMIN", "TEACHER", "STAFF", "DRIVER", "GUARDIAN"];
+export const staffAccessActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StaffAccessAction"]> = ["CREATED", "ROLE_CHANGED", "PERMISSION_GRANTED", "PERMISSION_REVOKED", "DEACTIVATED", "REACTIVATED"];
 export const vaccinationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["VaccinationStatus"]> = ["DONE", "PLANNED", "OVERDUE"];

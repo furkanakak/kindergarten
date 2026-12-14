@@ -48,6 +48,12 @@ enum class Permission(val title: String) {
     MENU("Yemek listesi düzenleme"),
     /** Modülleri, KVKK metinlerini ve kurum ayarlarını yönetme. */
     SETTINGS("Kurum ayarları"),
+    /**
+     * Personel ekleme, düzenleme, sistemden çıkarma ve geri açma. Yönetici varsayılan olarak sahiptir;
+     * istediği öğretmene ya da personele verebilir. Yönetici olmayan bu izinle yönetici hesaplarına dokunamaz
+     * ve yalnızca kendi sahip olduğu izinleri verebilir (bkz. [AccessRules.canManageStaff]).
+     */
+    STAFF("Personel yönetimi"),
 }
 
 /**

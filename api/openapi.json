@@ -697,13 +697,17 @@
                 "operationId": "getStaff",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
+                "x-kres-permission": "STAFF",
                 "summary": "Personel hesapları, izinleri ve sınıfları",
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -739,13 +743,17 @@
                 "operationId": "postStaff",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
+                "x-kres-permission": "STAFF",
                 "summary": "Personel hesabı açar; şifre belirleme linki döner",
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -790,13 +798,17 @@
                 "operationId": "putStaffUserId",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
-                "summary": "Rol, izin, sınıf; hesabı kapatma",
+                "x-kres-permission": "STAFF",
+                "summary": "Rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)",
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -851,13 +863,17 @@
                 "operationId": "postStaffUserIdPasswordReset",
                 "x-realm": "organization",
                 "x-kres-roles": [
-                    "ADMIN"
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
                 ],
+                "x-kres-permission": "STAFF",
                 "summary": "Personel için şifre sıfırlama linki üretir",
                 "tags": [
                     "Personel"
                 ],
-                "description": "Roller: ADMIN",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
                 "security": [
                     {
                         "bearer": []
@@ -890,6 +906,184 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/PasswordLinkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/staff/{userId}/deactivate": {
+            "post": {
+                "operationId": "postStaffUserIdDeactivate",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "STAFF",
+                "summary": "Kişiyi sistemden çıkarır: hesap pasife alınır, oturumları hemen düşer; kayıt silinmez",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StaffStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StaffMemberDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/staff/{userId}/reactivate": {
+            "post": {
+                "operationId": "postStaffUserIdReactivate",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "STAFF",
+                "summary": "Sistemden çıkarılan kişinin hesabını geri açar",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StaffStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/StaffMemberDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/staff/access-log": {
+            "get": {
+                "operationId": "getStaffAccessLog",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "STAFF",
+                "summary": "Yetki değişiklik kaydı: hesap açma, rol, izin, çıkarma ve geri açma; kim, kime, ne zaman (yeniden eskiye)",
+                "tags": [
+                    "Personel"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/StaffAccessEventDto"
+                                    }
                                 }
                             }
                         }
@@ -4867,6 +5061,323 @@
                 }
             }
         },
+        "/api/platform/organizations/{organizationId}/staff": {
+            "get": {
+                "operationId": "getPlatformOrganizationsOrganizationIdStaff",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurumun öğretmen ve personeli: ad, rol, son giriş, durum (çocuk verisi yok)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PlatformStaffMemberDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/staff/{userId}/deactivate": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdStaffUserIdDeactivate",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Personeli sistemden çıkar: hesap pasife alınır, oturumları hemen düşer",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StaffStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformStaffMemberDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/staff/{userId}/reactivate": {
+            "post": {
+                "operationId": "postPlatformOrganizationsOrganizationIdStaffUserIdReactivate",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Sistemden çıkarılan personelin hesabını geri aç",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StaffStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformStaffMemberDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/staff/{userId}/access": {
+            "put": {
+                "operationId": "putPlatformOrganizationsOrganizationIdStaffUserIdAccess",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
+                "summary": "Personelin rolünü ve izinlerini değiştir (ör. yeni müdür ata, personel yönetimi iznini ver / geri al)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StaffAccessRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformStaffMemberDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/staff-log": {
+            "get": {
+                "operationId": "getPlatformOrganizationsOrganizationIdStaffLog",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurumun personel yetki değişiklik kaydı",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/StaffAccessEventDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/platform/organizations/{organizationId}/password-resets": {
             "post": {
                 "operationId": "postPlatformOrganizationsOrganizationIdPasswordResets",
@@ -8013,14 +8524,16 @@
                     "ENROLLMENT",
                     "ORG_BROADCAST",
                     "MENU",
-                    "SETTINGS"
+                    "SETTINGS",
+                    "STAFF"
                 ],
                 "x-enum-labels": {
                     "FEES": "Aidat yönetimi",
                     "ENROLLMENT": "Kayıt ve davet",
                     "ORG_BROADCAST": "Kurum geneli paylaşım",
                     "MENU": "Yemek listesi düzenleme",
-                    "SETTINGS": "Kurum ayarları"
+                    "SETTINGS": "Kurum ayarları",
+                    "STAFF": "Personel yönetimi"
                 }
             },
             "PlanDto": {
@@ -8283,6 +8796,61 @@
                     "SUPPORT": "Destek",
                     "FINANCE": "Finans"
                 }
+            },
+            "PlatformStaffMemberDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/Role"
+                    },
+                    "grantedPermissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Permission"
+                        }
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "passwordSet": {
+                        "type": "boolean"
+                    },
+                    "lastLoginAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "lastStatusChange": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/StaffStatusChangeDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "displayName",
+                    "role",
+                    "grantedPermissions",
+                    "active",
+                    "passwordSet"
+                ]
             },
             "PlatformUserDto": {
                 "type": "object",
@@ -8742,6 +9310,104 @@
                     "paid"
                 ]
             },
+            "StaffAccessAction": {
+                "type": "string",
+                "enum": [
+                    "CREATED",
+                    "ROLE_CHANGED",
+                    "PERMISSION_GRANTED",
+                    "PERMISSION_REVOKED",
+                    "DEACTIVATED",
+                    "REACTIVATED"
+                ],
+                "x-enum-labels": {
+                    "CREATED": "Hesap açıldı",
+                    "ROLE_CHANGED": "Rol değişti",
+                    "PERMISSION_GRANTED": "İzin verildi",
+                    "PERMISSION_REVOKED": "İzin geri alındı",
+                    "DEACTIVATED": "Sistemden çıkarıldı",
+                    "REACTIVATED": "Hesap geri açıldı"
+                }
+            },
+            "StaffAccessEventDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "userId": {
+                        "type": "string"
+                    },
+                    "userName": {
+                        "type": "string"
+                    },
+                    "action": {
+                        "$ref": "#/components/schemas/StaffAccessAction"
+                    },
+                    "detail": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "by": {
+                        "type": "string"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "userId",
+                    "userName",
+                    "action",
+                    "by",
+                    "at"
+                ]
+            },
+            "StaffAccessRequest": {
+                "type": "object",
+                "properties": {
+                    "role": {
+                        "$ref": "#/components/schemas/Role"
+                    },
+                    "permissions": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Permission"
+                        }
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "role"
+                ]
+            },
             "StaffAccountResponse": {
                 "type": "object",
                 "properties": {
@@ -8817,6 +9483,16 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "lastStatusChange": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/StaffStatusChangeDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -8828,6 +9504,51 @@
                     "active",
                     "passwordSet"
                 ]
+            },
+            "StaffStatusChangeDto": {
+                "type": "object",
+                "properties": {
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "by": {
+                        "type": "string"
+                    },
+                    "at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "active",
+                    "by",
+                    "at"
+                ]
+            },
+            "StaffStatusRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
             },
             "StartPasswordResetRequest": {
                 "type": "object",
@@ -9147,9 +9868,6 @@
                         "items": {
                             "type": "string"
                         }
-                    },
-                    "active": {
-                        "type": "boolean"
                     }
                 },
                 "required": [

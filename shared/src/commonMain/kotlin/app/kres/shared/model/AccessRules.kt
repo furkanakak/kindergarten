@@ -37,8 +37,30 @@ object AccessRules {
     /** Teslim zincirini görebilenler (veli kendi çocuğununkini). */
     val HANDOVER_READERS: Set<Role> = setOf(ADMIN, TEACHER, DRIVER, GUARDIAN)
 
-    /** Yalnızca kurum yöneticisi: personel hesapları ve izinleri. */
+    /** Yalnızca kurum yöneticisi: platform duyuruları. */
     val ADMIN_ONLY: Set<Role> = setOf(ADMIN)
+
+    /** Personel hesabı olabilen roller (veli davetle açılır, personel ekranında yönetilmez). */
+    val STAFF_ROLES: Set<Role> = setOf(ADMIN, TEACHER, STAFF, DRIVER)
+
+    /**
+     * Personel yönetimi izni ([Permission.STAFF]) olan kişi bu hesaba dokunabilir mi (düzenleme, şifre linki,
+     * sistemden çıkarma / geri açma)? Yönetici olmayan, yönetici hesaplarını yönetemez; böylece izin
+     * verilen bir öğretmen müdürü sistemden çıkaramaz.
+     */
+    fun canManageStaff(actorRole: Role, targetRole: Role): Boolean =
+        actorRole == ADMIN || targetRole != ADMIN
+
+    /** Personel yönetimi izni olan kişinin açabileceği / atayabileceği roller. */
+    fun assignableRoles(actorRole: Role): Set<Role> =
+        if (actorRole == ADMIN) STAFF_ROLES else STAFF_ROLES - ADMIN
+
+    /**
+     * Verebileceği izinler: yönetici hepsini, diğerleri yalnızca kendi sahip olduklarını.
+     * Böylece kimse kendinde olmayan bir yetkiyi başkasına (ya da dolaylı yoldan kendine) veremez.
+     */
+    fun grantablePermissions(actorRole: Role, actorPermissions: Set<Permission>): Set<Permission> =
+        if (actorRole == ADMIN) Permission.entries.toSet() else actorPermissions
 
     /** Alerji ve çocuk notu gibi sağlık alanlarını görebilir mi? */
     fun canSeeHealth(role: Role): Boolean = role in CHILD_CARE_READERS

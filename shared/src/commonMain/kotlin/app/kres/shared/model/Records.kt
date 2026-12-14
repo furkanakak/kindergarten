@@ -98,6 +98,8 @@ data class StaffMemberDto(
     /** Henüz şifre belirlememişse false. */
     val passwordSet: Boolean,
     val lastLoginAt: Instant? = null,
+    /** Son çıkarma / geri açma işlemi: kim, ne zaman. Hiç değişmediyse null. */
+    val lastStatusChange: StaffStatusChangeDto? = null,
 )
 
 @Serializable
@@ -118,8 +120,67 @@ data class UpdateStaffRequest(
     val phone: String? = null,
     val permissions: List<Permission> = emptyList(),
     val groupIds: List<String> = emptyList(),
-    /** false: hesap kapatılır, açık oturumları hemen düşer. */
-    val active: Boolean = true,
+)
+
+/**
+ * Personeli sistemden çıkarma ya da geri açma. Hesap silinmez, pasife alınır: açık oturumları hemen düşer,
+ * bildirim cihazları ve bekleyen şifre linkleri iptal olur, bir daha giriş yapamaz. Geçmiş kayıtları kalır.
+ * Kurum Paneli (personel yönetimi izni) ve Platform Yönetimi aynı kuralla çalışır.
+ */
+@Serializable
+data class StaffStatusRequest(
+    /** İsteğe bağlı gerekçe (ör. "işten ayrıldı"); en fazla [MAX_REASON_LENGTH] karakter. */
+    val reason: String? = null,
+) {
+    companion object {
+        const val MAX_REASON_LENGTH = 300
+    }
+}
+
+/** Platform Yönetimi'nden kurum personelinin rolünü ve izinlerini değiştirme (ör. müdür ayrıldığında). */
+@Serializable
+data class StaffAccessRequest(
+    val role: Role,
+    /** Yönetici için boş gönderilir: yönetici bütün izinlere sahiptir. */
+    val permissions: List<Permission> = emptyList(),
+    val reason: String? = null,
+)
+
+/** Son çıkarma / geri açma işleminin özeti. */
+@Serializable
+data class StaffStatusChangeDto(
+    /** İşlemden sonraki durum: false = çıkarıldı, true = geri açıldı. */
+    val active: Boolean,
+    /** İşlemi yapan. Kurum tarafında platform ekibinin işlemleri "Platform Yönetimi" olarak görünür. */
+    val by: String,
+    val at: Instant,
+    val reason: String? = null,
+)
+
+/** Yetki değişikliği türleri; her biri değişiklik kaydına ayrı satır olarak düşer. */
+@Serializable
+enum class StaffAccessAction(val title: String) {
+    CREATED("Hesap açıldı"),
+    ROLE_CHANGED("Rol değişti"),
+    PERMISSION_GRANTED("İzin verildi"),
+    PERMISSION_REVOKED("İzin geri alındı"),
+    DEACTIVATED("Sistemden çıkarıldı"),
+    REACTIVATED("Hesap geri açıldı"),
+}
+
+/** Değişiklik kaydı satırı: kim, kimin, neyini, ne zaman değiştirdi. */
+@Serializable
+data class StaffAccessEventDto(
+    val id: String,
+    val userId: String,
+    val userName: String,
+    val action: StaffAccessAction,
+    /** Ayrıntı: rol için "Öğretmen → Yönetici", izin için iznin adı. */
+    val detail: String? = null,
+    /** İşlemi yapan. Kurum tarafında platform ekibinin işlemleri "Platform Yönetimi" olarak görünür. */
+    val by: String,
+    val at: Instant,
+    val reason: String? = null,
 )
 
 /** Personel hesabı açıldığında ya da şifre sıfırlandığında dönen tek kullanımlık link. */

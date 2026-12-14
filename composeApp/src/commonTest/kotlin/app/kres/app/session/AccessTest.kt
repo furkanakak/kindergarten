@@ -87,4 +87,12 @@ class AccessTest {
         val access = Access(Fixtures.me(Role.GUARDIAN, features = features))
         assertFalse(Tab.CALENDAR in tabsFor(access))
     }
+
+    @Test
+    fun staffScreenFollowsStaffManagementPermission() {
+        assertTrue(Access(Fixtures.me(Role.ADMIN)).showStaff)
+        assertFalse(Access(Fixtures.me(Role.TEACHER)).showStaff)
+        assertTrue(Access(Fixtures.me(Role.TEACHER, permissions = listOf(Permission.STAFF))).showStaff)
+        assertFalse(Access(Fixtures.me(Role.GUARDIAN)).showStaff)
+    }
 }

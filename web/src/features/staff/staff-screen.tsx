@@ -6,27 +6,36 @@ import type { GroupDto, PasswordLinkDto, Permission, Role, StaffMemberDto } from
 import { permissionValues } from "@/api/schema";
 import { PasswordLinkNotice } from "@/components/app/password-link-notice";
 import { useSession } from "@/components/app/session-context";
+import { StaffAccessLogList, StaffStatusControl, StaffStatusNote } from "@/components/app/staff-status";
 import { api, unwrap } from "@/lib/api/client";
 import { formatDateTime } from "@/lib/format";
 import { permissionLabel, roleLabel } from "@/lib/labels";
+import { assignableRoles, canManageStaff, grantablePermissions } from "@/lib/staff-access";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
 import { Checkbox, Field, Input, Select } from "@/components/ui/form";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
 
-/** Personel rolleri (veli hesapları davetle açılır, burada yönetilmez). */
-const STAFF_ROLES: Role[] = ["ADMIN", "TEACHER", "STAFF", "DRIVER"];
 /** Sınıf ataması anlamlı olan roller. */
 const GROUP_ROLES: Role[] = ["TEACHER", "DRIVER"];
 
 const staffKey = ["staff"] as const;
+const accessLogKey = ["staff-access-log"] as const;
+
+/** Ekranı açan kişinin personel yönetimi yetkisi: rolü ve izinleri (kurallar lib/staff-access.ts). */
+interface Manager {
+  role: Role;
+  permissions: readonly Permission[];
+}
 
 /**
- * Personel ve izin yönetimi (yalnızca yönetici). Yeni hesap açılınca şifre belirleme linki döner; link
- * kişiye elle iletilir. Rol değişince ya da hesap kapatılınca kişinin açık oturumları hemen düşer.
+ * Personel ve izin yönetimi. "Personel yönetimi" izni olan görür (yönetici varsayılan olarak sahiptir).
+ * Yeni hesap açılınca şifre belirleme linki döner; link kişiye elle iletilir. Rol değişince ya da kişi
+ * sistemden çıkarılınca açık oturumları hemen düşer. Her yetki değişikliği değişiklik kaydına düşer.
  */
 export function StaffScreen() {
   const { me, timeZone } = useSession();
+  const manager: Manager = { role: me.user.role, permissions: me.user.permissions ?? [] };
   const query = useQuery({ queryKey: staffKey, queryFn: () => unwrap(api.GET("/api/staff")) });
   const [link, setLink] = useState<{ link: PasswordLinkDto; recipient: string } | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -45,7 +54,7 @@ export function StaffScreen() {
                 {staff.map((member) =>
                   editing === member.id ? (
                     <li key={member.id}>
-                      <StaffEditor member={member} groups={me.groups} onDone={() => setEditing(null)} />
+                      <StaffEditor member={member} manager={manager} groups={me.groups} onDone={() => setEditing(null)} />
                     </li>
                   ) : (
                     <li key={member.id}>
@@ -54,6 +63,7 @@ export function StaffScreen() {
                         groups={me.groups}
                         timeZone={timeZone}
                         isSelf={member.id === me.user.id}
+                        manageable={canManageStaff(manager.role, member.role)}
                         onEdit={() => setEditing(member.id)}
                         onLink={(l) => setLink({ link: l, recipient: member.displayName })}
                       />
@@ -64,7 +74,8 @@ export function StaffScreen() {
             )
           }
         </QueryView>
-        <NewStaff groups={me.groups} onCreated={(l, name) => setLink({ link: l, recipient: name })} />
+        <NewStaff manager={manager} groups={me.groups} onCreated={(l, name) => setLink({ link: l, recipient: name })} />
+        <AccessLog timeZone={timeZone} />
       </div>
     </>
   );
@@ -75,13 +86,27 @@ function StaffRow(props: {
   groups: GroupDto[];
   timeZone: string;
   isSelf: boolean;
+  manageable: boolean;
   onEdit: () => void;
   onLink: (link: PasswordLinkDto) => void;
 }) {
   const { member, groups, timeZone } = props;
+  const queryClient = useQueryClient();
   const reset = useMutation({
     mutationFn: () => unwrap(api.POST("/api/staff/{userId}/password-reset", { params: { path: { userId: member.id } }, body: {} })),
     onSuccess: props.onLink,
+  });
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: staffKey });
+    void queryClient.invalidateQueries({ queryKey: accessLogKey });
+  };
+  const deactivate = useMutation({
+    mutationFn: (reason: string | null) => unwrap(api.POST("/api/staff/{userId}/deactivate", { params: { path: { userId: member.id } }, body: { reason } })),
+    onSuccess: refresh,
+  });
+  const reactivate = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/staff/{userId}/reactivate", { params: { path: { userId: member.id } }, body: {} })),
+    onSuccess: refresh,
   });
   const groupNames = groups.filter((g) => member.groupIds.includes(g.id)).map((g) => g.name);
 
@@ -95,7 +120,7 @@ function StaffRow(props: {
           <p className="text-sm text-stone-600">{[member.email, member.phone].filter(Boolean).join(" · ")}</p>
           <div className="flex flex-wrap gap-1">
             <Badge tone="brand">{roleLabel[member.role]}</Badge>
-            {!member.active && <Badge tone="danger">Kapalı</Badge>}
+            {!member.active && <Badge tone="danger">Sistemden çıkarıldı</Badge>}
             {!member.passwordSet && member.active && <Badge tone="warning">Şifre belirlemedi</Badge>}
             {member.grantedPermissions.map((p) => (
               <Badge key={p}>{permissionLabel[p]}</Badge>
@@ -107,18 +132,37 @@ function StaffRow(props: {
           <p className="text-xs text-stone-500">
             Son giriş: {member.lastLoginAt ? formatDateTime(member.lastLoginAt, timeZone) : "hiç girmedi"}
           </p>
+          {member.lastStatusChange && <StaffStatusNote change={member.lastStatusChange} timeZone={timeZone} />}
         </div>
-        <div className="flex gap-2">
-          <Button size="sm" variant="secondary" onClick={props.onEdit}>
-            Düzenle
-          </Button>
-          {member.active && (
-            <Button size="sm" variant="secondary" busy={reset.isPending} onClick={() => reset.mutate()}>
-              Şifre linki
-            </Button>
-          )}
-        </div>
+        {props.manageable ? (
+          <div className="flex flex-wrap gap-2">
+            {member.active && (
+              <Button size="sm" variant="secondary" onClick={props.onEdit}>
+                Düzenle
+              </Button>
+            )}
+            {member.active && (
+              <Button size="sm" variant="secondary" busy={reset.isPending} onClick={() => reset.mutate()}>
+                Şifre linki
+              </Button>
+            )}
+          </div>
+        ) : (
+          <p className="text-xs text-stone-500">Yönetici hesabını yalnızca yönetici değiştirebilir.</p>
+        )}
       </div>
+      {props.manageable && !props.isSelf && (
+        <div className="mt-3 flex flex-wrap gap-2 border-t border-stone-100 pt-3">
+          <StaffStatusControl
+            name={member.displayName}
+            active={member.active}
+            busy={deactivate.isPending || reactivate.isPending}
+            error={deactivate.error ?? reactivate.error}
+            onDeactivate={(reason) => deactivate.mutate(reason)}
+            onReactivate={() => reactivate.mutate()}
+          />
+        </div>
+      )}
       {reset.isError && <div className="mt-2"><ErrorNotice error={reset.error} /></div>}
     </Card>
   );
@@ -132,7 +176,13 @@ interface StaffDraft {
   groupIds: string[];
 }
 
-function StaffFields({ draft, setDraft, groups }: { draft: StaffDraft; setDraft: (d: StaffDraft) => void; groups: GroupDto[] }) {
+/**
+ * Rol, izin ve sınıf alanları. Yalnızca açanın atayabileceği roller ve verebileceği izinler seçilebilir;
+ * veremediği bir izin kişide zaten varsa işaretli ve kilitli görünür (sunucu da onu olduğu gibi bırakır).
+ */
+function StaffFields({ draft, setDraft, groups, manager }: { draft: StaffDraft; setDraft: (d: StaffDraft) => void; groups: GroupDto[]; manager: Manager }) {
+  const roles = assignableRoles(manager.role);
+  const grantable = grantablePermissions(manager.role, manager.permissions);
   const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
   return (
     <>
@@ -143,7 +193,7 @@ function StaffFields({ draft, setDraft, groups }: { draft: StaffDraft; setDraft:
         <Field label="Rol">
           {(id) => (
             <Select id={id} value={draft.role} onChange={(e) => setDraft({ ...draft, role: e.target.value as Role })}>
-              {STAFF_ROLES.map((r) => (
+              {(roles.includes(draft.role) ? roles : [draft.role, ...roles]).map((r) => (
                 <option key={r} value={r}>
                   {roleLabel[r]}
                 </option>
@@ -160,7 +210,13 @@ function StaffFields({ draft, setDraft, groups }: { draft: StaffDraft; setDraft:
           <legend className="mb-1 text-sm font-medium text-stone-700">İzinler</legend>
           <div className="grid gap-1 sm:grid-cols-3">
             {permissionValues.map((p) => (
-              <Checkbox key={p} label={permissionLabel[p]} checked={draft.permissions.includes(p)} onChange={() => setDraft({ ...draft, permissions: toggle(draft.permissions, p) })} />
+              <Checkbox
+                key={p}
+                label={permissionLabel[p]}
+                checked={draft.permissions.includes(p)}
+                disabled={!grantable.includes(p)}
+                onChange={() => setDraft({ ...draft, permissions: toggle(draft.permissions, p) })}
+              />
             ))}
           </div>
         </fieldset>
@@ -190,7 +246,7 @@ function cleaned(draft: StaffDraft) {
   };
 }
 
-function NewStaff({ groups, onCreated }: { groups: GroupDto[]; onCreated: (link: PasswordLinkDto, name: string) => void }) {
+function NewStaff({ manager, groups, onCreated }: { manager: Manager; groups: GroupDto[]; onCreated: (link: PasswordLinkDto, name: string) => void }) {
   const queryClient = useQueryClient();
   const empty: StaffDraft = { displayName: "", role: "TEACHER", phone: "", permissions: [], groupIds: [] };
   const [draft, setDraft] = useState<StaffDraft>(empty);
@@ -202,6 +258,7 @@ function NewStaff({ groups, onCreated }: { groups: GroupDto[]; onCreated: (link:
       setDraft(empty);
       setEmail("");
       void queryClient.invalidateQueries({ queryKey: staffKey });
+      void queryClient.invalidateQueries({ queryKey: accessLogKey });
     },
   });
   const submit = (event: FormEvent) => {
@@ -214,7 +271,7 @@ function NewStaff({ groups, onCreated }: { groups: GroupDto[]; onCreated: (link:
         <Field label="E-posta" hint="Kişi bu e-postayla girer. Şifreyi kendisi, size verilecek linkle belirler.">
           {(id) => <Input id={id} type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />}
         </Field>
-        <StaffFields draft={draft} setDraft={setDraft} groups={groups} />
+        <StaffFields draft={draft} setDraft={setDraft} groups={groups} manager={manager} />
         {create.isError && <ErrorNotice error={create.error} />}
         <Button type="submit" busy={create.isPending}>
           Hesabı aç
@@ -224,7 +281,7 @@ function NewStaff({ groups, onCreated }: { groups: GroupDto[]; onCreated: (link:
   );
 }
 
-function StaffEditor({ member, groups, onDone }: { member: StaffMemberDto; groups: GroupDto[]; onDone: () => void }) {
+function StaffEditor({ member, manager, groups, onDone }: { member: StaffMemberDto; manager: Manager; groups: GroupDto[]; onDone: () => void }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<StaffDraft>({
     displayName: member.displayName,
@@ -233,11 +290,11 @@ function StaffEditor({ member, groups, onDone }: { member: StaffMemberDto; group
     permissions: member.grantedPermissions,
     groupIds: member.groupIds,
   });
-  const [active, setActive] = useState(member.active);
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/api/staff/{userId}", { params: { path: { userId: member.id } }, body: { ...cleaned(draft), active } })),
+    mutationFn: () => unwrap(api.PUT("/api/staff/{userId}", { params: { path: { userId: member.id } }, body: cleaned(draft) })),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: staffKey });
+      void queryClient.invalidateQueries({ queryKey: accessLogKey });
       onDone();
     },
   });
@@ -248,12 +305,7 @@ function StaffEditor({ member, groups, onDone }: { member: StaffMemberDto; group
   return (
     <Card title={`${member.displayName} · düzenle`}>
       <form onSubmit={submit} className="space-y-3">
-        <StaffFields draft={draft} setDraft={setDraft} groups={groups} />
-        <Checkbox
-          label="Hesap açık (kapatılırsa kişinin açık oturumları hemen düşer; geçmiş kayıtları silinmez)"
-          checked={active}
-          onChange={(e) => setActive(e.target.checked)}
-        />
+        <StaffFields draft={draft} setDraft={setDraft} groups={groups} manager={manager} />
         {save.isError && <ErrorNotice error={save.error} />}
         {save.isSuccess && <SuccessNotice>Kaydedildi.</SuccessNotice>}
         <div className="flex gap-2">
@@ -265,6 +317,16 @@ function StaffEditor({ member, groups, onDone }: { member: StaffMemberDto; group
           </Button>
         </div>
       </form>
+    </Card>
+  );
+}
+
+/** Yetki değişiklik kaydı: hesap açma, rol, izin, sistemden çıkarma ve geri açma; kim, kime, ne zaman. */
+function AccessLog({ timeZone }: { timeZone: string }) {
+  const query = useQuery({ queryKey: accessLogKey, queryFn: () => unwrap(api.GET("/api/staff/access-log")) });
+  return (
+    <Card title="Değişiklik kaydı">
+      <QueryView query={query}>{(events) => <StaffAccessLogList events={events} timeZone={timeZone} />}</QueryView>
     </Card>
   );
 }

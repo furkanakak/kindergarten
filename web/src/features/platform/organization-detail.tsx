@@ -15,6 +15,7 @@ import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/fe
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Badge, Card, Detail, PageHeader } from "@/components/ui/layout";
 import { organizationsKey, statusTone } from "./organizations";
+import { OrganizationStaffCard, OrganizationStaffLogCard } from "./organization-staff";
 import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
 
 const detailKey = (id: string) => ["platform-organization", id] as const;
@@ -68,7 +69,9 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
           <AccountCard detail={detail} />
           <FeaturesCard detail={detail} editable={can("PUT /api/platform/organizations/{organizationId}/features")} />
           <AdminsCard detail={detail} onLink={(l, recipient) => setLink({ link: l, recipient })} />
+          {can("GET /api/platform/organizations/{organizationId}/staff") && <OrganizationStaffCard organizationId={o.id} />}
           <NotesCard detail={detail} />
+          {can("GET /api/platform/organizations/{organizationId}/staff-log") && <OrganizationStaffLogCard organizationId={o.id} />}
         </div>
       </div>
     </>

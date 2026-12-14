@@ -10,6 +10,8 @@ import app.kres.app.data.repository.FeesRepository
 import app.kres.app.data.repository.LegalRepository
 import app.kres.app.data.repository.MediaRepository
 import app.kres.app.data.repository.MessagesRepository
+import app.kres.app.data.repository.RemoteStaffRepository
+import app.kres.app.data.repository.StaffRepository
 import app.kres.app.data.repository.NotificationsRepository
 import app.kres.app.data.repository.RemoteAuthRepository
 import app.kres.app.data.repository.RemoteChildRepository
@@ -49,6 +51,7 @@ class AppContainer(
     val mediaRepository: MediaRepository = RemoteMediaRepository(api)
     val feesRepository: FeesRepository = RemoteFeesRepository(api)
     val messagesRepository: MessagesRepository = RemoteMessagesRepository(api)
+    val staffRepository: StaffRepository = RemoteStaffRepository(api)
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
 
     val navigator = AppNavigator()

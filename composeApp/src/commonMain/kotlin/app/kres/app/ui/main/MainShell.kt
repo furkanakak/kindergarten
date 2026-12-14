@@ -52,6 +52,7 @@ import app.kres.app.ui.messages.titleFor
 import app.kres.app.ui.more.MoreScreen
 import app.kres.app.ui.notifications.NotificationsScreen
 import app.kres.app.ui.polls.PollsScreen
+import app.kres.app.ui.staff.StaffScreen
 import app.kres.app.ui.today.TodayScreen
 import app.kres.shared.model.MediaDto
 import kotlin.reflect.KClass
@@ -134,6 +135,7 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }
             composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }
             composable<OwnFeesRoute> { OwnFeesScreen(container, access, onBack = back) }
+            composable<StaffRoute> { StaffScreen(container, access, onBack = back) }
             composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
             composable<FeeChargesRoute> { entry ->
                 val route = entry.toRoute<FeeChargesRoute>()

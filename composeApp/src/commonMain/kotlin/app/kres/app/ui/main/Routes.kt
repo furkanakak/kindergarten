@@ -24,6 +24,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object ChildMedicationsRoute
 @Serializable data object ChildVaccinationsRoute
 @Serializable data object OwnFeesRoute
+@Serializable data object StaffRoute
 
 /**
  * Fotoğraf / video görüntüleyici. Medya linkleri süreli ve imzalıdır; adres yalnızca bu ekran açıkken kullanılır,

@@ -19,3 +19,4 @@ export const vaccinationStatusLabel = enumLabels.VaccinationStatus;
 export const organizationStatusLabel = enumLabels.OrganizationStatus;
 export const invoiceStatusLabel = enumLabels.InvoiceStatus;
 export const platformRoleLabel = enumLabels.PlatformRole;
+export const staffAccessActionLabel = enumLabels.StaffAccessAction;
