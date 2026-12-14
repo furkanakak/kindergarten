@@ -25,7 +25,9 @@ Sunucu çalışırken aynı şema `http://localhost:8080/openapi.json` adresinde
 | Platform Yönetimi (`platform`) | Bizim ekip | `POST /api/platform/auth/login` | `/api/platform/...` |
 
 Kurum oturumu platform uçlarında, platform oturumu kurum uçlarında `401` alır. Şemada her işlemin
-`x-realm` alanı (`organization` / `platform`) ve açıklamasında izinli roller yazar.
+`x-realm` alanı (`organization` / `platform`) vardır. Erişim kuralları makine okunur alanlardadır:
+`x-kres-roles`, `x-kres-permission`, `x-kres-feature`, `x-kres-platform-roles` (alan yoksa kısıt yok).
+Aynı bilgi insanlar için açıklamada da yazar; istemciler açıklamayı ayrıştırmamalıdır.
 
 Rol kuralları (kim hangi veriyi görür) `shared/.../model/AccessRules.kt` dosyasında tek yerdedir. Özet: servis
 görevlisi ve izinsiz personel çocuğun sağlık verisini (ilaç, aşı, alerji, not), günlük raporunu, fotoğraflarını ve

@@ -467,6 +467,7 @@
             "post": {
                 "operationId": "postLegalDocuments",
                 "x-realm": "organization",
+                "x-kres-permission": "SETTINGS",
                 "summary": "Metnin yeni sürümünü yayınla; herkesten yeniden onay istenir",
                 "tags": [
                     "KVKK"
@@ -563,6 +564,7 @@
             "get": {
                 "operationId": "getOrganizationSettings",
                 "x-realm": "organization",
+                "x-kres-permission": "SETTINGS",
                 "summary": "Kurum bilgisi ve modüller",
                 "tags": [
                     "Kurum"
@@ -601,6 +603,7 @@
             "put": {
                 "operationId": "putOrganizationFeatures",
                 "x-realm": "organization",
+                "x-kres-permission": "SETTINGS",
                 "summary": "Paketteki modülleri aç / kapat",
                 "tags": [
                     "Kurum"
@@ -649,6 +652,9 @@
             "get": {
                 "operationId": "getOrganizationNotices",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Platform ekibinin kuruma duyuruları",
                 "tags": [
                     "Kurum"
@@ -690,6 +696,9 @@
             "get": {
                 "operationId": "getStaff",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Personel hesapları, izinleri ve sınıfları",
                 "tags": [
                     "Personel"
@@ -729,6 +738,9 @@
             "post": {
                 "operationId": "postStaff",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Personel hesabı açar; şifre belirleme linki döner",
                 "tags": [
                     "Personel"
@@ -777,6 +789,9 @@
             "put": {
                 "operationId": "putStaffUserId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Rol, izin, sınıf; hesabı kapatma",
                 "tags": [
                     "Personel"
@@ -835,6 +850,9 @@
             "post": {
                 "operationId": "postStaffUserIdPasswordReset",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Personel için şifre sıfırlama linki üretir",
                 "tags": [
                     "Personel"
@@ -933,6 +951,12 @@
             "get": {
                 "operationId": "getGroupsGroupIdParticipants",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
                 "summary": "Gruptaki çocuklar (alerji ve not yalnızca sınıf personeline)",
                 "tags": [
                     "Kurum"
@@ -1038,6 +1062,7 @@
             "put": {
                 "operationId": "putParticipantsParticipantId",
                 "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
                 "summary": "Çocuk kaydını güncelle ya da arşivle",
                 "tags": [
                     "Kurum"
@@ -1096,6 +1121,7 @@
             "post": {
                 "operationId": "postParticipants",
                 "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
                 "summary": "Yeni çocuk kaydı",
                 "tags": [
                     "Kurum"
@@ -1144,6 +1170,7 @@
             "post": {
                 "operationId": "postInvites",
                 "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
                 "summary": "Veli için davet kodu üretir",
                 "tags": [
                     "Kurum"
@@ -1192,6 +1219,7 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdInvites",
                 "x-realm": "organization",
+                "x-kres-permission": "ENROLLMENT",
                 "summary": "Çocuğun davet kodları",
                 "tags": [
                     "Kurum"
@@ -1243,6 +1271,11 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdToday",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
                 "summary": "Çocuğun günü tek ekranda (kapalı modüllerin alanları boş gelir)",
                 "tags": [
                     "Veli"
@@ -1301,6 +1334,12 @@
             "get": {
                 "operationId": "getGroupsGroupIdAttendance",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "ATTENDANCE",
                 "summary": "Grubun günlük yoklaması",
                 "tags": [
                     "Yoklama"
@@ -1360,6 +1399,11 @@
             "put": {
                 "operationId": "putGroupsGroupIdAttendance",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ATTENDANCE",
                 "summary": "Toplu yoklama kaydı",
                 "tags": [
                     "Yoklama"
@@ -1421,6 +1465,10 @@
             "post": {
                 "operationId": "postParticipantsParticipantIdAbsence",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "ATTENDANCE",
                 "summary": "Veli: bugün gelmiyor bildirimi",
                 "tags": [
                     "Yoklama"
@@ -1479,6 +1527,11 @@
             "get": {
                 "operationId": "getGroupsGroupIdDailyReports",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DAILY_REPORT",
                 "summary": "Grubun günlük raporları",
                 "tags": [
                     "Günlük rapor"
@@ -1538,6 +1591,11 @@
             "put": {
                 "operationId": "putGroupsGroupIdDailyReports",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DAILY_REPORT",
                 "summary": "Toplu giriş: varsayılan + istisnalar",
                 "tags": [
                     "Günlük rapor"
@@ -1599,6 +1657,12 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdDailyReports",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "DAILY_REPORT",
                 "summary": "Çocuğun rapor geçmişi",
                 "tags": [
                     "Günlük rapor"
@@ -1668,6 +1732,12 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdMedications",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Çocuğun ilaç talimatları",
                 "tags": [
                     "İlaç"
@@ -1717,6 +1787,11 @@
             "post": {
                 "operationId": "postParticipantsParticipantIdMedications",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Veli ilaç talimatı girer (sağlık rızası gerekir)",
                 "tags": [
                     "İlaç"
@@ -1775,6 +1850,11 @@
             "put": {
                 "operationId": "putMedicationsMedicationId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Talimatı düzelt ya da erken bitir (giren veli veya yönetici)",
                 "tags": [
                     "İlaç"
@@ -1831,6 +1911,11 @@
             "delete": {
                 "operationId": "deleteMedicationsMedicationId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Henüz doz verilmemiş talimatı sil (giren veli veya yönetici)",
                 "tags": [
                     "İlaç"
@@ -1879,6 +1964,11 @@
             "get": {
                 "operationId": "getGroupsGroupIdMedicationDoses",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Grubun o günkü verilecek ilaçları",
                 "tags": [
                     "İlaç"
@@ -1940,6 +2030,11 @@
             "post": {
                 "operationId": "postMedicationsMedicationIdDoses",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDICATION",
                 "summary": "Öğretmen 'verildi' işaretler, veliye bildirim gider",
                 "tags": [
                     "İlaç"
@@ -1998,6 +2093,12 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdVaccinations",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "VACCINATION",
                 "summary": "Çocuğun aşı kayıtları ve planı",
                 "tags": [
                     "Aşı"
@@ -2047,6 +2148,11 @@
             "post": {
                 "operationId": "postParticipantsParticipantIdVaccinations",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "VACCINATION",
                 "summary": "Aşı kaydı ekle (sağlık rızası gerekir)",
                 "tags": [
                     "Aşı"
@@ -2105,6 +2211,11 @@
             "put": {
                 "operationId": "putVaccinationsVaccinationId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "VACCINATION",
                 "summary": "Aşı kaydını düzelt",
                 "tags": [
                     "Aşı"
@@ -2161,6 +2272,11 @@
             "delete": {
                 "operationId": "deleteVaccinationsVaccinationId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN",
+                    "ADMIN"
+                ],
+                "x-kres-feature": "VACCINATION",
                 "summary": "Aşı kaydını sil",
                 "tags": [
                     "Aşı"
@@ -2209,6 +2325,11 @@
             "post": {
                 "operationId": "postMediaUploads",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDIA",
                 "summary": "Yükleme için süreli link alır",
                 "tags": [
                     "Medya"
@@ -2257,6 +2378,11 @@
             "post": {
                 "operationId": "postMediaMediaIdComplete",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDIA",
                 "summary": "Yükleme bitti; etiketli çocukların velilerine bildirim",
                 "tags": [
                     "Medya"
@@ -2315,6 +2441,11 @@
             "delete": {
                 "operationId": "deleteMediaMediaId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEDIA",
                 "summary": "Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir",
                 "tags": [
                     "Medya"
@@ -2363,6 +2494,12 @@
             "get": {
                 "operationId": "getMedia",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MEDIA",
                 "summary": "Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)",
                 "tags": [
                     "Medya"
@@ -2436,6 +2573,7 @@
             "get": {
                 "operationId": "getAnnouncements",
                 "x-realm": "organization",
+                "x-kres-feature": "ANNOUNCEMENTS",
                 "summary": "Duyurular, yeniden eskiye",
                 "tags": [
                     "Duyuru"
@@ -2475,6 +2613,11 @@
             "post": {
                 "operationId": "postAnnouncements",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
                 "summary": "Duyuru yayınla (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Duyuru"
@@ -2523,6 +2666,11 @@
             "put": {
                 "operationId": "putAnnouncementsAnnouncementId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
                 "summary": "Duyuruyu düzelt (yazan ya da yönetici)",
                 "tags": [
                     "Duyuru"
@@ -2579,6 +2727,11 @@
             "delete": {
                 "operationId": "deleteAnnouncementsAnnouncementId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
                 "summary": "Duyuruyu sil (yazan ya da yönetici)",
                 "tags": [
                     "Duyuru"
@@ -2627,6 +2780,7 @@
             "get": {
                 "operationId": "getEvents",
                 "x-realm": "organization",
+                "x-kres-feature": "EVENTS",
                 "summary": "Etkinlik takvimi",
                 "tags": [
                     "Etkinlik"
@@ -2686,6 +2840,11 @@
             "post": {
                 "operationId": "postEvents",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "Etkinlik oluştur (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Etkinlik"
@@ -2734,6 +2893,11 @@
             "put": {
                 "operationId": "putEventsEventId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "Etkinliği düzelt (oluşturan ya da yönetici)",
                 "tags": [
                     "Etkinlik"
@@ -2790,6 +2954,11 @@
             "delete": {
                 "operationId": "deleteEventsEventId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "Etkinliği sil; izin formları da silinir",
                 "tags": [
                     "Etkinlik"
@@ -2838,6 +3007,11 @@
             "get": {
                 "operationId": "getEventsEventIdConsents",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "İzin formu durumu",
                 "tags": [
                     "Etkinlik"
@@ -2887,6 +3061,10 @@
             "post": {
                 "operationId": "postEventsEventIdConsents",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "EVENTS",
                 "summary": "Veli izin verir ya da vermez",
                 "tags": [
                     "Etkinlik"
@@ -2945,6 +3123,7 @@
             "get": {
                 "operationId": "getMenus",
                 "x-realm": "organization",
+                "x-kres-feature": "MENU",
                 "summary": "Aylık yemek listesi",
                 "tags": [
                     "Yemek"
@@ -2995,6 +3174,8 @@
             "put": {
                 "operationId": "putMenus",
                 "x-realm": "organization",
+                "x-kres-permission": "MENU",
+                "x-kres-feature": "MENU",
                 "summary": "Yemek listesini kaydet",
                 "tags": [
                     "Yemek"
@@ -3046,6 +3227,12 @@
             "get": {
                 "operationId": "getGroupsGroupIdHandovers",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HANDOVER",
                 "summary": "Grubun teslim kayıtları",
                 "tags": [
                     "Teslim"
@@ -3107,6 +3294,13 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdHandovers",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HANDOVER",
                 "summary": "Çocuğun teslim zinciri",
                 "tags": [
                     "Teslim"
@@ -3166,6 +3360,12 @@
             "post": {
                 "operationId": "postParticipantsParticipantIdHandovers",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HANDOVER",
                 "summary": "Okula ulaştı / veliye teslim edildi",
                 "tags": [
                     "Teslim"
@@ -3224,6 +3424,12 @@
             "delete": {
                 "operationId": "deleteHandoversHandoverId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HANDOVER",
                 "summary": "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)",
                 "tags": [
                     "Teslim"
@@ -3272,6 +3478,7 @@
             "get": {
                 "operationId": "getPolls",
                 "x-realm": "organization",
+                "x-kres-feature": "POLLS",
                 "summary": "Anketler",
                 "tags": [
                     "Anket"
@@ -3311,6 +3518,11 @@
             "post": {
                 "operationId": "postPolls",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "POLLS",
                 "summary": "Anket oluştur (kurum geneli için ORG_BROADCAST izni)",
                 "tags": [
                     "Anket"
@@ -3359,6 +3571,11 @@
             "delete": {
                 "operationId": "deletePollsPollId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "POLLS",
                 "summary": "Anketi sil (oluşturan ya da yönetici)",
                 "tags": [
                     "Anket"
@@ -3407,6 +3624,10 @@
             "post": {
                 "operationId": "postPollsPollIdVotes",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "POLLS",
                 "summary": "Oy ver (önceki oy değiştirilir)",
                 "tags": [
                     "Anket"
@@ -3465,6 +3686,12 @@
             "get": {
                 "operationId": "getThreads",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Konuşmalar",
                 "tags": [
                     "Mesaj"
@@ -3504,6 +3731,12 @@
             "post": {
                 "operationId": "postThreads",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Konuşmayı aç ya da var olanı getir",
                 "tags": [
                     "Mesaj"
@@ -3552,6 +3785,12 @@
             "get": {
                 "operationId": "getThreadsThreadIdMessages",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Mesajlar, eskiden yeniye; okundu işaretlenir",
                 "tags": [
                     "Mesaj"
@@ -3601,6 +3840,12 @@
             "post": {
                 "operationId": "postThreadsThreadIdMessages",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MESSAGES",
                 "summary": "Mesaj gönder",
                 "tags": [
                     "Mesaj"
@@ -3659,6 +3904,8 @@
             "get": {
                 "operationId": "getFeesPeriods",
                 "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Aidat dönemleri",
                 "tags": [
                     "Aidat"
@@ -3698,6 +3945,8 @@
             "post": {
                 "operationId": "postFeesPeriods",
                 "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Dönem aç; tüm aktif çocuklara borç yazılır",
                 "tags": [
                     "Aidat"
@@ -3746,6 +3995,8 @@
             "get": {
                 "operationId": "getFeesCharges",
                 "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Borçlar",
                 "tags": [
                     "Aidat"
@@ -3806,6 +4057,8 @@
             "post": {
                 "operationId": "postFeesChargesChargeIdPayment",
                 "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Ödendi / ödenmedi işaretle",
                 "tags": [
                     "Aidat"
@@ -3864,6 +4117,8 @@
             "get": {
                 "operationId": "getFeesTemplates",
                 "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Hazır hatırlatma şablonları",
                 "tags": [
                     "Aidat"
@@ -3905,6 +4160,8 @@
             "post": {
                 "operationId": "postFeesReminders",
                 "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
                 "summary": "Toplu ya da kişiye özel hatırlatma",
                 "tags": [
                     "Aidat"
@@ -3953,6 +4210,10 @@
             "get": {
                 "operationId": "getParticipantsParticipantIdFees",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "FEES",
                 "summary": "Velinin kendi çocuğunun aidat durumu",
                 "tags": [
                     "Aidat"
@@ -4272,6 +4533,10 @@
             "post": {
                 "operationId": "postPlatformOrganizations",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
                 "summary": "Kurum aç; yönetici hesabı ve şifre linki üretilir",
                 "tags": [
                     "Platform Yönetimi"
@@ -4424,6 +4689,10 @@
             "put": {
                 "operationId": "putPlatformOrganizationsOrganizationIdFeatures",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
                 "summary": "Kuruma özel modül aç / kapat (paket varsayılanının üstüne)",
                 "tags": [
                     "Platform Yönetimi"
@@ -4540,6 +4809,10 @@
             "post": {
                 "operationId": "postPlatformOrganizationsOrganizationIdAdmins",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
                 "summary": "Kurum yöneticisi hesabı aç",
                 "tags": [
                     "Platform Yönetimi"
@@ -4598,6 +4871,10 @@
             "post": {
                 "operationId": "postPlatformOrganizationsOrganizationIdPasswordResets",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
                 "summary": "Kurum personeli için şifre sıfırlama linki üret (veli hesapları hariç)",
                 "tags": [
                     "Platform Yönetimi"
@@ -4695,6 +4972,9 @@
             "post": {
                 "operationId": "postPlatformPlans",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Paket oluştur",
                 "tags": [
                     "Platform Yönetimi"
@@ -4743,6 +5023,9 @@
             "put": {
                 "operationId": "putPlatformPlansPlanId",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Paketi güncelle (mevcut kurumların açık modülleri değişmez)",
                 "tags": [
                     "Platform Yönetimi"
@@ -4840,6 +5123,10 @@
             "post": {
                 "operationId": "postPlatformAnnouncements",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
                 "summary": "Kurum yöneticilerine duyuru",
                 "tags": [
                     "Platform Yönetimi"
@@ -4888,6 +5175,10 @@
             "get": {
                 "operationId": "getPlatformInvoices",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "FINANCE"
+                ],
                 "summary": "Faturalar",
                 "tags": [
                     "Platform Yönetimi"
@@ -4946,6 +5237,10 @@
             "post": {
                 "operationId": "postPlatformInvoices",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "FINANCE"
+                ],
                 "summary": "Fatura kaydı ekle (fatura kesmez; muhasebe sistemindeki faturayı takip eder)",
                 "tags": [
                     "Platform Yönetimi"
@@ -4994,6 +5289,10 @@
             "post": {
                 "operationId": "postPlatformInvoicesInvoiceIdPayment",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "FINANCE"
+                ],
                 "summary": "Ödendi / ödenmedi işaretle",
                 "tags": [
                     "Platform Yönetimi"
@@ -5052,6 +5351,9 @@
             "get": {
                 "operationId": "getPlatformAudit",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN"
+                ],
                 "summary": "Platform ekibinin yaptığı değişiklikler, yeniden eskiye",
                 "tags": [
                     "Platform Yönetimi"
