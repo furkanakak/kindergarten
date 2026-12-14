@@ -1,0 +1,57 @@
+package app.kres.server.core
+
+import app.kres.server.db.*
+import kotlinx.datetime.Instant
+import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
+import org.slf4j.LoggerFactory
+import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+
+/**
+ * Saatlik bakım: yarım kalan işlerin ve saklama süresi dolan kayıtların temizliği.
+ *
+ * - Yüklemesi tamamlanmayan medya (24 saat): kayıt ve depodaki dosya silinir; kimse görmez ama yer kaplar.
+ * - Süresi dolan ya da kapatılan oturumlar (30 gün sonra): token zaten geçersizdir; satır gereksizdir.
+ * - Kullanılmış ya da süresi dolmuş şifre linkleri (30 gün sonra).
+ * - Uygulama içi bildirimler (365 gün sonra): bildirim kutusu bir yıldan eskisini göstermez.
+ *
+ * KVKK: kişisel veri gerektiği süre kadar saklanır. Süreler burada, tek yerde durur.
+ */
+class MaintenanceJob(private val s: Services) {
+    private val log = LoggerFactory.getLogger(MaintenanceJob::class.java)
+
+    data class Report(val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int)
+
+    suspend fun runOnce(now: Instant = s.clock.now()): Report {
+        val abandoned = dbQuery {
+            Media.select(Media.id, Media.storageKey)
+                .where { (Media.status eq "PENDING") and (Media.createdAt less now - UPLOAD_TTL) }
+                .associate { it[Media.id] to it[Media.storageKey] }
+        }
+        // Önce dosya, sonra kayıt: dosya silinemezse kayıt kalır ve bir sonraki turda yeniden denenir.
+        val removed = abandoned.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
+        if (removed.isNotEmpty()) dbQuery { Media.deleteWhere { (Media.id inList removed) and (Media.status eq "PENDING") } }
+
+        val report = dbQuery {
+            Report(
+                abandonedUploads = removed.size,
+                sessions = AuthSessions.deleteWhere {
+                    (AuthSessions.expiresAt less now - SESSION_RETENTION) or (AuthSessions.revokedAt less now - SESSION_RETENTION)
+                },
+                passwordTokens = PasswordTokens.deleteWhere { PasswordTokens.expiresAt less now - SESSION_RETENTION },
+                notifications = Notifications.deleteWhere { Notifications.createdAt less now - NOTIFICATION_RETENTION },
+            )
+        }
+        if (report != Report(0, 0, 0, 0)) log.info("Bakım: {}", report)
+        return report
+    }
+
+    companion object {
+        val UPLOAD_TTL = 24.hours
+        val SESSION_RETENTION = 30.days
+        val NOTIFICATION_RETENTION = 365.days
+    }
+}

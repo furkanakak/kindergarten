@@ -38,6 +38,8 @@ object TestServer {
                 "APP_ENV" to "local",
                 "LOCAL_DATA_DIR" to dir.toString(),
                 "EMBEDDED_DB_PORT" to "54339", // Yerelde çalışan sunucuyla (54329) çakışmasın.
+                // Testler aynı adresten yüzlerce giriş yapar; sınır kendi testinde ayrı sunucuyla denenir (RateLimitTest).
+                "RATE_LIMIT_ENABLED" to "false",
             )
         )
         val database = DatabaseFactory(config.database)

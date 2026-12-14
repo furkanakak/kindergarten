@@ -124,23 +124,35 @@ private fun threadDtos(user: UserPrincipal, rows: List<ResultRow>): List<ThreadD
     val ids = rows.map { it[Threads.id] }
     val children = participantNames(rows.map { it[Threads.participantId] })
     val guardians = userNames(rows.map { it[Threads.guardianId] })
-    val reads = ThreadReads.selectAll().where { (ThreadReads.threadId inList ids) and (ThreadReads.userId eq user.userId) }
-        .associate { it[ThreadReads.threadId] to it[ThreadReads.lastReadAt] }
-    val messages = Messages.selectAll().where { Messages.threadId inList ids }.orderBy(Messages.createdAt).toList()
-        .groupBy { it[Messages.threadId] }
+    // Konuşma başına yalnızca son mesaj ve okunmamış sayısı okunur; bütün mesajlar belleğe alınmaz.
+    val lastAt = Messages.createdAt.max()
+    val latestAt = Messages.select(Messages.threadId, lastAt).where { Messages.threadId inList ids }
+        .groupBy(Messages.threadId).mapNotNull { row -> row[lastAt]?.let { row[Messages.threadId] to it } }.toMap()
+    val latest = if (latestAt.isEmpty()) emptyMap() else
+        Messages.selectAll().where { (Messages.threadId inList latestAt.keys) and (Messages.createdAt inList latestAt.values.toSet()) }
+            .filter { latestAt[it[Messages.threadId]] == it[Messages.createdAt] }
+            .associateBy { it[Messages.threadId] }
+    val unreadCount = Messages.id.count()
+    val unread = Messages.join(ThreadReads, JoinType.LEFT, Messages.threadId, ThreadReads.threadId) { ThreadReads.userId eq user.userId }
+        .select(Messages.threadId, unreadCount)
+        .where {
+            (Messages.threadId inList ids) and (Messages.senderId neq user.userId) and
+                (ThreadReads.lastReadAt.isNull() or (Messages.createdAt greater ThreadReads.lastReadAt))
+        }
+        .groupBy(Messages.threadId)
+        .associate { it[Messages.threadId] to it[unreadCount].toInt() }
     return rows.map { t ->
         val id = t[Threads.id]
-        val list = messages[id].orEmpty()
-        val lastRead = reads[id]
+        val last = latest[id]
         ThreadDto(
             id = id.toString(),
             participantId = t[Threads.participantId].toString(),
             participantName = children[t[Threads.participantId]].orEmpty(),
             guardianId = t[Threads.guardianId].toString(),
             guardianName = guardians[t[Threads.guardianId]].orEmpty(),
-            lastMessage = list.lastOrNull()?.get(Messages.body)?.take(120),
-            lastMessageAt = list.lastOrNull()?.get(Messages.createdAt),
-            unreadCount = list.count { it[Messages.senderId] != user.userId && (lastRead == null || it[Messages.createdAt] > lastRead) },
+            lastMessage = last?.get(Messages.body)?.take(120),
+            lastMessageAt = last?.get(Messages.createdAt),
+            unreadCount = unread[id] ?: 0,
         )
     }
 }

@@ -158,6 +158,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[userId] = user.userId
                 it[platform] = req.platform
                 it[updatedAt] = s.clock.now()
+                it[sessionId] = user.sessionId
             }
         }
         OkResponse()
@@ -249,7 +250,7 @@ fun ApiRegistry.authFeature(s: Services) {
         ensure(req.relation.isNotBlank()) { "Yakınlık gerekli (ör. Anne, Baba)" }
         dbQuery {
             val participantId = parseUuid(req.participantId, "participantId")
-            Access.requireParticipant(user, participantId)
+            Access.requireActiveParticipant(user, participantId)
             val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
             val expiresAt = s.clock.now() + 14.days
             Invites.insert {

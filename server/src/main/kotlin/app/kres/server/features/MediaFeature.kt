@@ -30,7 +30,7 @@ fun ApiRegistry.mediaFeature(s: Services) {
             Access.requireStaffGroup(user, groupId)
             val tagged = req.participantIds.map { parseUuid(it, "participantId") }.toSet()
             val inGroup = Participants.select(Participants.id)
-                .where { (Participants.id inList tagged) and (Participants.groupId eq groupId) }
+                .where { (Participants.id inList tagged) and (Participants.groupId eq groupId) and (Participants.active eq true) }
                 .map { it[Participants.id] }.toSet()
             ensure(inGroup == tagged) { "Etiketlenen çocuklar bu sınıfta değil" }
 
@@ -131,10 +131,13 @@ fun mediaPage(s: Services, user: UserPrincipal, groupId: UUID?, participantId: U
     val visibleChildren: Set<UUID>? = if (user.isGuardian) Access.childIds(user) else null
     participantId?.let { Access.requireParticipant(user, it) }
     groupId?.let { if (!user.isGuardian) Access.requireStaffGroup(user, it) }
-    val groups = Access.groupIds(user)
-    if (groups.isEmpty()) return MediaPage(emptyList())
-
-    var condition: Op<Boolean> = (Media.orgId eq user.orgId) and (Media.status eq "READY") and (Media.groupId inList groups)
+    // Veliyi etiket süzgeci sınırlar (çocuğu sınıftan ayrılsa da kendi fotoğraflarını görür); personeli sınıfları.
+    var condition: Op<Boolean> = (Media.orgId eq user.orgId) and (Media.status eq "READY")
+    if (!user.isGuardian) {
+        val groups = Access.groupIds(user)
+        if (groups.isEmpty()) return MediaPage(emptyList())
+        condition = condition and (Media.groupId inList groups)
+    }
     if (groupId != null) condition = condition and (Media.groupId eq groupId)
     val tagFilter = participantId?.let { setOf(it) } ?: visibleChildren
     if (tagFilter != null) {

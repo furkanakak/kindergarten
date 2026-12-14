@@ -72,6 +72,8 @@ object OpenApi {
         ep.permission?.let { put("x-kres-permission", it.name) }
         ep.feature?.let { put("x-kres-feature", it.name) }
         ep.platformRoles?.let { roles -> putJsonArray("x-kres-platform-roles") { roles.forEach { add(it.name) } } }
+        put("x-kres-rate-limit", ep.rateLimit.name)
+        if (ep.deprecated) put("deprecated", true)
         put("summary", ep.summary)
         putJsonArray("tags") { add(ep.tag) }
         val notes = buildList {
@@ -116,7 +118,7 @@ object OpenApi {
                 putJsonObject("content") { putJsonObject("application/json") { put("schema", schemaOf(ep.response.descriptor, schemas)) } }
             }
             putJsonObject("default") {
-                put("description", "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)")
+                put("description", "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)")
                 putJsonObject("content") { putJsonObject("application/json") { putJsonObject("schema") { put("\$ref", "#/components/schemas/ErrorResponse") } } }
             }
         }

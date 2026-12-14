@@ -12,6 +12,9 @@ import java.util.UUID
 
 private val TIME_OF_DAY = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
 
+/** Veli en fazla bu kadar gün sonrası için "gelmeyecek" bildirebilir. */
+private const val ABSENCE_HORIZON_DAYS = 60
+
 fun ApiRegistry.dailyFeature(s: Services) {
 
     fun ApiCall<*>.dayOrToday(): LocalDate = queryDate("date") ?: s.clock.today(orgTimezone(user))
@@ -61,8 +64,11 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body
         val (entry, groupId, name) = dbQuery {
-            val row = Access.requireParticipant(user, participantId)
-            ensure(req.date >= s.clock.today(orgTimezone(user))) { "Geçmiş bir gün için bildirim yapılamaz" }
+            val row = Access.requireActiveParticipant(user, participantId)
+            val today = s.clock.today(orgTimezone(user))
+            ensure(req.date >= today) { "Geçmiş bir gün için bildirim yapılamaz" }
+            ensure(req.date.toEpochDays() - today.toEpochDays() <= ABSENCE_HORIZON_DAYS) { "En fazla $ABSENCE_HORIZON_DAYS gün sonrası için bildirim yapılabilir" }
+            ensure((req.reason?.length ?: 0) <= 500) { "Açıklama en fazla 500 karakter olabilir" }
             Attendance.upsert {
                 it[Attendance.participantId] = participantId
                 it[day] = req.date
@@ -169,7 +175,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         ensure(TIME_OF_DAY.matches(req.timeOfDay)) { "Saat SS:DD biçiminde olmalı (ör. 12:30)" }
         ensure(req.startDate <= req.endDate) { "Bitiş tarihi başlangıçtan önce olamaz" }
         val (dto, groupId) = dbQuery {
-            val row = Access.requireParticipant(user, participantId)
+            val row = Access.requireActiveParticipant(user, participantId)
             Access.requireHealthConsent(user.orgId, participantId, row.participantName)
             val id = UUID.randomUUID()
             Medications.insert {
@@ -240,7 +246,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val req = body
         val dose = dbQuery {
             val med = Medications.selectAll().where { Medications.id eq medicationId }.singleOrNull() ?: notFound("İlaç talimatı bulunamadı")
-            val child = Access.requireParticipant(user, med[Medications.participantId])
+            val child = Access.requireActiveParticipant(user, med[Medications.participantId])
             Access.requireStaffGroup(user, child[Participants.groupId])
             ensure(req.date >= med[Medications.startDate] && req.date <= med[Medications.endDate]) { "Bu tarih ilacın kullanım aralığında değil" }
             MedicationDoses.upsert {
@@ -286,7 +292,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
             ensure(!req.personName.isNullOrBlank()) { "Teslim alan kişinin adı gerekli" }
         }
         val dto = dbQuery {
-            val child = Access.requireParticipant(user, participantId)
+            val child = Access.requireActiveParticipant(user, participantId)
             Access.requireStaffGroup(user, child[Participants.groupId])
             val today = s.clock.today(orgTimezone(user))
             val id = UUID.randomUUID()

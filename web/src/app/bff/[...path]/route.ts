@@ -33,7 +33,7 @@ async function forward(request: NextRequest, ctx: RouteContext<"/bff/[...path]">
     method: request.method,
     headers,
     body: hasBody ? await request.text() : undefined,
-  });
+  }, request);
   if (!upstream) return backendUnreachable();
   if (!token) return passThrough(upstream);
 

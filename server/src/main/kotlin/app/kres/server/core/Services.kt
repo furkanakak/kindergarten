@@ -20,4 +20,5 @@ class Services(
     val jwt: JwtService,
     val loginThrottle: LoginThrottle = LoginThrottle(clock),
     val mail: MailOutbox = MailOutbox(LogMailer(), CoroutineScope(SupervisorJob() + Dispatchers.IO)),
+    val rateLimiter: RateLimiter = RateLimiter(config.rateLimit, clock),
 )
