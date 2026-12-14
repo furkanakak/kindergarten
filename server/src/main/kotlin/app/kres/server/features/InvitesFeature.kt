@@ -30,8 +30,8 @@ fun ApiRegistry.invitesFeature(s: Services) {
     handle(Api.createInvite) {
         val req = body
         ensure(req.relation.isNotBlank()) { "Yakınlık gerekli (ör. Anne, Baba)" }
-        val phone = SmsText.normalizeTurkishMobile(req.phone)
-            ?: badRequest("Velinin cep numarasını yazın (ör. 0532 111 22 33)", "invalid_phone")
+        val phone = SmsText.normalizeMobile(req.phone)
+            ?: badRequest("Velinin geçerli bir telefon numarasını yazın", "invalid_phone")
         val invite = dbQuery {
             val participantId = parseUuid(req.participantId, "participantId")
             Access.requireActiveParticipant(context, participantId)
@@ -46,7 +46,7 @@ fun ApiRegistry.invitesFeature(s: Services) {
             val old = GuardianInvites.requireInOrg(user.orgId, code)
             if (old[Invites.usedAt] != null) conflict("Bu davet kabul edilmiş", "invite_used")
             // Numarasız eski davet numarasız yenilenmez: yeni link velinin numarasına bağlanır.
-            val phone = body.phone?.let { SmsText.normalizeTurkishMobile(it) ?: badRequest("Geçerli bir cep numarası yazın", "invalid_phone") }
+            val phone = body.phone?.let { SmsText.normalizeMobile(it) ?: badRequest("Geçerli bir telefon numarası girin", "invalid_phone") }
                 ?: old[Invites.phone]
                 ?: badRequest("Bu eski davette numara yok; velinin cep numarasını yazın", "invalid_phone")
             GuardianInvites.reissue(s, old, phone, createdBy = user.userId)
@@ -124,7 +124,7 @@ fun ApiRegistry.invitesFeature(s: Services) {
 
     handle(Api.phoneChangeCode) {
         val accountId = account.accountId
-        val phone = SmsText.normalizeTurkishMobile(body.phone) ?: badRequest("Geçerli bir cep numarası yazın (ör. 0532 111 22 33)", "invalid_phone")
+        val phone = SmsText.normalizeMobile(body.phone) ?: badRequest("Geçerli bir telefon numarası girin", "invalid_phone")
         if (s.sms == null) conflict("SMS gönderimi bu kurulumda kapalı", "sms_unavailable")
         val now = s.clock.now()
         val sent = dbQuery {

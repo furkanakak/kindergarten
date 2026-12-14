@@ -1,5 +1,5 @@
 import type { IconName } from "@/components/ui/icons-data";
-import { can, isGuardian, type Viewer } from "./access";
+import { can, canOpenGuardians, isGuardian, type Viewer } from "./access";
 
 /**
  * Menü. Her öğe, arkasındaki uç noktayı çağırabilen kullanıcıya görünür; böylece rol, izin ve
@@ -43,6 +43,7 @@ export const navigation: NavItem[] = [
     visible: (v) => (guardian(v) ? can(v, "GET /api/participants/{participantId}/fees") : can(v, "GET /api/fees/periods")),
   },
   { href: "/cocuklar", label: "Çocuklar", icon: "child", visible: (v) => staff(v) && can(v, "GET /api/groups/{groupId}/participants") },
+  { href: "/veliler", label: "Veliler", icon: "users", visible: (v) => canOpenGuardians(v) },
   { href: "/bildirimler", label: "Bildirimler", icon: "bell", visible: () => true },
   { href: "/kvkk", label: "Gizlilik ve onaylar", icon: "lock", visible: () => true },
   { href: "/personel", label: "Personel", icon: "users", visible: (v) => can(v, "GET /api/staff") },

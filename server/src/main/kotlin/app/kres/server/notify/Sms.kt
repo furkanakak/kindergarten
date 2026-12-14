@@ -51,6 +51,23 @@ object SmsText {
         return (text.length + part - 1) / part
     }
 
+    /**
+     * Uygulamaların gönderdiği numara: ülke kodu seçiciden gelir ("+49 151 2345 6789"). Türkiye numarası
+     * [normalizeTurkishMobile] kuralıyla (eski "0532 ..." yazımı dahil), başka ülke uluslararası biçimde (+ ya da 00 ile,
+     * 8-15 hane) kabul edilir. Geçersizse null.
+     */
+    fun normalizeMobile(phone: String?): String? {
+        val raw = phone?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+        val digits = raw.filter(Char::isDigit)
+        val international = when {
+            raw.startsWith("+") -> digits
+            raw.startsWith("00") -> digits.drop(2)
+            else -> null
+        }
+        if (international == null || international.startsWith("90")) return normalizeTurkishMobile(raw)
+        return if (international.length in 8..15 && !international.startsWith("0")) "+$international" else null
+    }
+
     /** "0532 111 22 33" → "+905321112233"; Türkiye cep numarası değilse null. */
     fun normalizeTurkishMobile(phone: String?): String? {
         val digits = phone?.filter(Char::isDigit) ?: return null

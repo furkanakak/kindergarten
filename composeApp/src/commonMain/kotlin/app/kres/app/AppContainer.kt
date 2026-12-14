@@ -61,6 +61,8 @@ class AppContainer(
     val feesRepository: FeesRepository = RemoteFeesRepository(api)
     val messagesRepository: MessagesRepository = RemoteMessagesRepository(api)
     val staffRepository: StaffRepository = RemoteStaffRepository(api)
+    val profileRepository = app.kres.app.data.repository.ProfileRepository(api)
+    val peopleRepository = app.kres.app.data.repository.PeopleRepository(api)
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
 
     val brandingCache = BrandingCache(platform.cacheStore)

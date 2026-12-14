@@ -331,8 +331,9 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body
         val pickedUp = req.type == HandoverType.PICKED_UP
+        // Teslimde kim aldığı bilinmeli: listeden seçilen kişi, yazılan ad ya da en azından yakınlık (ör. Anne).
         if (pickedUp && req.pickupPersonId == null) {
-            ensure(!req.personName.isNullOrBlank()) { "Teslim alan kişiyi listeden seçin ya da adını yazın" }
+            ensure(!req.personName.isNullOrBlank() || !req.relation.isNullOrBlank()) { "Teslim alan kişiyi listeden seçin, yakınlığını seçin ya da adını yazın" }
         }
         ensure(pickedUp || req.pickupPersonId == null) { "Teslim alacak kişi yalnızca teslimde seçilir" }
         val dto = dbQuery {
@@ -376,7 +377,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val (title, text) = when (req.type) {
             HandoverType.ARRIVED -> "${dto.participantName} okula ulaştı" to "Teslim alan: ${dto.recordedByName}"
             HandoverType.PICKED_UP -> "${dto.participantName} teslim edildi" to
-                "Teslim alan: ${dto.personName}${dto.relation?.let { " ($it)" } ?: ""}" +
+                "Teslim alan: " + (dto.personName?.let { name -> name + (dto.relation?.let { " ($it)" } ?: "") } ?: dto.relation.orEmpty()) +
                 (if (dto.verified == false) ". Dikkat: bu kişi teslim alabilecekler listesinde yok." else "")
         }
         s.notifier.notify(guardians, NotificationType.HANDOVER, title, text, mapOf("participantId" to dto.participantId))

@@ -167,6 +167,11 @@ object Api {
     val deleteParticipant = delete("/api/participants/{participantId}", "Kurum", "Çocuk kaydını sil: 30 gün içinde geri alınabilir, sonra kalıcı silinir (yalnızca müdür)", ADMIN_ONLY)
     val deletedParticipants = get<List<DeletedParticipantDto>>("/api/participants/deleted", "Kurum", "Silinen ve henüz geri alınabilen çocuk kayıtları", ADMIN_ONLY)
     val restoreParticipant = send<OkResponse, ParticipantDto>(HttpVerb.POST, "/api/participants/{participantId}/restore", "Kurum", "Silinen çocuk kaydını geri al (30 gün içinde)", ADMIN_ONLY)
+    val guardians = get<List<GuardianSummaryDto>>(
+        "/api/guardians", "Kurum",
+        "Veliler: personelin kapsamındaki çocukların velileri ve bu çocuklar (arama istemcide; telefon yalnızca personele)", ALL_STAFF,
+    )
+    val guardian = get<GuardianSummaryDto>("/api/guardians/{userId}", "Kurum", "Bir veli: telefonu ve personelin kapsamındaki çocukları", ALL_STAFF)
     val unlinkGuardian = send<GuardianActionRequest, OkResponse>(
         HttpVerb.POST, "/api/participants/{participantId}/guardians/{userId}/unlink", "Kurum",
         "Veliyi çocuktan ayır: o çocuğun verisine erişimi hemen kapanır, geçmiş kalır (yalnızca müdür)", ADMIN_ONLY,
@@ -423,7 +428,7 @@ object Api {
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, saveHealthScope, organizationPaletteTemplates, organizationPalette, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
-        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites, pendingInvites, declineInvite,
+        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, guardians, guardian, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites, pendingInvites, declineInvite,
         childToday,
         groupAttendance, saveAttendance, syncAttendance, reportAbsence,
         uploadMyPhoto, deleteMyPhoto, uploadParticipantPhoto, deleteParticipantPhoto, uploadEventCover, setEventCoverPreset,

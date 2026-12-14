@@ -90,11 +90,15 @@ class ApiClient(
      * Medya yüklemesinin ikinci adımı: dosya, sunucunun verdiği süreli adrese doğrudan gönderilir
      * (yerelde sunucunun kendisi, canlıda S3 / R2). Bu istek oturum anahtarı taşımaz; yetki adresin imzasındadır.
      */
-    suspend fun upload(ticket: UploadTicket, bytes: ByteArray, contentType: String) {
+    suspend fun upload(ticket: UploadTicket, bytes: ByteArray, contentType: String) =
+        upload(ticket.uploadUrl, ticket.method, ticket.headers, bytes, contentType)
+
+    /** Görsel yüklemesinin ([app.kres.shared.model.ImageUploadTicket]) ikinci adımı; aynı doğrudan gönderim. */
+    suspend fun upload(uploadUrl: String, httpMethod: String, uploadHeaders: Map<String, String>, bytes: ByteArray, contentType: String) {
         val response = guard {
-            http.request(ticket.uploadUrl) {
-                method = HttpMethod.parse(ticket.method)
-                ticket.headers
+            http.request(uploadUrl) {
+                method = HttpMethod.parse(httpMethod)
+                uploadHeaders
                     .filterKeys { !it.equals(HttpHeaders.ContentType, ignoreCase = true) } // gövdenin tipiyle gönderilir
                     .forEach { (name, value) -> header(name, value) }
                 setBody(ByteArrayContent(bytes, ContentType.parse(contentType)))

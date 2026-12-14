@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
-import type { HandoverDto, HandoverType, ParticipantDto } from "@/api/schema";
+import type { HandoverDto, HandoverType, ParticipantDto, PickupPersonDto } from "@/api/schema";
 import { DayPicker, GroupSelect, useSelectedGroup } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
 import { useGroupParticipants } from "@/features/children/queries";
@@ -171,8 +171,22 @@ function ChildHandovers({ child, records, groupId, date, canRecord }: { child: P
   );
 }
 
+const RELATIONS = ["Anne", "Baba", "Büyükanne", "Büyükbaba", "Servis"];
+
+/**
+ * Teslim kaydı. Teslimde kim aldığı seçilir: çocuğun velileri ve yetkili kişileri listeden (kayıt doğrulanmış sayılır)
+ * ya da yakınlık (Anne, Baba …). Seçim yapılınca hemen kaydedilebilir; ad alanı her zaman görünür ama isteğe bağlıdır.
+ * Sunucu listeden kişi, ad ya da yakınlıktan en az birini ister.
+ */
 function HandoverForm({ participantId, type, groupId, date, onDone }: { participantId: string; type: HandoverType; groupId: string; date: string; onDone: () => void }) {
   const queryClient = useQueryClient();
+  const isPickup = type === "PICKED_UP";
+  const people = useQuery({
+    queryKey: ["pickup-people", participantId],
+    queryFn: () => unwrap(api.GET("/api/participants/{participantId}/pickup-people", { params: { path: { participantId } } })),
+    enabled: isPickup,
+  });
+  const [chosen, setChosen] = useState<PickupPersonDto | null>(null);
   const [personName, setPersonName] = useState("");
   const [relation, setRelation] = useState("");
   const [note, setNote] = useState("");
@@ -181,7 +195,9 @@ function HandoverForm({ participantId, type, groupId, date, onDone }: { particip
       unwrap(
         api.POST("/api/participants/{participantId}/handovers", {
           params: { path: { participantId } },
-          body: { type, personName: personName.trim() || null, relation: relation.trim() || null, note: note.trim() || null },
+          body: chosen
+            ? { type, pickupPersonId: chosen.id, note: note.trim() || null }
+            : { type, personName: personName.trim() || null, relation: relation.trim() || null, note: note.trim() || null },
         }),
       ),
     onSuccess: (saved) => {
@@ -193,20 +209,81 @@ function HandoverForm({ participantId, type, groupId, date, onDone }: { particip
     event.preventDefault();
     record.mutate();
   };
-  const isPickup = type === "PICKED_UP";
+  const ready = !isPickup || !!chosen || !!personName.trim() || !!relation.trim();
 
   return (
     <form onSubmit={submit} className="grid gap-3">
+      {isPickup && (
+        <fieldset className="grid gap-2">
+          <legend className="lbl mb-2">Kim aldı?</legend>
+          <div className="chips" role="radiogroup" aria-label="Teslim alan" style={{ flexWrap: "wrap" }}>
+            {(people.data ?? []).map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                role="radio"
+                className={`chip${chosen?.id === p.id ? " on" : ""}`}
+                aria-checked={chosen?.id === p.id}
+                onClick={() => {
+                  setChosen(p);
+                  setPersonName(p.name);
+                  setRelation(p.relation);
+                }}
+              >
+                {p.name} · {p.relation}
+              </button>
+            ))}
+            {RELATIONS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                role="radio"
+                className={`chip${!chosen && relation === r ? " on" : ""}`}
+                aria-checked={!chosen && relation === r}
+                onClick={() => {
+                  setChosen(null);
+                  setRelation(r);
+                }}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <p className="note">Listeden birini ya da yakınlığı seçin; ad isteğe bağlı.</p>
+        </fieldset>
+      )}
       <div className="grid2">
-        <Field label={isPickup ? "Teslim alan" : "Getiren"}>
-          {(id) => <Input id={id} value={personName} required={isPickup} onChange={(e) => setPersonName(e.target.value)} />}
+        <Field label={isPickup ? "Teslim alanın adı (isteğe bağlı)" : "Getiren"}>
+          {(id) => (
+            <Input
+              id={id}
+              value={personName}
+              onChange={(e) => {
+                setPersonName(e.target.value);
+                // Listeden seçilen kişinin adı değiştirilirse artık o kişi değildir.
+                if (chosen && e.target.value !== chosen.name) setChosen(null);
+              }}
+            />
+          )}
         </Field>
-        <Field label="Yakınlık">{(id) => <Input id={id} placeholder="ör. Anne, servis" value={relation} onChange={(e) => setRelation(e.target.value)} />}</Field>
+        <Field label="Yakınlık">
+          {(id) => (
+            <Input
+              id={id}
+              placeholder="ör. servis"
+              value={relation}
+              onChange={(e) => {
+                setRelation(e.target.value);
+                if (chosen) setChosen(null);
+              }}
+            />
+          )}
+        </Field>
       </div>
       <Field label="Not">{(id) => <Input id={id} value={note} onChange={(e) => setNote(e.target.value)} />}</Field>
       {record.isError && <ErrorNotice error={record.error} />}
       <div className="btns">
-        <Button type="submit" icon="check" busy={record.isPending}>
+        <Button type="submit" icon="check" busy={record.isPending} disabled={!ready}>
           Kaydet
         </Button>
         <Button variant="ghost" onClick={onDone}>

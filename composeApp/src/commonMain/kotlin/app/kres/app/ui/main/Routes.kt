@@ -29,6 +29,16 @@ import kotlinx.serialization.Serializable
 @Serializable data object ChildVaccinationsRoute
 @Serializable data object OwnFeesRoute
 @Serializable data object StaffRoute
+@Serializable data object ParentsRoute
+
+/** Personelin ayrıntısı. Ad, ekran yüklenirken başlıkta görünsün diye taşınır. */
+@Serializable data class StaffDetailRoute(val userId: String, val name: String)
+
+/** Veli ayrıntısı (personel). */
+@Serializable data class ParentDetailRoute(val userId: String, val name: String)
+
+/** Çocuk ayrıntısı (personel): bilgiler ve velileri. */
+@Serializable data class ChildDetailRoute(val participantId: String, val name: String)
 
 /**
  * Fotoğraf / video görüntüleyici. Medya linkleri süreli ve imzalıdır; adres yalnızca bu ekran açıkken kullanılır,

@@ -21,8 +21,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.kres.app.AppContainer
 import app.kres.app.session.Access
-import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.Page
 import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.KButton
@@ -40,6 +40,7 @@ import app.kres.app.ui.main.LanguageRoute
 import app.kres.app.ui.main.MessagesRoute
 import app.kres.app.ui.main.NotificationsRoute
 import app.kres.app.ui.main.OwnFeesRoute
+import app.kres.app.ui.main.ParentsRoute
 import app.kres.app.ui.main.PhoneChangeRoute
 import app.kres.app.ui.main.PollsRoute
 import app.kres.app.ui.main.PrivacyRoute
@@ -56,10 +57,12 @@ private data class Mod(val icon: KI, val label: String, val route: Any, val badg
  * satırları ve çıkış düğmesi. Öğeler erişime göre listelenir; boş grup gösterilmez.
  */
 @Composable
-fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit) {
+fun MoreScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit) {
     val me = access.me
     val t = LocalSekerBulut.current
     var confirmSignOut by remember { mutableStateOf(false) }
+    var editingPhoto by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
     val groups: List<Pair<String, List<Mod>>> = if (access.isGuardian) {
         listOf(
             AppText.moreGrupGunluk() to buildList {
@@ -82,6 +85,7 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                 add(Mod(KI.Bell, AppText.commonBildirimler(), NotificationsRoute, me.unreadNotifications))
             },
             AppText.moreGrupSinif() to buildList {
+                if (access.showParents) add(Mod(KI.Users, AppText.v2peopleVeliler(), ParentsRoute))
                 if (access.showFeesAdmin && access.showClassroom) add(Mod(KI.Fee, AppText.commonAidatYonetimi(), FeesAdminRoute))
             },
             AppText.moreGrupYonetim() to buildList {
@@ -94,10 +98,13 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
     Page(
         title = AppText.moreMenu(),
         subtitle = me.organization.name,
+        message = message,
+        onMessageShown = { message = null },
         header = {
             // Profil satırı (ref `profile` kısayolu): fotoğraf, ad, rol.
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Avatar(me.user.displayName, me.user.photoUrl, size = 52)
+                // Kendi fotoğrafını buradan koyar ya da değiştirir (başkasınınkini kimse değiştiremez).
+                ProfileAvatarButton(access, onClick = { editingPhoto = true })
                 Column {
                     Text(me.user.displayName, style = MaterialTheme.typography.titleSmall.copy(fontSize = 17.sp), color = t.ink)
                     Text(listOfNotNull(me.user.role.title, me.user.email).joinToString(" · "), style = KresType.tileSub, color = t.muted)
@@ -135,6 +142,8 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
             }
         }
     }
+
+    ProfilePhotoSheet(container, access, visible = editingPhoto, onDismiss = { editingPhoto = false }, onMessage = { message = it })
 
     KSheet(visible = confirmSignOut, onDismiss = { confirmSignOut = false }, title = AppText.commonCikisYap()) {
         Text(AppText.moreCikisOnay(), style = MaterialTheme.typography.bodyLarge, color = t.muted)

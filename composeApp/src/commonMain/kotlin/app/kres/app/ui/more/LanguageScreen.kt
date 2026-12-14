@@ -27,6 +27,15 @@ import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.SectionCard
 import app.kres.shared.i18n.AppText
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.sp
+import app.kres.app.ui.design.KField
+import app.kres.app.ui.design.Note
+import app.kres.shared.model.languageFlag
 
 /**
  * Dil seçimi. Diller sunucudan gelir (Platform Yönetimi'nden eklenir); seçilen dilin paketi cihazdaysa hemen,
@@ -36,6 +45,7 @@ import kotlinx.coroutines.launch
 fun LanguageScreen(container: AppContainer, onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     val current = container.texts.locale
+    var query by remember { mutableStateOf("") }
     Page(title = AppText.moreDil(), onBack = onBack, headerColor = moduleColor(KI.Gear)) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Column(
@@ -47,12 +57,23 @@ fun LanguageScreen(container: AppContainer, onBack: () -> Unit) {
                     .padding(18.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                container.texts.languages().forEach { language ->
-                    KRadio(
-                        label = language.name,
-                        selected = language.code == current,
-                        onClick = { if (language.code != current) scope.launch { container.texts.choose(language.code) } },
-                    )
+                val languages = container.texts.languages()
+                // Dil adıyla ya da koduyla arama (diller Platform Yönetimi'nden eklenir).
+                KField(query, { query = it }, label = AppText.v2peopleDilAra(), icon = KI.Search)
+                val q = query.trim().lowercase()
+                val shown = languages.filter { q.isEmpty() || it.name.lowercase().contains(q) || it.code.lowercase().startsWith(q) }
+                if (shown.isEmpty()) Note(AppText.v2peopleSonucYok())
+                shown.forEach { language ->
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        KRadio(
+                            label = language.name,
+                            selected = language.code == current,
+                            onClick = { if (language.code != current) scope.launch { container.texts.choose(language.code) } },
+                            modifier = Modifier.weight(1f),
+                        )
+                        // Bayrak dilin kendisinden (bölge yazılıysa o ülke); bilinmeyen dilde boş kalır.
+                        Text(languageFlag(language.code), fontSize = 24.sp, modifier = Modifier.clearAndSetSemantics {})
+                    }
                 }
             }
         }

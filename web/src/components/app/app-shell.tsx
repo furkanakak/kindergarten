@@ -21,6 +21,7 @@ import { Icon, moduleColor } from "@/components/ui/icon";
 import { RemoteImage } from "@/components/ui/remote-image";
 import { Sheet } from "@/components/ui/sheet";
 import { SekerBulutRoot } from "@/components/ui/root";
+import { ProfilePhoto } from "./profile-photo";
 import { SessionProvider, useSession } from "./session-context";
 
 export const meQueryKey = ["me"] as const;
@@ -222,6 +223,7 @@ function Frame({ unread, children }: { unread: number; children: ReactNode }) {
             </small>
           </div>
         </div>
+        <ProfilePhoto />
         {(me.contexts?.length ?? 0) > 1 && <ContextSwitcher contexts={me.contexts ?? []} onSwitched={close} />}
         <div className="grid3">
           {items.map((n) => (

@@ -2338,6 +2338,109 @@
                 }
             }
         },
+        "/api/guardians": {
+            "get": {
+                "operationId": "getGuardians",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veliler: personelin kapsamındaki çocukların velileri ve bu çocuklar (arama istemcide; telefon yalnızca personele)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/GuardianSummaryDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/guardians/{userId}": {
+            "get": {
+                "operationId": "getGuardiansUserId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Bir veli: telefonu ve personelin kapsamındaki çocukları",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/GuardianSummaryDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/participants/{participantId}/guardians/{userId}/unlink": {
             "post": {
                 "operationId": "postParticipantsParticipantIdGuardiansUserIdUnlink",
@@ -15705,6 +15808,46 @@
                     }
                 }
             },
+            "GuardianChildDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "lastName": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "type": "string"
+                    },
+                    "relation": {
+                        "type": "string"
+                    },
+                    "photoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "firstName",
+                    "lastName",
+                    "groupName",
+                    "relation"
+                ]
+            },
             "GuardianLinkDto": {
                 "type": "object",
                 "properties": {
@@ -15735,6 +15878,50 @@
                     "userId",
                     "displayName",
                     "relation"
+                ]
+            },
+            "GuardianSummaryDto": {
+                "type": "object",
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "photoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "active": {
+                        "type": "boolean"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/GuardianChildDto"
+                        }
+                    }
+                },
+                "required": [
+                    "userId",
+                    "displayName"
                 ]
             },
             "HandoverDto": {

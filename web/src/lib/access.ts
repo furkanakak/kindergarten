@@ -55,3 +55,12 @@ export function canPlatform(role: PlatformRole, endpoint: Endpoint): boolean {
   if (rule.realm !== "platform") return false;
   return !rule.platformRoles || (rule.platformRoles as readonly PlatformRole[]).includes(role);
 }
+
+/**
+ * Veli listesi ve veli ayrıntısı (personel): çocuk ayrıntısını açabilen personel. Paketli personel (muhasebe) kayıt ya
+ * da servis izniyle açar (sunucudaki AccessRules.canOpenParticipant ile aynı kural); servis yalnız rotasının velilerini görür.
+ */
+export function canOpenGuardians(viewer: Viewer): boolean {
+  if (isGuardian(viewer) || !can(viewer, "GET /api/guardians")) return false;
+  return viewer.role !== "STAFF" || viewer.permissions.includes("ENROLLMENT") || viewer.permissions.includes("TRANSPORT");
+}
