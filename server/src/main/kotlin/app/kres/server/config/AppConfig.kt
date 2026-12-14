@@ -8,6 +8,9 @@ enum class DatabaseMode { EMBEDDED, EXTERNAL }
 enum class StorageDriver { LOCAL, S3 }
 enum class PushDriver { LOG, FCM }
 
+/** SMS sağlayıcısı. NONE: SMS kanalı kapalı. LOG: yerel geliştirme, gönderilmez. */
+enum class SmsDriver { NONE, LOG }
+
 data class DatabaseConfig(
     val mode: DatabaseMode,
     val url: String,
@@ -62,6 +65,7 @@ data class AppConfig(
     val fcmCredentialsFile: Path?,
     val mail: MailConfig = MailConfig(),
     val rateLimit: RateLimitConfig = RateLimitConfig(),
+    val sms: SmsDriver = SmsDriver.NONE,
     val seedDemoData: Boolean,
 ) {
     companion object {
@@ -141,6 +145,7 @@ data class AppConfig(
                     bulkPerMinute = req("RATE_LIMIT_BULK_PER_MINUTE", "10").toInt(),
                     trustedProxies = req("RATE_LIMIT_TRUSTED_PROXIES", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
                 ),
+                sms = SmsDriver.valueOf(req("SMS_DRIVER", if (local) "log" else "none").uppercase()),
                 seedDemoData = req("SEED_DEMO_DATA", if (local) "true" else "false").toBoolean(),
             ).also { it.validate() }
         }
@@ -172,6 +177,7 @@ data class AppConfig(
                 if (corsOrigins.isEmpty()) add("Canlıda CORS_ORIGINS web adresini içermeli (web'den doğrudan medya yükleme)")
                 if (corsOrigins.any { !it.startsWith("https://") }) add("Canlıda CORS_ORIGINS adresleri https:// ile başlamalı")
                 if (!rateLimit.enabled) add("Canlıda RATE_LIMIT_ENABLED=false olamaz")
+                if (sms == SmsDriver.LOG) add("Canlıda SMS_DRIVER=log olamaz: SMS gönderilmiş gibi görünür; sağlayıcı yoksa none bırakın")
             }
         }
         require(problems.isEmpty()) { "Yapılandırma hatalı:\n - " + problems.joinToString("\n - ") }

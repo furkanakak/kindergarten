@@ -4,6 +4,7 @@ import app.kres.server.auth.JwtService
 import app.kres.server.config.AppConfig
 import app.kres.server.config.MailDriver
 import app.kres.server.config.PushDriver
+import app.kres.server.config.SmsDriver
 import app.kres.server.config.StorageDriver
 import app.kres.server.core.*
 import app.kres.server.db.DatabaseFactory
@@ -16,6 +17,8 @@ import app.kres.server.notify.MailOutbox
 import app.kres.server.notify.Mailer
 import app.kres.server.notify.ResendMailer
 import app.kres.server.notify.Notifier
+import app.kres.server.notify.LogSmsSender
+import app.kres.server.notify.SmsSender
 import app.kres.server.openapi.OpenApi
 import app.kres.server.seed.DemoSeeder
 import app.kres.server.storage.LocalObjectStorage
@@ -108,6 +111,7 @@ fun createServices(
     clock: AppClock = SystemClock,
     mailer: Mailer? = null,
     mailScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    smsSender: SmsSender? = null,
 ): Services {
     val storage: ObjectStorage = when (config.storage.driver) {
         StorageDriver.LOCAL -> LocalObjectStorage(
@@ -128,7 +132,11 @@ fun createServices(
         MailDriver.LOG -> LogMailer()
         MailDriver.RESEND -> ResendMailer(config.mail.resendApiKey, config.mail.from)
     }
-    return Services(config, clock, storage, Notifier(push, clock), JwtService(config.auth), mail = MailOutbox(mail, mailScope))
+    val sms = smsSender ?: when (config.sms) {
+        SmsDriver.NONE -> null
+        SmsDriver.LOG -> LogSmsSender()
+    }
+    return Services(config, clock, storage, Notifier(push, clock), JwtService(config.auth), mail = MailOutbox(mail, mailScope), sms = sms)
 }
 
 /** Ktor uygulaması. Testler de bunu kullanır. */
@@ -185,6 +193,8 @@ fun Application.kresModule(s: Services) {
         settingsFeature(s)
         dailyFeature(s)
         mediaFeature(s)
+        sharingFeature(s)
+        composerFeature(s)
         communityFeature(s)
         messagesFeature(s)
         feesFeature(s)

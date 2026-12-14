@@ -6,6 +6,7 @@ import app.kres.server.config.AppConfig
 import app.kres.server.notify.LogMailer
 import app.kres.server.notify.MailOutbox
 import app.kres.server.notify.Notifier
+import app.kres.server.notify.SmsSender
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -21,4 +22,6 @@ class Services(
     val loginThrottle: LoginThrottle = LoginThrottle(clock),
     val mail: MailOutbox = MailOutbox(LogMailer(), CoroutineScope(SupervisorJob() + Dispatchers.IO)),
     val rateLimiter: RateLimiter = RateLimiter(config.rateLimit, clock),
+    /** SMS kanalı; null ise kapalı (SMS_DRIVER=none). */
+    val sms: SmsSender? = null,
 )

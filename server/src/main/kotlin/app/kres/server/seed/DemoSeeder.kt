@@ -191,6 +191,11 @@ class DemoSeeder(private val s: Services) {
             PhotoPlan(id, key, groupIndex, caption, day, eligible.shuffled(r).take(2 + r.nextInt(4)))
         }
 
+        val documentId = UUID.randomUUID()
+        val documentKey = StorageKeys.document(orgId.toString(), documentId.toString(), "application/pdf")
+        val documentBytes = DemoData.samplePdf("Kurum yonetmeligi 2026-2027")
+        s.storage.put(documentKey, documentBytes, "application/pdf")
+
         dbQuery {
             // ---------- Kurum ----------
             Organizations.insert {
@@ -490,7 +495,7 @@ class DemoSeeder(private val s: Services) {
                 val pollId = UUID.randomUUID()
                 Polls.insert {
                     it[id] = pollId; it[Polls.orgId] = orgId; it[groupId] = if (p.orgWide) null else groupIds[0]
-                    it[question] = p.question; it[multipleChoice] = p.multiple
+                    it[question] = p.question; it[kind] = (if (p.multiple) PollKind.MULTIPLE else PollKind.SINGLE).name; it[allowComment] = !p.orgWide
                     it[closesAt] = now.plus((7 + i * 3) * 24L, DateTimeUnit.HOUR)
                     it[createdBy] = if (p.orgWide) adminId else teacherIds[0]; it[createdAt] = now.minus((i + 1) * 30L, DateTimeUnit.HOUR)
                 }
@@ -603,6 +608,56 @@ class DemoSeeder(private val s: Services) {
             MessageTemplates.batchInsert(DemoData.feeTemplates) { t ->
                 this[MessageTemplates.id] = UUID.randomUUID(); this[MessageTemplates.orgId] = orgId
                 this[MessageTemplates.title] = t.title; this[MessageTemplates.body] = t.body
+                this[MessageTemplates.category] = TemplateCategory.FEE.name; this[MessageTemplates.createdBy] = accountantId
+            }
+            MessageTemplates.batchInsert(DemoData.generalTemplates) { t ->
+                this[MessageTemplates.id] = UUID.randomUUID(); this[MessageTemplates.orgId] = orgId
+                this[MessageTemplates.title] = t.title; this[MessageTemplates.body] = t.body
+                this[MessageTemplates.category] = TemplateCategory.GENERAL.name; this[MessageTemplates.createdBy] = teacherIds[0]
+            }
+
+            // ---------- Bülten, belge, veli onayı, yazılı anket ----------
+            val monthTitle = FeeMonth.title(monthStart)
+            listOf(BulletinStatus.PUBLISHED, BulletinStatus.DRAFT).forEachIndexed { i, status ->
+                val created = now.minus((i + 2) * 24L, DateTimeUnit.HOUR)
+                Bulletins.insert {
+                    it[id] = UUID.randomUUID(); it[Bulletins.orgId] = orgId; it[groupId] = null
+                    it[title] = if (i == 0) "$monthTitle bülteni" else "Yılbaşı özel sayısı"
+                    it[periodLabel] = monthTitle; it[summary] = if (i == 0) "Kış teması, ritim çalışmaları ve yeni yıl kutlaması" else null
+                    it[body] = DemoData.bulletinBody; it[Bulletins.status] = status.name
+                    it[publishedAt] = if (status == BulletinStatus.PUBLISHED) created else null
+                    it[createdBy] = adminId; it[createdAt] = created; it[updatedAt] = created
+                }
+            }
+            Documents.insert {
+                it[id] = documentId; it[Documents.orgId] = orgId; it[title] = "Kurum yönetmeliği 2026-2027"
+                it[description] = "Giriş-çıkış saatleri, hastalık durumunda yapılacaklar ve iletişim kuralları"
+                it[fileName] = "kurum-yonetmeligi.pdf"; it[contentType] = "application/pdf"; it[sizeBytes] = documentBytes.size.toLong()
+                it[storageKey] = documentKey; it[status] = "READY"; it[createdBy] = adminId; it[createdAt] = now.minus(10 * 24L, DateTimeUnit.HOUR)
+            }
+            val approvalId = UUID.randomUUID()
+            ApprovalRequests.insert {
+                it[id] = approvalId; it[ApprovalRequests.orgId] = orgId; it[groupId] = groupIds[0]; it[kind] = ApprovalKind.TRIP.name
+                it[title] = "Bilim merkezi gezisi"; it[description] = "Sınıfımızla servisle bilim merkezine gideceğiz. Öğle yemeği okulda yenecek."
+                it[dueDate] = today.plus(DatePeriod(days = 10)); it[createdBy] = teacherIds[0]; it[createdAt] = now.minus(30, DateTimeUnit.HOUR)
+            }
+            val firstGroup = children.filter { it.groupIndex == 0 }
+            ApprovalResponses.batchInsert(firstGroup.filter { it.last != "Çelik" }.shuffled(r).take(firstGroup.size / 2)) { c ->
+                this[ApprovalResponses.approvalId] = approvalId; this[ApprovalResponses.participantId] = c.id
+                this[ApprovalResponses.decision] = if (r.nextInt(10) == 0) ConsentDecision.DECLINED.name else ConsentDecision.APPROVED.name
+                this[ApprovalResponses.decidedBy] = c.guardians.first().id; this[ApprovalResponses.decidedAt] = now.minus(r.nextLong(1, 24), DateTimeUnit.HOUR)
+            }
+            val textPoll = UUID.randomUUID()
+            Polls.insert {
+                it[id] = textPoll; it[Polls.orgId] = orgId; it[groupId] = groupIds[1]
+                it[question] = "Çocuğunuzun en sevdiği şarkı hangisi? Sınıf listemize ekleyelim."
+                it[kind] = PollKind.TEXT.name; it[allowComment] = false; it[closesAt] = now.plus(14 * 24L, DateTimeUnit.HOUR)
+                it[createdBy] = teacherIds[1]; it[createdAt] = now.minus(20, DateTimeUnit.HOUR)
+            }
+            PollComments.batchInsert(children.filter { it.groupIndex == 1 }.distinctBy { it.guardians.first().id }.take(3)) { c ->
+                this[PollComments.pollId] = textPoll; this[PollComments.userId] = c.guardians.first().id
+                this[PollComments.body] = listOf("Mini mini bir kuş", "Daha dün annemizin", "Arı vız vız").random(r)
+                this[PollComments.createdAt] = now.minus(r.nextLong(1, 18), DateTimeUnit.HOUR)
             }
 
             // ---------- Velinin bildirim kutusu ----------

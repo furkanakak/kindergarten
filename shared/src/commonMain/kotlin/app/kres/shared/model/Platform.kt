@@ -34,6 +34,9 @@ enum class Feature(val title: String) {
     SLEEP("Uyku takibi"),
     PRE_REGISTRATION("Ön kayıt"),
     DEVELOPMENT("Gelişim takibi"),
+    BULLETIN("Bülten"),
+    DOCUMENTS("Döküman paylaşımı"),
+    APPROVALS("Veli onayları"),
 }
 
 /**

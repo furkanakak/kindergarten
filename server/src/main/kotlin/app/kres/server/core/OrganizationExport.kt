@@ -80,6 +80,13 @@ object OrganizationExport {
         Part(Polls) { Polls.orgId eq it },
         Part(PollOptions) { org -> PollOptions.pollId inSubQuery Polls.select(Polls.id).where { Polls.orgId eq org } },
         Part(PollVotes) { PollVotes.userId inSubQuery users(it) },
+        Part(PollComments) { PollComments.userId inSubQuery users(it) },
+        Part(Bulletins) { Bulletins.orgId eq it },
+        Part(Documents) { Documents.orgId eq it },
+        Part(ApprovalRequests) { ApprovalRequests.orgId eq it },
+        Part(ApprovalResponses) { ApprovalResponses.participantId inSubQuery participants(it) },
+        Part(NotificationPreferences) { NotificationPreferences.userId inSubQuery users(it) },
+        Part(ComposeLog) { ComposeLog.orgId eq it },
         Part(Threads) { Threads.orgId eq it },
         Part(Messages) { org -> Messages.threadId inSubQuery Threads.select(Threads.id).where { Threads.orgId eq org } },
         Part(ThreadReads) { ThreadReads.userId inSubQuery users(it) },
@@ -156,9 +163,10 @@ object OrganizationExport {
         else -> JsonPrimitive(value.toString())
     }
 
-    /** Kuruma ait bütün dosyalar: medya, çocuk fotoğrafları, logo. */
+    /** Kuruma ait bütün dosyalar: medya, belgeler, çocuk fotoğrafları, logo. */
     private fun fileKeys(orgId: UUID): List<String> =
         Media.select(Media.storageKey).where { Media.orgId eq orgId }.map { it[Media.storageKey] } +
+            Documents.select(Documents.storageKey).where { (Documents.orgId eq orgId) and (Documents.status eq "READY") }.map { it[Documents.storageKey] } +
             Participants.select(Participants.photoKey).where { Participants.orgId eq orgId }.mapNotNull { it[Participants.photoKey] } +
             Organizations.select(Organizations.logoKey).where { Organizations.id eq orgId }.mapNotNull { it[Organizations.logoKey] }
 

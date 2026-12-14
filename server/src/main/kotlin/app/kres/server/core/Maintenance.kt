@@ -29,18 +29,25 @@ class MaintenanceJob(private val s: Services) {
     data class Report(val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int, val preRegistrations: Int = 0)
 
     suspend fun runOnce(now: Instant = s.clock.now()): Report {
-        val abandoned = dbQuery {
+        val abandonedMedia = dbQuery {
             Media.select(Media.id, Media.storageKey)
                 .where { (Media.status eq "PENDING") and (Media.createdAt less now - UPLOAD_TTL) }
                 .associate { it[Media.id] to it[Media.storageKey] }
         }
+        val abandonedDocuments = dbQuery {
+            Documents.select(Documents.id, Documents.storageKey)
+                .where { (Documents.status eq "PENDING") and (Documents.createdAt less now - UPLOAD_TTL) }
+                .associate { it[Documents.id] to it[Documents.storageKey] }
+        }
         // Önce dosya, sonra kayıt: dosya silinemezse kayıt kalır ve bir sonraki turda yeniden denenir.
-        val removed = abandoned.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
-        if (removed.isNotEmpty()) dbQuery { Media.deleteWhere { (Media.id inList removed) and (Media.status eq "PENDING") } }
+        val removedMedia = abandonedMedia.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
+        if (removedMedia.isNotEmpty()) dbQuery { Media.deleteWhere { (Media.id inList removedMedia) and (Media.status eq "PENDING") } }
+        val removedDocuments = abandonedDocuments.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
+        if (removedDocuments.isNotEmpty()) dbQuery { Documents.deleteWhere { (Documents.id inList removedDocuments) and (Documents.status eq "PENDING") } }
 
         val report = dbQuery {
             Report(
-                abandonedUploads = removed.size,
+                abandonedUploads = removedMedia.size + removedDocuments.size,
                 sessions = AuthSessions.deleteWhere {
                     (AuthSessions.expiresAt less now - SESSION_RETENTION) or (AuthSessions.revokedAt less now - SESSION_RETENTION)
                 },

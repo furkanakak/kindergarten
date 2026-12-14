@@ -269,7 +269,8 @@ object Polls : Table("polls") {
     val orgId = uuid("org_id")
     val groupId = uuid("group_id").nullable()
     val question = text("question")
-    val multipleChoice = bool("multiple_choice")
+    val kind = text("kind")
+    val allowComment = bool("allow_comment")
     val closesAt = timestamp("closes_at").nullable()
     val createdBy = uuid("created_by")
     val createdAt = timestamp("created_at")
@@ -344,6 +345,8 @@ object MessageTemplates : Table("message_templates") {
     val orgId = uuid("org_id")
     val title = text("title")
     val body = text("body")
+    val category = text("category")
+    val createdBy = uuid("created_by").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -705,4 +708,89 @@ object DevelopmentItems : Table("development_items") {
     val level = text("level")
     val note = text("note").nullable()
     override val primaryKey = PrimaryKey(assessmentId, domain)
+}
+
+// ---------- V11: anket türleri, bülten, belge, veli onayı, bildirim tercihi, mesaj oluşturucu ----------
+
+object PollComments : Table("poll_comments") {
+    val pollId = uuid("poll_id")
+    val userId = uuid("user_id")
+    val body = text("body")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(pollId, userId)
+}
+
+object Bulletins : Table("bulletins") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val groupId = uuid("group_id").nullable()
+    val title = text("title")
+    val periodLabel = text("period_label").nullable()
+    val summary = text("summary").nullable()
+    val body = text("body")
+    val status = text("status")
+    val publishedAt = timestamp("published_at").nullable()
+    val createdBy = uuid("created_by")
+    val createdAt = timestamp("created_at")
+    val updatedAt = timestamp("updated_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object Documents : Table("documents") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val groupId = uuid("group_id").nullable()
+    val participantId = uuid("participant_id").nullable()
+    val title = text("title")
+    val description = text("description").nullable()
+    val fileName = text("file_name")
+    val contentType = text("content_type")
+    val sizeBytes = long("size_bytes")
+    val storageKey = text("storage_key")
+    val status = text("status")
+    val createdBy = uuid("created_by")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object ApprovalRequests : Table("approval_requests") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val groupId = uuid("group_id").nullable()
+    val kind = text("kind")
+    val title = text("title")
+    val description = text("description")
+    val dueDate = date("due_date").nullable()
+    val createdBy = uuid("created_by")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object ApprovalResponses : Table("approval_responses") {
+    val approvalId = uuid("approval_id")
+    val participantId = uuid("participant_id")
+    val decision = text("decision")
+    val note = text("note").nullable()
+    val decidedBy = uuid("decided_by").nullable()
+    val decidedAt = timestamp("decided_at")
+    override val primaryKey = PrimaryKey(approvalId, participantId)
+}
+
+object NotificationPreferences : Table("notification_preferences") {
+    val userId = uuid("user_id")
+    val category = text("category")
+    val push = bool("push")
+    override val primaryKey = PrimaryKey(userId, category)
+}
+
+object ComposeLog : Table("compose_log") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val sentBy = uuid("sent_by").nullable()
+    val title = text("title")
+    val channels = text("channels")
+    val recipientCount = integer("recipient_count")
+    val smsCount = integer("sms_count")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
 }
