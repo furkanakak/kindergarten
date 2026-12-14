@@ -5,6 +5,7 @@ import app.kres.shared.i18n.TextPackDto
 import app.kres.shared.model.*
 import app.kres.shared.model.AccessRules.ADMIN_ONLY
 import app.kres.shared.model.AccessRules.ALL_STAFF
+import app.kres.shared.model.AccessRules.CLASSROOM
 import app.kres.shared.model.Feature.*
 import app.kres.shared.model.Role.*
 import kotlinx.serialization.serializer
@@ -224,7 +225,7 @@ object Api {
         HttpVerb.POST, "/api/public/{slug}/pre-registration", "Ön kayıt", "Ön kayıt başvurusu (oturumsuz)", authenticated = false, rateLimit = RateLimit.SENSITIVE,
     )
     val preRegistrations = get<List<PreRegistrationDto>>(
-        "/api/pre-registrations", "Ön kayıt", "Başvurular, yeniden eskiye", permission = Permission.ENROLLMENT, feature = PRE_REGISTRATION,
+        "/api/pre-registrations", "Ön kayıt", "Başvurular, yeniden eskiye", ALL_STAFF, feature = PRE_REGISTRATION,
         query = listOf(QueryParam("status", description = "PENDING, APPROVED veya REJECTED")),
     )
     val approvePreRegistration = send<ApprovePreRegistrationRequest, PreRegistrationDto>(HttpVerb.POST, "/api/pre-registrations/{preRegistrationId}/approve", "Ön kayıt", "Onayla: çocuk kaydı açılır, veliye davet gider (yalnızca müdür)", ADMIN_ONLY, feature = PRE_REGISTRATION)
@@ -265,12 +266,12 @@ object Api {
 
     // ---- Mesaj oluşturucu ----
     val messageTemplates = get<List<MessageTemplateDto>>("/api/message-templates", "Mesaj oluşturucu", "Kurumun hazır metinleri", ALL_STAFF, module = StaffModule.MESSAGES, query = listOf(QueryParam("category")))
-    val createMessageTemplate = send<SaveMessageTemplateRequest, MessageTemplateDto>(HttpVerb.POST, "/api/message-templates", "Mesaj oluşturucu", "Şablon ekle", ALL_STAFF, module = StaffModule.MESSAGES)
-    val updateMessageTemplate = send<SaveMessageTemplateRequest, MessageTemplateDto>(HttpVerb.PUT, "/api/message-templates/{templateId}", "Mesaj oluşturucu", "Şablonu düzelt", ALL_STAFF, module = StaffModule.MESSAGES)
-    val deleteMessageTemplate = delete("/api/message-templates/{templateId}", "Mesaj oluşturucu", "Şablonu sil", ALL_STAFF, module = StaffModule.MESSAGES)
-    val composeOptions = get<ComposeOptionsDto>("/api/compose/options", "Mesaj oluşturucu", "Yer tutucular ve açık kanallar (SMS yalnızca sağlayıcı tanımlıysa)", ALL_STAFF, feature = ANNOUNCEMENTS, module = StaffModule.MESSAGES)
-    val composePreview = send<ComposeRequest, ComposePreviewDto>(HttpVerb.POST, "/api/compose/preview", "Mesaj oluşturucu", "Kişiye özel metinlerin önizlemesi; gönderilmez", ALL_STAFF, feature = ANNOUNCEMENTS, module = StaffModule.MESSAGES)
-    val composeSend = send<ComposeRequest, ComposeResultDto>(HttpVerb.POST, "/api/compose/send", "Mesaj oluşturucu", "Velilere kişiye özel mesaj gönder", ALL_STAFF, feature = ANNOUNCEMENTS, module = StaffModule.MESSAGES, rateLimit = RateLimit.BULK)
+    val createMessageTemplate = send<SaveMessageTemplateRequest, MessageTemplateDto>(HttpVerb.POST, "/api/message-templates", "Mesaj oluşturucu", "Şablon ekle", CLASSROOM, module = StaffModule.MESSAGES)
+    val updateMessageTemplate = send<SaveMessageTemplateRequest, MessageTemplateDto>(HttpVerb.PUT, "/api/message-templates/{templateId}", "Mesaj oluşturucu", "Şablonu düzelt", CLASSROOM, module = StaffModule.MESSAGES)
+    val deleteMessageTemplate = delete("/api/message-templates/{templateId}", "Mesaj oluşturucu", "Şablonu sil", CLASSROOM, module = StaffModule.MESSAGES)
+    val composeOptions = get<ComposeOptionsDto>("/api/compose/options", "Mesaj oluşturucu", "Yer tutucular ve açık kanallar (SMS yalnızca sağlayıcı tanımlıysa)", CLASSROOM, feature = ANNOUNCEMENTS, module = StaffModule.MESSAGES)
+    val composePreview = send<ComposeRequest, ComposePreviewDto>(HttpVerb.POST, "/api/compose/preview", "Mesaj oluşturucu", "Kişiye özel metinlerin önizlemesi; gönderilmez", CLASSROOM, feature = ANNOUNCEMENTS, module = StaffModule.MESSAGES)
+    val composeSend = send<ComposeRequest, ComposeResultDto>(HttpVerb.POST, "/api/compose/send", "Mesaj oluşturucu", "Velilere kişiye özel mesaj gönder", CLASSROOM, feature = ANNOUNCEMENTS, module = StaffModule.MESSAGES, rateLimit = RateLimit.BULK)
 
     // ---- Gelişim ----
     val participantDevelopment = get<List<DevelopmentAssessmentDto>>("/api/participants/{participantId}/development", "Gelişim", "Çocuğun gelişim değerlendirmeleri, yeniden eskiye", feature = DEVELOPMENT)

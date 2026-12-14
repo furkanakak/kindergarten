@@ -224,8 +224,8 @@ class CommunityModulesTest {
 
         // Başka sınıf / veli / paket personeli gönderemez.
         assertEquals(403, send("POST", "/api/compose/preview", veli, ok).status.value)
-        // Mesajlar her personele açık; alıcılar kişinin gördüğü çocuklarla sınırlı (servis: rotası).
-        assertEquals(200, send("POST", "/api/compose/preview", login("servis@papatya.test"), ok).status.value)
+        // Toplu mesaj müdür ve öğretmende; muhasebe ve servis veliyle birebir yazışır.
+        assertEquals(403, send("POST", "/api/compose/preview", login("servis@papatya.test"), ok).status.value)
         assertEquals(400, send("POST", "/api/compose/preview", elif, """{"title":"x","body":"y"}""").status.value)
 
         // Şablon ekle, düzelt, sil.

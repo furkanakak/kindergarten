@@ -89,7 +89,10 @@ fun ApiRegistry.messagesFeature(s: Services) {
             // Veli yazarsa sınıfın öğretmenlerine (birebir konuşmada o personele), personel yazarsa veliye bildirim gider.
             val recipients = when {
                 !user.isGuardian -> setOf(thread[Threads.guardianId])
-                thread[Threads.staffUserId] != null -> setOf(thread[Threads.staffUserId]!!)
+                // Birebir konuşmada personel o çocuğu artık göremiyorsa (rota değişti, hesap kapandı) bildirim gitmez.
+                thread[Threads.staffUserId] != null -> setOfNotNull(
+                    thread[Threads.staffUserId]!!.takeIf { staffReaches(user.orgId, it, child[Participants.id]) },
+                )
                 else -> Access.teacherIdsOf(child[Participants.groupId])
             }
             Triple(messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single(), recipients - user.userId, child.participantName)
@@ -108,7 +111,9 @@ fun ApiRegistry.messagesFeature(s: Services) {
  */
 private fun SqlExpressionBuilder.visibleThreads(context: UserContext): Op<Boolean> {
     val user = context.principal
-    val base = Threads.orgId eq user.orgId
+    // Silinen çocuğun konuşmaları kimseye görünmez, yazılamaz (geri alınırsa döner).
+    val deleted = Participants.select(Participants.id).where { (Participants.orgId eq user.orgId) and Participants.deletedAt.isNotNull() }
+    val base = (Threads.orgId eq user.orgId) and (Threads.participantId notInSubQuery deleted)
     if (user.isGuardian) return base and (Threads.guardianId eq user.userId)
     val channel = when (user.role) {
         Role.ADMIN -> Op.TRUE
@@ -130,13 +135,24 @@ private fun channelStaffId(context: UserContext, requested: String?, participant
     val staff = Users.select(Users.role).where {
         (Users.id eq staffId) and (Users.orgId eq user.orgId) and (Users.active eq true) and (Users.role neq Role.GUARDIAN.name)
     }.singleOrNull() ?: notFound("Personel bulunamadı")
-    val role = Role.valueOf(staff[Users.role])
     // Müdür ve öğretmenle sınıf konuşmasında yazışılır.
-    if (role in AccessRules.CLASSROOM) return null
-    // Kayıt bilgisi açık olmayan personel (servis) yalnızca rotasındaki çocuğun velisiyle yazışır.
-    val wide = Permission.ENROLLMENT in Policy.permissionsOf(staffId, role)
-    if (!wide && participantId !in Access.routeChildIds(staffId)) notFound("Personel bulunamadı")
+    if (Role.valueOf(staff[Users.role]) in AccessRules.CLASSROOM) return null
+    if (!staffReaches(user.orgId, staffId, participantId)) notFound("Personel bulunamadı")
     return staffId
+}
+
+/**
+ * Birebir konuşmanın personeli çocuğa hâlâ ulaşıyor mu: hesap açık ve mesaj modülü açık olmalı; kayıt bilgisi
+ * açık olmayan personel (servis) yalnızca rotasındaki çocuk için.
+ */
+private fun staffReaches(orgId: UUID, staffId: UUID, participantId: UUID): Boolean {
+    val staff = Users.select(Users.role).where { (Users.id eq staffId) and (Users.orgId eq orgId) and (Users.active eq true) }
+        .singleOrNull() ?: return false
+    val role = Role.valueOf(staff[Users.role])
+    if (role == Role.GUARDIAN) return false
+    val access = Policy.accessOf(staffId, role)
+    if (StaffModule.MESSAGES !in access.modules) return false
+    return Permission.ENROLLMENT in access.permissions || participantId in Access.routeChildIds(staffId)
 }
 
 private fun requireThread(context: UserContext, threadId: UUID): ResultRow =

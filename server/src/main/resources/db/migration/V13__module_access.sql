@@ -24,6 +24,8 @@ ALTER TABLE medications ADD COLUMN cancel_reason TEXT;
 -- Müdürün sildiği çocuk: 30 gün geri alınabilir, sonra bakım işi kalıcı siler.
 ALTER TABLE participants ADD COLUMN deleted_at TIMESTAMPTZ;
 ALTER TABLE participants ADD COLUMN deleted_by UUID REFERENCES users (id) ON DELETE SET NULL;
+-- Silinmeden önce kayıt etkin miydi? Geri alınınca arşivlenmiş çocuk arşivde kalır.
+ALTER TABLE participants ADD COLUMN active_before_delete BOOLEAN;
 CREATE INDEX participants_deleted_idx ON participants (deleted_at) WHERE deleted_at IS NOT NULL;
 
 ALTER TABLE polls ADD COLUMN anonymous BOOLEAN NOT NULL DEFAULT false;

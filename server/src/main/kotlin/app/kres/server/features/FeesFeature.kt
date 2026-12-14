@@ -325,7 +325,8 @@ object FeeLedger {
             .join(FeePeriods, JoinType.INNER, FeeCharges.periodId, FeePeriods.id)
             .join(Participants, JoinType.INNER, FeeCharges.participantId, Participants.id)
             .join(Groups, JoinType.INNER, Participants.groupId, Groups.id)
-            .selectAll().where { (FeePeriods.orgId eq orgId) and where() }
+            // Silinen çocuğun borçları hiçbir listede, toplamda ya da hatırlatmada yer almaz (geri alınırsa döner).
+            .selectAll().where { (FeePeriods.orgId eq orgId) and Participants.deletedAt.isNull() and where() }
             .toList()
         val payments = paymentsOf(rows.map { it[FeeCharges.id] })
         return rows.map {

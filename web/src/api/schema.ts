@@ -1650,7 +1650,7 @@ export interface paths {
         };
         /**
          * Başvurular, yeniden eskiye
-         * @description İzin: ENROLLMENT · Modül: PRE_REGISTRATION
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: PRE_REGISTRATION
          */
         get: operations["getPreRegistrations"];
         put?: never;
@@ -2529,7 +2529,7 @@ export interface paths {
         put?: never;
         /**
          * Şablon ekle
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
+         * @description Roller: ADMIN, TEACHER
          */
         post: operations["postMessageTemplates"];
         delete?: never;
@@ -2548,13 +2548,13 @@ export interface paths {
         get?: never;
         /**
          * Şablonu düzelt
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
+         * @description Roller: ADMIN, TEACHER
          */
         put: operations["putMessageTemplatesTemplateId"];
         post?: never;
         /**
          * Şablonu sil
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER
+         * @description Roller: ADMIN, TEACHER
          */
         delete: operations["deleteMessageTemplatesTemplateId"];
         options?: never;
@@ -2571,7 +2571,7 @@ export interface paths {
         };
         /**
          * Yer tutucular ve açık kanallar (SMS yalnızca sağlayıcı tanımlıysa)
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
          */
         get: operations["getComposeOptions"];
         put?: never;
@@ -2593,7 +2593,7 @@ export interface paths {
         put?: never;
         /**
          * Kişiye özel metinlerin önizlemesi; gönderilmez
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
          */
         post: operations["postComposePreview"];
         delete?: never;
@@ -2613,7 +2613,7 @@ export interface paths {
         put?: never;
         /**
          * Velilere kişiye özel mesaj gönder
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS
+         * @description Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS
          */
         post: operations["postComposeSend"];
         delete?: never;

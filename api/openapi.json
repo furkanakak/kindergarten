@@ -5968,7 +5968,12 @@
             "get": {
                 "operationId": "getPreRegistrations",
                 "x-realm": "organization",
-                "x-kres-permission": "ENROLLMENT",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
                 "x-kres-feature": "PRE_REGISTRATION",
                 "x-kres-module": "PRE_REGISTRATION",
                 "x-kres-rate-limit": "STANDARD",
@@ -5976,7 +5981,7 @@
                 "tags": [
                     "Ön kayıt"
                 ],
-                "description": "İzin: ENROLLMENT · Modül: PRE_REGISTRATION",
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: PRE_REGISTRATION",
                 "security": [
                     {
                         "bearer": []
@@ -9053,9 +9058,7 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "TEACHER"
                 ],
                 "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
@@ -9063,7 +9066,7 @@
                 "tags": [
                     "Mesaj oluşturucu"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER",
+                "description": "Roller: ADMIN, TEACHER",
                 "security": [
                     {
                         "bearer": []
@@ -9109,9 +9112,7 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "TEACHER"
                 ],
                 "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
@@ -9119,7 +9120,7 @@
                 "tags": [
                     "Mesaj oluşturucu"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER",
+                "description": "Roller: ADMIN, TEACHER",
                 "security": [
                     {
                         "bearer": []
@@ -9173,9 +9174,7 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "TEACHER"
                 ],
                 "x-kres-module": "MESSAGES",
                 "x-kres-rate-limit": "STANDARD",
@@ -9183,7 +9182,7 @@
                 "tags": [
                     "Mesaj oluşturucu"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER",
+                "description": "Roller: ADMIN, TEACHER",
                 "security": [
                     {
                         "bearer": []
@@ -9229,9 +9228,7 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "TEACHER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
                 "x-kres-module": "MESSAGES",
@@ -9240,7 +9237,7 @@
                 "tags": [
                     "Mesaj oluşturucu"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS",
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -9276,9 +9273,7 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "TEACHER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
                 "x-kres-module": "MESSAGES",
@@ -9287,7 +9282,7 @@
                 "tags": [
                     "Mesaj oluşturucu"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS",
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
                 "security": [
                     {
                         "bearer": []
@@ -9333,9 +9328,7 @@
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
-                    "TEACHER",
-                    "STAFF",
-                    "DRIVER"
+                    "TEACHER"
                 ],
                 "x-kres-feature": "ANNOUNCEMENTS",
                 "x-kres-module": "MESSAGES",
@@ -9344,7 +9337,7 @@
                 "tags": [
                     "Mesaj oluşturucu"
                 ],
-                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS",
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
                 "security": [
                     {
                         "bearer": []

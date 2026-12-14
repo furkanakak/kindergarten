@@ -45,6 +45,9 @@ class AccessModelTest {
             assertEquals(200, get("/api/participants/$child/health-card", muhasebe).status.value)
             // Açılan modül yalnızca o modüldür: günlük bakım hâlâ kapalı.
             assertEquals(403, get("/api/participants/$child/today", muhasebe).status.value)
+            // Aidat tek başına açılmaz (muhasebe paketiyle gelir); servise verilemez.
+            val driverId = staffId(admin, "servis@papatya.test")
+            assertEquals(400, send("PUT", "/api/staff/$driverId/modules", admin, """{"modules":["FEES"],"reason":"x"}""").status.value)
 
             val log = json(get("/api/staff/access-log", admin)).arr
             assertTrue(log.any { it.str("userId") == muhasebeId && it.str("action") == "MODULE_GRANTED" && it.optStr("detail").orEmpty().startsWith("Sağlık") })
@@ -52,6 +55,15 @@ class AccessModelTest {
             send("PUT", "/api/staff/$muhasebeId/modules", admin, """{"modules":[],"reason":"Görev bitti"}""")
         }
         assertEquals(403, get("/api/participants/$child/health-card", login("muhasebe@papatya.test")).status.value)
+
+        // Yalnız günlük bakım açılan kişiye "çocuğun günü" ilaç, fotoğraf ve teslim bölümlerini taşımaz.
+        try {
+            send("PUT", "/api/staff/$muhasebeId/modules", admin, """{"modules":["DAILY_CARE"],"reason":"Yemek takibi"}""")
+            val today = json(get("/api/participants/$child/today", login("muhasebe@papatya.test"))).jsonObject
+            for (key in listOf("medications", "latestMedia", "handovers")) assertTrue(today.getValue(key).arr.isEmpty(), key)
+        } finally {
+            send("PUT", "/api/staff/$muhasebeId/modules", admin, """{"modules":[],"reason":"Görev bitti"}""")
+        }
 
         // Öğretmen zaten her modülü görür; kişiye özel modül anlamsız.
         val teacher = send("PUT", "/api/staff/${staffId(admin, "elif@papatya.test")}/modules", admin, """{"modules":["HEALTH"],"reason":"x"}""")
@@ -151,6 +163,51 @@ class AccessModelTest {
         assertEquals(404, send("POST", "/api/participants/$gone/restore", admin, "{}").status.value)
         assertTrue(json(get("/api/participants/deleted", admin)).arr.none { it.str("id") == gone })
         assertTrue(json(get("/api/groups/$group/participants", admin)).arr.any { it.str("id") == id })
+    }
+
+    @Test
+    fun `silinen cocuk aidat, mesaj, belge ve davetten de kaybolur, geri alininca arsiv durumu korunur`() = TestServer.run {
+        val admin = login("mudur@papatya.test")
+        val muhasebe = login("muhasebe@papatya.test")
+        val veli = login("veli@papatya.test")
+        val child = json(get("/api/me", veli)).jsonObject.getValue("children").arr.first().str("id")
+        val guardianId = json(get("/api/me", veli)).jsonObject.getValue("user").str("id")
+        val thread = json(send("POST", "/api/threads", veli, """{"participantId":"$child"}""")).str("id")
+        val invite = json(send("POST", "/api/invites", admin, """{"participantId":"$child","relation":"Teyze"}""")).str("code")
+        assertTrue(json(get("/api/fees/charges", muhasebe)).arr.any { it.str("participantId") == child })
+
+        assertEquals(200, send("DELETE", "/api/participants/$child", admin, "").status.value)
+        try {
+            assertTrue(json(get("/api/fees/charges", muhasebe)).arr.none { it.str("participantId") == child })
+            assertTrue(json(get("/api/threads", veli)).arr.none { it.str("id") == thread })
+            assertTrue(json(get("/api/threads", admin)).arr.none { it.str("id") == thread })
+            assertEquals(404, send("POST", "/api/threads/$thread/messages", veli, """{"body":"Merhaba"}""").status.value)
+            assertEquals(404, get("/api/auth/invites/$invite", "").status.value)
+            assertTrue(json(get("/api/me", veli)).jsonObject.getValue("children").arr.none { it.str("id") == child })
+        } finally {
+            assertEquals(200, send("POST", "/api/participants/$child/restore", admin, "{}").status.value)
+        }
+        assertTrue(json(get("/api/threads", veli)).arr.any { it.str("id") == thread && it.str("guardianId") == guardianId })
+
+        // Arşivlenmiş çocuk silinip geri alınınca arşivde kalır (aidat ve duyuru almaya başlamaz).
+        val group = groups(admin).first()
+        val archived = json(send("POST", "/api/participants", admin, """{"groupId":"$group","firstName":"Arşivli","lastName":"Geri"}""")).str("id")
+        send("PUT", "/api/participants/$archived", admin, """{"groupId":"$group","firstName":"Arşivli","lastName":"Geri","active":false}""")
+        assertEquals(200, send("DELETE", "/api/participants/$archived", admin, "").status.value)
+        val restored = json(send("POST", "/api/participants/$archived/restore", admin, "{}"))
+        assertFalse(restored.jsonObject.getValue("active").jsonPrimitive.boolean)
+    }
+
+    @Test
+    fun `servis ve paketsiz personel kurum geneli paylasim yapmaz, toplu mesaj gondermez`() = TestServer.run {
+        val servis = login("servis@papatya.test")
+        val permissions = json(get("/api/me", servis)).jsonObject.getValue("user").jsonObject.getValue("permissions").arr.map { it.jsonPrimitive.content }
+        assertFalse("ORG_BROADCAST" in permissions)
+        assertTrue("ORG_BROADCAST" in json(get("/api/me", login("muhasebe@papatya.test"))).jsonObject.getValue("user").jsonObject.getValue("permissions").arr.map { it.jsonPrimitive.content })
+        assertEquals(403, send("POST", "/api/announcements", servis, """{"title":"Kurum","body":"Herkese"}""").status.value)
+        for (who in listOf(servis, login("muhasebe@papatya.test"))) {
+            assertEquals(403, send("POST", "/api/compose/preview", who, """{"body":"x","channels":["IN_APP"]}""").status.value)
+        }
     }
 
     @Test

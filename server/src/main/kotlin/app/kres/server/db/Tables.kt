@@ -113,6 +113,7 @@ object Participants : Table("participants") {
     val createdAt = timestamp("created_at")
     val deletedAt = timestamp("deleted_at").nullable()
     val deletedBy = uuid("deleted_by").nullable()
+    val activeBeforeDelete = bool("active_before_delete").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 

@@ -404,15 +404,17 @@ fun ApiRegistry.dailyFeature(s: Services) {
             val row = Access.requireParticipant(context, participantId)
             val day = dayOrToday()
             val menu = MenuDays.selectAll().where { (MenuDays.orgId eq user.orgId) and (MenuDays.day eq day) }.singleOrNull()
-            // Kapalı modüllerin verisi gönderilmez; uygulama o bölümleri hiç göstermez.
-            fun on(feature: Feature) = context.has(feature)
+            // Kapalı modüllerin verisi gönderilmez; uygulama o bölümleri hiç göstermez. Kurumun özelliği ve kişinin
+            // modülü birlikte açık olmalı (veli için modül denetimi yok). İlaç ayrıca sağlık kapsamına bağlı.
+            fun on(feature: Feature) = context.has(feature) && feature.staffModule?.let { context.has(it) } != false
+            val healthAllowed = Access.healthScope(context)?.contains(participantId) != false
             ChildTodayDto(
                 participant = participantDtos(listOf(row), s.storage, context).single(),
                 date = day,
                 attendance = attendanceFor(listOf(row), day).single(),
                 report = if (on(Feature.DAILY_REPORT)) reportsFor(listOf(row), day).single().takeIf { it.updatedAt != null } else null,
                 handovers = if (on(Feature.HANDOVER)) handoversFor(listOf(participantId), day) else emptyList(),
-                medications = if (on(Feature.MEDICATION)) dosesFor(listOf(row), day) else emptyList(),
+                medications = if (on(Feature.MEDICATION) && healthAllowed) dosesFor(listOf(row), day) else emptyList(),
                 menu = if (on(Feature.MENU)) menu?.toMenuDto() else null,
                 latestMedia = if (on(Feature.MEDIA)) mediaPage(s, context, groupId = null, participantId = participantId, cursor = null, limit = 6).items else emptyList(),
                 sleep = if (on(Feature.SLEEP)) Sleep.records(listOf(participantId), day, day) else emptyList(),

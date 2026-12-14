@@ -10,6 +10,8 @@ import app.kres.shared.api.Api
 import app.kres.shared.model.*
 import io.ktor.server.request.userAgent
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
 import java.util.UUID
 import kotlin.time.Duration.Companion.days
 
@@ -54,6 +56,8 @@ fun ApiRegistry.authFeature(s: Services) {
             if (invite[Invites.expiresAt] < s.clock.now()) conflict("Davet kodunun süresi dolmuş", "invite_expired")
             val org = Organizations.selectAll().where { Organizations.id eq invite[Invites.orgId] }.single()
             val child = Participants.selectAll().where { Participants.id eq invite[Invites.participantId] }.single()
+            // Silinen çocuğun daveti geçersizdir (adı da gösterilmez).
+            if (child[Participants.deletedAt] != null) notFound("Davet kodu bulunamadı")
             InvitePreviewResponse(org[Organizations.name], child[Participants.firstName], invite[Invites.relation], invite[Invites.expiresAt])
         }
     }
@@ -71,6 +75,8 @@ fun ApiRegistry.authFeature(s: Services) {
                 ?: notFound("Davet kodu bulunamadı")
             if (invite[Invites.usedAt] != null) conflict("Bu davet kodu daha önce kullanılmış", "invite_used")
             if (invite[Invites.expiresAt] < s.clock.now()) conflict("Davet kodunun süresi dolmuş", "invite_expired")
+            val deleted = Participants.select(Participants.deletedAt).where { Participants.id eq invite[Invites.participantId] }.single()[Participants.deletedAt]
+            if (deleted != null) notFound("Davet kodu bulunamadı")
 
             val existing = Users.selectAll().where { Users.email.lowerCase() eq email }.singleOrNull()
             val userId = if (existing != null) {
@@ -243,8 +249,11 @@ fun ApiRegistry.authFeature(s: Services) {
             Participants.update({ Participants.id eq id }) {
                 it[deletedAt] = now
                 it[deletedBy] = user.userId
+                it[activeBeforeDelete] = row[Participants.active]
                 it[active] = false
             }
+            // Kullanılmamış davetler kapanır: silinen çocuğa yeni veli bağlanamaz.
+            Invites.deleteWhere { (Invites.participantId eq id) and (Invites.usedAt.isNull()) }
             RecordAuditLog.write(context, AuditEntity.PARTICIPANT, id, AuditAction.DELETED, now, id, row.participantName)
         }
         OkResponse()
@@ -283,7 +292,8 @@ fun ApiRegistry.authFeature(s: Services) {
             Participants.update({ Participants.id eq id }) {
                 it[deletedAt] = null
                 it[deletedBy] = null
-                it[active] = true
+                it[active] = row[Participants.activeBeforeDelete] ?: true
+                it[activeBeforeDelete] = null
             }
             RecordAuditLog.write(context, AuditEntity.PARTICIPANT, id, AuditAction.RESTORED, now, id, row.participantName)
             participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single()

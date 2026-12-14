@@ -102,9 +102,13 @@ fun effectivePermissions(role: Role, granted: Collection<Permission>, grantedMod
         Role.STAFF, Role.DRIVER -> buildSet {
             addAll(packages)
             if (role == Role.DRIVER) add(Permission.TRANSPORT)
-            if (Permission.FEES in packages) add(Permission.ENROLLMENT)
+            // Muhasebe paketi: kayıt bilgisi ve kurum geneli duyuru (aidat, tatil duyuruları). Servis ve paketsiz
+            // personel duyuruyu yalnızca kendi kapsamına yapar.
+            if (Permission.FEES in packages) {
+                add(Permission.ENROLLMENT)
+                add(Permission.ORG_BROADCAST)
+            }
             val modules = staffModules(role, this, grantedModules)
-            if (StaffModule.ANNOUNCEMENTS in modules) add(Permission.ORG_BROADCAST)
             if (StaffModule.MENU in modules) add(Permission.MENU)
             if (StaffModule.REPORTS in modules) add(Permission.REPORTS)
         }

@@ -127,6 +127,10 @@ object StaffAccess {
         if (role == Role.ADMIN || role == Role.TEACHER) {
             conflict("Müdür ve öğretmen bütün modülleri zaten görür; kişiye özel modül yalnızca muhasebe ve servis için açılır", "modules_not_applicable")
         }
+        // Aidat tek başına açılmaz: ödeme ve kayıt bilgisiyle birlikte gelir, bunun için muhasebe paketi verilir.
+        if (StaffModule.FEES in requested && Permission.FEES !in permissionsOf(userId)) {
+            badRequest("Aidat modülü kişiye tek başına açılmaz; muhasebe paketini verin")
+        }
         val permissions = permissionsOf(userId)
         // Paketten zaten gelenler yazılmaz: paket geri alınırsa kişiye özel açılan da kendiliğinden kapanmasın diye
         // yalnızca gerçekten ek olanlar tutulur.
