@@ -12,3 +12,4 @@
 .dlg-ic.bad{background:color-mix(in srgb,var(--danger) 16%,var(--surface));color:var(--danger)}
 .dlg-b{display:grid;gap:4px;width:100%;margin-top:6px}
 .dlg-p .fld{text-align:left;width:100%}
+.dlg-x{width:100%;text-align:left}

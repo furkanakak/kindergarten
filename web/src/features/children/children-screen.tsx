@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type CSSProperties, type FormEvent } from "react";
 import { useOwnAddAction } from "@/components/app/add-action";
+import { PhoneField, phoneToSend, useEmptyPhone, type PhoneValue } from "@/components/app/phone-field";
 import { GroupSelect, useSelectedGroup } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
 import { can } from "@/lib/access";
@@ -81,15 +82,17 @@ export function ChildrenScreen() {
   );
 }
 
-type GuardianDraft = { relation: string; name: string; phone: string };
+type GuardianDraft = { relation: string; name: string; phone: PhoneValue };
 
 function ParticipantForm({ groupId, onDone }: { groupId: string; onDone: () => void }) {
   const queryClient = useQueryClient();
+  const emptyPhone = useEmptyPhone();
+  const [tried, setTried] = useState(false);
   const [form, setForm] = useState({ firstName: "", lastName: "", birthDate: "", allergies: "", notes: "" });
   const set = (key: keyof typeof form, value: string) => setForm((f) => ({ ...f, [key]: value }));
   // Kayıtla birlikte veliler: kayıt kaydedilince her birine davet linki SMS ile kendiliğinden gider.
-  const [guardians, setGuardians] = useState<GuardianDraft[]>([{ relation: "Anne", name: "", phone: "" }]);
-  const setGuardian = (index: number, key: keyof GuardianDraft, value: string) =>
+  const [guardians, setGuardians] = useState<GuardianDraft[]>(() => [{ relation: "Anne", name: "", phone: emptyPhone() }]);
+  const setGuardian = <K extends keyof GuardianDraft>(index: number, key: K, value: GuardianDraft[K]) =>
     setGuardians((list) => list.map((g, i) => (i === index ? { ...g, [key]: value } : g)));
   const create = useMutation({
     mutationFn: () =>
@@ -103,8 +106,8 @@ function ParticipantForm({ groupId, onDone }: { groupId: string; onDone: () => v
             allergies: form.allergies.trim() || null,
             notes: form.notes.trim() || null,
             guardians: guardians
-              .filter((g) => g.phone.trim())
-              .map((g) => ({ relation: g.relation.trim(), phone: g.phone.trim(), name: g.name.trim() || null })),
+              .filter((g) => g.phone.national)
+              .map((g) => ({ relation: g.relation.trim(), phone: phoneToSend(g.phone) ?? "", name: g.name.trim() || null })),
           },
         }),
       ),
@@ -115,6 +118,9 @@ function ParticipantForm({ groupId, onDone }: { groupId: string; onDone: () => v
   });
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    setTried(true);
+    // Geçersiz numara sunucuya gitmez; hata alanın altında yazar.
+    if (guardians.some((g) => phoneToSend(g.phone) === undefined)) return;
     create.mutate();
   };
 
@@ -135,15 +141,11 @@ function ParticipantForm({ groupId, onDone }: { groupId: string; onDone: () => v
           <div key={i} className="card flat grid gap-2" style={{ background: "var(--surface2)", padding: 12 }}>
             <div className="grid2">
               <Field label="Yakınlık">
-                {(id) => <Input id={id} required={!!g.phone.trim()} value={g.relation} onChange={(e) => setGuardian(i, "relation", e.target.value)} />}
+                {(id) => <Input id={id} required={!!g.phone.national} value={g.relation} onChange={(e) => setGuardian(i, "relation", e.target.value)} />}
               </Field>
               <Field label="Adı">{(id) => <Input id={id} placeholder="isteğe bağlı" value={g.name} onChange={(e) => setGuardian(i, "name", e.target.value)} />}</Field>
             </div>
-            <Field label="Cep numarası">
-              {(id) => (
-                <Input id={id} type="tel" inputMode="tel" placeholder="05xx xxx xx xx" value={g.phone} onChange={(e) => setGuardian(i, "phone", e.target.value)} />
-              )}
-            </Field>
+            <PhoneField label="Cep numarası" value={g.phone} forceError={tried && !!g.phone.national} onChange={(v) => setGuardian(i, "phone", v)} />
             <div>
               <Button size="sm" variant="ghost" icon="trash" onClick={() => setGuardians((list) => list.filter((_, j) => j !== i))}>
                 Kaldır
@@ -151,7 +153,7 @@ function ParticipantForm({ groupId, onDone }: { groupId: string; onDone: () => v
             </div>
           </div>
         ))}
-        <Button variant="neutral" fill icon="plus" onClick={() => setGuardians((list) => [...list, { relation: list.length === 0 ? "Anne" : "Baba", name: "", phone: "" }])}>
+        <Button variant="neutral" fill icon="plus" onClick={() => setGuardians((list) => [...list, { relation: list.length === 0 ? "Anne" : "Baba", name: "", phone: emptyPhone() }])}>
           Veli ekle
         </Button>
       </fieldset>

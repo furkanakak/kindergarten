@@ -320,9 +320,9 @@ fun ReasonDialog(title: String, text: String, label: String, confirm: String, on
 /** Geri alınamayan bir işlemden (silme) önce sorulan onay, alt sayfa olarak. */
 @Composable
 fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
-    KSheet(visible = true, onDismiss = onDismiss, title = title) {
-        Text(text, style = MaterialTheme.typography.bodyLarge, color = LocalSekerBulut.current.muted)
-        KButton(confirm, onConfirm, kind = ButtonKind.Danger, icon = KI.Trash, fill = true)
-        KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Neutral, fill = true)
-    }
+    // Kısa onaylar ortada açılır (alt sayfa seçenek listeleri ve formlar içindir).
+    app.kres.app.ui.design.KConfirmDialog(
+        visible = true, title = title, message = text, confirmText = confirm,
+        onConfirm = onConfirm, onDismiss = onDismiss, danger = true, icon = KI.Trash,
+    )
 }

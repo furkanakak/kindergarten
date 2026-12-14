@@ -4,6 +4,7 @@ import app.kres.shared.i18n.TextKey
 import app.kres.shared.i18n.AppText
 import app.kres.shared.api.Api
 import app.kres.shared.api.Endpoint
+import app.kres.shared.model.AccessRules
 import app.kres.shared.model.Feature
 import app.kres.shared.model.GroupDto
 import app.kres.shared.model.MeResponse
@@ -117,6 +118,12 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
 
     /** Personel listesi ve sistemden çıkarma: "personel yönetimi" izni (yönetici varsayılan olarak sahiptir). */
     val showStaff: Boolean get() = can(Api.staff)
+
+    /** Veli listesi (personel): çocuk ayrıntısını açabilen personel; servis yalnız rotasındaki çocukların velilerini görür. */
+    val showParents: Boolean get() = !isGuardian && can(Api.guardians) && AccessRules.canOpenParticipant(role, permissions)
+
+    /** Çocuk ayrıntısı ekranı (velileriyle). */
+    val canOpenChild: Boolean get() = !isGuardian && can(Api.participant) && AccessRules.canOpenParticipant(role, permissions)
 
     // ---- Eylemler ----
 

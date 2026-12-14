@@ -95,6 +95,11 @@ import app.kres.app.ui.auth.InviteScreen
 import app.kres.app.ui.notifications.NotificationsScreen
 import app.kres.app.ui.polls.PollsScreen
 import app.kres.app.ui.staff.StaffScreen
+import app.kres.app.ui.staff.StaffDetailScreen
+import app.kres.app.ui.people.ParentsScreen
+import app.kres.app.ui.people.ParentDetailScreen
+import app.kres.app.ui.people.ChildDetailScreen
+import app.kres.shared.model.PhoneNumbers
 import app.kres.app.ui.today.TodayScreen
 import app.kres.shared.model.AccessRules
 import app.kres.shared.model.MediaDto
@@ -175,7 +180,7 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<FeedRoute> { FeedScreen(container, access, onOpenMedia = openMedia) }
             composable<CalendarRoute> { CalendarScreen(container, access) }
             composable<MoreRoute> {
-                MoreScreen(access, onNavigate = { navController.navigate(it) }, onSignOut = container.session::signOut)
+                MoreScreen(container, access, onNavigate = { navController.navigate(it) }, onSignOut = container.session::signOut)
             }
 
             composable<PollsRoute> { PollsScreen(container, access, onBack = back) }
@@ -191,13 +196,38 @@ fun MainShell(container: AppContainer, access: Access) {
                 // Çocuk eklenince oturum yeni bağlamla yeniden kurulur (başka kurumsa kabuk da yenilenir).
                 InviteScreen(container, onBack = back, signedIn = true, onAccepted = back)
             }
-            composable<PhoneChangeRoute> { PhoneChangeScreen(container, onBack = back) }
+            composable<PhoneChangeRoute> {
+                PhoneChangeScreen(container, PhoneNumbers.countryForTimeZone(access.me.organization.timezone), onBack = back)
+            }
             composable<PrivacyRoute> { ConsentScreen(container, mandatory = false, onBack = back) }
             composable<LanguageRoute> { LanguageScreen(container, onBack = back) }
             composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }
             composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }
             composable<OwnFeesRoute> { OwnFeesScreen(container, access, onBack = back) }
-            composable<StaffRoute> { StaffScreen(container, access, onBack = back) }
+            composable<StaffRoute> {
+                StaffScreen(container, access, onBack = back, onOpen = { navController.navigate(StaffDetailRoute(it.id, it.displayName)) })
+            }
+            composable<StaffDetailRoute> { entry ->
+                val route = entry.toRoute<StaffDetailRoute>()
+                StaffDetailScreen(container, access, route.userId, route.name, onBack = back)
+            }
+            composable<ParentsRoute> {
+                ParentsScreen(container, onBack = back, onOpen = { navController.navigate(ParentDetailRoute(it.userId, it.displayName)) })
+            }
+            composable<ParentDetailRoute> { entry ->
+                val route = entry.toRoute<ParentDetailRoute>()
+                ParentDetailScreen(
+                    container, access, route.userId, route.name, onBack = back,
+                    onOpenChild = { navController.navigate(ChildDetailRoute(it.participantId, "${it.firstName} ${it.lastName}")) },
+                )
+            }
+            composable<ChildDetailRoute> { entry ->
+                val route = entry.toRoute<ChildDetailRoute>()
+                ChildDetailScreen(
+                    container, access, route.participantId, route.name, onBack = back,
+                    onOpenParent = { id, name -> navController.navigate(ParentDetailRoute(id, name)) },
+                )
+            }
             composable<MealListRoute> { MealListScreen(container, access, onBack = back) }
             composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
             composable<FeeChargesRoute> { entry ->

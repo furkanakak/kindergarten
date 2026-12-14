@@ -401,6 +401,45 @@ object AppText {
     val v2homeTumSiniflar = TextKey("v2home.tum_siniflar", "Tüm sınıflar")
     val v2homeSinifAra = TextKey("v2home.sinif_ara", "Sınıf ara")
     val v2homeSinifBulunamadi = TextKey("v2home.sinif_bulunamadi", "Bu adla bir sınıf yok.")
+    val v2peopleUlkeKodu = TextKey("v2people.ulke_kodu", "Ülke kodu")
+    val v2peopleUlkeAra = TextKey("v2people.ulke_ara", "Ülke ya da kod ara")
+    val v2peopleTelefonNumarasi = TextKey("v2people.telefon_numarasi", "Telefon numarası")
+    val v2peopleGecerliTelefon = TextKey("v2people.gecerli_telefon", "Geçerli bir telefon numarası girin")
+    val v2peopleDilAra = TextKey("v2people.dil_ara", "Dil ara")
+    val v2peopleSonucYok = TextKey("v2people.sonuc_yok", "Sonuç yok")
+    val v2peopleProfilFotografi = TextKey("v2people.profil_fotografi", "Profil fotoğrafı")
+    val v2peopleFotografSec = TextKey("v2people.fotograf_sec", "Fotoğraf seç")
+    val v2peopleFotografiKaldir = TextKey("v2people.fotografi_kaldir", "Fotoğrafı kaldır")
+    val v2peopleFotografGuncellendi = TextKey("v2people.fotograf_guncellendi", "Profil fotoğrafınız güncellendi")
+    val v2peopleFotografKaldirildi = TextKey("v2people.fotograf_kaldirildi", "Profil fotoğrafınız kaldırıldı")
+    val v2peopleYalnizcaFotograf = TextKey("v2people.yalnizca_fotograf", "JPEG, PNG ya da WebP bir fotoğraf seçin")
+    val v2peopleFotografCokBuyuk = TextKey("v2people.fotograf_cok_buyuk", "Fotoğraf en fazla {0} MB olabilir")
+    val v2peopleFotografNotu = TextKey("v2people.fotograf_notu", "Fotoğrafınızı yalnızca siz değiştirebilirsiniz; kurumunuzdaki kişiler görür.")
+    val v2peopleVeliler = TextKey("v2people.veliler", "Veliler")
+    val v2peopleVeliAra = TextKey("v2people.veli_ara", "Veli ya da çocuk adıyla ara")
+    val v2peopleHenuzVeliYok = TextKey("v2people.henuz_veli_yok", "Henüz veli yok")
+    val v2peopleVeli = TextKey("v2people.veli", "Veli")
+    val v2peopleCocuklari = TextKey("v2people.cocuklari", "Çocukları")
+    val v2peopleTelefon = TextKey("v2people.telefon", "Telefon")
+    val v2peopleAra = TextKey("v2people.ara", "Ara")
+    val v2peopleHesapKapali = TextKey("v2people.hesap_kapali", "Hesap kapalı")
+    val v2peopleAyrildi = TextKey("v2people.ayrildi", "Ayrıldı")
+    val v2peopleCocuk = TextKey("v2people.cocuk", "Çocuk")
+    val v2peopleSinif = TextKey("v2people.sinif", "Sınıf")
+    val v2peopleDogumTarihi = TextKey("v2people.dogum_tarihi", "Doğum tarihi")
+    val v2peopleVelisiYok = TextKey("v2people.velisi_yok", "Bu çocuğun bağlı velisi yok")
+    val v2peopleBilgiler = TextKey("v2people.bilgiler", "Bilgiler")
+    val v2peopleEposta = TextKey("v2people.eposta", "E-posta")
+    val v2peopleSiniflari = TextKey("v2people.siniflari", "Sınıfları")
+    val v2peopleIzinler = TextKey("v2people.izinler", "İzinler")
+    val v2peopleCikarmaOnayMetni = TextKey("v2people.cikarma_onay_metni", "{0} oturumdan düşer ve giriş yapamaz. Kayıtlar silinmez; geri açılabilir.")
+    val v2peopleKimAldi = TextKey("v2people.kim_aldi", "Kim aldı?")
+    val v2peopleTeslimAlaninAdiIstege = TextKey("v2people.teslim_alanin_adi_istege", "Teslim alanın adı (isteğe bağlı)")
+    val v2peopleTeslimSecin = TextKey("v2people.teslim_secin", "Listeden birini ya da yakınlığı seçin; ad isteğe bağlı.")
+    val v2peopleKisiBulunamadi = TextKey("v2people.kisi_bulunamadi", "Kişi bulunamadı")
+    val v2peopleSiz = TextKey("v2people.siz", "(siz)")
+    val v2peopleAlerjiler = TextKey("v2people.alerjiler", "Alerjiler")
+    val v2peopleVelisiniAc = TextKey("v2people.velisini_ac", "{0} ayrıntısı")
     val designTamam = TextKey("design.tamam", "Tamam")
     val designTemizle = TextKey("design.temizle", "Temizle")
     val authGiris = TextKey("auth.giris", "Giriş")
@@ -450,6 +489,45 @@ object AppText {
             v2homeTumSiniflar,
             v2homeSinifAra,
             v2homeSinifBulunamadi,
+            v2peopleUlkeKodu,
+            v2peopleUlkeAra,
+            v2peopleTelefonNumarasi,
+            v2peopleGecerliTelefon,
+            v2peopleDilAra,
+            v2peopleSonucYok,
+            v2peopleProfilFotografi,
+            v2peopleFotografSec,
+            v2peopleFotografiKaldir,
+            v2peopleFotografGuncellendi,
+            v2peopleFotografKaldirildi,
+            v2peopleYalnizcaFotograf,
+            v2peopleFotografCokBuyuk,
+            v2peopleFotografNotu,
+            v2peopleVeliler,
+            v2peopleVeliAra,
+            v2peopleHenuzVeliYok,
+            v2peopleVeli,
+            v2peopleCocuklari,
+            v2peopleTelefon,
+            v2peopleAra,
+            v2peopleHesapKapali,
+            v2peopleAyrildi,
+            v2peopleCocuk,
+            v2peopleSinif,
+            v2peopleDogumTarihi,
+            v2peopleVelisiYok,
+            v2peopleBilgiler,
+            v2peopleEposta,
+            v2peopleSiniflari,
+            v2peopleIzinler,
+            v2peopleCikarmaOnayMetni,
+            v2peopleKimAldi,
+            v2peopleTeslimAlaninAdiIstege,
+            v2peopleTeslimSecin,
+            v2peopleKisiBulunamadi,
+            v2peopleSiz,
+            v2peopleAlerjiler,
+            v2peopleVelisiniAc,
             designTamam,
             designTemizle,
             authGiris,

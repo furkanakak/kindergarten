@@ -1,13 +1,25 @@
 "use client";
 
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "./button";
 import { Icon, type IconName } from "./icon";
 import { useLingering } from "./sheet";
 
 /**
+ * Pencereyi uygulama kökünün (`#sb-app`, tasarım değişkenleri buradan iner) sonuna taşır. Böylece bir alt sayfanın
+ * ya da kaydırılan bir panelin içinden açılsa da ekranın ortasında ve her şeyin üstünde durur.
+ */
+export function AppPortal({ children }: { children: ReactNode }) {
+  if (typeof document === "undefined") return null;
+  const target = document.getElementById("sb-app") ?? document.body;
+  return createPortal(children, target);
+}
+
+/**
  * Ortada açılan kısa pencere (`.dlg`): onay ve uyarılar için. Seçenek listeleri ve formlar alttan açılan [Sheet] ile
- * gösterilir. Arkada alt sayfayla aynı bulanık perde (`.sh-bd`) vardır; perdeye dokununca ya da Esc ile kapanır.
+ * gösterilir. Arkada alt sayfayla aynı bulanık perde (`.sh-bd`) vardır; perdeye dokununca ya da Esc ile kapanır
+ * ([locked] iken kapanmaz, ör. istek sürerken).
  */
 export function Dialog({
   open,
@@ -15,6 +27,8 @@ export function Dialog({
   title,
   icon,
   danger,
+  locked = false,
+  describedBy,
   children,
 }: {
   open: boolean;
@@ -22,6 +36,8 @@ export function Dialog({
   title?: ReactNode;
   icon?: IconName;
   danger?: boolean;
+  locked?: boolean;
+  describedBy?: string;
   children?: ReactNode;
 }) {
   const titleId = useId();
@@ -31,31 +47,41 @@ export function Dialog({
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !locked && onClose();
     window.addEventListener("keydown", onKey);
     panel.current?.focus();
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, locked, onClose]);
 
   return (
-    <div className={`sh dlg${open ? " on" : ""}`} aria-hidden={!open} inert={!open}>
-      <div className="sh-bd" onClick={onClose} />
-      <div ref={panel} className="dlg-p" role="alertdialog" aria-modal="true" aria-labelledby={shown?.title ? titleId : undefined} tabIndex={-1}>
-        {icon && (
-          <span className={`dlg-ic${danger ? " bad" : ""}`} aria-hidden>
-            <Icon name={icon} size={30} />
-          </span>
-        )}
-        {shown?.title && <h3 id={titleId}>{shown.title}</h3>}
-        {shown?.children}
+    <AppPortal>
+      <div className={`sh dlg${open ? " on" : ""}`} aria-hidden={!open} inert={!open}>
+        <div className="sh-bd" data-testid="dialog-backdrop" onClick={() => !locked && onClose()} />
+        <div
+          ref={panel}
+          className="dlg-p"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby={shown?.title ? titleId : undefined}
+          aria-describedby={describedBy}
+          tabIndex={-1}
+        >
+          {icon && (
+            <span className={`dlg-ic${danger ? " bad" : ""}`} aria-hidden>
+              <Icon name={icon} size={30} />
+            </span>
+          )}
+          {shown?.title && <h3 id={titleId}>{shown.title}</h3>}
+          {shown?.children}
+        </div>
       </div>
-    </div>
+    </AppPortal>
   );
 }
 
 /**
- * Kısa onay penceresi: başlık, açıklama, onay ve vazgeç düğmeleri. [danger] ise onay düğmesi kırmızıdır.
- * Onaylayınca [onConfirm] çağrılır; pencereyi kapatmak çağıranın işidir.
+ * Kısa onay penceresi: başlık, açıklama, isteğe bağlı ek alan (ör. gerekçe), onay ve vazgeç düğmeleri. [danger] ise
+ * onay düğmesi kırmızıdır. Onaylayınca [onConfirm] çağrılır; pencereyi kapatmak çağıranın işidir.
  */
 export function ConfirmDialog({
   open,
@@ -66,8 +92,9 @@ export function ConfirmDialog({
   onClose,
   danger,
   icon,
-  busy,
+  busy = false,
   cancelLabel = "Vazgeç",
+  children,
 }: {
   open: boolean;
   title: ReactNode;
@@ -79,10 +106,18 @@ export function ConfirmDialog({
   icon?: IconName;
   busy?: boolean;
   cancelLabel?: string;
+  /** Açıklamanın altında gösterilecek ek içerik (ör. isteğe bağlı gerekçe alanı). */
+  children?: ReactNode;
 }) {
+  const messageId = useId();
   return (
-    <Dialog open={open} onClose={onClose} title={title} icon={icon} danger={danger}>
-      {message && <p className="dlg-m">{message}</p>}
+    <Dialog open={open} onClose={onClose} title={title} icon={icon} danger={danger} locked={busy} describedBy={message ? messageId : undefined}>
+      {message && (
+        <p id={messageId} className="dlg-m">
+          {message}
+        </p>
+      )}
+      {children && <div className="dlg-x">{children}</div>}
       <div className="dlg-b">
         <Button variant={danger ? "danger" : "primary"} fill busy={busy} onClick={onConfirm}>
           {confirmLabel}

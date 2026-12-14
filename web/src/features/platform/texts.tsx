@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState, type FormEvent } from "react";
 import type { LanguageDto, TextEntryDto } from "@/api/schema";
 import { api, unwrap } from "@/lib/api/client";
+import { languageFlag } from "@/lib/phone";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
 import { bareControl, Checkbox, Field, Input, Textarea } from "@/components/ui/form";
@@ -76,7 +77,7 @@ function LanguagesCard(props: { languages: LanguageDto[]; selected: string; onSe
         {props.languages.map((l) => (
           <li key={l.code} className="flex flex-wrap items-center justify-between gap-2 py-2">
             <button type="button" onClick={() => props.onSelect(l.code)} className={`chip${props.selected === l.code ? " on" : ""}`} aria-pressed={props.selected === l.code}>
-              {l.name} <span className="font-mono" style={{ fontSize: 12, opacity: 0.75 }}>{l.code}</span>
+              <span aria-hidden>{languageFlag(l.code)}</span> {l.name} <span className="font-mono" style={{ fontSize: 12, opacity: 0.75 }}>{l.code}</span>
             </button>
             <span className="flex flex-wrap items-center gap-2">
               <Badge>sürüm {l.version}</Badge>

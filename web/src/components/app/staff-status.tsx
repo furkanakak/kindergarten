@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useState, type CSSProperties } from "react";
 import type { StaffAccessEventDto, StaffStatusChangeDto } from "@/api/schema";
 import { formatDateTime } from "@/lib/format";
 import { staffAccessActionLabel } from "@/lib/labels";
@@ -8,14 +8,14 @@ import { Button } from "@/components/ui/button";
 import { ErrorNotice } from "@/components/ui/feedback";
 import { Field, Textarea } from "@/components/ui/form";
 import { Icon, moduleColor } from "@/components/ui/icon";
-import { Sheet } from "@/components/ui/sheet";
+import { ConfirmDialog } from "@/components/ui/dialog";
 
 /** Sunucudaki sınır (StaffStatusRequest.MAX_REASON_LENGTH). */
 const MAX_REASON = 300;
 
 /**
  * "Sistemden çıkar" ve "Geri aç". Kurum Paneli ve Platform Yönetimi aynı bileşeni kullanır; çağrıyı dışarıdan alır.
- * Çıkarmadan önce ne olacağı yazılır ve isteğe bağlı gerekçe sorulur. Hesap silinmez, pasife alınır.
+ * Onay ortada kısa bir pencerede sorulur: ne olacağı tek cümle, gerekçe isteğe bağlı. Hesap silinmez, pasife alınır.
  */
 export function StaffStatusControl(props: {
   name: string;
@@ -27,62 +27,62 @@ export function StaffStatusControl(props: {
 }) {
   const [confirming, setConfirming] = useState(false);
   const [reason, setReason] = useState("");
-
-  if (!props.active) {
-    return (
-      <div className="grid gap-2">
-        <Button
-          size="sm"
-          variant="secondary"
-          icon="back"
-          busy={props.busy}
-          onClick={() => {
-            if (!window.confirm(`${props.name} hesabı geri açılsın mı? Kişi yeniden giriş yapabilir.`)) return;
-            setConfirming(false);
-            props.onReactivate();
-          }}
-        >
-          Geri aç
-        </Button>
-        {props.error != null && <ErrorNotice error={props.error} />}
-      </div>
-    );
+  // İstek bitince (hata yoksa) pencere kapanır.
+  const [wasBusy, setWasBusy] = useState(false);
+  if (props.busy !== wasBusy) {
+    setWasBusy(props.busy);
+    if (wasBusy && !props.busy && props.error == null) {
+      setConfirming(false);
+      setReason("");
+    }
   }
 
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    props.onDeactivate(reason.trim() || null);
-  };
-  // Onay alt sayfada sorulur (prototip `.sh`): ne olacağı yazılı, gerekçe isteğe bağlı.
   return (
-    <>
-      <Button size="sm" variant="dangerOutline" icon="out" onClick={() => setConfirming(true)}>
-        Sistemden çıkar
-      </Button>
-      <Sheet open={confirming} onClose={() => setConfirming(false)} title="Sistemden çıkar">
-        <form onSubmit={submit} className="grid gap-3">
-          <div className="card flat row" style={{ display: "flex", gap: 12, flexWrap: "nowrap", alignItems: "flex-start", background: "color-mix(in srgb, var(--danger) 9%, var(--surface))" }}>
-            <Icon name="tri" color="var(--danger)" />
-            <p>
-              <strong>{props.name}</strong> sistemden çıkarılacak: açık oturumları hemen kapanır, bir daha giriş yapamaz. Hesap ve geçmiş kayıtları
-              silinmez; gerekirse geri açılabilir.
-            </p>
+    <div className="grid gap-2">
+      {props.active ? (
+        <Button variant="dangerOutline" icon="out" onClick={() => setConfirming(true)}>
+          Sistemden çıkar
+        </Button>
+      ) : (
+        <Button variant="secondary" icon="back" onClick={() => setConfirming(true)}>
+          Geri aç
+        </Button>
+      )}
+      {!confirming && props.error != null && <ErrorNotice error={props.error} />}
+      {props.active ? (
+        <ConfirmDialog
+          open={confirming}
+          danger
+          icon="out"
+          title="Sistemden çıkarılsın mı?"
+          message={`${props.name} oturumdan düşer ve giriş yapamaz. Kayıtlar silinmez; geri açılabilir.`}
+          confirmLabel="Sistemden çıkar"
+          busy={props.busy}
+          onConfirm={() => props.onDeactivate(reason.trim() || null)}
+          onClose={() => setConfirming(false)}
+        >
+          <div className="grid gap-2">
+            <Field label="Gerekçe (isteğe bağlı)">
+              {(id) => <Textarea id={id} rows={2} maxLength={MAX_REASON} placeholder="Ör. işten ayrıldı" value={reason} onChange={(e) => setReason(e.target.value)} />}
+            </Field>
+            {props.error != null && <ErrorNotice error={props.error} />}
           </div>
-          <Field label="Gerekçe (isteğe bağlı)">
-            {(id) => <Textarea id={id} rows={2} maxLength={MAX_REASON} placeholder="Ör. işten ayrıldı" value={reason} onChange={(e) => setReason(e.target.value)} />}
-          </Field>
+        </ConfirmDialog>
+      ) : (
+        <ConfirmDialog
+          open={confirming}
+          icon="lock"
+          title="Hesap geri açılsın mı?"
+          message={`${props.name} yeniden giriş yapabilir.`}
+          confirmLabel="Geri aç"
+          busy={props.busy}
+          onConfirm={props.onReactivate}
+          onClose={() => setConfirming(false)}
+        >
           {props.error != null && <ErrorNotice error={props.error} />}
-          <div className="btns">
-            <Button type="submit" variant="danger" icon="out" busy={props.busy}>
-              Sistemden çıkar
-            </Button>
-            <Button variant="ghost" onClick={() => setConfirming(false)}>
-              Vazgeç
-            </Button>
-          </div>
-        </form>
-      </Sheet>
-    </>
+        </ConfirmDialog>
+      )}
+    </div>
   );
 }
 

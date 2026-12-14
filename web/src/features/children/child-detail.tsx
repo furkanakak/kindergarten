@@ -1,19 +1,21 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { useOwnAddAction } from "@/components/app/add-action";
 import type { InviteDto, InviteStatus } from "@/api/schema";
 import { childFirstNames, inviteMessage, whatsappUrl } from "@/lib/invite-share";
 import { enumLabels } from "@/api/labels.generated";
+import { PhoneField, phoneToSend, useEmptyPhone, type PhoneValue } from "@/components/app/phone-field";
 import { useSession } from "@/components/app/session-context";
 import { VaccinationList } from "@/features/vaccination/vaccinations";
 import { MedicationForm } from "@/features/medication/medication-form";
 import { useOpenThread } from "@/features/messages/messages-screen";
 import { MedicationList } from "@/features/medication/medication-screen";
 import { ReportFields } from "@/features/today/child-today";
-import { can } from "@/lib/access";
+import { can, canOpenGuardians } from "@/lib/access";
 import { api, unwrap } from "@/lib/api/client";
 import { addDays, formatDate, formatDateTime, fullName } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -49,6 +51,7 @@ export function ChildDetail() {
     );
   const { participant: p, groupName, guardians } = query.data;
   const canAddMedication = can(viewer, "POST /api/participants/{participantId}/medications");
+  const canOpenParents = canOpenGuardians(viewer);
   return (
     <>
       <PageHeader
@@ -80,7 +83,13 @@ export function ChildDetail() {
                 <li key={g.userId} className="card row" style={{ display: "flex", gap: 12, flexWrap: "nowrap" }}>
                   <Avatar name={g.displayName} />
                   <span className="min-w-0 flex-1">
-                    <b style={{ fontFamily: "var(--fh)" }}>{g.displayName}</b>
+                    {canOpenParents ? (
+                      <Link href={`/veliler/${g.userId}`} style={{ fontFamily: "var(--fh)", fontWeight: 700 }} className="underline-offset-2 hover:underline">
+                        {g.displayName}
+                      </Link>
+                    ) : (
+                      <b style={{ fontFamily: "var(--fh)" }}>{g.displayName}</b>
+                    )}
                     <br />
                     <small className="muted">
                       {g.relation}
@@ -174,7 +183,9 @@ function Invites({ participantId }: { participantId: string }) {
   const queryClient = useQueryClient();
   const [relation, setRelation] = useState("");
   const [guardianName, setGuardianName] = useState("");
-  const [phone, setPhone] = useState("");
+  const emptyPhone = useEmptyPhone();
+  const [phone, setPhone] = useState<PhoneValue>(emptyPhone);
+  const [tried, setTried] = useState(false);
   const [sendSms, setSendSms] = useState(true);
   const [adding, setAdding] = useState(false);
   /** Son işlemin SMS sonucu (oluşturma ya da yeniden gönderme); yalnızca SMS istendiyse gösterilir. */
@@ -189,13 +200,14 @@ function Invites({ participantId }: { participantId: string }) {
     mutationFn: () =>
       unwrap(
         api.POST("/api/invites", {
-          body: { participantId, relation: relation.trim(), phone: phone.trim(), guardianName: guardianName.trim() || undefined, sendSms },
+          body: { participantId, relation: relation.trim(), phone: phoneToSend(phone) ?? "", guardianName: guardianName.trim() || undefined, sendSms },
         }),
       ),
     onSuccess: (invite) => {
       setRelation("");
       setGuardianName("");
-      setPhone("");
+      setPhone(emptyPhone());
+      setTried(false);
       setSmsResult(invite.inApp ? "inApp" : sendSms ? (invite.smsSent ?? false) : null);
       setAdding(false);
       void refresh();
@@ -215,6 +227,8 @@ function Invites({ participantId }: { participantId: string }) {
   const manage = can(viewer, "POST /api/invites");
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    setTried(true);
+    if (!phoneToSend(phone)) return; // Hata alanın altında yazar.
     create.mutate();
   };
 
@@ -272,9 +286,7 @@ function Invites({ participantId }: { participantId: string }) {
               <Field label="Yakınlık">{(id) => <Input id={id} required placeholder="ör. Anne" value={relation} onChange={(e) => setRelation(e.target.value)} />}</Field>
               <Field label="Velinin adı">{(id) => <Input id={id} placeholder="isteğe bağlı" value={guardianName} onChange={(e) => setGuardianName(e.target.value)} />}</Field>
             </div>
-            <Field label="Cep numarası">
-              {(id) => <Input id={id} required type="tel" inputMode="tel" placeholder="05xx xxx xx xx" value={phone} onChange={(e) => setPhone(e.target.value)} />}
-            </Field>
+            <PhoneField label="Cep numarası" required value={phone} forceError={tried} onChange={setPhone} />
             {smsToggle}
             {create.isError && <ErrorNotice error={create.error} />}
             <Button type="submit" fill icon="send" busy={create.isPending}>
