@@ -47,8 +47,10 @@ jobs:
       - name: Ortak testler (masaüstü JVM)
         run: ./gradlew :composeApp:desktopTest --console=plain
 
-      - name: macOS paketi (.dmg)
-        run: ./gradlew :composeApp:packageDmg --console=plain
+      # Kurulum paketi (.dmg) canlı adres ister (build.gradle.kts'deki koruma); CI'da aynı .app paketini
+      # yerel adresle derleyip açılabildiğini görmek yeterli.
+      - name: macOS uygulaması (.app)
+        run: ./gradlew :composeApp:createDistributable --console=plain
 
       # ---------- iOS ----------
       - name: Ortak testler (iOS simülatörü)
