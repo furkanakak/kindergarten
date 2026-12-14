@@ -241,8 +241,14 @@ fun ApiRegistry.communityFeature(s: Services) {
     handle(Api.createPoll) {
         val req = body
         val options = req.options.map { it.trim() }.filter { it.isNotEmpty() }
+        val kind = req.kind ?: if (req.multipleChoice) PollKind.MULTIPLE else PollKind.SINGLE
         ensure(req.question.isNotBlank()) { "Soru gerekli" }
-        ensure(options.size in 2..10) { "2 ile 10 arasında seçenek olmalı" }
+        if (kind == PollKind.TEXT) {
+            ensure(options.isEmpty()) { "Yazılı yanıtlı ankette seçenek olmaz" }
+        } else {
+            ensure(options.size in 2..CreatePollRequest.MAX_OPTIONS) { "2 ile ${CreatePollRequest.MAX_OPTIONS} arasında seçenek olmalı" }
+            ensure(options.map { it.lowercase() }.toSet().size == options.size) { "Aynı seçenek iki kez yazılmış" }
+        }
         val (dto, recipients) = dbQuery {
             val groupId = req.groupId?.let { parseUuid(it, "groupId") }
             requireAudience(context, groupId)
@@ -252,7 +258,9 @@ fun ApiRegistry.communityFeature(s: Services) {
                 it[orgId] = user.orgId
                 it[Polls.groupId] = groupId
                 it[question] = req.question.trim()
-                it[multipleChoice] = req.multipleChoice
+                it[Polls.kind] = kind.name
+                // Yazılı ankette yanıtın kendisi yorumdur; ayrı yorum alanı yok.
+                it[allowComment] = req.allowComment && kind != PollKind.TEXT
                 it[closesAt] = req.closesAt
                 it[createdBy] = user.userId
                 it[createdAt] = s.clock.now()
@@ -286,17 +294,35 @@ fun ApiRegistry.communityFeature(s: Services) {
             val groupId = poll[Polls.groupId]
             if (groupId != null && groupId !in Access.groupIds(context)) notFound("Anket bulunamadı")
             poll[Polls.closesAt]?.let { if (it < s.clock.now()) conflict("Anket kapandı", "poll_closed") }
+            val kind = PollKind.valueOf(poll[Polls.kind])
+            val comment = req.comment?.trim()?.ifBlank { null }
+            ensure((comment?.length ?: 0) <= CreatePollRequest.MAX_COMMENT) { "Yanıt en fazla ${CreatePollRequest.MAX_COMMENT} karakter olabilir" }
             val chosen = req.optionIds.map { parseUuid(it, "optionId") }.toSet()
-            ensure(chosen.isNotEmpty()) { "En az bir seçenek seçin" }
-            ensure(poll[Polls.multipleChoice] || chosen.size == 1) { "Bu ankette tek seçenek seçilebilir" }
-            val valid = PollOptions.select(PollOptions.id).where { PollOptions.pollId eq pollId }.map { it[PollOptions.id] }.toSet()
-            ensure(valid.containsAll(chosen)) { "Geçersiz seçenek" }
+            if (kind == PollKind.TEXT) {
+                ensure(chosen.isEmpty()) { "Bu ankette seçenek yok; yanıtınızı yazın" }
+                ensure(comment != null) { "Yanıtınızı yazın" }
+            } else {
+                ensure(chosen.isNotEmpty()) { "En az bir seçenek seçin" }
+                ensure(kind == PollKind.MULTIPLE || chosen.size == 1) { "Bu ankette tek seçenek seçilebilir" }
+                ensure(comment == null || poll[Polls.allowComment]) { "Bu ankette yorum alanı yok" }
+                val valid = PollOptions.select(PollOptions.id).where { PollOptions.pollId eq pollId }.map { it[PollOptions.id] }.toSet()
+                ensure(valid.containsAll(chosen)) { "Geçersiz seçenek" }
+            }
             PollVotes.deleteWhere { (PollVotes.pollId eq pollId) and (PollVotes.userId eq user.userId) }
             PollVotes.batchInsert(chosen) { optionId ->
                 this[PollVotes.pollId] = pollId
                 this[PollVotes.optionId] = optionId
                 this[PollVotes.userId] = user.userId
                 this[PollVotes.votedAt] = s.clock.now()
+            }
+            PollComments.deleteWhere { (PollComments.pollId eq pollId) and (PollComments.userId eq user.userId) }
+            if (comment != null) {
+                PollComments.insert {
+                    it[PollComments.pollId] = pollId
+                    it[userId] = user.userId
+                    it[body] = comment
+                    it[createdAt] = s.clock.now()
+                }
             }
             pollDtos(user, listOf(pollId)).single()
         }
@@ -306,18 +332,14 @@ fun ApiRegistry.communityFeature(s: Services) {
 // ---------- Hedef kitle ----------
 
 /** Kuruma açık (grup yok) ya da kullanıcının erişebildiği gruplardan birine ait kayıtlar. */
-private fun SqlExpressionBuilder.audience(column: Column<UUID?>, groups: Set<UUID>): Op<Boolean> =
+internal fun SqlExpressionBuilder.audience(column: Column<UUID?>, groups: Set<UUID>): Op<Boolean> =
     if (groups.isEmpty()) column.isNull() else (column.isNull() or (column inList groups))
 
-/**
- * Personelin bir hedef kitleye paylaşım yapma yetkisi.
- * Tüm kuruma (grup yok) paylaşım ORG_BROADCAST izni ister; öğretmen kendi sınıfına paylaşır.
- */
 /**
  * Duyuru, etkinlik ve anketin düzeltilip silinebilmesi: kurumdaki kayıt, kişinin kitlesine erişimi var
  * (sınıf ya da kurum geneli izni) ve kaydı kendisi oluşturmuş ya da yönetici.
  */
-private fun requireEditable(
+internal fun requireEditable(
     context: UserContext, table: Table, id: UUID,
     orgColumn: Column<UUID>, groupColumn: Column<UUID?>, authorColumn: Column<UUID>,
 ): ResultRow {
@@ -328,7 +350,11 @@ private fun requireEditable(
     return row
 }
 
-private fun requireAudience(context: UserContext, groupId: UUID?) {
+/**
+ * Personelin bir hedef kitleye paylaşım yapma yetkisi.
+ * Tüm kuruma (grup yok) paylaşım ORG_BROADCAST izni ister; öğretmen kendi sınıfına paylaşır.
+ */
+internal fun requireAudience(context: UserContext, groupId: UUID?) {
     if (groupId == null) {
         if (!context.has(Permission.ORG_BROADCAST)) forbidden("Tüm kuruma paylaşım için izniniz yok; bir sınıf seçin")
     } else {
@@ -336,7 +362,7 @@ private fun requireAudience(context: UserContext, groupId: UUID?) {
     }
 }
 
-private fun guardiansOfAudience(user: UserPrincipal, groupId: UUID?): Set<UUID> {
+internal fun guardiansOfAudience(user: UserPrincipal, groupId: UUID?): Set<UUID> {
     val children = Participants.select(Participants.id).where {
         val base = (Participants.orgId eq user.orgId) and (Participants.active eq true)
         if (groupId != null) base and (Participants.groupId eq groupId) else base
@@ -404,21 +430,32 @@ private fun pollDtos(user: UserPrincipal, ids: List<UUID>): List<PollDto> {
     val options = PollOptions.selectAll().where { PollOptions.pollId inList ids }.orderBy(PollOptions.position)
         .groupBy { it[PollOptions.pollId] }
     val votes = PollVotes.selectAll().where { PollVotes.pollId inList ids }.toList()
+    val comments = PollComments.selectAll().where { PollComments.pollId inList ids }.orderBy(PollComments.createdAt).toList()
     val creators = userNames(polls.values.map { it[Polls.createdBy] })
+    // Yorum yazanların adı yalnızca personele gösterilir; veli yalnızca kendi yorumunu görür.
+    val commenters = if (user.isGuardian) emptyMap() else userNames(comments.map { it[PollComments.userId] })
     return ids.mapNotNull { id ->
         val p = polls[id] ?: return@mapNotNull null
         val pollVotes = votes.filter { it[PollVotes.pollId] == id }
+        val pollComments = comments.filter { it[PollComments.pollId] == id }
+        val kind = PollKind.valueOf(p[Polls.kind])
         PollDto(
             id = id.toString(),
             groupId = p[Polls.groupId]?.toString(),
             question = p[Polls.question],
-            multipleChoice = p[Polls.multipleChoice],
+            multipleChoice = kind == PollKind.MULTIPLE,
+            kind = kind,
+            allowComment = p[Polls.allowComment],
+            myComment = pollComments.firstOrNull { it[PollComments.userId] == user.userId }?.get(PollComments.body),
+            comments = if (user.isGuardian) emptyList() else pollComments.map {
+                PollCommentDto(commenters[it[PollComments.userId]].orEmpty(), it[PollComments.body], it[PollComments.createdAt])
+            },
             closesAt = p[Polls.closesAt],
             options = options[id].orEmpty().map { o ->
                 PollOptionDto(o[PollOptions.id].toString(), o[PollOptions.text], pollVotes.count { it[PollVotes.optionId] == o[PollOptions.id] })
             },
             myOptionIds = pollVotes.filter { it[PollVotes.userId] == user.userId }.map { it[PollVotes.optionId].toString() },
-            totalVoters = pollVotes.map { it[PollVotes.userId] }.toSet().size,
+            totalVoters = (pollVotes.map { it[PollVotes.userId] } + pollComments.map { it[PollComments.userId] }).toSet().size,
             createdByName = creators[p[Polls.createdBy]].orEmpty(),
             createdAt = p[Polls.createdAt],
         )

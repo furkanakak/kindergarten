@@ -145,6 +145,44 @@ object DemoData {
 
     data class Template(val title: String, val body: String)
 
+    val generalTemplates = listOf(
+        Template("Gün sonu bilgisi", "Sayın {veli}, {cocuk} bugün çok keyifli bir gün geçirdi. Ayrıntılar günlük raporda. Sevgiler, {ogretmen}"),
+        Template("Malzeme hatırlatması", "Sayın {veli}, yarın {sinif} sınıfında boyama etkinliği var; {cocuk} için yedek kıyafet göndermenizi rica ederiz."),
+        Template("Toplantı daveti", "Sayın {veli}, {tarih} itibarıyla veli toplantısı takvimimiz açıklandı. {kurum}"),
+    )
+
+    val bulletinBody = """
+        Bu ay sınıflarımızda kış mevsimini, kar tanelerinin şekillerini ve hayvanların kışa nasıl hazırlandığını konuştuk.
+
+        Papatyalar sınıfı ritim çalışmalarına başladı; Zambaklar sınıfı ilk kukla gösterisini hazırladı.
+
+        Yeni yıl kutlamamız ayın son haftasında yapılacak. Ayrıntılar etkinlik takviminde.
+    """.trimIndent()
+
+    /** Seed için tek sayfalık, geçerli küçük bir PDF (yalnızca ASCII başlık). */
+    fun samplePdf(title: String): ByteArray {
+        val text = title.filter { it.code in 32..126 && it != '(' && it != ')' && it != '\\' }
+        val content = "BT /F1 18 Tf 72 720 Td ($text) Tj ET"
+        val objects = listOf(
+            "<< /Type /Catalog /Pages 2 0 R >>",
+            "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+            "<< /Length ${content.length} >>\nstream\n$content\nendstream",
+            "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+        )
+        val out = StringBuilder("%PDF-1.4\n")
+        val offsets = objects.mapIndexed { i, body ->
+            val offset = out.length
+            out.append("${i + 1} 0 obj\n$body\nendobj\n")
+            offset
+        }
+        val xref = out.length
+        out.append("xref\n0 ${objects.size + 1}\n0000000000 65535 f \n")
+        offsets.forEach { out.append(it.toString().padStart(10, '0')).append(" 00000 n \n") }
+        out.append("trailer\n<< /Size ${objects.size + 1} /Root 1 0 R >>\nstartxref\n$xref\n%%EOF\n")
+        return out.toString().toByteArray(Charsets.US_ASCII)
+    }
+
     val feeTemplates = listOf(
         Template("Nazik hatırlatma", "Sayın {veli}, {cocuk} için {donem} dönemi aidatı ({tutar}) son ödeme tarihi {sonOdeme} idi. Ödemeyi yaptıysanız bu mesajı dikkate almayınız. Teşekkür ederiz."),
         Template("İkinci hatırlatma", "Sayın {veli}, {cocuk} için {donem} aidatı ({tutar}) henüz ödenmemiş görünüyor. Bir sorun varsa lütfen bizimle iletişime geçin."),

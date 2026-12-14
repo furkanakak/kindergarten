@@ -41,12 +41,18 @@ object StorageKeys {
     private val extensions = mapOf(
         "image/jpeg" to "jpg", "image/png" to "png", "image/webp" to "webp", "image/heic" to "heic",
         "video/mp4" to "mp4", "video/quicktime" to "mov", "video/webm" to "webm",
+        "application/pdf" to "pdf",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document" to "docx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" to "xlsx",
     )
 
     fun extensionFor(contentType: String): String = extensions[contentType] ?: "bin"
 
     fun media(orgId: String, mediaId: String, contentType: String, year: Int, month: Int): String =
         "org/$orgId/media/$year/${month.toString().padStart(2, '0')}/$mediaId.${extensionFor(contentType)}"
+
+    fun document(orgId: String, documentId: String, contentType: String): String =
+        "org/$orgId/documents/$documentId.${extensionFor(contentType)}"
 
     fun participantPhoto(orgId: String, participantId: String): String = "org/$orgId/participants/$participantId.png"
 

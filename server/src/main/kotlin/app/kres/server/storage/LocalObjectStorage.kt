@@ -95,7 +95,27 @@ class LocalObjectStorage(
         val dir = file(prefix.trimEnd('/'))
         if (!Files.exists(dir)) return@withContext 0
         val paths = Files.walk(dir).use { it.sorted(Comparator.reverseOrder()).toList() }
-        paths.count { Files.isRegularFile(it) }.also { paths.forEach(Files::deleteIfExists) }
+        paths.count { Files.isRegularFile(it) }.also { paths.forEach(::deleteWithRetry) }
+    }
+
+    /**
+     * Windows'ta yeni silinen bir dosyanın açık tutamacı (ör. az önce sunulan indirme, virüs tarayıcı) kapanana kadar
+     * dosya "silinmeyi bekliyor" kalır ve üst klasör silinemez (AccessDenied / DirectoryNotEmpty). Kısa aralıklarla
+     * birkaç kez yeniden denenir; Linux'ta ilk denemede başarılı olur.
+     */
+    private fun deleteWithRetry(path: java.nio.file.Path) {
+        var attempt = 0
+        while (true) {
+            try {
+                Files.deleteIfExists(path)
+                return
+            } catch (e: java.nio.file.AccessDeniedException) {
+                if (++attempt >= DELETE_ATTEMPTS) throw e
+            } catch (e: java.nio.file.DirectoryNotEmptyException) {
+                if (++attempt >= DELETE_ATTEMPTS) throw e
+            }
+            Thread.sleep(DELETE_RETRY_MS * attempt)
+        }
     }
 
     /** `/storage/{anahtar}` uç noktaları. Yalnızca STORAGE_DRIVER=local iken kurulur. */
@@ -151,5 +171,10 @@ class LocalObjectStorage(
         val expSeconds = exp?.toLongOrNull() ?: return false
         if (sig == null || expSeconds < clock.now().epochSeconds) return false
         return MessageDigest.isEqual(sign(op, objectKey, expSeconds, contentType).toByteArray(), sig.toByteArray())
+    }
+
+    private companion object {
+        const val DELETE_ATTEMPTS = 6
+        const val DELETE_RETRY_MS = 50L
     }
 }

@@ -6768,7 +6768,7 @@
                 "operationId": "getNotifications",
                 "x-realm": "organization",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Uygulama içi bildirimler",
+                "summary": "Uygulama içi bildirimler, yeniden eskiye (sayfalı)",
                 "tags": [
                     "Bildirim"
                 ],
@@ -6776,6 +6776,44 @@
                 "security": [
                     {
                         "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "before",
+                        "in": "query",
+                        "required": false,
+                        "description": "Bu bildirimden (id) eskiler; sonraki sayfa için son öğenin id'si",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "description": "1-100, varsayılan 50",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "required": false,
+                        "description": "NotificationCategory",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "unread",
+                        "in": "query",
+                        "required": false,
+                        "description": "true: yalnızca okunmamışlar",
+                        "schema": {
+                            "type": "boolean"
+                        }
                     }
                 ],
                 "responses": {
@@ -6837,6 +6875,1471 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/notifications/summary": {
+            "get": {
+                "operationId": "getNotificationsSummary",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Okunmamış sayısı, kategorilere göre",
+                "tags": [
+                    "Bildirim"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/NotificationSummaryDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/notifications/{notificationId}": {
+            "delete": {
+                "operationId": "deleteNotificationsNotificationId",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Bildirimi sil",
+                "tags": [
+                    "Bildirim"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "notificationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/notifications/clear": {
+            "post": {
+                "operationId": "postNotificationsClear",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Okunmuş bildirimlerin hepsini sil",
+                "tags": [
+                    "Bildirim"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/notification-preferences": {
+            "get": {
+                "operationId": "getMeNotificationPreferences",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kategori başına anlık bildirim tercihi",
+                "tags": [
+                    "Bildirim"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/NotificationPreferenceDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putMeNotificationPreferences",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Anlık bildirim tercihini kaydet",
+                "tags": [
+                    "Bildirim"
+                ],
+                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveNotificationPreferencesRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/NotificationPreferenceDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/bulletins": {
+            "get": {
+                "operationId": "getBulletins",
+                "x-realm": "organization",
+                "x-kres-feature": "BULLETIN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Bültenler; veli yalnızca yayındakileri görür",
+                "tags": [
+                    "Bülten"
+                ],
+                "description": "Modül: BULLETIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/BulletinDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postBulletins",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "BULLETIN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Taslak bülten (kurum geneli için ORG_BROADCAST izni)",
+                "tags": [
+                    "Bülten"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveBulletinRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BulletinDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/bulletins/{bulletinId}": {
+            "get": {
+                "operationId": "getBulletinsBulletinId",
+                "x-realm": "organization",
+                "x-kres-feature": "BULLETIN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Bülten",
+                "tags": [
+                    "Bülten"
+                ],
+                "description": "Modül: BULLETIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "bulletinId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BulletinDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putBulletinsBulletinId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "BULLETIN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Bülteni düzelt",
+                "tags": [
+                    "Bülten"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "bulletinId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveBulletinRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BulletinDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteBulletinsBulletinId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "BULLETIN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Bülteni sil",
+                "tags": [
+                    "Bülten"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "bulletinId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/bulletins/{bulletinId}/publish": {
+            "post": {
+                "operationId": "postBulletinsBulletinIdPublish",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "BULLETIN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yayınla; veliler bildirim alır",
+                "tags": [
+                    "Bülten"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: BULLETIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "bulletinId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BulletinDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/documents": {
+            "get": {
+                "operationId": "getDocuments",
+                "x-realm": "organization",
+                "x-kres-feature": "DOCUMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Paylaşılan belgeler, yeniden eskiye",
+                "tags": [
+                    "Belge"
+                ],
+                "description": "Modül: DOCUMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DocumentDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postDocuments",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DOCUMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Belge kaydı aç ve süreli yükleme linki al (kitle: kurum, sınıf ya da tek çocuk)",
+                "tags": [
+                    "Belge"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: DOCUMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateDocumentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DocumentUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/documents/{documentId}/complete": {
+            "post": {
+                "operationId": "postDocumentsDocumentIdComplete",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DOCUMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yükleme bitti: belgeyi yayınla, velilere bildir",
+                "tags": [
+                    "Belge"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: DOCUMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "documentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DocumentDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/documents/{documentId}/download": {
+            "get": {
+                "operationId": "getDocumentsDocumentIdDownload",
+                "x-realm": "organization",
+                "x-kres-feature": "DOCUMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Süreli indirme linki",
+                "tags": [
+                    "Belge"
+                ],
+                "description": "Modül: DOCUMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "documentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DownloadLinkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/documents/{documentId}": {
+            "delete": {
+                "operationId": "deleteDocumentsDocumentId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DOCUMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Belgeyi sil (dosya da silinir)",
+                "tags": [
+                    "Belge"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: DOCUMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "documentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/approvals": {
+            "get": {
+                "operationId": "getApprovals",
+                "x-realm": "organization",
+                "x-kres-feature": "APPROVALS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Onay formları, yeniden eskiye",
+                "tags": [
+                    "Onay"
+                ],
+                "description": "Modül: APPROVALS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ApprovalRequestDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postApprovals",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "APPROVALS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Onay formu gönder (gezi, fotoğraf izni ...)",
+                "tags": [
+                    "Onay"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: APPROVALS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateApprovalRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApprovalRequestDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/approvals/{approvalId}": {
+            "delete": {
+                "operationId": "deleteApprovalsApprovalId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "APPROVALS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Onay formunu sil (yanıtlar da silinir)",
+                "tags": [
+                    "Onay"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: APPROVALS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "approvalId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/approvals/{approvalId}/responses": {
+            "get": {
+                "operationId": "getApprovalsApprovalIdResponses",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "APPROVALS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çocuk başına yanıt durumu",
+                "tags": [
+                    "Onay"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: APPROVALS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "approvalId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ApprovalResponseDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postApprovalsApprovalIdResponses",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "APPROVALS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli onaylar ya da reddeder (son güne kadar değiştirilebilir)",
+                "tags": [
+                    "Onay"
+                ],
+                "description": "Roller: GUARDIAN · Modül: APPROVALS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "approvalId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RespondApprovalRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ApprovalResponseDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/message-templates": {
+            "get": {
+                "operationId": "getMessageTemplates",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kurumun hazır metinleri",
+                "tags": [
+                    "Mesaj oluşturucu"
+                ],
+                "description": "Roller: ADMIN, TEACHER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "category",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MessageTemplateDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postMessageTemplates",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Şablon ekle",
+                "tags": [
+                    "Mesaj oluşturucu"
+                ],
+                "description": "Roller: ADMIN, TEACHER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveMessageTemplateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MessageTemplateDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/message-templates/{templateId}": {
+            "put": {
+                "operationId": "putMessageTemplatesTemplateId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Şablonu düzelt",
+                "tags": [
+                    "Mesaj oluşturucu"
+                ],
+                "description": "Roller: ADMIN, TEACHER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "templateId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveMessageTemplateRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MessageTemplateDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteMessageTemplatesTemplateId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Şablonu sil",
+                "tags": [
+                    "Mesaj oluşturucu"
+                ],
+                "description": "Roller: ADMIN, TEACHER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "templateId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/compose/options": {
+            "get": {
+                "operationId": "getComposeOptions",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yer tutucular ve açık kanallar (SMS yalnızca sağlayıcı tanımlıysa)",
+                "tags": [
+                    "Mesaj oluşturucu"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ComposeOptionsDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/compose/preview": {
+            "post": {
+                "operationId": "postComposePreview",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kişiye özel metinlerin önizlemesi; gönderilmez",
+                "tags": [
+                    "Mesaj oluşturucu"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ComposeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ComposePreviewDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/compose/send": {
+            "post": {
+                "operationId": "postComposeSend",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-rate-limit": "BULK",
+                "summary": "Velilere kişiye özel mesaj gönder",
+                "tags": [
+                    "Mesaj oluşturucu"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: ANNOUNCEMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ComposeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ComposeResultDto"
                                 }
                             }
                         }
@@ -9091,6 +10594,159 @@
                     "createdByName"
                 ]
             },
+            "ApprovalKind": {
+                "type": "string",
+                "enum": [
+                    "TRIP",
+                    "PHOTO",
+                    "OTHER"
+                ],
+                "x-enum-labels": {
+                    "TRIP": "Gezi izni",
+                    "PHOTO": "Fotoğraf izni",
+                    "OTHER": "Diğer onay"
+                }
+            },
+            "ApprovalRequestDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/ApprovalKind"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "dueDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "createdByName": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "approvedCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "declinedCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pendingCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "myResponses": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ApprovalResponseDto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "kind",
+                    "title",
+                    "description",
+                    "createdByName",
+                    "createdAt",
+                    "approvedCount",
+                    "declinedCount",
+                    "pendingCount"
+                ]
+            },
+            "ApprovalResponseDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "decision": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ConsentDecision"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "decidedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "decidedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "participantName"
+                ]
+            },
             "ApprovePreRegistrationRequest": {
                 "type": "object",
                 "properties": {
@@ -9474,6 +11130,105 @@
                     "date"
                 ]
             },
+            "BulletinDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "periodLabel": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "summary": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/BulletinStatus"
+                    },
+                    "publishedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "createdByName": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "body",
+                    "status",
+                    "createdByName",
+                    "createdAt",
+                    "updatedAt"
+                ]
+            },
+            "BulletinStatus": {
+                "type": "string",
+                "enum": [
+                    "DRAFT",
+                    "PUBLISHED"
+                ],
+                "x-enum-labels": {
+                    "DRAFT": "Taslak",
+                    "PUBLISHED": "Yayında"
+                }
+            },
             "ChildTodayDto": {
                 "type": "object",
                 "properties": {
@@ -9586,6 +11341,159 @@
                 "required": [
                     "token",
                     "password"
+                ]
+            },
+            "ComposeChannel": {
+                "type": "string",
+                "enum": [
+                    "IN_APP",
+                    "SMS"
+                ],
+                "x-enum-labels": {
+                    "IN_APP": "Uygulama bildirimi",
+                    "SMS": "SMS"
+                }
+            },
+            "ComposeOptionsDto": {
+                "type": "object",
+                "properties": {
+                    "placeholders": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MessagePlaceholder"
+                        }
+                    },
+                    "channels": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ComposeChannel"
+                        }
+                    },
+                    "smsSegmentLength": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "placeholders",
+                    "channels",
+                    "smsSegmentLength"
+                ]
+            },
+            "ComposePreviewDto": {
+                "type": "object",
+                "properties": {
+                    "recipients": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ComposeRecipientDto"
+                        }
+                    },
+                    "smsCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "unknownPlaceholders": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "recipients",
+                    "smsCount"
+                ]
+            },
+            "ComposeRecipientDto": {
+                "type": "object",
+                "properties": {
+                    "guardianName": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "hasPhone": {
+                        "type": "boolean"
+                    },
+                    "smsSegments": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "guardianName",
+                    "participantName",
+                    "text",
+                    "hasPhone",
+                    "smsSegments"
+                ]
+            },
+            "ComposeRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "channels": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ComposeChannel"
+                        }
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "title",
+                    "body"
+                ]
+            },
+            "ComposeResultDto": {
+                "type": "object",
+                "properties": {
+                    "notified": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "smsSent": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "smsSkippedNoPhone": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "smsFailed": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "notified",
+                    "smsSent",
+                    "smsSkippedNoPhone"
                 ]
             },
             "ConsentDecision": {
@@ -9712,6 +11620,100 @@
                 "required": [
                     "title",
                     "body"
+                ]
+            },
+            "CreateApprovalRequest": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/ApprovalKind"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "dueDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "kind",
+                    "title",
+                    "description"
+                ]
+            },
+            "CreateDocumentRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "fileName": {
+                        "type": "string"
+                    },
+                    "contentType": {
+                        "type": "string"
+                    },
+                    "sizeBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "title",
+                    "fileName",
+                    "contentType",
+                    "sizeBytes"
                 ]
             },
             "CreateEventRequest": {
@@ -10091,11 +12093,23 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "kind": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PollKind"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "allowComment": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
-                    "question",
-                    "options"
+                    "question"
                 ]
             },
             "CreateStaffRequest": {
@@ -10503,6 +12517,140 @@
                     "groupName"
                 ]
             },
+            "DocumentDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "fileName": {
+                        "type": "string"
+                    },
+                    "contentType": {
+                        "type": "string"
+                    },
+                    "sizeBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "createdByName": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "fileName",
+                    "contentType",
+                    "sizeBytes",
+                    "createdByName",
+                    "createdAt"
+                ]
+            },
+            "DocumentUploadTicket": {
+                "type": "object",
+                "properties": {
+                    "documentId": {
+                        "type": "string"
+                    },
+                    "uploadUrl": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "documentId",
+                    "uploadUrl",
+                    "method",
+                    "headers",
+                    "expiresAt"
+                ]
+            },
+            "DownloadLinkDto": {
+                "type": "object",
+                "properties": {
+                    "url": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "url",
+                    "expiresAt"
+                ]
+            },
             "EmergencyContactDto": {
                 "type": "object",
                 "properties": {
@@ -10627,7 +12775,10 @@
                     "HEALTH_CARD",
                     "SLEEP",
                     "PRE_REGISTRATION",
-                    "DEVELOPMENT"
+                    "DEVELOPMENT",
+                    "BULLETIN",
+                    "DOCUMENTS",
+                    "APPROVALS"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -10645,7 +12796,10 @@
                     "HEALTH_CARD": "Sağlık kartı",
                     "SLEEP": "Uyku takibi",
                     "PRE_REGISTRATION": "Ön kayıt",
-                    "DEVELOPMENT": "Gelişim takibi"
+                    "DEVELOPMENT": "Gelişim takibi",
+                    "BULLETIN": "Bülten",
+                    "DOCUMENTS": "Döküman paylaşımı",
+                    "APPROVALS": "Veli onayları"
                 }
             },
             "FeatureOverrideDto": {
@@ -11957,6 +14111,27 @@
                     "createdAt"
                 ]
             },
+            "MessagePlaceholder": {
+                "type": "string",
+                "enum": [
+                    "GUARDIAN",
+                    "CHILD",
+                    "CHILD_FULL",
+                    "GROUP",
+                    "SENDER",
+                    "ORGANIZATION",
+                    "DATE"
+                ],
+                "x-enum-labels": {
+                    "GUARDIAN": "Velinin adı soyadı",
+                    "CHILD": "Çocuğun adı",
+                    "CHILD_FULL": "Çocuğun adı soyadı",
+                    "GROUP": "Çocuğun sınıfı",
+                    "SENDER": "Gönderenin adı",
+                    "ORGANIZATION": "Kurumun adı",
+                    "DATE": "Bugünün tarihi (GG.AA.YYYY)"
+                }
+            },
             "MessageTemplateDto": {
                 "type": "object",
                 "properties": {
@@ -11968,6 +14143,19 @@
                     },
                     "body": {
                         "type": "string"
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/TemplateCategory"
+                    },
+                    "createdByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -12033,6 +14221,43 @@
                     "SICK": "Hasta"
                 }
             },
+            "NotificationCategory": {
+                "type": "string",
+                "enum": [
+                    "DAILY",
+                    "HEALTH",
+                    "MEDIA",
+                    "COMMUNITY",
+                    "MESSAGES",
+                    "FEES",
+                    "INSTITUTION"
+                ],
+                "x-enum-labels": {
+                    "DAILY": "Günlük akış",
+                    "HEALTH": "Sağlık",
+                    "MEDIA": "Fotoğraf ve video",
+                    "COMMUNITY": "Duyuru, etkinlik ve onaylar",
+                    "MESSAGES": "Mesajlar",
+                    "FEES": "Aidat",
+                    "INSTITUTION": "Kurum"
+                }
+            },
+            "NotificationCategoryCountDto": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "$ref": "#/components/schemas/NotificationCategory"
+                    },
+                    "unread": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "category",
+                    "unread"
+                ]
+            },
             "NotificationDto": {
                 "type": "object",
                 "properties": {
@@ -12068,6 +14293,16 @@
                         "additionalProperties": {
                             "type": "string"
                         }
+                    },
+                    "category": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/NotificationCategory"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -12076,6 +14311,40 @@
                     "title",
                     "body",
                     "createdAt"
+                ]
+            },
+            "NotificationPreferenceDto": {
+                "type": "object",
+                "properties": {
+                    "category": {
+                        "$ref": "#/components/schemas/NotificationCategory"
+                    },
+                    "push": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "category",
+                    "push"
+                ]
+            },
+            "NotificationSummaryDto": {
+                "type": "object",
+                "properties": {
+                    "unread": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "byCategory": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationCategoryCountDto"
+                        }
+                    }
+                },
+                "required": [
+                    "unread",
+                    "byCategory"
                 ]
             },
             "NotificationTypeDto": {
@@ -13025,6 +15294,26 @@
                     "role"
                 ]
             },
+            "PollCommentDto": {
+                "type": "object",
+                "properties": {
+                    "userName": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "userName",
+                    "text",
+                    "createdAt"
+                ]
+            },
             "PollDto": {
                 "type": "object",
                 "properties": {
@@ -13080,6 +15369,28 @@
                     "createdAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "kind": {
+                        "$ref": "#/components/schemas/PollKind"
+                    },
+                    "allowComment": {
+                        "type": "boolean"
+                    },
+                    "myComment": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "comments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PollCommentDto"
+                        }
                     }
                 },
                 "required": [
@@ -13092,6 +15403,19 @@
                     "createdByName",
                     "createdAt"
                 ]
+            },
+            "PollKind": {
+                "type": "string",
+                "enum": [
+                    "SINGLE",
+                    "MULTIPLE",
+                    "TEXT"
+                ],
+                "x-enum-labels": {
+                    "SINGLE": "Tek seçmeli",
+                    "MULTIPLE": "Çok seçmeli",
+                    "TEXT": "Yazılı yanıt"
+                }
             },
             "PollOptionDto": {
                 "type": "object",
@@ -13554,6 +15878,31 @@
                     "date"
                 ]
             },
+            "RespondApprovalRequest": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "decision": {
+                        "$ref": "#/components/schemas/ConsentDecision"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "decision"
+                ]
+            },
             "Role": {
                 "type": "string",
                 "enum": [
@@ -13710,6 +16059,51 @@
                     "participantId"
                 ]
             },
+            "SaveBulletinRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "periodLabel": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "summary": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "title",
+                    "body"
+                ]
+            },
             "SaveDevelopmentRequest": {
                 "type": "object",
                 "properties": {
@@ -13818,6 +16212,38 @@
                         }
                     }
                 }
+            },
+            "SaveMessageTemplateRequest": {
+                "type": "object",
+                "properties": {
+                    "title": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "category": {
+                        "$ref": "#/components/schemas/TemplateCategory"
+                    }
+                },
+                "required": [
+                    "title",
+                    "body"
+                ]
+            },
+            "SaveNotificationPreferencesRequest": {
+                "type": "object",
+                "properties": {
+                    "preferences": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/NotificationPreferenceDto"
+                        }
+                    }
+                },
+                "required": [
+                    "preferences"
+                ]
             },
             "SavePickupPersonRequest": {
                 "type": "object",
@@ -14480,6 +16906,17 @@
                     "guardianPhone",
                     "privacyNoticeAccepted"
                 ]
+            },
+            "TemplateCategory": {
+                "type": "string",
+                "enum": [
+                    "GENERAL",
+                    "FEE"
+                ],
+                "x-enum-labels": {
+                    "GENERAL": "Genel",
+                    "FEE": "Aidat"
+                }
             },
             "TextEntryDto": {
                 "type": "object",
@@ -15242,11 +17679,18 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "comment": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
-                },
-                "required": [
-                    "optionIds"
-                ]
+                }
             },
             "ErrorResponse": {
                 "type": "object",

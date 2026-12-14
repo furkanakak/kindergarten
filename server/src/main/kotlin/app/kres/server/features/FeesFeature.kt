@@ -202,8 +202,10 @@ fun ApiRegistry.feesFeature(s: Services) {
 
     handle(Api.feeTemplates) {
         dbQuery {
-            MessageTemplates.selectAll().where { MessageTemplates.orgId eq user.orgId }.orderBy(MessageTemplates.title)
-                .map { MessageTemplateDto(it[MessageTemplates.id].toString(), it[MessageTemplates.title], it[MessageTemplates.body]) }
+            MessageTemplates.selectAll()
+                .where { (MessageTemplates.orgId eq user.orgId) and (MessageTemplates.category eq TemplateCategory.FEE.name) }
+                .orderBy(MessageTemplates.title)
+                .map { MessageTemplateDto(it[MessageTemplates.id].toString(), it[MessageTemplates.title], it[MessageTemplates.body], TemplateCategory.FEE) }
         }
     }
 

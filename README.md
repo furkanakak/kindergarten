@@ -133,20 +133,21 @@ Uç noktalar eklendikçe [OpenAPI şeması](#5-api-özeti) güncellenir.
 
 | Modül | Kapsam | Durum |
 | --- | --- | --- |
-| Bülten | Kurumdan velilere dönemsel bülten | 🔧 Geliştiriliyor (sunucu) |
-| Döküman paylaşımı | Velilerle belge paylaşma | 🔧 Geliştiriliyor (sunucu) |
+| Bülten (`BULLETIN`) | Dönemlik bülten: taslak → yayın; yayınlanınca veliler bildirim alır; kitle kurum ya da sınıf | ✅ (sunucu) |
+| Döküman paylaşımı (`DOCUMENTS`) | PDF, görsel, Word, Excel (≤ 25 MB) doğrudan depolamaya yüklenir; kitle kurum, sınıf ya da tek çocuk; süreli indirme linki | ✅ (sunucu) |
 | Uyku takibi (`SLEEP`) | Sınıfta toplu "uyudu / uyandı", düzeltme, çocuğun gününde ve geçmişinde uyku kayıtları | ✅ (sunucu) |
-| Anket türleri | Tek seçmeli, çok seçmeli, yorumlu soru türleri | 🔧 Geliştiriliyor (sunucu) |
+| Anket türleri | Tek seçmeli, çok seçmeli, yazılı yanıt; seçmeli ankete isteğe bağlı yorum. Personel yorumları adla görür, veli yalnızca kendisininkini | ✅ (sunucu) |
 | Aidat takibi (genişletilmiş) | Çocuk başına aylık plan ve ödeme günü; "ayı oluştur"; Bekliyor / Ödendi / Gecikti; ödeme tarihi, yöntemi (nakit / havale / kart) ve notu; kısmi ödeme; "Hatırlat" (`{kalan}` dahil); aylık muhasebe özeti. **Ödeme entegrasyonu yok** (tahsilat uygulama dışında) | ✅ (sunucu) |
 | Teslim alacak kişiler (`HANDOVER`) | Veliler + yetkili kişiler listesi; teslimde listeden seçilen kişi doğrulanır, listede olmayan teslim velilere ayrıca bildirilir | ✅ (sunucu) |
 | Sağlık kartı (`HEALTH_CARD`) | Kan grubu, doktor, alerjiler (şiddet, tepki), kronik durumlar, sıralı acil durum kişileri; sağlık rızası ister; çocuk kaydındaki alerji özeti buradan gelir | ✅ (sunucu) |
 | Ön kayıt (`PRE_REGISTRATION`) | Kurum bağlantısından oturumsuz başvuru (aydınlatma onayı zorunlu), liste, müdür onayı → çocuk kaydı + veli daveti e-postası; ret; 180/365 gün saklama | ✅ (sunucu) |
-| Veli onayları | Gezi izni, fotoğraf izni vb. onay formları | 🔧 Geliştiriliyor (sunucu) |
+| Veli onayları (`APPROVALS`) | Gezi izni, fotoğraf izni (belirli kullanım için; uygulamadaki paylaşım KVKK rızasına bağlı kalır), diğer; çocuk başına onay / ret + not; son günden sonra değişmez | ✅ (sunucu) |
 | Gelişim takibi (`DEVELOPMENT`) | Öğretmen çocuğu beş alanda (motor, dil, bilişsel, sosyal-duygusal, öz bakım) dört seviyeyle değerlendirir; veli görür | ✅ (sunucu) |
 | Müdür raporları | Devam (çocuk başına gün ve oran), aidat (aylara göre beklenen / tahsil / kalan), gelişim (alan ortalamaları, son seviyeler) | ✅ (sunucu) |
 | Profil fotoğrafı | Kullanıcı / çocuk profil fotoğrafı | 🔧 Geliştiriliyor (sunucu) |
 | Etkinlik kapak görseli | Etkinliğe kapak görseli | 🔧 Geliştiriliyor (sunucu) |
-| Bildirim merkezi | Öğretmen mesaj oluşturucu: şablon, kişiye özel alanlar, önizleme; SMS adaptörü | 🔧 Geliştiriliyor (sunucu) |
+| Bildirim merkezi | Sayfalı kutu, kategoriler, okunmamış sayısı, silme, kategori başına anlık bildirim tercihi | ✅ (sunucu) |
+| Mesaj oluşturucu | Şablonlar, kişiye özel yer tutucular (`{veli}`, `{cocuk}`, `{sinif}` …), önizleme, uygulama bildirimi + SMS (adaptör; sağlayıcı yok) | ✅ (sunucu) |
 | Video küçük resimleri | Videolar için önizleme görseli | 🔧 Geliştiriliyor (sunucu) |
 | Anlık bildirim adaptörleri | FCM (Android) ve APNs (iOS) | 🔧 Geliştiriliyor (sunucu) |
 | Çevrimdışı yoklama | İnternet yokken alınan yoklamanın sonradan eşitlenmesi | 🔧 Geliştiriliyor (sunucu) |
@@ -257,6 +258,7 @@ flowchart LR
   | `ObjectStorage` | `LocalObjectStorage` | `S3ObjectStorage` | `STORAGE_DRIVER=local\|s3` |
   | `Mailer` | `LogMailer` (günlüğe) | `ResendMailer` | `MAIL_DRIVER=log\|resend` |
   | `PushSender` | `LogPushSender` (günlüğe) | `FcmPushSender` | `PUSH_DRIVER=log\|fcm` |
+  | `SmsSender` | `LogSmsSender` (günlüğe) | yok: SMS kapalı (sağlayıcı ücretli, canlıya geçişte) | `SMS_DRIVER=log\|none` |
 
 - **Arka plan işi:** sunucu saatte bir yaşam döngüsünü denetler (deneme bitişi, uyarı e-postaları, zamanı gelen kalıcı silmeler).
 
@@ -403,9 +405,19 @@ Hepsi `STAFF` izni ister.
 | PUT / DELETE | `/events/{eventId}` | Düzelt / sil |
 | GET | `/events/{eventId}/consents` | İzin formu durumu |
 | POST | `/events/{eventId}/consents` | Veli izin verir / vermez |
-| GET / POST | `/polls` | Anketler / anket oluştur |
+| GET / POST | `/polls` | Anketler / anket oluştur (`kind`: SINGLE, MULTIPLE, TEXT; `allowComment`) |
 | DELETE | `/polls/{pollId}` | Anketi sil |
-| POST | `/polls/{pollId}/votes` | Veli oy verir |
+| POST | `/polls/{pollId}/votes` | Veli yanıtlar: seçenekler ve / veya yorum (yazılı ankette yanıtın kendisi) |
+| GET / POST | `/bulletins` | Bültenler (veliye yalnızca yayındakiler) / taslak |
+| GET / PUT / DELETE | `/bulletins/{bulletinId}` | Bülten / düzelt / sil |
+| POST | `/bulletins/{bulletinId}/publish` | Yayınla, velilere bildir |
+| GET / POST | `/documents` | Belgeler / kayıt aç + süreli yükleme linki |
+| POST | `/documents/{documentId}/complete` | Yükleme bitti: yayınla, bildir |
+| GET | `/documents/{documentId}/download` | Süreli indirme linki |
+| DELETE | `/documents/{documentId}` | Belgeyi ve dosyayı sil |
+| GET / POST | `/approvals` | Onay formları / gönder |
+| DELETE | `/approvals/{approvalId}` | Sil |
+| GET / POST | `/approvals/{approvalId}/responses` | Çocuk başına durum (personel) / veli yanıtı |
 
 ### Yemek listesi
 
@@ -496,8 +508,22 @@ değilse son ödeme günü geçtiyse Gecikti, geçmediyse Bekliyor.
 
 | Metot | Yol | Ne yapar |
 | --- | --- | --- |
-| GET | `/notifications` | Uygulama içi bildirimler |
+| GET | `/notifications?before&limit&category&unread` | Uygulama içi bildirimler (sayfalı) |
+| GET | `/notifications/summary` | Okunmamış sayısı, kategorilere göre |
 | POST | `/notifications/read` | Okundu işaretle |
+| DELETE | `/notifications/{notificationId}` | Bildirimi sil |
+| POST | `/notifications/clear` | Okunmuşları sil |
+| GET / PUT | `/me/notification-preferences` | Kategori başına anlık bildirim tercihi |
+
+### Mesaj oluşturucu
+
+| Metot | Yol | Ne yapar |
+| --- | --- | --- |
+| GET / POST | `/message-templates` | Şablonlar / ekle (`category`: GENERAL, FEE) |
+| PUT / DELETE | `/message-templates/{templateId}` | Düzelt / sil |
+| GET | `/compose/options` | Yer tutucular ve açık kanallar |
+| POST | `/compose/preview` | Kişiye özel metinler, SMS sayısı, tanınmayan yer tutucular |
+| POST | `/compose/send` | Gönder (toplu istek sınırı); her gönderim kayda geçer |
 
 ### Platform Yönetimi (`/api/platform/...`)
 
@@ -718,6 +744,7 @@ Ortam değişkenleri: [`server/.env.example`](server/.env.example), [`web/.env.e
 - [ ] **Sunucu / barındırma**: API için Docker çalıştıran bir sunucu (`deploy/docker-compose.yml` + Caddy ile HTTPS) ve Next.js web için barındırma
 - [ ] **Yönetilen PostgreSQL** (14+): `DATABASE_MODE=external`, `DATABASE_URL`, kullanıcı, şifre
 - [ ] **Nesne depolama**: Cloudflare R2 (ya da S3) kovası, kovaya özel API token'ı, kovada CORS kuralı: `STORAGE_DRIVER=s3`, `S3_*`
+- [ ] **SMS** (isteğe bağlı): bir SMS sağlayıcısında hesap ve onaylı gönderici başlığı; `SmsSender` uygulaması ve `SMS_DRIVER` seçeneği eklenir
 - [ ] **E-posta**: Resend hesabı, gönderen alan adının doğrulanması (SPF, DKIM): `MAIL_DRIVER=resend`, `MAIL_FROM`, `RESEND_API_KEY`
 - [ ] **Anlık bildirim**: Firebase projesi (FCM) ve servis hesabı JSON'u (`PUSH_DRIVER=fcm`, `FCM_CREDENTIALS_FILE`); Apple Developer'da APNs anahtarı; uygulamaya Firebase SDK'sının eklenmesi
 - [ ] **SMS sağlayıcısı** (bildirim merkezi SMS adaptörü için)

@@ -41,10 +41,10 @@ private inline fun <reified Res : Any> get(
 /** Gövdesiz silme. */
 private fun delete(
     path: String, tag: String, summary: String,
-    roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null,
+    roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null, allowWithoutConsent: Boolean = false,
 ) = Endpoint<Nothing, OkResponse>(
     HttpVerb.DELETE, path, null, serializer<OkResponse>(), tag, summary,
-    true, roles, permission, feature, false,
+    true, roles, permission, feature, allowWithoutConsent,
 )
 
 private inline fun <reified Req : Any, reified Res : Any> send(
@@ -216,6 +216,37 @@ object Api {
     val approvePreRegistration = send<ApprovePreRegistrationRequest, PreRegistrationDto>(HttpVerb.POST, "/api/pre-registrations/{preRegistrationId}/approve", "Ön kayıt", "Onayla: çocuk kaydı açılır, veliye davet gider (yalnızca müdür)", ADMIN_ONLY, feature = PRE_REGISTRATION)
     val rejectPreRegistration = send<RejectPreRegistrationRequest, PreRegistrationDto>(HttpVerb.POST, "/api/pre-registrations/{preRegistrationId}/reject", "Ön kayıt", "Reddet (yalnızca müdür)", ADMIN_ONLY, feature = PRE_REGISTRATION)
 
+    // ---- Bülten ----
+    val bulletins = get<List<BulletinDto>>("/api/bulletins", "Bülten", "Bültenler; veli yalnızca yayındakileri görür", feature = BULLETIN)
+    val bulletin = get<BulletinDto>("/api/bulletins/{bulletinId}", "Bülten", "Bülten", feature = BULLETIN)
+    val createBulletin = send<SaveBulletinRequest, BulletinDto>(HttpVerb.POST, "/api/bulletins", "Bülten", "Taslak bülten (kurum geneli için ORG_BROADCAST izni)", CLASSROOM, feature = BULLETIN)
+    val updateBulletin = send<SaveBulletinRequest, BulletinDto>(HttpVerb.PUT, "/api/bulletins/{bulletinId}", "Bülten", "Bülteni düzelt", CLASSROOM, feature = BULLETIN)
+    val publishBulletin = send<OkResponse, BulletinDto>(HttpVerb.POST, "/api/bulletins/{bulletinId}/publish", "Bülten", "Yayınla; veliler bildirim alır", CLASSROOM, feature = BULLETIN)
+    val deleteBulletin = delete("/api/bulletins/{bulletinId}", "Bülten", "Bülteni sil", CLASSROOM, feature = BULLETIN)
+
+    // ---- Döküman paylaşımı ----
+    val documents = get<List<DocumentDto>>("/api/documents", "Belge", "Paylaşılan belgeler, yeniden eskiye", feature = DOCUMENTS, query = listOf(QueryParam("participantId")))
+    val createDocument = send<CreateDocumentRequest, DocumentUploadTicket>(HttpVerb.POST, "/api/documents", "Belge", "Belge kaydı aç ve süreli yükleme linki al (kitle: kurum, sınıf ya da tek çocuk)", CLASSROOM, feature = DOCUMENTS)
+    val completeDocument = send<OkResponse, DocumentDto>(HttpVerb.POST, "/api/documents/{documentId}/complete", "Belge", "Yükleme bitti: belgeyi yayınla, velilere bildir", CLASSROOM, feature = DOCUMENTS)
+    val documentDownload = get<DownloadLinkDto>("/api/documents/{documentId}/download", "Belge", "Süreli indirme linki", feature = DOCUMENTS)
+    val deleteDocument = delete("/api/documents/{documentId}", "Belge", "Belgeyi sil (dosya da silinir)", CLASSROOM, feature = DOCUMENTS)
+
+    // ---- Veli onayları ----
+    val approvals = get<List<ApprovalRequestDto>>("/api/approvals", "Onay", "Onay formları, yeniden eskiye", feature = APPROVALS)
+    val createApproval = send<CreateApprovalRequest, ApprovalRequestDto>(HttpVerb.POST, "/api/approvals", "Onay", "Onay formu gönder (gezi, fotoğraf izni ...)", CLASSROOM, feature = APPROVALS)
+    val deleteApproval = delete("/api/approvals/{approvalId}", "Onay", "Onay formunu sil (yanıtlar da silinir)", CLASSROOM, feature = APPROVALS)
+    val approvalResponses = get<List<ApprovalResponseDto>>("/api/approvals/{approvalId}/responses", "Onay", "Çocuk başına yanıt durumu", CLASSROOM, feature = APPROVALS)
+    val respondApproval = send<RespondApprovalRequest, ApprovalResponseDto>(HttpVerb.POST, "/api/approvals/{approvalId}/responses", "Onay", "Veli onaylar ya da reddeder (son güne kadar değiştirilebilir)", setOf(GUARDIAN), feature = APPROVALS)
+
+    // ---- Mesaj oluşturucu ----
+    val messageTemplates = get<List<MessageTemplateDto>>("/api/message-templates", "Mesaj oluşturucu", "Kurumun hazır metinleri", CLASSROOM, query = listOf(QueryParam("category")))
+    val createMessageTemplate = send<SaveMessageTemplateRequest, MessageTemplateDto>(HttpVerb.POST, "/api/message-templates", "Mesaj oluşturucu", "Şablon ekle", CLASSROOM)
+    val updateMessageTemplate = send<SaveMessageTemplateRequest, MessageTemplateDto>(HttpVerb.PUT, "/api/message-templates/{templateId}", "Mesaj oluşturucu", "Şablonu düzelt", CLASSROOM)
+    val deleteMessageTemplate = delete("/api/message-templates/{templateId}", "Mesaj oluşturucu", "Şablonu sil", CLASSROOM)
+    val composeOptions = get<ComposeOptionsDto>("/api/compose/options", "Mesaj oluşturucu", "Yer tutucular ve açık kanallar (SMS yalnızca sağlayıcı tanımlıysa)", CLASSROOM, feature = ANNOUNCEMENTS)
+    val composePreview = send<ComposeRequest, ComposePreviewDto>(HttpVerb.POST, "/api/compose/preview", "Mesaj oluşturucu", "Kişiye özel metinlerin önizlemesi; gönderilmez", CLASSROOM, feature = ANNOUNCEMENTS)
+    val composeSend = send<ComposeRequest, ComposeResultDto>(HttpVerb.POST, "/api/compose/send", "Mesaj oluşturucu", "Velilere kişiye özel mesaj gönder", CLASSROOM, feature = ANNOUNCEMENTS, rateLimit = RateLimit.BULK)
+
     // ---- Gelişim ----
     val participantDevelopment = get<List<DevelopmentAssessmentDto>>("/api/participants/{participantId}/development", "Gelişim", "Çocuğun gelişim değerlendirmeleri, yeniden eskiye", CHILD_CARE_READERS, feature = DEVELOPMENT)
     val saveDevelopment = send<SaveDevelopmentRequest, DevelopmentAssessmentDto>(HttpVerb.PUT, "/api/participants/{participantId}/development", "Gelişim", "Değerlendirmeyi kaydet (aynı gün yeniden kaydedilirse yenilenir)", CLASSROOM, feature = DEVELOPMENT)
@@ -275,7 +306,20 @@ object Api {
     val participantFees = get<List<FeeChargeDto>>("/api/participants/{participantId}/fees", "Aidat", "Velinin kendi çocuğunun aidat durumu", setOf(GUARDIAN), feature = FEES)
 
     // ---- Bildirim ----
-    val notifications = get<List<NotificationDto>>("/api/notifications", "Bildirim", "Uygulama içi bildirimler", allowWithoutConsent = true)
+    val notifications = get<List<NotificationDto>>(
+        "/api/notifications", "Bildirim", "Uygulama içi bildirimler, yeniden eskiye (sayfalı)", allowWithoutConsent = true,
+        query = listOf(
+            QueryParam("before", description = "Bu bildirimden (id) eskiler; sonraki sayfa için son öğenin id'si"),
+            QueryParam("limit", ParamType.INT, description = "1-100, varsayılan 50"),
+            QueryParam("category", description = "NotificationCategory"),
+            QueryParam("unread", ParamType.BOOLEAN, description = "true: yalnızca okunmamışlar"),
+        ),
+    )
+    val notificationSummary = get<NotificationSummaryDto>("/api/notifications/summary", "Bildirim", "Okunmamış sayısı, kategorilere göre", allowWithoutConsent = true)
+    val deleteNotification = delete("/api/notifications/{notificationId}", "Bildirim", "Bildirimi sil", allowWithoutConsent = true)
+    val clearNotifications = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/notifications/clear", "Bildirim", "Okunmuş bildirimlerin hepsini sil", allowWithoutConsent = true)
+    val notificationPreferences = get<List<NotificationPreferenceDto>>("/api/me/notification-preferences", "Bildirim", "Kategori başına anlık bildirim tercihi", allowWithoutConsent = true)
+    val saveNotificationPreferences = send<SaveNotificationPreferencesRequest, List<NotificationPreferenceDto>>(HttpVerb.PUT, "/api/me/notification-preferences", "Bildirim", "Anlık bildirim tercihini kaydet", allowWithoutConsent = true)
     val markNotificationsRead = send<MarkNotificationsReadRequest, OkResponse>(HttpVerb.POST, "/api/notifications/read", "Bildirim", "Okundu işaretle", allowWithoutConsent = true)
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
@@ -306,7 +350,12 @@ object Api {
         recordPayment, deletePayment, feePlans, saveFeePlan, endFeePlan, feeMonth, generateFeeMonth,
         participantDevelopment, saveDevelopment, deleteDevelopment,
         attendanceReport, feeReport, developmentReport,
-        notifications, markNotificationsRead,
+        notifications, markNotificationsRead, notificationSummary, deleteNotification, clearNotifications,
+        notificationPreferences, saveNotificationPreferences,
+        bulletins, bulletin, createBulletin, updateBulletin, publishBulletin, deleteBulletin,
+        documents, createDocument, completeDocument, documentDownload, deleteDocument,
+        approvals, createApproval, deleteApproval, approvalResponses, respondApproval,
+        messageTemplates, createMessageTemplate, updateMessageTemplate, deleteMessageTemplate, composeOptions, composePreview, composeSend,
     )
 
     /** Sözleşmedeki bütün uç noktalar: kurum + Platform Yönetimi. */

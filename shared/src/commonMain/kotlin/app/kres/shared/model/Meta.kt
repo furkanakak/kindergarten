@@ -13,21 +13,41 @@ import kotlinx.serialization.Serializable
  * istemci bilmediği bir türü genel bildirim olarak gösterir (eski sürümler yeni türlerde bozulmaz).
  * [dataKeys]: `NotificationDto.data` içinde gelen anahtarlar; istemci ilgili ekrana bunlarla gider.
  */
-enum class NotificationType(val wire: String, val title: String, val dataKeys: List<String>) {
-    ANNOUNCEMENT("announcement", "Yeni duyuru", listOf("announcementId")),
-    EVENT("event", "Yeni etkinlik", listOf("eventId")),
-    POLL("poll", "Yeni anket", listOf("pollId")),
-    ABSENCE("absence", "Devamsızlık bildirimi", listOf("participantId", "date")),
-    MEDICATION_ADDED("medication_added", "Yeni ilaç talimatı", listOf("participantId")),
-    MEDICATION_GIVEN("medication_given", "İlaç verildi", listOf("participantId", "date")),
-    VACCINATION_ADDED("vaccination_added", "Aşı kaydı", listOf("participantId")),
-    HANDOVER("handover", "Teslim zinciri", listOf("participantId")),
-    MEDIA("media", "Yeni fotoğraf / video", listOf("mediaId", "groupId")),
-    MESSAGE("message", "Yeni mesaj", listOf("threadId")),
-    FEE_REMINDER("fee_reminder", "Aidat hatırlatması", listOf("participantId", "chargeId")),
-    INSTITUTION_NOTICE("institution_notice", "Platform duyurusu", listOf("noticeId")),
-    PRE_REGISTRATION("pre_registration", "Yeni ön kayıt başvurusu", listOf("preRegistrationId")),
-    HEALTH_CARD("health_card", "Sağlık kartı güncellendi", listOf("participantId")),
+/**
+ * Bildirim merkezinin kategorileri. Kullanıcı anlık bildirimi kategori kategori kapatabilir; uygulama içi
+ * bildirim kutusuna her zaman yazılır.
+ */
+@Serializable
+enum class NotificationCategory(val title: String) {
+    DAILY("Günlük akış"),
+    HEALTH("Sağlık"),
+    MEDIA("Fotoğraf ve video"),
+    COMMUNITY("Duyuru, etkinlik ve onaylar"),
+    MESSAGES("Mesajlar"),
+    FEES("Aidat"),
+    INSTITUTION("Kurum"),
+}
+
+enum class NotificationType(val wire: String, val title: String, val dataKeys: List<String>, val category: NotificationCategory) {
+    ANNOUNCEMENT("announcement", "Yeni duyuru", listOf("announcementId"), NotificationCategory.COMMUNITY),
+    EVENT("event", "Yeni etkinlik", listOf("eventId"), NotificationCategory.COMMUNITY),
+    POLL("poll", "Yeni anket", listOf("pollId"), NotificationCategory.COMMUNITY),
+    ABSENCE("absence", "Devamsızlık bildirimi", listOf("participantId", "date"), NotificationCategory.DAILY),
+    MEDICATION_ADDED("medication_added", "Yeni ilaç talimatı", listOf("participantId"), NotificationCategory.HEALTH),
+    MEDICATION_GIVEN("medication_given", "İlaç verildi", listOf("participantId", "date"), NotificationCategory.HEALTH),
+    VACCINATION_ADDED("vaccination_added", "Aşı kaydı", listOf("participantId"), NotificationCategory.HEALTH),
+    HANDOVER("handover", "Teslim zinciri", listOf("participantId"), NotificationCategory.DAILY),
+    MEDIA("media", "Yeni fotoğraf / video", listOf("mediaId", "groupId"), NotificationCategory.MEDIA),
+    MESSAGE("message", "Yeni mesaj", listOf("threadId"), NotificationCategory.MESSAGES),
+    FEE_REMINDER("fee_reminder", "Aidat hatırlatması", listOf("participantId", "chargeId"), NotificationCategory.FEES),
+    INSTITUTION_NOTICE("institution_notice", "Platform duyurusu", listOf("noticeId"), NotificationCategory.INSTITUTION),
+    PRE_REGISTRATION("pre_registration", "Yeni ön kayıt başvurusu", listOf("preRegistrationId"), NotificationCategory.INSTITUTION),
+    HEALTH_CARD("health_card", "Sağlık kartı güncellendi", listOf("participantId"), NotificationCategory.HEALTH),
+    BULLETIN("bulletin", "Yeni bülten", listOf("bulletinId"), NotificationCategory.COMMUNITY),
+    DOCUMENT("document", "Yeni belge", listOf("documentId"), NotificationCategory.COMMUNITY),
+    APPROVAL("approval", "Onayınız bekleniyor", listOf("approvalId"), NotificationCategory.COMMUNITY),
+    /** Öğretmenin mesaj oluşturucuyla gönderdiği kişiye özel bildirim. */
+    CLASS_MESSAGE("class_message", "Öğretmeninizden mesaj", listOf("participantId"), NotificationCategory.COMMUNITY),
     ;
 
     companion object {
@@ -90,6 +110,13 @@ object EnumLabels {
         "PickupPersonKind" to PickupPersonKind.entries.associate { it.name to it.title },
         "PreRegistrationStatus" to PreRegistrationStatus.entries.associate { it.name to it.title },
         "PaymentMethod" to PaymentMethod.entries.associate { it.name to it.title },
+        "PollKind" to PollKind.entries.associate { it.name to it.title },
+        "NotificationCategory" to NotificationCategory.entries.associate { it.name to it.title },
+        "BulletinStatus" to BulletinStatus.entries.associate { it.name to it.title },
+        "ApprovalKind" to ApprovalKind.entries.associate { it.name to it.title },
+        "ComposeChannel" to ComposeChannel.entries.associate { it.name to it.title },
+        "TemplateCategory" to TemplateCategory.entries.associate { it.name to it.title },
+        "MessagePlaceholder" to MessagePlaceholder.entries.associate { it.name to it.title },
         "DevelopmentDomain" to DevelopmentDomain.entries.associate { it.name to it.title },
         "DevelopmentLevel" to DevelopmentLevel.entries.associate { it.name to it.title },
         "AttendanceStatus" to AttendanceStatus.entries.associate { it.name to it.title },

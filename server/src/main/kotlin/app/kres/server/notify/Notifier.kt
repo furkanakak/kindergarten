@@ -2,6 +2,7 @@ package app.kres.server.notify
 
 import app.kres.server.core.AppClock
 import app.kres.server.db.DeviceTokens
+import app.kres.server.db.NotificationPreferences
 import app.kres.server.db.Notifications
 import app.kres.server.db.dbQuery
 import app.kres.shared.model.NotificationType
@@ -10,7 +11,10 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.batchInsert
 import org.jetbrains.exposed.sql.deleteWhere
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.and
+import org.jetbrains.exposed.sql.selectAll
 import org.slf4j.LoggerFactory
 import java.util.UUID
 
@@ -55,7 +59,13 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
                 this[Notifications.data] = Json.encodeToString(dataSerializer, data)
                 this[Notifications.createdAt] = now
             }
-            DeviceTokens.select(DeviceTokens.token).where { DeviceTokens.userId inList recipients }.map { it[DeviceTokens.token] }
+            // Bu kategoride anlık bildirimi kapatanların telefonuna gönderilmez (kutuya yine yazıldı).
+            val muted = NotificationPreferences.selectAll()
+                .where { (NotificationPreferences.userId inList recipients) and (NotificationPreferences.category eq type.category.name) and (NotificationPreferences.push eq false) }
+                .map { it[NotificationPreferences.userId] }.toSet()
+            val pushTo = recipients - muted
+            if (pushTo.isEmpty()) emptyList()
+            else DeviceTokens.select(DeviceTokens.token).where { DeviceTokens.userId inList pushTo }.map { it[DeviceTokens.token] }
         }
         if (tokens.isEmpty()) return
         try {

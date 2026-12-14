@@ -18,6 +18,8 @@ import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
 import app.kres.server.notify.EmailMessage
 import app.kres.server.notify.Mailer
+import app.kres.server.notify.SmsMessage
+import app.kres.server.notify.SmsSender
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -45,12 +47,15 @@ object TestServer {
         val database = DatabaseFactory(config.database)
         database.start()
         Runtime.getRuntime().addShutdownHook(Thread { database.close(); dir.toFile().deleteRecursively() })
-        createServices(config, mailer = mails, mailScope = CoroutineScope(Dispatchers.Unconfined))
+        createServices(config, mailer = mails, mailScope = CoroutineScope(Dispatchers.Unconfined), smsSender = sms)
             .also { runBlocking { DemoSeeder(it).seedIfEmpty() } }
     }
 
     /** Gönderilen e-postalar (testler gönderilmesi gerekeni buradan denetler). */
     val mails = RecordingMailer()
+
+    /** Gönderilen SMS'ler (sağlayıcı yok; testler içeriği buradan denetler). */
+    val sms = RecordingSms()
 
     /** Ktor'un bellek içi test sunucusunda [block]'u çalıştırır. */
     fun run(block: suspend ApiClient.() -> Unit) = testApplication {
@@ -103,6 +108,13 @@ class ApiClient(private val http: HttpClient) {
         }
 
     suspend fun json(response: HttpResponse): JsonElement = ApiJson.parseToJsonElement(response.bodyAsText())
+}
+
+/** Gönderilecek SMS'leri bellekte toplar. */
+class RecordingSms : SmsSender {
+    private val sent = java.util.concurrent.CopyOnWriteArrayList<SmsMessage>()
+    override suspend fun send(messages: List<SmsMessage>): Set<String> { sent += messages; return emptySet() }
+    fun all(): List<SmsMessage> = sent.toList()
 }
 
 /** Gönderilecek e-postaları bellekte toplar. */

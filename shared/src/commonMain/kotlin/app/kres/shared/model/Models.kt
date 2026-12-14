@@ -471,31 +471,62 @@ data class RecordHandoverRequest(
 @Serializable
 data class PollOptionDto(val id: String, val text: String, val votes: Int)
 
+/**
+ * Anket türü. [TEXT] seçeneksizdir: veli yazılı yanıt verir. Seçmeli anketlere ayrıca yorum alanı açılabilir
+ * ([PollDto.allowComment]).
+ */
+@Serializable
+enum class PollKind(val title: String) {
+    SINGLE("Tek seçmeli"),
+    MULTIPLE("Çok seçmeli"),
+    TEXT("Yazılı yanıt"),
+}
+
+/** Yazılı yanıt ya da seçmeli ankette bırakılan yorum. Personel hepsini, veli yalnızca kendisininkini görür. */
+@Serializable
+data class PollCommentDto(val userName: String, val text: String, val createdAt: Instant)
+
 @Serializable
 data class PollDto(
     val id: String,
     val groupId: String? = null,
     val question: String,
+    /** Eski istemciler için: [kind] == MULTIPLE. */
     val multipleChoice: Boolean,
     val closesAt: Instant? = null,
     val options: List<PollOptionDto>,
     val myOptionIds: List<String>,
+    /** Yanıt veren kişi sayısı (yalnızca yazılı yanıt verenler dahil). */
     val totalVoters: Int,
     val createdByName: String,
     val createdAt: Instant,
+    val kind: PollKind = if (multipleChoice) PollKind.MULTIPLE else PollKind.SINGLE,
+    val allowComment: Boolean = false,
+    val myComment: String? = null,
+    val comments: List<PollCommentDto> = emptyList(),
 )
 
 @Serializable
 data class CreatePollRequest(
     val question: String,
-    val options: List<String>,
+    /** [PollKind.TEXT] için boş; seçmeli ankette 2-10 seçenek. */
+    val options: List<String> = emptyList(),
+    /** Eski istemciler için; [kind] verilirse yok sayılır. */
     val multipleChoice: Boolean = false,
     val groupId: String? = null,
     val closesAt: Instant? = null,
-)
+    val kind: PollKind? = null,
+    val allowComment: Boolean = false,
+) {
+    companion object {
+        const val MAX_OPTIONS = 10
+        const val MAX_COMMENT = 1000
+    }
+}
 
+/** Seçmeli ankette [optionIds]; yazılı ankette [comment] yanıtın kendisidir. Yeniden gönderilirse önceki yanıt değişir. */
 @Serializable
-data class VoteRequest(val optionIds: List<String>)
+data class VoteRequest(val optionIds: List<String> = emptyList(), val comment: String? = null)
 
 // ---------- Mesajlaşma (öğretmen ↔ veli, çocuk bazında) ----------
 
@@ -586,7 +617,13 @@ data class FeeChargeDto(
 data class SetPaymentRequest(val paid: Boolean, val note: String? = null)
 
 @Serializable
-data class MessageTemplateDto(val id: String, val title: String, val body: String)
+data class MessageTemplateDto(
+    val id: String,
+    val title: String,
+    val body: String,
+    val category: TemplateCategory = TemplateCategory.FEE,
+    val createdByName: String? = null,
+)
 
 /**
  * [chargeIds] boşsa tüm gecikmiş borçlara gönderilir.
@@ -614,6 +651,8 @@ data class NotificationDto(
     val readAt: Instant? = null,
     /** İstemcinin ilgili ekrana gitmesi için: ör. {"participantId": "...", "date": "2026-12-13"} */
     val data: Map<String, String> = emptyMap(),
+    /** Bilinmeyen (eski) türde boş. */
+    val category: NotificationCategory? = null,
 )
 
 @Serializable
