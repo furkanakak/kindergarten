@@ -26,7 +26,7 @@ import kotlin.time.Duration.Companion.hours
 class MaintenanceJob(private val s: Services) {
     private val log = LoggerFactory.getLogger(MaintenanceJob::class.java)
 
-    data class Report(val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int, val preRegistrations: Int = 0)
+    data class Report(val abandonedUploads: Int, val sessions: Int, val passwordTokens: Int, val notifications: Int, val preRegistrations: Int = 0, val syncOps: Int = 0)
 
     suspend fun runOnce(now: Instant = s.clock.now()): Report {
         val abandonedMedia = dbQuery {
@@ -42,29 +42,39 @@ class MaintenanceJob(private val s: Services) {
         // Önce dosya, sonra kayıt: dosya silinemezse kayıt kalır ve bir sonraki turda yeniden denenir.
         val removedMedia = abandonedMedia.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
         if (removedMedia.isNotEmpty()) dbQuery { Media.deleteWhere { (Media.id inList removedMedia) and (Media.status eq "PENDING") } }
+        val abandonedImages = dbQuery {
+            ImageUploads.select(ImageUploads.id, ImageUploads.storageKey)
+                .where { ImageUploads.createdAt less now - UPLOAD_TTL }
+                .associate { it[ImageUploads.id] to it[ImageUploads.storageKey] }
+        }
+        val removedImages = abandonedImages.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
+        if (removedImages.isNotEmpty()) dbQuery { ImageUploads.deleteWhere { ImageUploads.id inList removedImages } }
         val removedDocuments = abandonedDocuments.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
         if (removedDocuments.isNotEmpty()) dbQuery { Documents.deleteWhere { (Documents.id inList removedDocuments) and (Documents.status eq "PENDING") } }
 
         val report = dbQuery {
             Report(
-                abandonedUploads = removedMedia.size + removedDocuments.size,
+                abandonedUploads = removedMedia.size + removedDocuments.size + removedImages.size,
                 sessions = AuthSessions.deleteWhere {
                     (AuthSessions.expiresAt less now - SESSION_RETENTION) or (AuthSessions.revokedAt less now - SESSION_RETENTION)
                 },
                 passwordTokens = PasswordTokens.deleteWhere { PasswordTokens.expiresAt less now - SESSION_RETENTION },
                 notifications = Notifications.deleteWhere { Notifications.createdAt less now - NOTIFICATION_RETENTION },
+                // Uygulanmış çevrimdışı işlem kimlikleri: cihazın kuyruğu bundan çok önce boşalmış olur.
+                syncOps = SyncOps.deleteWhere { SyncOps.appliedAt less now - SYNC_OP_RETENTION },
                 preRegistrations = PreRegistrations.deleteWhere {
                     ((PreRegistrations.status neq "PENDING") and (PreRegistrations.decidedAt less now - PRE_REGISTRATION_DECIDED_RETENTION)) or
                         ((PreRegistrations.status eq "PENDING") and (PreRegistrations.createdAt less now - PRE_REGISTRATION_PENDING_RETENTION))
                 },
             )
         }
-        if (report != Report(0, 0, 0, 0, 0)) log.info("Bakım: {}", report)
+        if (report != Report(0, 0, 0, 0)) log.info("Bakım: {}", report)
         return report
     }
 
     companion object {
         val UPLOAD_TTL = 24.hours
+        val SYNC_OP_RETENTION = 30.days
         val SESSION_RETENTION = 30.days
         val NOTIFICATION_RETENTION = 365.days
         val PRE_REGISTRATION_DECIDED_RETENTION = 180.days

@@ -6,10 +6,12 @@ import app.kres.server.core.Access.care
 import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 
 private val TIME_OF_DAY = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
 
@@ -34,30 +36,51 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val groupId = pathId("groupId")
         val req = body
         dbQuery {
-            Access.requireStaffGroup(context.care, groupId)
-            val children = Access.visibleChildrenOf(context.care, groupId)
-            val inGroup = children.map { it[Participants.id] }.toSet()
-            val previous = Attendance.selectAll()
-                .where { (Attendance.participantId inList inGroup) and (Attendance.day eq req.date) }
-                .associate { it[Attendance.participantId] to it }
-            req.marks.forEach { mark ->
-                val pid = parseUuid(mark.participantId, "participantId")
-                ensure(pid in inGroup) { "Çocuk bu sınıfta değil" }
-                val before = previous[pid]
-                Attendance.upsert(
-                    onUpdateExclude = listOf(Attendance.guardianNote),
-                ) {
-                    it[participantId] = pid
-                    it[day] = req.date
-                    it[status] = mark.status.name
-                    it[checkInAt] = if (mark.status == AttendanceStatus.PRESENT) (before?.get(Attendance.checkInAt) ?: s.clock.now()) else null
-                    it[note] = mark.note
-                    it[recordedBy] = user.userId
-                    it[updatedAt] = s.clock.now()
-                }
-            }
+            val children = AttendanceWriter.write(context, groupId, req.date, req.marks, at = s.clock.now(), notAfter = null).children
             // "Okula ulaştı" bildirimini teslim zinciri gönderir; yoklama yalnızca kaydeder.
             attendanceFor(children, req.date)
+        }
+    }
+
+    /*
+     * Çevrimdışı alınan yoklamalar. Her işlem kendi işleminde uygulanır: biri reddedilse de diğerleri yazılır.
+     * Aynı opId ikinci kez gelirse (ör. yanıt cihaza ulaşmadan bağlantı koptu) yeniden uygulanmaz.
+     */
+    handle(Api.syncAttendance) {
+        val req = body
+        ensure(req.ops.size in 1..AttendanceSyncRequest.MAX_OPS) { "Tek istekte 1-${AttendanceSyncRequest.MAX_OPS} işlem gönderilebilir" }
+        ensure(req.ops.all { it.opId.length in 1..AttendanceWriter.MAX_OP_ID && it.opId.all { c -> c.isLetterOrDigit() || c in "-_" } }) {
+            "opId 1-${AttendanceWriter.MAX_OP_ID} karakter; harf, rakam, - ve _ olmalı"
+        }
+        ensure(req.ops.map { it.opId }.toSet().size == req.ops.size) { "Aynı opId iki kez gönderilmiş" }
+        val now = s.clock.now()
+        val today = dbQuery { s.clock.today(orgTimezone(user)) }
+        req.ops.map { op ->
+            val done = dbQuery {
+                SyncOps.selectAll().where { (SyncOps.userId eq user.userId) and (SyncOps.opId eq op.opId) }.singleOrNull()
+            }
+            if (done != null) {
+                return@map AttendanceSyncResultDto(op.opId, SyncOpStatus.DUPLICATE, done[SyncOps.conflicts].split(',').filter { it.isNotEmpty() })
+            }
+            val result = try {
+                dbQuery {
+                    ensure(op.date <= today) { "İleri tarihli yoklama eşitlenemez" }
+                    ensure(op.date.toEpochDays() >= today.toEpochDays() - AttendanceSyncRequest.MAX_AGE_DAYS) {
+                        "${AttendanceSyncRequest.MAX_AGE_DAYS} günden eski yoklama eşitlenemez"
+                    }
+                    ensure(op.recordedAt <= now + AttendanceWriter.CLOCK_SKEW) { "Cihaz saati ileride; yoklama zamanı geçersiz" }
+                    val groupId = parseUuid(op.groupId, "groupId")
+                    val skipped = AttendanceWriter.write(context, groupId, op.date, op.marks, at = op.recordedAt, notAfter = op.recordedAt).skipped
+                    val status = if (skipped.isEmpty()) SyncOpStatus.APPLIED else SyncOpStatus.PARTIAL
+                    AttendanceWriter.remember(user.userId, op.opId, status, skipped, now)
+                    AttendanceSyncResultDto(op.opId, status, skipped.map { it.toString() })
+                }
+            } catch (e: ApiException) {
+                // Yetki ya da doğrulama hatası kalıcıdır: kaydedilir, cihaz yeniden denese de aynı yanıtı alır.
+                dbQuery { AttendanceWriter.remember(user.userId, op.opId, SyncOpStatus.REJECTED, emptyList(), now) }
+                AttendanceSyncResultDto(op.opId, SyncOpStatus.REJECTED, error = e.message)
+            }
+            result
         }
     }
 
@@ -512,3 +535,56 @@ fun handoversFor(participantIds: List<UUID>, day: LocalDate): List<HandoverDto> 
 }
 
 fun ResultRow.toMenuDto() = MenuDayDto(this[MenuDays.day], this[MenuDays.breakfast], this[MenuDays.lunch], this[MenuDays.snack])
+
+/** Yoklama işaretlerinin tek yazım yolu: çevrimiçi kayıt ve çevrimdışı eşitleme bunu kullanır. */
+private object AttendanceWriter {
+    const val MAX_OP_ID = 100
+    /** Cihaz saatinin sunucudan ileride olabileceği pay. */
+    val CLOCK_SKEW = 5.minutes
+
+    data class Result(val children: List<ResultRow>, val skipped: List<UUID>)
+
+    /**
+     * [at]: kaydın zamanı (çevrimdışında cihazdaki an). [notAfter] verilirse sunucudaki kayıt o andan sonra
+     * değişmişse o çocuğun işareti yazılmaz ve [Result.skipped] içinde döner (sonra yapılan değişiklik ezilmez).
+     */
+    fun write(ctx: UserContext, groupId: UUID, date: LocalDate, marks: List<AttendanceMark>, at: Instant, notAfter: Instant?): Result {
+        val care = ctx.care
+        Access.requireStaffGroup(care, groupId)
+        val children = Access.visibleChildrenOf(care, groupId)
+        val inGroup = children.map { it[Participants.id] }.toSet()
+        val previous = Attendance.selectAll()
+            .where { (Attendance.participantId inList inGroup) and (Attendance.day eq date) }
+            .associate { it[Attendance.participantId] to it }
+        val skipped = mutableListOf<UUID>()
+        marks.forEach { mark ->
+            val pid = parseUuid(mark.participantId, "participantId")
+            ensure(pid in inGroup) { "Çocuk bu sınıfta değil" }
+            val before = previous[pid]
+            if (notAfter != null && before != null && before[Attendance.updatedAt] > notAfter) {
+                skipped += pid
+                return@forEach
+            }
+            Attendance.upsert(onUpdateExclude = listOf(Attendance.guardianNote)) {
+                it[participantId] = pid
+                it[day] = date
+                it[status] = mark.status.name
+                it[checkInAt] = if (mark.status == AttendanceStatus.PRESENT) (before?.get(Attendance.checkInAt) ?: at) else null
+                it[note] = mark.note
+                it[recordedBy] = ctx.principal.userId
+                it[updatedAt] = at
+            }
+        }
+        return Result(children, skipped)
+    }
+
+    fun remember(userId: UUID, opId: String, status: SyncOpStatus, conflicts: List<UUID>, now: Instant) {
+        SyncOps.insert {
+            it[SyncOps.userId] = userId
+            it[SyncOps.opId] = opId
+            it[SyncOps.status] = status.name
+            it[SyncOps.conflicts] = conflicts.joinToString(",")
+            it[appliedAt] = now
+        }
+    }
+}

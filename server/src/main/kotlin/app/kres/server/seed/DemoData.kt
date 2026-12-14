@@ -1,5 +1,7 @@
 package app.kres.server.seed
 
+import app.kres.shared.model.EventCoverPreset
+
 /*
  * Demo verisinin metinleri. Yalnızca yerel geliştirmede (SEED_DEMO_DATA=true) kullanılır.
  * Kişiler hayalidir; e-posta adresleri ayrılmış ".test" alan adını kullanır, gerçek bir kutuya gitmez.
@@ -90,13 +92,16 @@ object DemoData {
         Announcement("Servis saatleri değişti", "Pazartesiden itibaren sabah servisi 08:15'te, akşam servisi 17:30'da hareket edecektir.", 12, true),
     )
 
-    data class EventSeed(val title: String, val description: String, val inDays: Int, val hour: Int, val durationHours: Int, val location: String, val consent: Boolean, val orgWide: Boolean)
+    data class EventSeed(
+        val title: String, val description: String, val inDays: Int, val hour: Int, val durationHours: Int, val location: String,
+        val consent: Boolean, val orgWide: Boolean, val cover: EventCoverPreset? = null,
+    )
 
     val events = listOf(
-        EventSeed("Hayvanat bahçesi gezisi", "Darıca Hayvanat Bahçesi'ne servisle gideceğiz. Öğle yemeği okul tarafından hazırlanacak. Rahat ayakkabı ve şapka önerilir.", 6, 9, 6, "Darıca Hayvanat Bahçesi", true, false),
-        EventSeed("Yılbaşı kutlaması", "Sınıflarda müzik, dans ve hediye paylaşımı. Veliler 14:00'ten itibaren katılabilir.", 17, 13, 2, "Okul bahçesi ve sınıflar", false, true),
-        EventSeed("Veli toplantısı", "Ara dönem gelişim değerlendirmesi. Her veliyle 10 dakikalık birebir görüşme yapılacaktır.", 10, 17, 2, "Toplantı salonu", false, true),
-        EventSeed("Çocuk tiyatrosu", "\"Uykucu Ayıcık\" oyunu için tiyatroya gideceğiz.", 24, 10, 3, "Kadıköy Halk Eğitim Tiyatro Salonu", true, false),
+        EventSeed("Hayvanat bahçesi gezisi", "Darıca Hayvanat Bahçesi'ne servisle gideceğiz. Öğle yemeği okul tarafından hazırlanacak. Rahat ayakkabı ve şapka önerilir.", 6, 9, 6, "Darıca Hayvanat Bahçesi", true, false, EventCoverPreset.TRIP),
+        EventSeed("Yılbaşı kutlaması", "Sınıflarda müzik, dans ve hediye paylaşımı. Veliler 14:00'ten itibaren katılabilir.", 17, 13, 2, "Okul bahçesi ve sınıflar", false, true, EventCoverPreset.CELEBRATION),
+        EventSeed("Veli toplantısı", "Ara dönem gelişim değerlendirmesi. Her veliyle 10 dakikalık birebir görüşme yapılacaktır.", 10, 17, 2, "Toplantı salonu", false, true, EventCoverPreset.MEETING),
+        EventSeed("Çocuk tiyatrosu", "\"Uykucu Ayıcık\" oyunu için tiyatroya gideceğiz.", 24, 10, 3, "Kadıköy Halk Eğitim Tiyatro Salonu", true, false, EventCoverPreset.THEATER),
         EventSeed("Diş sağlığı semineri", "Diş hekimi Dr. Gül Erten çocuklarımıza diş fırçalamayı oyunla anlatacak.", -4, 11, 1, "Çok amaçlı salon", false, true),
     )
 

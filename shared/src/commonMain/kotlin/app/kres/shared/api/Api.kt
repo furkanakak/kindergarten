@@ -124,6 +124,9 @@ object Api {
     // ---- Yoklama ----
     val groupAttendance = get<List<AttendanceEntryDto>>("/api/groups/{groupId}/attendance", "Yoklama", "Grubun günlük yoklaması", CLASSROOM_AND_DRIVER, feature = ATTENDANCE, query = listOf(date()))
     val saveAttendance = send<BulkAttendanceRequest, List<AttendanceEntryDto>>(HttpVerb.PUT, "/api/groups/{groupId}/attendance", "Yoklama", "Toplu yoklama kaydı", CLASSROOM, feature = ATTENDANCE)
+    val syncAttendance = send<AttendanceSyncRequest, List<AttendanceSyncResultDto>>(
+        HttpVerb.POST, "/api/sync/attendance", "Yoklama", "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli)", CLASSROOM, feature = ATTENDANCE,
+    )
     val reportAbsence = send<ReportAbsenceRequest, AttendanceEntryDto>(HttpVerb.POST, "/api/participants/{participantId}/absence", "Yoklama", "Veli: bugün gelmiyor bildirimi", setOf(GUARDIAN), feature = ATTENDANCE)
 
     // ---- Günlük rapor ----
@@ -215,6 +218,17 @@ object Api {
     )
     val approvePreRegistration = send<ApprovePreRegistrationRequest, PreRegistrationDto>(HttpVerb.POST, "/api/pre-registrations/{preRegistrationId}/approve", "Ön kayıt", "Onayla: çocuk kaydı açılır, veliye davet gider (yalnızca müdür)", ADMIN_ONLY, feature = PRE_REGISTRATION)
     val rejectPreRegistration = send<RejectPreRegistrationRequest, PreRegistrationDto>(HttpVerb.POST, "/api/pre-registrations/{preRegistrationId}/reject", "Ön kayıt", "Reddet (yalnızca müdür)", ADMIN_ONLY, feature = PRE_REGISTRATION)
+
+    // ---- Görseller ----
+    val uploadMyPhoto = send<ImageUploadRequest, ImageUploadTicket>(HttpVerb.POST, "/api/me/photo", "Görsel", "Profil fotoğrafı için yükleme linki", allowWithoutConsent = true)
+    val deleteMyPhoto = delete("/api/me/photo", "Görsel", "Profil fotoğrafını kaldır", allowWithoutConsent = true)
+    val uploadParticipantPhoto = send<ImageUploadRequest, ImageUploadTicket>(HttpVerb.POST, "/api/participants/{participantId}/photo", "Görsel", "Çocuk fotoğrafı için yükleme linki (veli ya da sınıf personeli)", CHILD_CARE_READERS)
+    val deleteParticipantPhoto = delete("/api/participants/{participantId}/photo", "Görsel", "Çocuk fotoğrafını kaldır", CHILD_CARE_READERS)
+    val uploadEventCover = send<ImageUploadRequest, ImageUploadTicket>(HttpVerb.POST, "/api/events/{eventId}/cover", "Görsel", "Etkinlik kapağı için yükleme linki", CLASSROOM, feature = EVENTS)
+    val setEventCoverPreset = send<SetEventCoverRequest, EventDto>(HttpVerb.PUT, "/api/events/{eventId}/cover", "Görsel", "Hazır kapak setinden seç (yüklenen kapak kaldırılır)", CLASSROOM, feature = EVENTS)
+    val deleteEventCover = delete("/api/events/{eventId}/cover", "Görsel", "Kapağı kaldır", CLASSROOM, feature = EVENTS)
+    val uploadVideoThumbnail = send<ImageUploadRequest, ImageUploadTicket>(HttpVerb.POST, "/api/media/{mediaId}/thumbnail", "Görsel", "Video küçük resmi için yükleme linki", CLASSROOM, feature = MEDIA)
+    val completeImageUpload = send<OkResponse, ImageDto>(HttpVerb.POST, "/api/uploads/{uploadId}/complete", "Görsel", "Yükleme bitti: görseli yerine koy", allowWithoutConsent = true)
 
     // ---- Bülten ----
     val bulletins = get<List<BulletinDto>>("/api/bulletins", "Bülten", "Bültenler; veli yalnızca yayındakileri görür", feature = BULLETIN)
@@ -330,7 +344,9 @@ object Api {
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, staffAccessLog,
         groups, groupParticipants, participant, createParticipant, updateParticipant, createInvite, invites,
         childToday,
-        groupAttendance, saveAttendance, reportAbsence,
+        groupAttendance, saveAttendance, syncAttendance, reportAbsence,
+        uploadMyPhoto, deleteMyPhoto, uploadParticipantPhoto, deleteParticipantPhoto, uploadEventCover, setEventCoverPreset,
+        deleteEventCover, uploadVideoThumbnail, completeImageUpload,
         groupReports, saveGroupReports, participantReports,
         participantMedications, createMedication, updateMedication, deleteMedication, groupDoses, recordDose,
         participantVaccinations, createVaccination, updateVaccination, deleteVaccination,

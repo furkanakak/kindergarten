@@ -86,6 +86,7 @@ object OrganizationExport {
         Part(ApprovalRequests) { ApprovalRequests.orgId eq it },
         Part(ApprovalResponses) { ApprovalResponses.participantId inSubQuery participants(it) },
         Part(NotificationPreferences) { NotificationPreferences.userId inSubQuery users(it) },
+        Part(SyncOps) { SyncOps.userId inSubQuery users(it) },
         Part(ComposeLog) { ComposeLog.orgId eq it },
         Part(Threads) { Threads.orgId eq it },
         Part(Messages) { org -> Messages.threadId inSubQuery Threads.select(Threads.id).where { Threads.orgId eq org } },
@@ -121,6 +122,7 @@ object OrganizationExport {
         "platform_invoices" to "platform faturası (yasal saklama platformda)",
         "platform_audit_log" to "platform değişiklik kaydı",
         "platform_announcements" to "platform duyurusu",
+        "image_uploads" to "geçici kayıt: tamamlanmamış görsel yüklemesi, 24 saatte silinir",
     )
 
     /** Dışa aktarılmayan sütunlar: güvenlik bilgisi. */
@@ -167,6 +169,9 @@ object OrganizationExport {
     private fun fileKeys(orgId: UUID): List<String> =
         Media.select(Media.storageKey).where { Media.orgId eq orgId }.map { it[Media.storageKey] } +
             Documents.select(Documents.storageKey).where { (Documents.orgId eq orgId) and (Documents.status eq "READY") }.map { it[Documents.storageKey] } +
+            Media.select(Media.thumbnailKey).where { Media.orgId eq orgId }.mapNotNull { it[Media.thumbnailKey] } +
+            Events.select(Events.coverKey).where { Events.orgId eq orgId }.mapNotNull { it[Events.coverKey] } +
+            Users.select(Users.photoKey).where { Users.orgId eq orgId }.mapNotNull { it[Users.photoKey] } +
             Participants.select(Participants.photoKey).where { Participants.orgId eq orgId }.mapNotNull { it[Participants.photoKey] } +
             Organizations.select(Organizations.logoKey).where { Organizations.id eq orgId }.mapNotNull { it[Organizations.logoKey] }
 

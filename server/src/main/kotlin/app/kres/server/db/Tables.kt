@@ -79,6 +79,7 @@ object Users : Table("users") {
     val displayName = text("display_name")
     val email = text("email").nullable()
     val phone = text("phone").nullable()
+    val photoKey = text("photo_key").nullable()
     val passwordHash = text("password_hash").nullable()
     val active = bool("active")
     val createdAt = timestamp("created_at")
@@ -187,6 +188,7 @@ object Media : Table("media") {
     val groupId = uuid("group_id")
     val kind = text("kind")
     val storageKey = text("storage_key")
+    val thumbnailKey = text("thumbnail_key").nullable()
     val contentType = text("content_type")
     val sizeBytes = long("size_bytes")
     val caption = text("caption").nullable()
@@ -223,6 +225,8 @@ object Events : Table("events") {
     val endsAt = timestamp("ends_at").nullable()
     val location = text("location").nullable()
     val requiresConsent = bool("requires_consent")
+    val coverKey = text("cover_key").nullable()
+    val coverPreset = text("cover_preset").nullable()
     val createdBy = uuid("created_by")
     val createdAt = timestamp("created_at")
     override val primaryKey = PrimaryKey(id)
@@ -793,4 +797,28 @@ object ComposeLog : Table("compose_log") {
     val smsCount = integer("sms_count")
     val createdAt = timestamp("created_at")
     override val primaryKey = PrimaryKey(id)
+}
+
+// ---------- V12: görsel yüklemeleri, çevrimdışı eşitleme ----------
+
+object ImageUploads : Table("image_uploads") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val purpose = text("purpose")
+    val targetId = uuid("target_id")
+    val storageKey = text("storage_key")
+    val contentType = text("content_type")
+    val sizeBytes = long("size_bytes")
+    val createdBy = uuid("created_by")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object SyncOps : Table("sync_ops") {
+    val userId = uuid("user_id")
+    val opId = text("op_id")
+    val status = text("status")
+    val conflicts = text("conflicts")
+    val appliedAt = timestamp("applied_at")
+    override val primaryKey = PrimaryKey(userId, opId)
 }

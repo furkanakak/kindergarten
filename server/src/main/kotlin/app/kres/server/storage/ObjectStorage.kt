@@ -54,6 +54,10 @@ object StorageKeys {
     fun document(orgId: String, documentId: String, contentType: String): String =
         "org/$orgId/documents/$documentId.${extensionFor(contentType)}"
 
+    /** Yükleme kimliği adda durur: görsel değişince adres de değişir, eski önbellekler yenisini hemen alır. */
+    fun image(orgId: String, purpose: String, uploadId: String, contentType: String): String =
+        "org/$orgId/images/$purpose/$uploadId.${extensionFor(contentType)}"
+
     fun participantPhoto(orgId: String, participantId: String): String = "org/$orgId/participants/$participantId.png"
 
     /** Sürüm adda durur: logo değişince adres de değişir, eski önbellekler yeni logoyu hemen alır. */

@@ -98,6 +98,10 @@ class ApiClient(private val http: HttpClient) {
             response.readRawBytes()
         }
 
+    /** Süreli indirme linkinin yalnızca durum kodu (ör. dosya silindi mi). */
+    suspend fun getRaw(url: String): Int =
+        http.get(java.net.URI(url).let { it.rawPath + "?" + it.rawQuery }).status.value
+
     /** Süreli yükleme linkine ham dosya gönderir (yerel depolama; adresin yalnızca yolu kullanılır). */
     suspend fun upload(url: String, headers: Map<String, String>, bytes: ByteArray): HttpResponse =
         http.request(java.net.URI(url).let { it.rawPath + "?" + it.rawQuery }) {

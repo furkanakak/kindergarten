@@ -10,7 +10,9 @@ import app.kres.server.core.*
 import app.kres.server.db.DatabaseFactory
 import app.kres.server.db.dbQuery
 import app.kres.server.features.*
+import app.kres.server.notify.ApnsPushSender
 import app.kres.server.notify.FcmPushSender
+import app.kres.server.notify.PlatformRoutingPushSender
 import app.kres.server.notify.LogMailer
 import app.kres.server.notify.LogPushSender
 import app.kres.server.notify.MailOutbox
@@ -124,10 +126,14 @@ fun createServices(
         )
         StorageDriver.S3 -> S3ObjectStorage(config.storage.s3!!, config.storage.urlTtlSeconds)
     }
-    val push = when (config.push) {
+    val base = when (config.push) {
         PushDriver.LOG -> LogPushSender()
         PushDriver.FCM -> FcmPushSender(config.fcmCredentialsFile!!)
     }
+    val push = config.apns?.let { a ->
+        val apns = ApnsPushSender(ApnsPushSender.readKey(a.keyFile), a.keyId, a.teamId, a.topic, a.sandbox)
+        PlatformRoutingPushSender(mapOf("ios" to apns), fallback = base)
+    } ?: base
     val mail = mailer ?: when (config.mail.driver) {
         MailDriver.LOG -> LogMailer()
         MailDriver.RESEND -> ResendMailer(config.mail.resendApiKey, config.mail.from)
@@ -195,6 +201,7 @@ fun Application.kresModule(s: Services) {
         mediaFeature(s)
         sharingFeature(s)
         composerFeature(s)
+        imagesFeature(s)
         communityFeature(s)
         messagesFeature(s)
         feesFeature(s)

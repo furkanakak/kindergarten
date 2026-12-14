@@ -39,6 +39,8 @@ data class UserDto(
     val permissions: List<Permission> = emptyList(),
     /** Birleşik roller: temel rol + paketten gelen (servis paketli öğretmen: TEACHER, DRIVER). */
     val roles: List<Role> = listOf(role),
+    /** Profil fotoğrafının süreli adresi. */
+    val photoUrl: String? = null,
 )
 
 @Serializable
@@ -344,6 +346,8 @@ data class MediaDto(
     val uploadedByName: String,
     val taggedParticipantIds: List<String>,
     val taggedNames: List<String>,
+    /** Videonun küçük resmi (istemcinin yüklediği kare); yoksa boş. */
+    val thumbnailUrl: String? = null,
 )
 
 @Serializable
@@ -382,6 +386,10 @@ data class EventDto(
     val endsAt: Instant? = null,
     val location: String? = null,
     val requiresConsent: Boolean,
+    /** Yüklenen kapak görseli; varsa [coverPreset]'in önüne geçer. */
+    val coverUrl: String? = null,
+    /** Hazır kapak setinden seçilen. */
+    val coverPreset: EventCoverPreset? = null,
     /** Veli için: kendi çocuklarının onay durumu. */
     val myConsents: List<ConsentDto> = emptyList(),
     /** Öğretmen ve yönetici için özet. */
@@ -399,6 +407,7 @@ data class CreateEventRequest(
     val location: String? = null,
     val groupId: String? = null,
     val requiresConsent: Boolean = false,
+    val coverPreset: EventCoverPreset? = null,
 )
 
 @Serializable
