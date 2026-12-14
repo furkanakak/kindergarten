@@ -45,6 +45,7 @@
   --color-brand-surface: var(--brand-surface);
   --color-brand-ink: var(--brand-ink);
   --font-sans: var(--font-sans-family), ui-sans-serif, system-ui, sans-serif;
+  --font-heading: var(--font-heading-family), var(--font-sans-family), ui-sans-serif, system-ui, sans-serif;
 }
 
 body {
@@ -54,4 +55,11 @@ body {
 :focus-visible {
   outline: 2px solid var(--brand);
   outline-offset: 2px;
+}
+
+/* Başlıklar Baloo 2 (Şeker Bulut); metin Nunito. `font-heading` sınıfı başka yerlerde de kullanılabilir. */
+@layer base {
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+  }
 }

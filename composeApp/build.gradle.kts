@@ -98,6 +98,7 @@ kotlin {
                 implementation(compose.foundation)
                 implementation(compose.material3)
                 implementation(compose.ui)
+                implementation(compose.components.resources)
                 implementation(libs.compose.material.icons.core)
 
                 implementation(libs.androidx.lifecycle.viewmodel.compose)
@@ -162,6 +163,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+// Yazı tipleri (Baloo 2, Nunito) composeResources/font altında; Res sınıfı bu pakette üretilir.
+compose.resources {
+    packageOfResClass = "app.kres.app.resources"
+    publicResClass = false
 }
 
 compose.desktop {

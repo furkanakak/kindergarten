@@ -1,10 +1,30 @@
 import type { Metadata } from "next";
-import { Geist } from "next/font/google";
+import localFont from "next/font/local";
 import { appName } from "@/lib/brand";
 import { Providers } from "./providers";
 import "./globals.css";
 
-const sans = Geist({ variable: "--font-sans-family", subsets: ["latin", "latin-ext"] });
+// Şeker Bulut yazı tipleri (SIL OFL 1.1, licenses/fonts): metin Nunito, başlıklar Baloo 2. Latin + Türkçe alt kümesi.
+const sans = localFont({
+  variable: "--font-sans-family",
+  display: "swap",
+  src: [
+    { path: "./fonts/nunito_regular.woff2", weight: "400" },
+    { path: "./fonts/nunito_semibold.woff2", weight: "600" },
+    { path: "./fonts/nunito_bold.woff2", weight: "700" },
+    { path: "./fonts/nunito_extrabold.woff2", weight: "800" },
+  ],
+});
+const heading = localFont({
+  variable: "--font-heading-family",
+  display: "swap",
+  src: [
+    { path: "./fonts/baloo2_medium.woff2", weight: "500" },
+    { path: "./fonts/baloo2_semibold.woff2", weight: "600" },
+    { path: "./fonts/baloo2_bold.woff2", weight: "700" },
+    { path: "./fonts/baloo2_extrabold.woff2", weight: "800" },
+  ],
+});
 
 export const metadata: Metadata = {
   title: { default: appName, template: `%s · ${appName}` },
@@ -13,7 +33,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="tr" className={sans.variable}>
+    <html lang="tr" className={`${sans.variable} ${heading.variable}`}>
       <body className="min-h-screen font-sans">
         <Providers>{children}</Providers>
       </body>
