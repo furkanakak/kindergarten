@@ -3,6 +3,8 @@
 Kreş ve anaokulları için çok kurumlu (SaaS) bir platform: veliyle kurum arasındaki günlük akışı (yoklama, rapor,
 fotoğraf, ilaç, mesaj, aidat...) tek yerde toplar. Tek sunucu, tek API sözleşmesi; mobil, masaüstü ve web istemcileri.
 
+> **Karar (15 Aralık 2026):** web artık uygulama platformu değil; tanıtım sitesine dönüşecek. Furkan site tasarımını onaylayana kadar `web/` altında geliştirme yapılmaz. Ayrıntı: [docs/oneriler/web-tanitim-sitesi.md](docs/oneriler/web-tanitim-sitesi.md).
+
 **İçindekiler**
 
 1. [Ürün: üç taraf, roller ve izinler](#1-ürün-üç-taraf-roller-ve-izinler)
