@@ -21,7 +21,11 @@ data class PresignedUpload(
 interface ObjectStorage {
     fun presignUpload(key: String, contentType: String, sizeBytes: Long): PresignedUpload
     fun presignDownload(key: String): String
-    suspend fun exists(key: String): Boolean
+    /**
+     * Yüklenmiş nesnenin bayt cinsinden boyutu; yoksa null. Süreli yükleme linki boyutu kendisi sınırlamadığı
+     * için (S3/R2) yükleme bitince gerçek boyut bununla denetlenir.
+     */
+    suspend fun sizeOf(key: String): Long?
     suspend fun put(key: String, bytes: ByteArray, contentType: String)
     suspend fun delete(key: String)
 }

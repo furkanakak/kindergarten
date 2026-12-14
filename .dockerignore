@@ -1,0 +1,20 @@
+# İmaja yalnızca derleme için gerekenler girer; sırlar ve yerel veri asla.
+.git
+.github
+.gradle
+.kotlin
+**/build
+**/.data
+.env
+.env.*
+*.env
+secrets
+local.properties
+*.pem
+*.key
+*.jks
+*.keystore
+service-account*.json
+firebase-adminsdk*.json
+docs
+api

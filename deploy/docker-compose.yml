@@ -1,0 +1,70 @@
+# Tek sunucuda canlı kurulum örneği: API + PostgreSQL + HTTPS (Caddy) + günlük veritabanı yedeği.
+# Medya Cloudflare R2'de durur; bu makinede yalnızca veritabanı verisi ve yedekler vardır.
+#
+#   cp ../server/.env.example .env      # doldur; .env repoya girmez
+#   docker compose up -d --build
+#
+# Yönetilen bir veritabanı (Neon, Supabase vb.) kullanılacaksa `db` ve `backup` servislerini çıkar,
+# .env'deki DATABASE_URL'i o adrese çevir ve sağlayıcının otomatik yedeğini aç.
+
+services:
+  api:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    env_file: .env
+    environment:
+      DATABASE_URL: jdbc:postgresql://db:5432/kres
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    # Firebase servis hesabı dosyası (PUSH_DRIVER=fcm). Dosya sunucuda ./secrets altında durur, repoda değil.
+    volumes:
+      - ./secrets/firebase-service-account.json:/run/secrets/firebase-service-account.json:ro
+
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_DB: kres
+      POSTGRES_USER: ${DATABASE_USER:?DATABASE_USER .env içinde olmalı}
+      POSTGRES_PASSWORD: ${DATABASE_PASSWORD:?DATABASE_PASSWORD .env içinde olmalı}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d kres"]
+      interval: 10s
+      retries: 10
+    restart: unless-stopped
+    # Port dışarı açılmaz; yalnızca api ve backup erişir.
+
+  backup:
+    image: postgres:16
+    environment:
+      PGHOST: db
+      PGDATABASE: kres
+      PGUSER: ${DATABASE_USER}
+      PGPASSWORD: ${DATABASE_PASSWORD}
+      KEEP_DAYS: "14"
+    volumes:
+      - ./backup.sh:/backup.sh:ro
+      - ./backups:/backups
+    entrypoint: ["/bin/sh", "-c", "while true; do /bin/sh /backup.sh; sleep 86400; done"]
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+
+volumes:
+  db-data:
+  caddy-data:

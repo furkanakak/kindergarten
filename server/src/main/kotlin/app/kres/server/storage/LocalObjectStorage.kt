@@ -67,7 +67,9 @@ class LocalObjectStorage(
         return root.resolve(objectKey).normalize().also { require(it.startsWith(root)) }
     }
 
-    override suspend fun exists(key: String): Boolean = withContext(Dispatchers.IO) { Files.exists(file(key)) }
+    override suspend fun sizeOf(key: String): Long? = withContext(Dispatchers.IO) {
+        file(key).takeIf { Files.exists(it) }?.let(Files::size)
+    }
 
     override suspend fun put(key: String, bytes: ByteArray, contentType: String) = withContext(Dispatchers.IO) {
         val target = file(key)
