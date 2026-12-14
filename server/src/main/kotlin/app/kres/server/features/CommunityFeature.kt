@@ -179,7 +179,9 @@ fun ApiRegistry.communityFeature(s: Services) {
             val event = Events.selectAll().where { (Events.id eq eventId) and (Events.orgId eq user.orgId) }.singleOrNull() ?: notFound("Etkinlik bulunamadı")
             ensure(event[Events.requiresConsent]) { "Bu etkinlik izin formu gerektirmiyor" }
             val pid = parseUuid(req.participantId, "participantId")
-            val child = Access.requireParticipant(user, pid)
+            val child = Access.requireActiveParticipant(user, pid)
+            // Etkinlik başladıktan sonra izin kararı değişmez: öğretmen çıkışta listeye güvenir.
+            if (event[Events.startsAt] <= s.clock.now()) conflict("Etkinlik başladı; izin kararı artık değiştirilemez", "event_started")
             ensure(event[Events.groupId] == null || event[Events.groupId] == child[Participants.groupId]) { "Bu etkinlik çocuğunuzun sınıfı için değil" }
             EventConsents.upsert {
                 it[EventConsents.eventId] = eventId

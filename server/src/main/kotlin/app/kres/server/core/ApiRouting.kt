@@ -14,6 +14,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.server.application.ApplicationCall
 import io.ktor.server.auth.authenticate
 import io.ktor.server.auth.principal
+import io.ktor.server.plugins.origin
 import io.ktor.server.request.receiveText
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.Route
@@ -63,7 +64,7 @@ typealias Handler<Req, Res> = suspend ApiCall<Req>.() -> Res
  * İşleyicileri [Api] sözleşmesine bağlar. Oturum, rol, izin, modül ve KVKK denetimi; gövde çözme ve
  * yanıt kodlama burada yapılır. Böylece her özellik dosyası yalnızca kendi iş mantığını yazar.
  */
-class ApiRegistry(private val clock: AppClock) {
+class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter, private val trustedProxies: Set<String> = emptySet()) {
     private class Entry(val endpoint: Endpoint<*, *>, val handler: Handler<Any, Any>)
 
     private val entries = LinkedHashMap<Endpoint<*, *>, Entry>()
@@ -92,6 +93,12 @@ class ApiRegistry(private val clock: AppClock) {
         route(ep.path, ep.method.toKtor()) {
             handle {
                 val principal = call.principal<AuthPrincipal>()
+                val subject = when (principal) {
+                    is UserPrincipal -> "u:${principal.userId}"
+                    is PlatformPrincipal -> "p:${principal.userId}"
+                    null -> "ip:" + ClientAddress.of(call.request.origin.remoteAddress, call.request.headers["X-Forwarded-For"], trustedProxies)
+                }
+                limiter.check(ep.rateLimit, subject)
                 val context = if (ep.authenticated && ep.realm == Realm.ORGANIZATION) authorize(ep, principal as? UserPrincipal) else null
                 val platform = if (ep.authenticated && ep.realm == Realm.PLATFORM) authorizePlatform(ep, principal as? PlatformPrincipal) else null
                 val body: Any? = ep.request?.let { serializer ->

@@ -33,7 +33,7 @@ export function authenticateVia(backendPath: AuthPath) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: await request.text(),
-    });
+    }, request);
     if (!upstream) return backendUnreachable();
     if (!upstream.ok) return passThrough(upstream);
 
@@ -71,5 +71,8 @@ export async function passThrough(upstream: Response): Promise<Response> {
   const headers = new Headers();
   const contentType = upstream.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
+  // 429 yanıtında istemci ne kadar beklemesi gerektiğini bilsin.
+  const retryAfter = upstream.headers.get("retry-after");
+  if (retryAfter) headers.set("retry-after", retryAfter);
   return new Response(upstream.body, { status: upstream.status, headers });
 }

@@ -11,6 +11,7 @@ import app.kres.shared.model.PasswordTokenPurpose
 import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inSubQuery
 import java.util.UUID
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -50,17 +51,21 @@ object Sessions {
 
     fun revoke(sessionId: UUID, now: Instant) {
         AuthSessions.update({ (AuthSessions.id eq sessionId) and AuthSessions.revokedAt.isNull() }) { it[revokedAt] = now }
+        // Çıkış yapan cihaz bir daha bildirim almaz.
+        DeviceTokens.deleteWhere { DeviceTokens.sessionId eq sessionId }
     }
 
     /** Şifre değişince, hesap kapatılınca: kullanıcının bütün cihazlarındaki oturumlar düşer. */
     fun revokeAllForUser(userId: UUID, now: Instant) {
         AuthSessions.update({ (AuthSessions.userId eq userId) and AuthSessions.revokedAt.isNull() }) { it[revokedAt] = now }
+        DeviceTokens.deleteWhere { DeviceTokens.userId eq userId }
     }
 
     /** Kurum askıya alınınca ya da iptal edilince bütün kullanıcılarının oturumları düşer. */
     fun revokeAllForOrganization(orgId: UUID, now: Instant) {
         val users = Users.select(Users.id).where { Users.orgId eq orgId }
         AuthSessions.update({ (AuthSessions.userId inSubQuery users) and AuthSessions.revokedAt.isNull() }) { it[revokedAt] = now }
+        DeviceTokens.deleteWhere { DeviceTokens.userId inSubQuery users }
     }
 }
 

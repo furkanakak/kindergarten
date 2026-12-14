@@ -26,10 +26,12 @@ object Access {
         Role.ADMIN, Role.STAFF -> Groups.select(Groups.id).where { Groups.orgId eq user.orgId }.map { it[Groups.id] }.toSet()
         Role.TEACHER, Role.DRIVER -> StaffGroups.select(StaffGroups.groupId).where { StaffGroups.userId eq user.userId }
             .map { it[StaffGroups.groupId] }.toSet()
+        // Veli yalnızca okulda kaydı süren (arşivlenmemiş) çocuklarının sınıflarını görür: ayrılan çocuğun
+        // eski sınıfının yeni duyuru, etkinlik ve anketleri veliye gitmez. Çocuğun kendi geçmişi açık kalır.
         Role.GUARDIAN -> {
             val children = childIds(user)
             if (children.isEmpty()) emptySet()
-            else Participants.select(Participants.groupId).where { Participants.id inList children }
+            else Participants.select(Participants.groupId).where { (Participants.id inList children) and (Participants.active eq true) }
                 .map { it[Participants.groupId] }.toSet()
         }
     }
@@ -65,6 +67,20 @@ object Access {
     }
 
     /**
+     * Yeni kayıt yazma (devamsızlık, ilaç, aşı, teslim, izin, fotoğraf etiketi ...) yalnızca kaydı süren çocuk için.
+     * Arşivlenen (ayrılan) çocuğun geçmişi okunur ama üzerine yeni kayıt açılmaz: 409 `participant_archived`.
+     */
+    fun requireActive(participant: ResultRow) {
+        if (!participant[Participants.active]) {
+            conflict("${participant[Participants.firstName]} ${participant[Participants.lastName]} kaydı arşivlenmiş; yeni kayıt eklenemez", "participant_archived")
+        }
+    }
+
+    /** [requireParticipant] + [requireActive]: yazma işlemleri için. */
+    fun requireActiveParticipant(user: UserPrincipal, participantId: UUID): ResultRow =
+        requireParticipant(user, participantId).also(::requireActive)
+
+    /**
      * Bir kaydı düzeltme / silme yetkisi: kaydı oluşturan kişi ya da kurum yöneticisi.
      * Öğretmen başka öğretmenin duyurusunu, veli başka velinin girdiği ilacı değiştiremez.
      */
@@ -93,15 +109,16 @@ object Access {
     fun organizationTimezone(orgId: UUID): String =
         Organizations.select(Organizations.timezone).where { Organizations.id eq orgId }.single()[Organizations.timezone]
 
-    /** Bir çocuğun velileri (bildirim göndermek için). */
+    /** Bir çocuğun açık hesaplı velileri (bildirim göndermek için). */
     fun guardianIdsOf(participantIds: Collection<UUID>): Set<UUID> =
         if (participantIds.isEmpty()) emptySet()
-        else Guardianships.select(Guardianships.userId).where { Guardianships.participantId inList participantIds }
+        else Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id).select(Guardianships.userId)
+            .where { (Guardianships.participantId inList participantIds) and (Users.active eq true) }
             .map { it[Guardianships.userId] }.toSet()
 
-    /** Bir grubun öğretmenleri (veli bildirimlerini personele iletmek için). */
+    /** Bir grubun sistemden çıkarılmamış öğretmenleri (veli bildirimlerini personele iletmek için). */
     fun teacherIdsOf(groupId: UUID): Set<UUID> =
         StaffGroups.join(Users, JoinType.INNER, StaffGroups.userId, Users.id).select(Users.id)
-            .where { (StaffGroups.groupId eq groupId) and (Users.role eq Role.TEACHER.name) }
+            .where { (StaffGroups.groupId eq groupId) and (Users.role eq Role.TEACHER.name) and (Users.active eq true) }
             .map { it[Users.id] }.toSet()
 }

@@ -360,6 +360,8 @@ object DeviceTokens : Table("device_tokens") {
     val userId = uuid("user_id")
     val platform = text("platform")
     val updatedAt = timestamp("updated_at")
+    /** Kaydı yapan oturum; oturum kapanınca token silinir, çıkış yapan cihaza bildirim gitmez. */
+    val sessionId = uuid("session_id").nullable()
     override val primaryKey = PrimaryKey(token)
 }
 

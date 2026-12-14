@@ -29,7 +29,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body.validated()
         val (dto, groupId, name) = dbQuery {
-            val child = Access.requireParticipant(user, participantId)
+            val child = Access.requireActiveParticipant(user, participantId)
             Access.requireHealthConsent(user.orgId, participantId, child.participantName)
             val id = UUID.randomUUID()
             val now = s.clock.now()

@@ -72,6 +72,7 @@ object OrganizationExport {
         Part(PollVotes) { PollVotes.userId inSubQuery users(it) },
         Part(Threads) { Threads.orgId eq it },
         Part(Messages) { org -> Messages.threadId inSubQuery Threads.select(Threads.id).where { Threads.orgId eq org } },
+        Part(ThreadReads) { ThreadReads.userId inSubQuery users(it) },
         Part(FeePeriods) { FeePeriods.orgId eq it },
         Part(FeeCharges) { FeeCharges.participantId inSubQuery participants(it) },
         Part(MessageTemplates) { MessageTemplates.orgId eq it },
@@ -79,6 +80,26 @@ object OrganizationExport {
         Part(LegalDocuments) { LegalDocuments.orgId eq it },
         Part(ConsentDecisions) { ConsentDecisions.userId inSubQuery users(it) },
         Part(StaffAccessLog) { StaffAccessLog.orgId eq it },
+    )
+
+    /** ZIP'e giren tablolar. */
+    val exportedTables: Set<String> get() = parts.map { it.table.tableName }.toSet()
+
+    /**
+     * Kuruma ya da kişiye bağlı olup bilerek dışarıda bırakılan tablolar ve nedeni. Yeni bir tablo eklenince
+     * ya [parts]'a ya buraya yazılır; ikisinde de yoksa test (KvkkAccessTest) düşer: hiçbir tablo unutulmaz.
+     */
+    val excludedTables: Map<String, String> = mapOf(
+        "auth_sessions" to "güvenlik: oturumlar",
+        "password_tokens" to "güvenlik: şifre linkleri",
+        "device_tokens" to "güvenlik: cihaz token'ları",
+        "organization_notices" to "iç kayıt: gönderilmiş uyarıların tekrarını önler",
+        "organization_deletions" to "platform kaydı: silme belgesi",
+        "organization_notes" to "platform ekibinin iç notları",
+        "organization_feature_overrides" to "platform ayarı: paket dışı modüller",
+        "platform_invoices" to "platform faturası (yasal saklama platformda)",
+        "platform_audit_log" to "platform değişiklik kaydı",
+        "platform_announcements" to "platform duyurusu",
     )
 
     /** Dışa aktarılmayan sütunlar: güvenlik bilgisi. */

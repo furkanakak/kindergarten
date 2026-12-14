@@ -61,6 +61,7 @@ data class AppConfig(
     /** Firebase servis hesabı JSON dosyasının yolu (PUSH_DRIVER=fcm). */
     val fcmCredentialsFile: Path?,
     val mail: MailConfig = MailConfig(),
+    val rateLimit: RateLimitConfig = RateLimitConfig(),
     val seedDemoData: Boolean,
 ) {
     companion object {
@@ -132,6 +133,14 @@ data class AppConfig(
                     from = req("MAIL_FROM", ""),
                     resendApiKey = req("RESEND_API_KEY", ""),
                 ),
+                rateLimit = RateLimitConfig(
+                    enabled = req("RATE_LIMIT_ENABLED", "true").toBoolean(),
+                    standardPerMinute = req("RATE_LIMIT_STANDARD_PER_MINUTE", "600").toInt(),
+                    publicPerMinute = req("RATE_LIMIT_PUBLIC_PER_MINUTE", "120").toInt(),
+                    sensitivePerMinute = req("RATE_LIMIT_SENSITIVE_PER_MINUTE", "20").toInt(),
+                    bulkPerMinute = req("RATE_LIMIT_BULK_PER_MINUTE", "10").toInt(),
+                    trustedProxies = req("RATE_LIMIT_TRUSTED_PROXIES", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
+                ),
                 seedDemoData = req("SEED_DEMO_DATA", if (local) "true" else "false").toBoolean(),
             ).also { it.validate() }
         }
@@ -162,12 +171,27 @@ data class AppConfig(
                 if (!webBaseUrl.startsWith("https://")) add("Canlıda WEB_BASE_URL https:// ile başlamalı (davet ve şifre linkleri buraya gider)")
                 if (corsOrigins.isEmpty()) add("Canlıda CORS_ORIGINS web adresini içermeli (web'den doğrudan medya yükleme)")
                 if (corsOrigins.any { !it.startsWith("https://") }) add("Canlıda CORS_ORIGINS adresleri https:// ile başlamalı")
+                if (!rateLimit.enabled) add("Canlıda RATE_LIMIT_ENABLED=false olamaz")
             }
         }
         require(problems.isEmpty()) { "Yapılandırma hatalı:\n - " + problems.joinToString("\n - ") }
     }
 
 }
+
+/**
+ * İstek sınırları (dakikada, sınıf başına; bkz. server/core/RateLimit.kt). Oturumlu isteklerde kullanıcı,
+ * oturumsuzlarda istemci adresi başına sayılır. Web ara katmanı gibi vekillerin adresleri [trustedProxies]'e yazılır;
+ * yalnızca onlardan gelen isteklerde X-Forwarded-For'a güvenilir.
+ */
+data class RateLimitConfig(
+    val enabled: Boolean = true,
+    val standardPerMinute: Int = 600,
+    val publicPerMinute: Int = 120,
+    val sensitivePerMinute: Int = 20,
+    val bulkPerMinute: Int = 10,
+    val trustedProxies: Set<String> = emptySet(),
+)
 
 enum class MailDriver { LOG, RESEND }
 

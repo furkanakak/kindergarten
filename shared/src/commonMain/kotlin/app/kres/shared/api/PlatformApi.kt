@@ -27,14 +27,15 @@ private inline fun <reified Res : Any> pget(
 
 private inline fun <reified Req : Any, reified Res : Any> psend(
     method: HttpVerb, path: String, summary: String, roles: Set<PlatformRole>? = null, authenticated: Boolean = true,
+    rateLimit: RateLimit? = null,
 ) = Endpoint<Req, Res>(
     method, path, serializer<Req>(), serializer<Res>(), TAG, summary,
-    authenticated = authenticated, realm = Realm.PLATFORM, platformRoles = roles,
+    authenticated = authenticated, realm = Realm.PLATFORM, platformRoles = roles, rateLimit = rateLimit,
 )
 
 object PlatformApi {
     // ---- Oturum ----
-    val login = psend<LoginRequest, PlatformAuthResponse>(HttpVerb.POST, "/api/platform/auth/login", "Platform ekibi girişi", authenticated = false)
+    val login = psend<LoginRequest, PlatformAuthResponse>(HttpVerb.POST, "/api/platform/auth/login", "Platform ekibi girişi", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val logout = psend<OkResponse, OkResponse>(HttpVerb.POST, "/api/platform/auth/logout", "Platform oturumunu kapatır")
     val me = pget<PlatformUserDto>("/api/platform/me", "Oturumdaki platform kullanıcısı")
 

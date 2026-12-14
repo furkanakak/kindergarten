@@ -76,16 +76,22 @@ fun main() {
 
     embeddedServer(Netty, port = config.port, host = config.host) {
         kresModule(services)
-        // Deneme bitişi, uyarılar ve zamanı gelen kalıcı silmeler saatte bir denetlenir.
+        // Saatlik işler: deneme bitişi, uyarılar ve zamanı gelen kalıcı silmeler; yarım kalan yüklemeler ve
+        // saklama süresi dolan kayıtların temizliği. Biri hata verse de diğeri çalışır.
         launch {
-            val lifecycle = LifecycleJob(services)
+            val jobs = listOf<Pair<String, suspend () -> Unit>>(
+                "Yaşam döngüsü" to { LifecycleJob(services).runOnce() },
+                "Bakım" to { MaintenanceJob(services).runOnce() },
+            )
             while (isActive) {
-                try {
-                    lifecycle.runOnce()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    serverLog.error("Yaşam döngüsü işi başarısız", e)
+                for ((name, job) in jobs) {
+                    try {
+                        job()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        serverLog.error("$name işi başarısız", e)
+                    }
                 }
                 delay(1.hours)
             }
@@ -148,6 +154,7 @@ fun Application.kresModule(s: Services) {
     }
     install(StatusPages) {
         exception<ApiException> { call, e ->
+            e.headers.forEach { (name, value) -> call.response.headers.append(name, value) }
             call.respondText(ApiJson.encodeToString(ErrorResponse.serializer(), ErrorResponse(e.code, e.message)), ContentType.Application.Json, e.status)
         }
         exception<Throwable> { call, e ->
@@ -172,7 +179,7 @@ fun Application.kresModule(s: Services) {
         }
     }
 
-    val registry = ApiRegistry(s.clock).apply {
+    val registry = ApiRegistry(s.clock, s.rateLimiter, s.config.rateLimit.trustedProxies).apply {
         authFeature(s)
         accountsFeature(s)
         settingsFeature(s)

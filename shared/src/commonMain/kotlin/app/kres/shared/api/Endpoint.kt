@@ -17,6 +17,22 @@ enum class ParamType { STRING, DATE, INT, BOOLEAN }
  */
 enum class Realm { ORGANIZATION, PLATFORM }
 
+/**
+ * İstek sınırı sınıfı. Sunucu her uç noktayı sınıfının sınırıyla korur; aşılırsa 429 `rate_limited`
+ * ve `Retry-After` başlığı döner. Oturumlu isteklerde sayaç kullanıcı başına, oturumsuzlarda istemci adresi başınadır.
+ * Sınırların sayısal değerleri sunucu ayarıdır (bkz. server/core/RateLimit.kt).
+ */
+enum class RateLimit {
+    /** Oturumlu sıradan istekler: ekranlar, listeler, kayıtlar. */
+    STANDARD,
+    /** Oturumsuz okuma: marka, metin paketi, meta. */
+    PUBLIC,
+    /** Şifre ve kod deneyen ya da dışarıdan kayıt açan oturumsuz istekler: giriş, davet, şifre linki, ön kayıt. */
+    SENSITIVE,
+    /** Çok kişiye giden ya da ağır işler: toplu mesaj, SMS, hatırlatma, dışa aktarma. */
+    BULK,
+}
+
 data class QueryParam(
     val name: String,
     val type: ParamType = ParamType.STRING,
@@ -61,7 +77,13 @@ class Endpoint<Req : Any, Res : Any>(
      * ve yalnızca bu uç noktaları kullanabilir: oturum, verileri dışa aktarma.
      */
     val allowWhenClosed: Boolean = false,
+    /** null: oturumlu uç noktada [RateLimit.STANDARD], oturumsuzda [RateLimit.PUBLIC]. */
+    rateLimit: RateLimit? = null,
+    /** Yerine yeni uç nokta gelen, yeni arayüz yayınlanınca kaldırılacak uç nokta (OpenAPI'de `deprecated`). */
+    val deprecated: Boolean = false,
 ) {
+    val rateLimit: RateLimit = rateLimit ?: if (authenticated) RateLimit.STANDARD else RateLimit.PUBLIC
+
     init {
         require(realm == Realm.PLATFORM || platformRoles == null) { "$path: platformRoles yalnızca platform uç noktasında" }
         require(realm == Realm.ORGANIZATION || (roles == null && permission == null && feature == null)) {
