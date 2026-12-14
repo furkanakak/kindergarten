@@ -661,3 +661,36 @@ a.mod,a.qbt,a.tile{color:inherit;text-decoration:none}
 .card.row{display:flex}
 /* kapalı alt sayfanın gölgesi ekranın altından görünmesin; kapanış animasyonu bitince gizlenir */
 .sh:not(.on){visibility:hidden;transition:visibility 0s .55s}
+
+/* ============ v2: telefon testinden düzeltmeler ============ */
+/* Tek renk sistemi: zemin, ikincil yüzey, çizgi ve gölge sabit pembe yerine kurumun marka renginden açılır
+   (Compose: SekerBulut.forBrand). Başlıklar da modül rengi yerine marka rengini kullanır. */
+#sb-app.t-a{
+  --bg:color-mix(in srgb,var(--brand) 5%,#fff);--surface2:color-mix(in srgb,var(--brand) 9%,#fff);
+  --line:color-mix(in srgb,var(--brand) 18%,#fff);--ink:#2E2A3A;--muted:color-mix(in srgb,var(--brand) 18%,#6E6A7C);
+  --sh:0 10px 24px -16px color-mix(in srgb,color-mix(in srgb,var(--brand) 45%,#2A2440) 26%,transparent);
+  --hdbg:color-mix(in srgb,var(--brand) 16%,var(--bg));--fbg:var(--surface2)
+}
+.sb-head{--hdbg:color-mix(in srgb,var(--brand) 16%,var(--bg))}
+.t-a.dark .sb-head{--cloud:color-mix(in srgb,var(--surface) 82%,var(--brand))}
+/* Düz, tatlı düğmeler: kabartma/gölge yok; basınca hafifçe küçülür. */
+.t-a .btn.p,.t-a .btn.s,.t-a .btn.d,.t-a .btn.g{box-shadow:none}
+.t-a .btn:active{transform:scale(.96);box-shadow:none}
+.t-a .btn.g{background:var(--surface2)}
+/* Tek kart standardı: istatistik, hızlı işlem ve modül kutuları beyaz zeminli, hafif gölgeli; renk yalnızca ikon ve sayıda. */
+.t-a .stat{background:var(--surface);box-shadow:var(--sh)}
+.t-a .stat b{color:color-mix(in srgb,var(--cx,var(--brand)) 80%,var(--ink))}
+.t-a .qa span{background:var(--surface)}
+.t-a .mod{background:var(--surface)}
+.t-a .tile-ic{background:var(--surface2)}
+/* Yoklama düğmeleri: kap beyaz ve ince kenarlı, seçili düğme dolu ve tikli (zeminle aynı renge karışmaz). */
+.st{background:var(--surface);border:1.5px solid var(--line)}
+.st button.on::before{content:"✓ "}
+/* İpucu sağdaki ikonun altına taşmaz; sığmazsa üç noktayla kısalır. */
+.fld label{right:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fld:has(.fi) label{right:48px}
+/* FAB: alt menüdeki seçim küresiyle aynı parlak cam görünüm (prototip `.t-a .fab`). Konumu aynı. */
+.t-a .fab{width:54px;height:54px;color:#fff;overflow:hidden;border:1.5px solid rgba(255,255,255,.55);
+  background:radial-gradient(circle at 34% 28%,color-mix(in srgb,var(--brand) 25%,#fff) 0,color-mix(in srgb,var(--brand) 75%,#fff) 20%,var(--brand) 55%,color-mix(in srgb,var(--brand) 62%,#000) 100%);
+  box-shadow:0 10px 22px -8px var(--brand),inset 0 -5px 9px rgba(0,0,0,.2)}
+.t-a .fab::after{content:"";position:absolute;left:11px;top:7px;width:16px;height:9px;border-radius:50%;background:rgba(255,255,255,.6);filter:blur(1px);transform:rotate(-24deg);pointer-events:none}

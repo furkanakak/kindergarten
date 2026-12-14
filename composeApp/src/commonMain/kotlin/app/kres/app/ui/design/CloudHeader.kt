@@ -238,15 +238,13 @@ fun CloudPage(
     val top = topInset()
     val barHeight = top + 56.dp
     var headerPx by remember { mutableIntStateOf(0) }
-    // İçeriğin kaydırma konumu (rememberScrollState / LazyListState) sekme değişince geri yüklenir; başlığın daralması da
-    // onunla birlikte geri gelmeli, yoksa içerik başlığın altında kalır.
-    var offset by rememberSaveable { mutableFloatStateOf(0f) }
+    // Başlık içerikle birlikte kayar: [scrolled] içeriğin baştan beri kaydığı toplam mesafedir (iç içe kaydırmadan,
+    // içeriğin gerçekten tükettiği miktarla izlenir). İçeriğin üst boşluğu sabittir; başlık yalnızca çizimde ötelenir.
+    // Önceden başlık kaydırmayı kendisi yutup içeriğin üst boşluğunu her karede değiştiriyordu; liste her karede
+    // yeniden yerleştiği için kaydırma takılıyordu. Konum sekme değişince içerikle birlikte geri yüklenir.
+    var scrolled by rememberSaveable { mutableFloatStateOf(0f) }
     var mini by rememberSaveable { mutableStateOf(false) }
-    // Büyük başlık prototipteki gibi tamamen kayıp gider; daraldığında yalnızca küçük bulutlu çubuk kalır. Başlık çubuk
-    // yüksekliğinde bırakılırsa 40'lık yuvarlak alt kenarı çubuğun altından görünür ve iki katlı ağır bir blok oluşur.
-    val maxCollapse = headerPx.toFloat()
-    val limit by rememberUpdatedState(maxCollapse)
-    val off = offset.coerceAtMost(maxCollapse)
+    val off = scrolled.coerceIn(0f, headerPx.toFloat())
     val p = (off / with(density) { 90.dp.toPx() }).coerceIn(0f, 1f)
     val miniOn = with(density) { 78.dp.toPx() }
     val miniOff = with(density) { 54.dp.toPx() }
@@ -254,28 +252,17 @@ fun CloudPage(
 
     val connection = remember {
         object : NestedScrollConnection {
-            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
-                if (available.y >= 0f) return Offset.Zero
-                val current = offset.coerceAtMost(limit)
-                val take = max(available.y, -(limit - current))
-                offset = current - take
-                return Offset(0f, take)
-            }
-
             override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                if (available.y <= 0f) return Offset.Zero
-                val current = offset.coerceAtMost(limit)
-                val take = min(available.y, current)
-                offset = current - take
-                return Offset(0f, take)
+                scrolled = (scrolled - consumed.y).coerceAtLeast(0f)
+                // İçerik başa dayandıysa (aşağı çekiş artıyor) konum kesin sıfırdır; olası birikmiş sapmayı siler.
+                if (available.y > 0f) scrolled = 0f
+                return Offset.Zero
             }
         }
     }
 
     Box(modifier.fillMaxSize().background(t.bg).nestedScroll(connection)) {
-        val visibleHeader = with(density) { (headerPx - off).coerceAtLeast(0f).toDp() }
-        // İçerik, görünen başlık kadar aşağıdan başlar; başlık gidince opak çubuğun altından kayar (`.scr` içindeki `.tb`).
-        content(PaddingValues(top = visibleHeader))
+        content(PaddingValues(top = with(density) { headerPx.toDp() }))
 
         // Büyük başlık
         Box(

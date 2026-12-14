@@ -188,23 +188,48 @@ private fun keyframe(p: Float, at: FloatArray, xs: FloatArray, ys: FloatArray): 
 }
 
 /**
- * Alt menünün sağ üstünde duran yuvarlak artı (`#fab`): 52, marka rengi, renkli gölge. Açıkken artı 135° döner (×).
- * Sayfaların kendi "ekle" düğmesi de aynı görünümü kullanır.
+ * Alt menünün sağ üstünde duran yuvarlak artı (`#fab`): 52, alt menüdeki seçim küresiyle aynı parlak cam görünümü
+ * (prototipteki `.t-a .fab`): marka renginde ışıklı küre, sol üstte parlak yansıma, ince beyaz halka, renkli gölge.
+ * Açıkken artı 135° döner (×). Sayfaların kendi "ekle" düğmesi de aynı görünümü kullanır.
  */
 @Composable
 fun NavFab(open: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, icon: KI = KI.Plus) {
-    val brand = LocalBrand.current
+    val b = LocalBrand.current
+    val brand = b.brand
     val rot by animateFloatAsState(if (open) 135f else 0f, tween(450, easing = KresEase))
     Box(
         modifier
-            .size(52.dp)
-            .boxShadow(CircleShape, brand.brand.copy(alpha = 0.85f), blur = 18.dp, offsetY = 8.dp, spread = (-8).dp)
+            .size(54.dp)
+            .boxShadow(CircleShape, brand.copy(alpha = 0.9f), blur = 22.dp, offsetY = 10.dp, spread = (-8).dp)
             .clip(CircleShape)
-            .background(brand.brand)
+            .drawBehind {
+                val r = size.minDimension / 2
+                // Küre: sol üstten ışık alan marka rengi (radial-gradient 34% 28%).
+                drawCircle(
+                    Brush.radialGradient(
+                        0f to mix(brand, 0.25f, Color.White),
+                        0.20f to mix(brand, 0.75f, Color.White),
+                        0.55f to brand,
+                        1f to mix(brand, 0.62f, Color.Black),
+                        center = Offset(size.width * 0.34f, size.height * 0.28f),
+                        radius = r * 1.45f,
+                    ),
+                )
+                // Alt kenarda içe gölge, üstte yumuşak parlaklık.
+                drawCircle(
+                    Brush.verticalGradient(0.6f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.18f)),
+                )
+                // Parlak yansıma: 16×9 elips, -24° eğik (`.nv-ind::after`).
+                val hl = Offset(11.dp.toPx(), 7.dp.toPx())
+                rotate(-24f, pivot = hl + Offset(8.dp.toPx(), 4.5.dp.toPx())) {
+                    drawOval(Color.White.copy(alpha = 0.6f), hl, Size(16.dp.toPx(), 9.dp.toPx()))
+                }
+            }
+            .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape)
             .pressScale(0.9f, onClick)
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
-        KIcon(icon, size = 24.dp, tint = brand.onBrand, color = brand.onBrand, modifier = Modifier.graphicsLayer { rotationZ = rot })
+        KIcon(icon, size = 24.dp, tint = Color.White, color = Color.White, modifier = Modifier.graphicsLayer { rotationZ = rot })
     }
 }

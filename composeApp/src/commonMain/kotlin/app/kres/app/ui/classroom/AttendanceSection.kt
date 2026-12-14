@@ -4,6 +4,7 @@ import app.kres.shared.i18n.AppText
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -281,8 +282,10 @@ private fun AttendanceRow(
 @Composable
 private fun StatusSegments(options: List<AttendanceStatus>, selected: AttendanceStatus, onSelect: (AttendanceStatus) -> Unit) {
     val t = LocalSekerBulut.current
+    // Kap beyaz ve ince kenarlı; seçili düğme dolu durum renginde ve tikli. Önceden kap da açık renkliydi, seçili
+    // düğmeyle aynı tona karışıp hangisinin seçili olduğu seçilemiyordu.
     Row(
-        Modifier.background(t.surface2, RoundedCornerShape(12.dp)).padding(3.dp),
+        Modifier.background(t.surface, RoundedCornerShape(12.dp)).border(1.5.dp, t.line, RoundedCornerShape(12.dp)).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { option ->
@@ -303,16 +306,19 @@ private fun StatusSegments(options: List<AttendanceStatus>, selected: Attendance
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    when (option) {
-                        AttendanceStatus.PRESENT -> AppText.classroomGeldi2()
-                        AttendanceStatus.ABSENT -> AppText.classroomGelmedi()
-                        else -> AppText.classroomIzinli()
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = fg,
-                    maxLines = 1,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (on) KIcon(KI.Check, size = 14.dp, tint = fg)
+                    Text(
+                        when (option) {
+                            AttendanceStatus.PRESENT -> AppText.classroomGeldi2()
+                            AttendanceStatus.ABSENT -> AppText.classroomGelmedi()
+                            else -> AppText.classroomIzinli()
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = fg,
+                        maxLines = 1,
+                    )
+                }
             }
         }
     }

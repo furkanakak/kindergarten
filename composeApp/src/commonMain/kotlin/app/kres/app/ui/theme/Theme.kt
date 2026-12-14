@@ -32,7 +32,7 @@ fun KresTheme(palette: BrandPalette?, dark: Boolean = ForcedDarkTheme ?: isSyste
     @Composable fun animated(color: Color) = animateColorAsState(color, tween(ThemeTransitionMillis)).value
     val brand = animated(parseHexColor(p.primary) ?: DefaultBrand)
     val onBrand = animated(parseHexColor(p.onPrimary) ?: Color.White)
-    val tokens = if (dark) SekerBulut.dark else SekerBulut.light
+    val tokens = remember(brand, dark) { SekerBulut.forBrand(brand, dark) }
     val colors = remember(brand, onBrand, tokens) { BrandColors(brand, onBrand, tokens) }
     val scheme = if (dark) {
         darkColorScheme(

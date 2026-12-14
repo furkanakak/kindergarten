@@ -25,12 +25,14 @@ data class SekerBulutTokens(
     val danger: Color,
     val ok: Color,
     val dark: Boolean,
+    /** Zemin, çizgi ve gölgelerin boyandığı renk: kurumun marka rengi (bkz. [SekerBulut.forBrand]). */
+    val tint: Color = Color(0xFF963C6E),
 ) {
-    /** Kart, kutucuk ve modül gölgesi: `0 12px 26px -16px rgba(150,60,110,.45)` (koyu temada siyah .7). */
-    val shadow: Color get() = if (dark) Color(0xB3000000) else Color(0x73963C6E)
+    /** Kart, kutucuk ve modül gölgesi: markanın koyu tonunda, hafif ve yumuşak (koyu temada siyah). */
+    val shadow: Color get() = if (dark) Color(0x99000000) else mix(tint, 0.45f, Color(0xFF2A2440)).copy(alpha = 0.26f)
 
-    /** Alt menü, başlık çubuğu ve düğme gölgelerinin tonu: `rgb(120,40,90)` (koyu temada siyah). */
-    val deepShadow: Color get() = if (dark) Color(0xFF000000) else Color(0xFF78285A)
+    /** Alt menü, başlık çubuğu ve pencere gölgelerinin tonu (koyu temada siyah). */
+    val deepShadow: Color get() = if (dark) Color(0xFF000000) else mix(tint, 0.55f, Color(0xFF2A2440))
 
     /** Eski ad; zemin. */
     val paper: Color get() = bg
@@ -63,6 +65,33 @@ object SekerBulut {
         line = Color(0xFF3D3254),
         dark = true,
     )
+
+    /**
+     * Tek renk sistemi: zemin, ikincil yüzey, çizgi ve gölge sabit pembe yerine kurumun marka renginden açılır. Böylece
+     * yeşil bir kurumda pembe düğmeler ya da beyaz/turuncu karışık zeminler oluşmaz; her ekran tek bir aileden renk alır.
+     */
+    fun forBrand(brand: Color, dark: Boolean): SekerBulutTokens = if (dark) {
+        val base = Color(0xFF17151F)
+        val card = Color(0xFF23202C)
+        this.dark.copy(
+            bg = mix(brand, 0.06f, base),
+            surface = mix(brand, 0.05f, card),
+            surface2 = mix(brand, 0.12f, card),
+            line = mix(brand, 0.20f, card),
+            muted = mix(brand, 0.20f, Color(0xFFB4B0C2)),
+            tint = brand,
+        )
+    } else {
+        light.copy(
+            bg = mix(brand, 0.05f, Color.White),
+            surface = Color.White,
+            surface2 = mix(brand, 0.09f, Color.White),
+            line = mix(brand, 0.18f, Color.White),
+            ink = Color(0xFF2E2A3A),
+            muted = mix(brand, 0.18f, Color(0xFF6E6A7C)),
+            tint = brand,
+        )
+    }
 
     /** Kurum rengi gelmeden (ortak giriş ekranı) kullanılan renk: Şeker Bulut'un kendi pembesi (`T.a.k[0]`). */
     val defaultBrand = Color(0xFFF2557F)
@@ -97,11 +126,16 @@ data class BrandColors(val brand: Color, val onBrand: Color, val tokens: SekerBu
     /** Bulut yolunun kalın şeridi: `color-mix(brand 14%, surface2)` (koyu %22). */
     val cloudLine: Color = mix(brand, if (tokens.dark) 0.22f else 0.14f, tokens.surface2)
 
-    /** Başlıktaki bulutların rengi; koyu temada başlığın rengine hafifçe boyanır. */
-    fun cloud(headerColor: Color = brand): Color = if (tokens.dark) mix(tokens.surface, 0.82f, headerColor) else tokens.surface
+    /** Başlıktaki bulutların rengi; koyu temada marka rengine hafifçe boyanır. */
+    @Suppress("UNUSED_PARAMETER")
+    fun cloud(headerColor: Color = brand): Color = if (tokens.dark) mix(tokens.surface, 0.82f, brand) else tokens.surface
 
-    /** Büyük başlık zemini: `color-mix(hc 16%, bg)`; [headerColor] ekranın modül rengi, yoksa marka. */
-    fun header(headerColor: Color = brand): Color = mix(headerColor, 0.16f, tokens.bg)
+    /**
+     * Büyük başlık zemini: `color-mix(brand 16%, bg)`. Tek renk sistemi gereği her ekranın başlığı marka renginden
+     * açılır; modül rengi ([headerColor]) yalnızca ikonlarda kalır (önceden her modülün başlığı farklı renkteydi).
+     */
+    @Suppress("UNUSED_PARAMETER")
+    fun header(headerColor: Color = brand): Color = mix(brand, 0.16f, tokens.bg)
 }
 
 val LocalBrand = staticCompositionLocalOf { BrandColors(SekerBulut.defaultBrand, Color.White, SekerBulut.light) }

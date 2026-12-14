@@ -182,7 +182,7 @@ fun Tile(
             leading()
         } else if (icon != null) {
             Box(
-                Modifier.size(46.dp).background(mix(cx, 0.20f, tokens.surface), RoundedCornerShape(16.dp)),
+                Modifier.size(46.dp).background(tokens.surface2, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) { KIcon(icon, size = 26.dp, color = color) }
         }
@@ -239,14 +239,16 @@ fun Stat(
     val cx = color ?: icon?.let { moduleColor(it) } ?: LocalBrand.current.brand
     Column(
         modifier
+            .cardShadow(RoundedCornerShape(KresDims.stat), t.shadow)
             .clip(RoundedCornerShape(KresDims.stat))
-            .background(mix(cx, 0.16f, t.surface))
+            .background(t.surface)
             .then(if (onClick != null) Modifier.pressScale(0.97f, onClick) else Modifier)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (icon != null) KIcon(icon, size = 28.dp, color = color)
-        Text(value, style = KresType.statValue, color = t.ink, maxLines = 1)
+        // Tek kart standardı: zemin beyaz, renk yalnızca sayıda (önceden her kutu ayrı renkte zemindeydi).
+        Text(value, style = KresType.statValue, color = mix(cx, 0.80f, t.ink), maxLines = 1)
         Text(label, style = KresType.statLabel, color = t.muted)
     }
 }
@@ -269,8 +271,8 @@ fun Progress(fraction: Float, modifier: Modifier = Modifier, color: Color? = nul
 enum class ButtonKind { Primary, Secondary, Text, Danger, Neutral }
 
 /**
- * Şeker düğme (`.btn`): hap biçimli, Baloo 16/700; altında kendi renginden bir "kalınlık" (gölge) vardır, basınca
- * düğme gölgesine iner ve hafifçe ezilip yaylanarak geri çıkar. [small] 40 yükseklik, [iconOnly] kare.
+ * Düğme (`.btn`): hap biçimli, Baloo 16/700, düz renk (kabartma ya da gölge yok). Basınca hafifçe küçülüp yaylanarak
+ * geri gelir. [small] 40 yükseklik, metin yoksa kare.
  */
 @Composable
 fun KButton(
@@ -292,41 +294,20 @@ fun KButton(
         ButtonKind.Secondary -> b.soft to b.ink
         ButtonKind.Text -> Color.Transparent to b.ink
         ButtonKind.Danger -> t.danger to Color.White
-        ButtonKind.Neutral -> t.surface to t.ink
-    }
-    val (ledge, depth) = when (kind) {
-        ButtonKind.Primary -> mix(b.brand, 0.70f, Color.Black) to 6.dp
-        ButtonKind.Secondary -> mix(b.brand, 0.26f, t.surface) to 5.dp
-        ButtonKind.Danger -> mix(t.danger, 0.70f, Color.Black) to 6.dp
-        ButtonKind.Neutral -> t.line to 5.dp
-        ButtonKind.Text -> Color.Transparent to 0.dp
+        ButtonKind.Neutral -> t.surface2 to t.ink
     }
     val active = enabled && !loading
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
-    val press by animateFloatAsState(if (pressed && active) 1f else 0f, tween(350, easing = KresEase))
+    // Düz ve tatlı: kalınlık/gölge yok; basınca hafifçe küçülüp yaylanarak geri gelir.
+    val press by animateFloatAsState(if (pressed && active) 0.96f else 1f, tween(300, easing = KresEase))
     val height = if (small) 40.dp else 50.dp
     val iconOnly = text == null
     Box(
         modifier
             .then(if (fill) Modifier.fillMaxWidth() else Modifier)
-            .padding(bottom = depth)
             .alpha(if (enabled) 1f else 0.45f)
-            .graphicsLayer {
-                translationY = press * 5.dp.toPx()
-                if (kind != ButtonKind.Text) {
-                    scaleX = 1f + press * 0.03f
-                    scaleY = 1f - press * 0.06f
-                }
-            }
-            .drawBehind {
-                if (depth > 0.dp) {
-                    val r = CornerRadius(size.height / 2)
-                    // Basınca gölge 1px'e iner ve kaybolur.
-                    val d = depth.toPx() * (1 - press) + press * 1.dp.toPx()
-                    drawRoundRect(ledge.copy(alpha = ledge.alpha * (1 - press)), topLeft = androidx.compose.ui.geometry.Offset(0f, d), size = size, cornerRadius = r)
-                }
-            }
+            .graphicsLayer { scaleX = press; scaleY = press }
             .clip(Pill)
             .background(bg)
             .clickable(interactionSource = interaction, indication = null, enabled = active, role = Role.Button, onClick = onClick)
@@ -553,7 +534,7 @@ fun QuickAction(icon: KI, label: String, onClick: () -> Unit, modifier: Modifier
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
-            Modifier.graphicsLayer { scaleX = s; scaleY = s }.size(58.dp).cardShadow(shape, t.shadow).background(mix(cx, 0.20f, t.surface), shape),
+            Modifier.graphicsLayer { scaleX = s; scaleY = s }.size(58.dp).cardShadow(shape, t.shadow).background(t.surface, shape),
             contentAlignment = Alignment.Center,
         ) { KIcon(icon, size = 30.dp, color = color) }
         Text(label, style = KresType.quickLabel, color = t.ink, textAlign = androidx.compose.ui.text.style.TextAlign.Center, maxLines = 2)
@@ -572,7 +553,7 @@ fun ModuleTile(icon: KI, label: String, onClick: () -> Unit, modifier: Modifier 
                 .fillMaxWidth()
                 .cardShadow(shape, t.shadow)
                 .clip(shape)
-                .background(mix(cx, if (t.dark) 0.08f else 0.05f, t.surface))
+                .background(t.surface)
                 .pressScale(0.94f, onClick)
                 .padding(horizontal = 6.dp, vertical = 14.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -682,9 +663,11 @@ fun KField(
                 style = KresType.field.copy(fontWeight = if (raised) androidx.compose.ui.text.font.FontWeight.ExtraBold else androidx.compose.ui.text.font.FontWeight.Normal),
                 color = labelColor,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .clearAndSetSemantics {}
-                    .padding(start = 17.dp, top = 17.dp)
+                    // İpucu sağdaki ikonun altına taşmaz; sığmazsa üç noktayla kısalır.
+                    .padding(start = 17.dp, top = 17.dp, end = if (icon != null || trailing != null) 48.dp else 16.dp)
                     .graphicsLayer {
                         transformOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, 0f)
                         translationY = -10.dp.toPx() * lift
