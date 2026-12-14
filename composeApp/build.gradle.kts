@@ -131,6 +131,14 @@ kotlin {
                 implementation("${dependency.module}:${dependency.version}:${javaFxClassifier()}")
             }
         }
+        // Compose arayüz testleri (runComposeUiTest): masaüstü JVM'de, ekran açmadan Skia ile çizilir.
+        val desktopTest by getting {
+            dependencies {
+                @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+                implementation(compose.uiTest)
+                implementation(compose.desktop.currentOs)
+            }
+        }
         iosMain.dependencies {
             implementation(libs.ktor.client.darwin)
         }
