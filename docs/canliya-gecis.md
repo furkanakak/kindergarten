@@ -12,6 +12,7 @@ eksikse sunucu açılmaz ve neyin eksik olduğunu listeler.
 | Veritabanı | Gömülü PostgreSQL 16, veri `server/.data/postgres` | Yönetilen ya da kendi PostgreSQL'in | `DATABASE_MODE`, `DATABASE_URL` |
 | Medya | Disk (`server/.data/storage`), imzalı süreli linkler | Cloudflare R2 (S3 uyumlu), süreli linkler | `STORAGE_DRIVER=s3`, `S3_*` |
 | Anlık bildirim | Günlüğe yazılır; uygulama içi kutu çalışır | Firebase Cloud Messaging | `PUSH_DRIVER=fcm`, `FCM_CREDENTIALS_FILE` |
+| E-posta | Günlüğe yazılır (yalnızca alan adı ve konu) | Resend (ücretsiz katman yeterli) | `MAIL_DRIVER=resend`, `MAIL_FROM`, `RESEND_API_KEY` |
 | Demo verisi | Boş veritabanına bir kez yüklenir | Kapalı (açılamaz) | `SEED_DEMO_DATA` |
 | Şema | Flyway, açılışta | Flyway, açılışta (aynı dosyalar) | — |
 
@@ -41,6 +42,25 @@ Demo verisi göç dosyalarında değil, `server/.../seed/` altındadır; canlı 
 2. **Project settings → Service accounts → Generate new private key** ile JSON indir.
    Dosyayı sunucuda gizli bir yere koy ve yolunu `FCM_CREDENTIALS_FILE` ile ver. Dosyayı repoya koyma.
 3. iOS için Apple Developer hesabında APNs anahtarı oluşturup Firebase'e yükle.
+4. **Uygulama tarafı:** sunucu ve `POST /api/me/devices` hazır; uygulama token'ı `PlatformDependencies.pushTokens`
+   (`composeApp/.../data/push/PushRegistration.kt`) üzerinden alır ve her girişte kaydeder. Bugün bu parça boş, yani
+   uygulama bildirimsiz çalışır. Firebase projesi açılınca:
+   - Android: `google-services.json` dosyasını `composeApp/` altına koy, Gradle'a `com.google.gms.google-services`
+     eklentisini ve `firebase-messaging` bağımlılığını ekle, `MainActivity` içinde
+     `pushTokens = PushTokenSource { PushToken(FirebaseMessaging.getInstance().token.await(), "android") }` ver,
+     Android 13+ için bildirim iznini iste.
+   - iOS: Xcode'da Push Notifications yeteneğini aç, Firebase iOS SDK'sını ekle, `MainViewController` içinde
+     `Messaging.messaging().token` değerini aynı şekilde ver.
+
+### 3a. E-posta (Resend)
+Şifre linkleri, deneme bitiş uyarıları, kurum kapanış ve silme bildirimleri e-postayla gider. Gönderim
+`server/.../notify/Mail.kt` içindeki `Mailer` arayüzünün arkasındadır; başka bir servise geçmek için yeni bir
+sınıf yazıp `createServices` içinde seçmek yeter.
+1. resend.com'da hesap aç (ücretsiz katman: ayda 3.000, günde 100 e-posta).
+2. **Domains → Add domain** ile gönderen alan adını ekle, verdiği DNS kayıtlarını (SPF, DKIM) alan adına gir.
+3. **API Keys → Create API key** (izin: *Sending access*). Değeri `RESEND_API_KEY` olarak ver.
+4. `MAIL_DRIVER=resend`, `MAIL_FROM="Kreş <bildirim@alan-adın>"`. Ayar eksikse sunucu açılmaz.
+5. E-posta gönderilemezse işlem durmaz; hata günlüğe yazılır. Şifre linki her durumda onu üreten kişiye de döner.
 
 ### 4. Sunucuyu çalıştır
 Önerilen yol tek sunucuda Docker (`deploy/`): API, PostgreSQL, HTTPS (Caddy) ve günlük yedek birlikte gelir.
@@ -72,7 +92,8 @@ Canlıda demo kurum ve demo platform hesabı yoktur.
 1. İlk platform yöneticisi sunucunun veritabanı ayarlarıyla komut satırından açılır (uygulamadan açılamaz):
    `PLATFORM_USER_PASSWORD='...' ./gradlew :server:createPlatformUser --args="ad@firma.com 'Ad Soyad' ADMIN"`
 2. Platform Yönetimi'nde (web, `/platform`) önce paketler, sonra kurum açılır. Kurum açılınca kurum yöneticisi için
-   tek kullanımlık şifre linki döner. **E-posta altyapısı yoktur**: link destek ekibi tarafından güvenli bir kanalla iletilir.
+   tek kullanımlık şifre linki döner ve yöneticinin e-postasına da gider (e-posta ayarlıysa). Link ayrıca ekranda
+   gösterilir; e-posta ulaşmazsa destek ekibi güvenli bir kanalla iletir.
 3. Kurum yöneticisi şifresini belirler, Kurum Paneli'nden sınıfları, personeli ve KVKK metinlerini ekler.
    KVKK metinleri yayınlanmadan veliler fotoğraf ve sağlık rızası veremez; fotoğraf etiketlenemez, ilaç ve aşı girilemez
    (bkz. `docs/kvkk.md`).

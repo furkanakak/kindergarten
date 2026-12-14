@@ -78,7 +78,25 @@ class LocalObjectStorage(
         Unit
     }
 
+    override suspend fun putFile(key: String, file: Path, contentType: String) = withContext(Dispatchers.IO) {
+        val target = file(key)
+        Files.createDirectories(target.parent)
+        Files.copy(file, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING)
+        Unit
+    }
+
+    override suspend fun get(key: String): ByteArray? = withContext(Dispatchers.IO) {
+        file(key).takeIf { Files.exists(it) }?.let(Files::readAllBytes)
+    }
+
     override suspend fun delete(key: String) = withContext(Dispatchers.IO) { Files.deleteIfExists(file(key)); Unit }
+
+    override suspend fun deletePrefix(prefix: String): Int = withContext(Dispatchers.IO) {
+        val dir = file(prefix.trimEnd('/'))
+        if (!Files.exists(dir)) return@withContext 0
+        val paths = Files.walk(dir).use { it.sorted(Comparator.reverseOrder()).toList() }
+        paths.count { Files.isRegularFile(it) }.also { paths.forEach(Files::deleteIfExists) }
+    }
 
     /** `/storage/{anahtar}` uç noktaları. Yalnızca STORAGE_DRIVER=local iken kurulur. */
     fun routes(route: Route) = with(route) {

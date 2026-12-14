@@ -5,6 +5,7 @@ import app.kres.server.auth.Passwords
 import app.kres.server.auth.PlatformPrincipal
 import app.kres.server.core.*
 import app.kres.server.db.*
+import app.kres.shared.api.Api
 import app.kres.shared.api.PlatformApi
 import app.kres.shared.model.*
 import io.ktor.server.request.userAgent
@@ -129,6 +130,10 @@ fun ApiRegistry.platformFeature(s: Services) {
         dbQuery {
             val before = Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull() ?: notFound("Kurum bulunamadı")
             val planId = req.planId?.let { requirePlan(parseUuid(it, "planId")) }
+            // Kapatma ve geri açma kendi uç noktalarındadır: bekleme süresi ve silme tarihi orada yönetilir.
+            val wasClosed = before[Organizations.status] == OrganizationStatus.CANCELLED.name
+            if (req.status == OrganizationStatus.CANCELLED && !wasClosed) badRequest("Kurumu kapatmak için \"Kurumu kapat\" işlemini kullanın", "use_close")
+            if (wasClosed && req.status != OrganizationStatus.CANCELLED) badRequest("Kapatılan kurumu açmak için \"Geri aç\" işlemini kullanın", "use_reopen")
             val changes = buildList {
                 if (before[Organizations.name] != req.name.trim()) add("ad")
                 if (before[Organizations.city] != req.city?.trim()?.ifBlank { null }) add("şehir")
@@ -472,6 +477,7 @@ fun ApiRegistry.platformFeature(s: Services) {
             PlatformInvoices.insert {
                 it[PlatformInvoices.id] = id
                 it[PlatformInvoices.orgId] = orgId
+                it[PlatformInvoices.orgName] = Organizations.select(Organizations.name).where { Organizations.id eq orgId }.single()[Organizations.name]
                 it[number] = req.number.trim()
                 it[periodLabel] = req.periodLabel.trim()
                 it[amountKurus] = req.amountKurus
@@ -509,15 +515,15 @@ fun ApiRegistry.platformFeature(s: Services) {
                 .where { if (orgId != null) PlatformAuditLog.orgId eq orgId else Op.TRUE }
                 .orderBy(PlatformAuditLog.at, SortOrder.DESC).limit(limit).toList()
             val orgs = organizationNames(rows.mapNotNull { it[PlatformAuditLog.orgId] })
-            val actors = platformUserNames(rows.map { it[PlatformAuditLog.actorId] })
+            val actors = platformUserNames(rows.mapNotNull { it[PlatformAuditLog.actorId] })
             rows.map {
                 AuditEntryDto(
                     id = it[PlatformAuditLog.id].toString(),
                     at = it[PlatformAuditLog.at],
-                    actorName = actors[it[PlatformAuditLog.actorId]].orEmpty(),
+                    actorName = it[PlatformAuditLog.actorId]?.let(actors::get) ?: PlatformAudit.SYSTEM_NAME,
                     action = it[PlatformAuditLog.action],
                     organizationId = it[PlatformAuditLog.orgId]?.toString(),
-                    organizationName = it[PlatformAuditLog.orgId]?.let(orgs::get),
+                    organizationName = it[PlatformAuditLog.orgId]?.let(orgs::get) ?: it[PlatformAuditLog.orgName],
                     summary = it[PlatformAuditLog.summary],
                 )
             }
@@ -527,16 +533,8 @@ fun ApiRegistry.platformFeature(s: Services) {
 
 // ---------- Yardımcılar (hepsi dbQuery içinde) ----------
 
-private fun audit(s: Services, platform: PlatformContext, action: String, orgId: UUID?, summary: String) {
-    PlatformAuditLog.insert {
-        it[id] = UUID.randomUUID()
-        it[actorId] = platform.principal.userId
-        it[PlatformAuditLog.action] = action
-        it[PlatformAuditLog.orgId] = orgId
-        it[PlatformAuditLog.summary] = summary
-        it[at] = s.clock.now()
-    }
-}
+private fun audit(s: Services, platform: PlatformContext, action: String, orgId: UUID?, summary: String) =
+    PlatformAudit.record(s.clock.now(), platform.principal.userId, action, orgId, summary)
 
 private fun requireOrganization(id: UUID): UUID {
     if (Organizations.select(Organizations.id).where { Organizations.id eq id }.empty()) notFound("Kurum bulunamadı")
@@ -621,13 +619,13 @@ private fun ResultRow.toAnnouncementDto(orgs: Map<UUID, String>, authors: Map<UU
 )
 
 private fun invoiceDtos(rows: List<ResultRow>, today: LocalDate): List<InvoiceDto> {
-    val orgs = organizationNames(rows.map { it[PlatformInvoices.orgId] })
+    val orgs = organizationNames(rows.mapNotNull { it[PlatformInvoices.orgId] })
     return rows.map {
         val paidAt = it[PlatformInvoices.paidAt]
         InvoiceDto(
             id = it[PlatformInvoices.id].toString(),
-            organizationId = it[PlatformInvoices.orgId].toString(),
-            organizationName = orgs[it[PlatformInvoices.orgId]].orEmpty(),
+            organizationId = it[PlatformInvoices.orgId]?.toString(),
+            organizationName = it[PlatformInvoices.orgId]?.let(orgs::get) ?: it[PlatformInvoices.orgName].orEmpty(),
             number = it[PlatformInvoices.number],
             periodLabel = it[PlatformInvoices.periodLabel],
             amountKurus = it[PlatformInvoices.amountKurus],
@@ -701,6 +699,9 @@ private fun platformOrganizationDtos(rows: List<ResultRow>, now: kotlinx.datetim
                 lastLoginAt = lastLogin[id],
             ),
             overdueInvoices = overdue[id] ?: 0,
+            closedAt = it[Organizations.closedAt],
+            closedReason = it[Organizations.closedReason],
+            deletionDueAt = it[Organizations.deletionDueAt],
         )
     }
 }
@@ -753,3 +754,59 @@ private fun platformStaffDtos(rows: List<ResultRow>): List<PlatformStaffMemberDt
         )
     }
 }
+
+/**
+ * Kurum yaşam döngüsü: kapatma, geri açma, hemen silme, KVKK silme kayıtları ve kurum tarafında verileri
+ * dışa aktarma. Deneme bitişi ve zamanlı silme [LifecycleJob] ile otomatik yürür.
+ */
+fun ApiRegistry.lifecycleFeature(s: Services) {
+    fun PlatformContext.actor() = OrganizationLifecycle.Actor(principal.userId, displayName)
+    suspend fun organizationDto(orgId: UUID) = dbQuery {
+        val today = s.clock.now().toLocalDateTime(PLATFORM_TIMEZONE).date
+        platformOrganizationDtos(Organizations.selectAll().where { Organizations.id eq orgId }.toList(), s.clock.now(), today).single()
+    }
+
+    handle(PlatformApi.closeOrganization) {
+        val orgId = pathId("organizationId")
+        dbQuery { OrganizationLifecycle.close(s, orgId, body.reason, platform.actor()) }
+        organizationDto(orgId)
+    }
+
+    handle(PlatformApi.reopenOrganization) {
+        val orgId = pathId("organizationId")
+        dbQuery { OrganizationLifecycle.reopen(s, orgId, platform.actor()) }
+        organizationDto(orgId)
+    }
+
+    handle(PlatformApi.deleteOrganization) {
+        val orgId = pathId("organizationId")
+        dbQuery { OrganizationLifecycle.checkDeleteConfirmation(orgId, body.confirmName) }
+        val record = OrganizationLifecycle.purge(s, orgId, DeletionMode.IMMEDIATE, platform.actor())
+            ?: dbQuery { OrganizationLifecycle.deletionRecord(orgId) }?.let { conflict("Kurum zaten silindi ya da siliniyor", "already_deleted") }
+            ?: notFound("Kurum bulunamadı")
+        record.toDto()
+    }
+
+    handle(PlatformApi.deletions) {
+        dbQuery {
+            OrganizationDeletions.selectAll().orderBy(OrganizationDeletions.deletedAt, SortOrder.DESC)
+                .map { OrganizationLifecycle.deletionRecord(it).toDto() }
+        }
+    }
+
+    handle(Api.exportOrganization) {
+        OrganizationExport.build(s, user.orgId)
+    }
+}
+
+private fun OrganizationLifecycle.DeletionRecord.toDto() = OrganizationDeletionDto(
+    id = id.toString(),
+    organizationId = orgId.toString(),
+    organizationName = orgName,
+    mode = mode,
+    closedAt = closedAt,
+    closedReason = closedReason,
+    deletedBy = deletedBy,
+    deletedAt = deletedAt,
+    summary = summary,
+)

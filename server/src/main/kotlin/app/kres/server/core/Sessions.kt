@@ -1,5 +1,6 @@
 package app.kres.server.core
 
+import app.kres.server.notify.Emails
 import app.kres.server.auth.AuthPrincipal
 import app.kres.server.auth.Codes
 import app.kres.server.auth.PlatformPrincipal
@@ -64,8 +65,8 @@ object Sessions {
 }
 
 /**
- * Tek kullanımlık şifre belirleme / sıfırlama linkleri. E-posta altyapısı yokken link, onu üreten kişiye
- * (kurum yöneticisi ya da platform destek ekibi) döner; o kişi kullanıcıya iletir.
+ * Tek kullanımlık şifre belirleme / sıfırlama linkleri. Link onu üreten kişiye (kurum yöneticisi ya da platform
+ * destek ekibi) döner; kullanıcının e-postası varsa ayrıca e-postayla da gönderilir.
  */
 object PasswordLinks {
     private val SETUP_TTL = 7.days
@@ -92,7 +93,14 @@ object PasswordLinks {
             it[PasswordTokens.createdByUser] = createdByUser
             it[PasswordTokens.createdByPlatform] = createdByPlatform
         }
-        return PasswordLinkDto("${s.config.webBaseUrl}/sifre/$token", expiresAt)
+        val link = PasswordLinkDto("${s.config.webBaseUrl}/sifre/$token", expiresAt)
+        // E-posta adresi varsa link ayrıca e-postayla gider (MAIL_DRIVER=log iken yalnızca günlüğe yazılır).
+        Users.select(Users.email, Users.displayName).where { Users.id eq userId }.singleOrNull()?.let { user ->
+            user[Users.email]?.let { email ->
+                s.mail.enqueue(Emails.passwordLink(email, user[Users.displayName], link.link, setup = purpose == PasswordTokenPurpose.SETUP))
+            }
+        }
+        return link
     }
 
     /** Geçerli (kullanılmamış, süresi dolmamış) token satırı; yoksa 404/409. */

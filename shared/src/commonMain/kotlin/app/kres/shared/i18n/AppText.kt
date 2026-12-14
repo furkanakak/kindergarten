@@ -25,6 +25,12 @@ object AppText {
     val authVeliUygulamasiVeKurumPaneli = TextKey("auth.veli_uygulamasi_ve_kurum_paneli", "Veli Uygulaması ve Kurum Paneli")
 
     // ---- calendar ----
+    val closureBaslik = TextKey("closure.baslik", "Kurum hesabı kapatıldı")
+    val closureAciklama = TextKey(
+        "closure.aciklama",
+        "Kurumun bütün verileri {0} tarihinde kalıcı olarak silinecek. Kayıtları, fotoğrafları ve videoları indirmek için Kurum Paneli'ne web tarayıcısından girin.",
+    )
+    val closureDestek = TextKey("closure.destek", "Hesabın yeniden açılmasını istiyorsanız platform destek ekibiyle görüşün.")
     val calendarEkle = TextKey("calendar.ekle", "Ekle")
     val calendarEtkinlik = TextKey("calendar.etkinlik", "Etkinlik")
     val calendarEtkinlikEklendi = TextKey("calendar.etkinlik_eklendi", "Etkinlik eklendi")
@@ -376,6 +382,9 @@ object AppText {
             authSifreEnAzKarakter,
             authVeliUygulamasiVeKurumPaneli,
             calendarEkle,
+            closureAciklama,
+            closureBaslik,
+            closureDestek,
             calendarEtkinlik,
             calendarEtkinlikEklendi,
             calendarEtkinlikler,

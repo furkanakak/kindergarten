@@ -1,5 +1,8 @@
 package app.kres.app
 
+import app.kres.app.ui.common.Format
+import app.kres.shared.model.OrganizationClosureDto
+import kotlinx.datetime.TimeZone
 import app.kres.shared.model.BrandingDto
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -105,12 +108,35 @@ private fun Screens(
             onSignOut = container.session::signOut,
         )
 
-        is SessionState.SignedIn ->
-            if (state.needsConsent) {
-                ConsentScreen(container, mandatory = true, onBack = null)
-            } else {
-                MainShell(container, state.access)
+        is SessionState.SignedIn -> {
+            val closure = state.closure
+            when {
+                closure != null -> Closed(closure, state.access.timeZone, onSignOut = container.session::signOut)
+                state.needsConsent -> ConsentScreen(container, mandatory = true, onBack = null)
+                else -> MainShell(container, state.access)
             }
+        }
+    }
+}
+
+/**
+ * Kapatılan kurumda yalnızca kurum yöneticisi girebilir; dışa aktarma Kurum Paneli'nde (web) olduğu için uygulama
+ * silme tarihini ve ne yapılacağını söyler.
+ */
+@Composable
+private fun Closed(closure: OrganizationClosureDto, zone: TimeZone, onSignOut: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(32.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(AppText.closureBaslik(), textAlign = TextAlign.Center, style = MaterialTheme.typography.titleLarge)
+        Spacer(Modifier.height(12.dp))
+        Text(AppText.closureAciklama(Format.dateTime(closure.deletionDueAt, zone)), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(8.dp))
+        Text(AppText.closureDestek(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(16.dp))
+        TextButton(onClick = onSignOut) { Text(AppText.commonCikisYap()) }
     }
 }
 

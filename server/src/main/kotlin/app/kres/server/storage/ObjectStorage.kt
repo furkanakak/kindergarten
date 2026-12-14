@@ -27,7 +27,13 @@ interface ObjectStorage {
      */
     suspend fun sizeOf(key: String): Long?
     suspend fun put(key: String, bytes: ByteArray, contentType: String)
+    /** Büyük dosyayı belleğe almadan yükler (kurum verisi dışa aktarımı). */
+    suspend fun putFile(key: String, file: java.nio.file.Path, contentType: String)
+    /** Nesnenin içeriği; yoksa null. Kurum verisini dışa aktarırken kullanılır. */
+    suspend fun get(key: String): ByteArray?
     suspend fun delete(key: String)
+    /** [prefix] ile başlayan bütün nesneleri siler (kurum kalıcı silinirken `org/{kurum}/`); silinen sayısını döner. */
+    suspend fun deletePrefix(prefix: String): Int
 }
 
 object StorageKeys {
@@ -46,6 +52,11 @@ object StorageKeys {
 
     /** Sürüm adda durur: logo değişince adres de değişir, eski önbellekler yeni logoyu hemen alır. */
     fun logo(orgId: String, version: Int, contentType: String): String = "org/$orgId/branding/logo-v$version.${extensionFor(contentType)}"
+
+    /** Kurumun bütün nesneleri bu önekin altındadır. */
+    fun organizationPrefix(orgId: String): String = "org/$orgId/"
+
+    fun export(orgId: String, stamp: String): String = "org/$orgId/exports/kurum-verisi-$stamp.zip"
 
     /** Yol geçişi (../) ve beklenmeyen karakterlere karşı. */
     fun isSafe(key: String): Boolean =

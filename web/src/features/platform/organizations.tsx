@@ -7,7 +7,7 @@ import type { OrganizationStatus, PasswordLinkDto, PlatformOrganizationDto } fro
 import { organizationStatusValues } from "@/api/schema";
 import { PasswordLinkNotice } from "@/components/app/password-link-notice";
 import { api, unwrap } from "@/lib/api/client";
-import { formatDate, formatDateTime, todayIn } from "@/lib/format";
+import { dateIn, formatDate, formatDateTime, todayIn } from "@/lib/format";
 import { organizationStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
@@ -74,11 +74,13 @@ export function OrganizationsScreen() {
 
 /** Denemesi ya da aboneliği bitmek üzere olan kurumlar: destek ekibi önceden arayabilsin. */
 function RenewalNotice({ organizations }: { organizations: PlatformOrganizationDto[] }) {
-  const alerts = renewalAlerts(organizations, todayIn(PLATFORM_TIME_ZONE));
+  const alerts = renewalAlerts(organizations, todayIn(PLATFORM_TIME_ZONE), (instant) => dateIn(instant, PLATFORM_TIME_ZONE));
   if (alerts.length === 0) return null;
   return (
     <Card title="Yakında bitenler">
-      <p className="text-xs text-stone-500">Denemesi ya da ödenmiş dönemi {RENEWAL_WARNING_DAYS} gün içinde biten veya bitmiş kurumlar.</p>
+      <p className="text-xs text-stone-500">
+        Denemesi ya da ödenmiş dönemi {RENEWAL_WARNING_DAYS} gün içinde biten veya bitmiş kurumlar ve verileri bu sürede silinecek kapatılmış kurumlar.
+      </p>
       <ul className="divide-y divide-stone-100 text-sm">
         {alerts.map(({ organization, kind, endsOn, expired }) => (
           <li key={organization.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
@@ -86,7 +88,9 @@ function RenewalNotice({ organizations }: { organizations: PlatformOrganizationD
               {organization.name}
             </Link>
             <span className={expired ? "text-red-700" : "text-amber-800"}>
-              {kind === "trial" ? "Deneme" : "Ödenmiş dönem"} {expired ? "bitti" : "bitiyor"}: {formatDate(endsOn)}
+              {kind === "deletion"
+                ? `Veriler silinecek: ${formatDate(endsOn)}`
+                : `${kind === "trial" ? "Deneme" : "Ödenmiş dönem"} ${expired ? "bitti" : "bitiyor"}: ${formatDate(endsOn)}`}
             </span>
           </li>
         ))}
@@ -122,6 +126,9 @@ function OrganizationTable({ organizations }: { organizations: PlatformOrganizat
               <td className="px-3 py-2">
                 <Badge tone={statusTone[o.status]}>{organizationStatusLabel[o.status]}</Badge>
                 {o.status === "TRIAL" && o.trialEndsAt && <p className="text-xs text-stone-500">bitiş {formatDate(o.trialEndsAt)}</p>}
+                {o.status === "CANCELLED" && o.deletionDueAt && (
+                  <p className="text-xs text-red-700">silinecek {formatDate(dateIn(o.deletionDueAt, PLATFORM_TIME_ZONE))}</p>
+                )}
                 {(o.overdueInvoices ?? 0) > 0 && <p className="text-xs text-red-700">{o.overdueInvoices} geciken fatura</p>}
               </td>
               <td className="px-3 py-2">{o.planName ?? <span className="text-stone-400">Paketsiz</span>}</td>

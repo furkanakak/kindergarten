@@ -25,6 +25,34 @@ object Organizations : Table("organizations") {
     val planId = uuid("plan_id").nullable()
     val trialEndsAt = date("trial_ends_at").nullable()
     val paidUntil = date("paid_until").nullable()
+    val closedAt = timestamp("closed_at").nullable()
+    val closedReason = text("closed_reason").nullable()
+    /** Kapatılan kurumun verilerinin kalıcı silineceği an. */
+    val deletionDueAt = timestamp("deletion_due_at").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** Gönderilmiş yaşam döngüsü uyarıları (tekrar gönderilmesin diye). */
+object OrganizationNotices : Table("organization_notices") {
+    val orgId = uuid("org_id")
+    val kind = text("kind")
+    val ref = text("ref")
+    val sentAt = timestamp("sent_at")
+    override val primaryKey = PrimaryKey(orgId, kind, ref)
+}
+
+/** KVKK silme kaydı; kurum satırından bağımsız, silmeden sonra da kalır. */
+object OrganizationDeletions : Table("organization_deletions") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val orgName = text("org_name")
+    val mode = text("mode")
+    val closedAt = timestamp("closed_at").nullable()
+    val closedReason = text("closed_reason").nullable()
+    val deletedBy = uuid("deleted_by").nullable()
+    val deletedByName = text("deleted_by_name")
+    val deletedAt = timestamp("deleted_at")
+    val summary = text("summary")
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -456,7 +484,9 @@ object PlatformAnnouncements : Table("platform_announcements") {
 
 object PlatformInvoices : Table("platform_invoices") {
     val id = uuid("id")
-    val orgId = uuid("org_id")
+    /** Kurum silinince boşalır; fatura yasal saklama için kalır. */
+    val orgId = uuid("org_id").nullable()
+    val orgName = text("org_name").nullable()
     val number = text("number")
     val periodLabel = text("period_label")
     val amountKurus = long("amount_kurus")
@@ -470,9 +500,12 @@ object PlatformInvoices : Table("platform_invoices") {
 
 object PlatformAuditLog : Table("platform_audit_log") {
     val id = uuid("id")
-    val actorId = uuid("actor_id")
+    /** Boşsa işlemi sistem yaptı (deneme bitişi, zamanlı silme). */
+    val actorId = uuid("actor_id").nullable()
     val action = text("action")
     val orgId = uuid("org_id").nullable()
+    /** Kurum silinse de kayıt okunabilsin diye adı. */
+    val orgName = text("org_name").nullable()
     val summary = text("summary")
     val at = timestamp("at")
     override val primaryKey = PrimaryKey(id)
