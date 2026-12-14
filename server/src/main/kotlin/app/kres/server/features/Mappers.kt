@@ -45,16 +45,18 @@ fun participantDtos(rows: List<ResultRow>, storage: ObjectStorage, viewer: Role)
     if (rows.isEmpty()) return emptyList()
     val consent = Policy.mediaConsent(rows.first()[Participants.orgId], rows.map { it[Participants.id] })
     val health = AccessRules.canSeeHealth(viewer)
-    return rows.map { it.toParticipantDto(storage, consent[it[Participants.id]] ?: false, health) }
+    // Alerji özeti sağlık kartından türetilir (tek doğru kaynak); sağlık verisini göremeyen role hiç sorgulanmaz.
+    val allergies = if (health) HealthCard.allergySummaries(rows.map { it[Participants.id] }) else emptyMap()
+    return rows.map { it.toParticipantDto(storage, consent[it[Participants.id]] ?: false, health, allergies[it[Participants.id]]) }
 }
 
-private fun ResultRow.toParticipantDto(storage: ObjectStorage, mediaConsent: Boolean, includeHealth: Boolean) = ParticipantDto(
+private fun ResultRow.toParticipantDto(storage: ObjectStorage, mediaConsent: Boolean, includeHealth: Boolean, allergies: String?) = ParticipantDto(
     id = this[Participants.id].toString(),
     groupId = this[Participants.groupId].toString(),
     firstName = this[Participants.firstName],
     lastName = this[Participants.lastName],
     birthDate = this[Participants.birthDate],
-    allergies = if (includeHealth) this[Participants.allergies] else null,
+    allergies = if (includeHealth) allergies else null,
     notes = if (includeHealth) this[Participants.notes] else null,
     photoUrl = this[Participants.photoKey]?.let { storage.presignDownload(it) },
     active = this[Participants.active],

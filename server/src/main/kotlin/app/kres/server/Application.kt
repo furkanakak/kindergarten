@@ -191,6 +191,8 @@ fun Application.kresModule(s: Services) {
         notificationsFeature(s)
         vaccinationsFeature(s)
         transportFeature(s)
+        childCareFeature(s)
+        preRegistrationFeature(s)
         textsFeature(s)
         platformFeature(s)
         lifecycleFeature(s)

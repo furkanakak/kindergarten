@@ -127,19 +127,20 @@ Kurum yöneticisi yalnızca **paketine dahil** modülleri açabilir; platform ek
 
 ### Geliştirilen modüller
 
-Bunlar `feature/backend-audit` dalında sunucu tarafında yapılıyor; arayüzleri **yeni tasarım onaylanınca** eklenecek.
+Sunucu tarafı ayrı PR'larla geliyor; arayüzleri **yeni tasarım onaylanınca** eklenecek. ✅ (sunucu): uç noktalar,
+göç, yetki ve testler hazır, ekran yok.
 Uç noktalar eklendikçe [OpenAPI şeması](#5-api-özeti) güncellenir.
 
 | Modül | Kapsam | Durum |
 | --- | --- | --- |
 | Bülten | Kurumdan velilere dönemsel bülten | 🔧 Geliştiriliyor (sunucu) |
 | Döküman paylaşımı | Velilerle belge paylaşma | 🔧 Geliştiriliyor (sunucu) |
-| Uyku takibi | Ayrı uyku kayıtları (bugün günlük raporda yalnızca uyku süresi var) | 🔧 Geliştiriliyor (sunucu) |
+| Uyku takibi (`SLEEP`) | Sınıfta toplu "uyudu / uyandı", düzeltme, çocuğun gününde ve geçmişinde uyku kayıtları | ✅ (sunucu) |
 | Anket türleri | Tek seçmeli, çok seçmeli, yorumlu soru türleri | 🔧 Geliştiriliyor (sunucu) |
 | Aidat takibi (genişletilmiş) | Çocuk başına aylık plan, ödeme günü; Bekliyor / Ödendi / Gecikti; nakit / havale / kart; kısmi ödeme; "Hatırlat"; aylık muhasebe özeti. **Ödeme entegrasyonu yok** (tahsilat uygulama dışında) | 🔧 Geliştiriliyor (sunucu) |
-| Teslim alacak kişiler | Çocuğu kimin alabileceği listesi + teslimde kontrol | 🔧 Geliştiriliyor (sunucu) |
-| Sağlık kartı | Alerji, kronik durum, acil durum kişileri | 🔧 Geliştiriliyor (sunucu) |
-| Ön kayıt | Ön kayıt başvurusu + müdür onayı | 🔧 Geliştiriliyor (sunucu) |
+| Teslim alacak kişiler (`HANDOVER`) | Veliler + yetkili kişiler listesi; teslimde listeden seçilen kişi doğrulanır, listede olmayan teslim velilere ayrıca bildirilir | ✅ (sunucu) |
+| Sağlık kartı (`HEALTH_CARD`) | Kan grubu, doktor, alerjiler (şiddet, tepki), kronik durumlar, sıralı acil durum kişileri; sağlık rızası ister; çocuk kaydındaki alerji özeti buradan gelir | ✅ (sunucu) |
+| Ön kayıt (`PRE_REGISTRATION`) | Kurum bağlantısından oturumsuz başvuru (aydınlatma onayı zorunlu), liste, müdür onayı → çocuk kaydı + veli daveti e-postası; ret; 180/365 gün saklama | ✅ (sunucu) |
 | Veli onayları | Gezi izni, fotoğraf izni vb. onay formları | 🔧 Geliştiriliyor (sunucu) |
 | Müdür raporları | Devam, aidat, gelişim raporları | 🔧 Geliştiriliyor (sunucu) |
 | Profil fotoğrafı | Kullanıcı / çocuk profil fotoğrafı | 🔧 Geliştiriliyor (sunucu) |
@@ -148,7 +149,7 @@ Uç noktalar eklendikçe [OpenAPI şeması](#5-api-özeti) güncellenir.
 | Video küçük resimleri | Videolar için önizleme görseli | 🔧 Geliştiriliyor (sunucu) |
 | Anlık bildirim adaptörleri | FCM (Android) ve APNs (iOS) | 🔧 Geliştiriliyor (sunucu) |
 | Çevrimdışı yoklama | İnternet yokken alınan yoklamanın sonradan eşitlenmesi | 🔧 Geliştiriliyor (sunucu) |
-| İstek sınırı | Rate limiting (bugün yalnızca hesap başına giriş deneme sınırı var: 15 dakikada 10 hatalı deneme) | 🔧 Geliştiriliyor (sunucu) |
+| İstek sınırı | Uç nokta başına katman (standart, açık, hassas, toplu); 429 + `Retry-After` | ✅ |
 
 ### Yeni arayüz tasarımı
 
@@ -420,6 +421,27 @@ Hepsi `STAFF` izni ister.
 | GET | `/participants/{participantId}/handovers` | Çocuğun teslim zinciri |
 | POST | `/participants/{participantId}/handovers` | Okula ulaştı / veliye teslim |
 | DELETE | `/handovers/{handoverId}` | Bugünkü yanlış kaydı geri al |
+
+### Sağlık kartı, teslim alacak kişiler, uyku
+
+| Metot | Yol | Ne yapar |
+| --- | --- | --- |
+| GET / PUT | `/participants/{participantId}/health-card` | Sağlık kartı (sağlık rızası gerekir) |
+| GET / POST | `/participants/{participantId}/pickup-people` | Teslim alabilecek kişiler / yetkili kişi ekle |
+| PUT / DELETE | `/pickup-people/{pickupPersonId}` | Yetkili kişiyi düzelt / listeden çıkar |
+| GET | `/groups/{groupId}/sleep` | Sınıfın o günkü uyku kayıtları |
+| POST | `/groups/{groupId}/sleep/start`, `/sleep/end` | Toplu uyudu / uyandı |
+| PUT / DELETE | `/sleep/{sleepId}` | Uyku kaydını düzelt / sil |
+| GET | `/participants/{participantId}/sleep` | Çocuğun uyku geçmişi |
+
+### Ön kayıt
+
+| Metot | Yol | Ne yapar |
+| --- | --- | --- |
+| GET | `/public/{slug}/pre-registration` | Başvuru formu bilgisi ve aydınlatma metni (oturumsuz) |
+| POST | `/public/{slug}/pre-registration` | Başvuru (oturumsuz, hassas istek sınırı) |
+| GET | `/pre-registrations` | Başvurular (kayıt bilgisi açık olanlar) |
+| POST | `/pre-registrations/{id}/approve`, `/reject` | Onay (kayıt + davet) / ret (yalnızca müdür) |
 
 ### Servis rotaları
 

@@ -15,6 +15,18 @@ object Emails {
     private fun day(instant: Instant) = day(instant.toLocalDateTime(TZ).date)
     private const val SIGNATURE = "\n\n-- \nBu e-posta otomatik gönderildi."
 
+    fun preRegistrationApproved(to: String, guardianName: String, orgName: String, inviteLink: String) = EmailMessage(
+        to, "$orgName: ön kayıt başvurunuz onaylandı",
+        "Merhaba $guardianName,\n\n$orgName ön kayıt başvurunuzu onayladı. Uygulamaya katılmak ve hesabınızı açmak için:" +
+            "\n$inviteLink\n\nLink 14 gün geçerlidir." + SIGNATURE,
+    )
+
+    fun preRegistrationRejected(to: String, guardianName: String, orgName: String) = EmailMessage(
+        to, "$orgName: ön kayıt başvurunuz hakkında",
+        "Merhaba $guardianName,\n\n$orgName şu an başvurunuzu kabul edemiyor. Ayrıntı için kurumla iletişime geçebilirsiniz.\n\n" +
+            "Başvuru bilgileriniz 180 gün sonra silinir." + SIGNATURE,
+    )
+
     fun passwordLink(to: String, name: String, link: String, setup: Boolean) = EmailMessage(
         to,
         if (setup) "Şifrenizi belirleyin" else "Şifre sıfırlama",

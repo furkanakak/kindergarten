@@ -82,7 +82,7 @@ class DemoSeeder(private val s: Services) {
                 PlanFeatures.batchInsert(features) { f -> this[PlanFeatures.planId] = id; this[PlanFeatures.feature] = f.name }
                 return id
             }
-            val starterFeatures = listOf(Feature.ATTENDANCE, Feature.DAILY_REPORT, Feature.ANNOUNCEMENTS, Feature.EVENTS, Feature.MENU, Feature.MEDICATION)
+            val starterFeatures = listOf(Feature.ATTENDANCE, Feature.DAILY_REPORT, Feature.SLEEP, Feature.ANNOUNCEMENTS, Feature.EVENTS, Feature.MENU, Feature.MEDICATION, Feature.HEALTH_CARD)
             val starter = plan("baslangic", "Başlangıç", 150_000, starterFeatures, 40)
             plan("standart", "Standart", 290_000, starterFeatures + listOf(Feature.MEDIA, Feature.HANDOVER, Feature.POLLS, Feature.MESSAGES, Feature.VACCINATION), 120)
             val full = plan("tam", "Tam", 450_000, Feature.entries, null)
@@ -218,6 +218,7 @@ class DemoSeeder(private val s: Services) {
             }
 
             // ---------- Çocuklar ----------
+            val allergyOf = mutableMapOf<UUID, String>()
             Participants.batchInsert(children) { c ->
                 this[Participants.id] = c.id
                 this[Participants.orgId] = orgId
@@ -225,7 +226,7 @@ class DemoSeeder(private val s: Services) {
                 this[Participants.firstName] = c.first
                 this[Participants.lastName] = c.last
                 this[Participants.birthDate] = LocalDate(DemoData.groups[c.groupIndex].birthYear, 1 + r.nextInt(12), 1 + r.nextInt(28))
-                this[Participants.allergies] = if (r.nextInt(100) < 15) DemoData.allergies.random(r) else null
+                if (r.nextInt(100) < 15) allergyOf[c.id] = DemoData.allergies.random(r)
                 this[Participants.notes] = if (r.nextInt(100) < 12) DemoData.childNotes.random(r) else null
                 this[Participants.photoKey] = avatarKeys[c.id]
                 this[Participants.active] = true
@@ -233,6 +234,67 @@ class DemoSeeder(private val s: Services) {
             }
             Guardianships.batchInsert(children.flatMap { c -> c.guardians.map { c to it } }) { (c, g) ->
                 this[Guardianships.userId] = g.id; this[Guardianships.participantId] = c.id; this[Guardianships.relation] = g.relation
+            }
+
+            // ---------- Sağlık kartı ve teslim alacak kişiler ----------
+            // Yeni modüllerin verisi ayrı bir rastgele kaynaktan gelir: mevcut demo verisinin sırası bozulmasın.
+            val extra = Random(4242)
+            HealthAllergies.batchInsert(allergyOf.entries) { (child, name) ->
+                this[HealthAllergies.id] = UUID.randomUUID(); this[HealthAllergies.participantId] = child; this[HealthAllergies.position] = 0
+                this[HealthAllergies.name] = name
+                this[HealthAllergies.severity] = (if (name.startsWith("Fıstık")) AllergySeverity.SEVERE else AllergySeverity.MODERATE).name
+                this[HealthAllergies.reaction] = if (name.startsWith("Fıstık")) "Yüzde şişme; adrenalin kalemi çantasında" else null
+            }
+            fun phone() = "05${30 + extra.nextInt(20)} ${100 + extra.nextInt(900)} ${10 + extra.nextInt(90)} ${10 + extra.nextInt(90)}"
+            HealthCards.batchInsert(children) { c ->
+                this[HealthCards.participantId] = c.id
+                this[HealthCards.bloodType] = if (extra.nextInt(100) < 60) SaveHealthCardRequest.BLOOD_TYPES.random(extra) else null
+                this[HealthCards.doctorName] = null; this[HealthCards.doctorPhone] = null
+                this[HealthCards.updatedBy] = c.guardians.first().id; this[HealthCards.updatedAt] = now
+            }
+            EmergencyContacts.batchInsert(children.flatMap { c -> c.guardians.take(2).mapIndexed { i, g -> Triple(c, i, g) } }) { (c, i, g) ->
+                this[EmergencyContacts.id] = UUID.randomUUID(); this[EmergencyContacts.participantId] = c.id; this[EmergencyContacts.position] = i
+                this[EmergencyContacts.name] = g.name; this[EmergencyContacts.relation] = g.relation; this[EmergencyContacts.phone] = phone()
+            }
+            val conditions = listOf("Astım" to "Efor sonrası nefes darlığında inhaler", "Epilepsi" to "Nöbette yan yatırın, 112'yi arayın")
+            children.filterIndexed { i, _ -> i % 17 == 5 }.forEachIndexed { i, c ->
+                val (name, note) = conditions[i % conditions.size]
+                HealthConditions.insert {
+                    it[id] = UUID.randomUUID(); it[participantId] = c.id; it[position] = 0; it[HealthConditions.name] = name; it[HealthConditions.note] = note
+                }
+            }
+            val grandparents = listOf("Nermin Yıldız" to "Anneanne", "Hasan Demir" to "Dede", "Gülay Kaya" to "Babaanne", "Selma Öz" to "Bakıcı")
+            PickupPeople.batchInsert(children.filterIndexed { i, _ -> i % 4 == 0 }.withIndex()) { (i, c) ->
+                val (name, relation) = grandparents[i % grandparents.size]
+                this[PickupPeople.id] = UUID.randomUUID(); this[PickupPeople.participantId] = c.id
+                this[PickupPeople.name] = name; this[PickupPeople.relation] = relation; this[PickupPeople.phone] = phone()
+                this[PickupPeople.note] = if (relation == "Bakıcı") "Kimlikle teslim" else null
+                this[PickupPeople.active] = true; this[PickupPeople.createdBy] = c.guardians.first().id; this[PickupPeople.createdAt] = now
+            }
+
+            // ---------- Ön kayıt başvuruları ----------
+            listOf(
+                Triple("Ela", "Kurt", "Zehra Kurt") to (0 to PreRegistrationStatus.PENDING),
+                Triple("Kerem", "Aydemir", "Onur Aydemir") to (1 to PreRegistrationStatus.PENDING),
+                Triple("Nehir", "Şahin", "Derya Şahin") to (2 to PreRegistrationStatus.PENDING),
+                Triple("Aras", "Polat", "Emre Polat") to (1 to PreRegistrationStatus.REJECTED),
+            ).forEachIndexed { i, (who, plan) ->
+                val (first, last, guardian) = who
+                val (groupIndex, status) = plan
+                val created = at(schoolDays[schoolDays.size - 1 - i], 10 + i, 15)
+                PreRegistrations.insert {
+                    it[id] = UUID.randomUUID(); it[PreRegistrations.orgId] = orgId; it[PreRegistrations.status] = status.name
+                    it[childFirstName] = first; it[childLastName] = last
+                    it[childBirthDate] = LocalDate(DemoData.groups[groupIndex].birthYear, 3 + i, 10 + i)
+                    it[desiredGroupId] = groupIds[groupIndex]; it[desiredStartDate] = today.plus(DatePeriod(months = 1))
+                    it[guardianName] = guardian; it[guardianRelation] = if (guardian.startsWith("Zehra") || guardian.startsWith("Derya")) "Anne" else "Baba"
+                    it[guardianPhone] = phone(); it[guardianEmail] = "${first.lowercase()}.aile@ornek.test"
+                    it[note] = if (i == 0) "Öğle sonrası kalabilir mi?" else null
+                    it[privacyAcceptedAt] = created; it[createdAt] = created
+                    if (status == PreRegistrationStatus.REJECTED) {
+                        it[decidedBy] = adminId; it[decidedAt] = created.plus(1, DateTimeUnit.HOUR); it[decisionNote] = "Sınıf kontenjanı dolu"
+                    }
+                }
             }
 
             // ---------- Servis rotası: her sınıftan birkaç çocuk ----------
@@ -307,24 +369,40 @@ class DemoSeeder(private val s: Services) {
                         it[at] = arrival; it[recordedBy] = if (byBus) driverId else teacher
                         it[note] = if (byBus) "Servisle geldi" else null
                     }
+                    // Değerler eski sırayla çekilir (demo verisi değişmesin); uyku süresi uyku kaydında da kullanılır.
+                    val breakfast = meals.random(r)
+                    val lunch = if (!isToday) meals.random(r) else null
+                    val snack = if (!isToday) meals.random(r) else null
+                    val nap = if (!isToday) listOf(45, 60, 75, 90, 90, 105, 0).random(r) else null
+                    val mood = if (!isToday) moods.random(r) else null
+                    val teacherNote = if (!isToday && r.nextInt(100) < 45) DemoData.teacherNotes.random(r) else null
                     DailyReports.insert {
                         it[participantId] = c.id; it[DailyReports.day] = day
-                        it[breakfast] = meals.random(r).name
+                        it[DailyReports.breakfast] = breakfast.name
                         if (!isToday) {
-                            it[lunch] = meals.random(r).name
-                            it[snack] = meals.random(r).name
-                            it[napMinutes] = listOf(45, 60, 75, 90, 90, 105, 0).random(r)
-                            it[mood] = moods.random(r).name
-                            it[note] = if (r.nextInt(100) < 45) DemoData.teacherNotes.random(r) else null
+                            it[DailyReports.lunch] = lunch?.name
+                            it[DailyReports.snack] = snack?.name
+                            it[napMinutes] = nap
+                            it[DailyReports.mood] = mood?.name
+                            it[note] = teacherNote
                         }
                         it[updatedBy] = teacher
                         it[updatedAt] = if (isToday) arrival.plus(70, DateTimeUnit.MINUTE) else at(day, 16, 0)
+                    }
+                    if (nap != null && nap > 0) {
+                        val asleep = at(day, 13, extra.nextInt(20))
+                        SleepRecords.insert {
+                            it[id] = UUID.randomUUID(); it[participantId] = c.id; it[SleepRecords.day] = day
+                            it[startedAt] = asleep; it[endedAt] = asleep.plus(nap, DateTimeUnit.MINUTE)
+                            it[recordedBy] = teacher; it[updatedAt] = asleep.plus(nap, DateTimeUnit.MINUTE)
+                        }
                     }
                     if (!isToday) {
                         val pickup = c.guardians.random(r)
                         Handovers.insert {
                             it[id] = UUID.randomUUID(); it[participantId] = c.id; it[Handovers.day] = day; it[type] = HandoverType.PICKED_UP.name
                             it[at] = at(day, 16, 30 + r.nextInt(29)); it[personName] = pickup.name; it[relation] = pickup.relation; it[recordedBy] = teacher
+                            it[guardianUserId] = pickup.id; it[verified] = true
                         }
                     }
                 }

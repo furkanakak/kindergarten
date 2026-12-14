@@ -5,11 +5,12 @@
 import type * as S from "./schema";
 
 export const enumLabels = {
+  AllergySeverity: {"MILD":"Hafif","MODERATE":"Orta","SEVERE":"Ağır (acil müdahale)"},
   AttendanceStatus: {"PRESENT":"Geldi","ABSENT":"Gelmedi","REPORTED_ABSENT":"Veli bildirdi: gelmeyecek","UNKNOWN":"İşaretlenmedi"},
   ConsentDecision: {"APPROVED":"İzin verildi","DECLINED":"İzin verilmedi"},
   ConsentPurpose: {"GENERAL":"Genel","MEDIA":"Fotoğraf ve video paylaşımı","HEALTH":"Sağlık verisi (ilaç, alerji)"},
   DeletionMode: {"SCHEDULED":"Bekleme süresi sonunda","IMMEDIATE":"Platform yöneticisi hemen sildi"},
-  Feature: {"ATTENDANCE":"Yoklama","DAILY_REPORT":"Günlük rapor","MEDICATION":"İlaç takibi","MEDIA":"Fotoğraf ve video","ANNOUNCEMENTS":"Duyurular","EVENTS":"Etkinlik ve izin formu","MENU":"Yemek listesi","HANDOVER":"Teslim zinciri","POLLS":"Anket","MESSAGES":"Mesajlaşma","FEES":"Aidat takibi","VACCINATION":"Aşı takibi"},
+  Feature: {"ATTENDANCE":"Yoklama","DAILY_REPORT":"Günlük rapor","MEDICATION":"İlaç takibi","MEDIA":"Fotoğraf ve video","ANNOUNCEMENTS":"Duyurular","EVENTS":"Etkinlik ve izin formu","MENU":"Yemek listesi","HANDOVER":"Teslim zinciri","POLLS":"Anket","MESSAGES":"Mesajlaşma","FEES":"Aidat takibi","VACCINATION":"Aşı takibi","HEALTH_CARD":"Sağlık kartı","SLEEP":"Uyku takibi","PRE_REGISTRATION":"Ön kayıt"},
   FeeStatus: {"PAID":"Ödendi","UNPAID":"Ödenmedi","OVERDUE":"Gecikmiş"},
   HandoverType: {"ARRIVED":"Okula ulaştı","PICKED_UP":"Teslim edildi"},
   InvoiceStatus: {"PAID":"Ödendi","OPEN":"Bekliyor","OVERDUE":"Gecikti"},
@@ -20,8 +21,10 @@ export const enumLabels = {
   OrganizationStatus: {"TRIAL":"Deneme","ACTIVE":"Aktif","SUSPENDED":"Pasif","CANCELLED":"Kapatıldı"},
   PasswordTokenPurpose: {"SETUP":"Hesap açılışı","RESET":"Şifre sıfırlama"},
   Permission: {"FEES":"Muhasebe paketi","TRANSPORT":"Servis paketi","ENROLLMENT":"Kayıt bilgisi ve davet","ORG_BROADCAST":"Kurum geneli paylaşım","MENU":"Yemek listesi düzenleme","REPORTS":"Raporlar","SETTINGS":"Kurum ayarları","STAFF":"Personel yönetimi"},
+  PickupPersonKind: {"GUARDIAN":"Veli","AUTHORIZED":"Yetkili kişi"},
   PlatformRole: {"ADMIN":"Platform yöneticisi","SUPPORT":"Destek","FINANCE":"Finans"},
+  PreRegistrationStatus: {"PENDING":"Bekliyor","APPROVED":"Onaylandı","REJECTED":"Reddedildi"},
   Role: {"ADMIN":"Yönetici","TEACHER":"Öğretmen","STAFF":"Personel","DRIVER":"Servis görevlisi","GUARDIAN":"Veli"},
   StaffAccessAction: {"CREATED":"Hesap açıldı","ROLE_CHANGED":"Rol değişti","PERMISSION_GRANTED":"İzin verildi","PERMISSION_REVOKED":"İzin geri alındı","DEACTIVATED":"Sistemden çıkarıldı","REACTIVATED":"Hesap geri açıldı"},
   VaccinationStatus: {"DONE":"Yapıldı","PLANNED":"Planlandı","OVERDUE":"Gecikti"},
-} as const satisfies { AttendanceStatus: Record<S.AttendanceStatus, string>; ConsentDecision: Record<S.ConsentDecision, string>; ConsentPurpose: Record<S.ConsentPurpose, string>; DeletionMode: Record<S.DeletionMode, string>; Feature: Record<S.Feature, string>; FeeStatus: Record<S.FeeStatus, string>; HandoverType: Record<S.HandoverType, string>; InvoiceStatus: Record<S.InvoiceStatus, string>; LegalDocumentKind: Record<S.LegalDocumentKind, string>; MealAmount: Record<S.MealAmount, string>; MediaKind: Record<S.MediaKind, string>; Mood: Record<S.Mood, string>; OrganizationStatus: Record<S.OrganizationStatus, string>; PasswordTokenPurpose: Record<S.PasswordTokenPurpose, string>; Permission: Record<S.Permission, string>; PlatformRole: Record<S.PlatformRole, string>; Role: Record<S.Role, string>; StaffAccessAction: Record<S.StaffAccessAction, string>; VaccinationStatus: Record<S.VaccinationStatus, string> };
+} as const satisfies { AllergySeverity: Record<S.AllergySeverity, string>; AttendanceStatus: Record<S.AttendanceStatus, string>; ConsentDecision: Record<S.ConsentDecision, string>; ConsentPurpose: Record<S.ConsentPurpose, string>; DeletionMode: Record<S.DeletionMode, string>; Feature: Record<S.Feature, string>; FeeStatus: Record<S.FeeStatus, string>; HandoverType: Record<S.HandoverType, string>; InvoiceStatus: Record<S.InvoiceStatus, string>; LegalDocumentKind: Record<S.LegalDocumentKind, string>; MealAmount: Record<S.MealAmount, string>; MediaKind: Record<S.MediaKind, string>; Mood: Record<S.Mood, string>; OrganizationStatus: Record<S.OrganizationStatus, string>; PasswordTokenPurpose: Record<S.PasswordTokenPurpose, string>; Permission: Record<S.Permission, string>; PickupPersonKind: Record<S.PickupPersonKind, string>; PlatformRole: Record<S.PlatformRole, string>; PreRegistrationStatus: Record<S.PreRegistrationStatus, string>; Role: Record<S.Role, string>; StaffAccessAction: Record<S.StaffAccessAction, string>; VaccinationStatus: Record<S.VaccinationStatus, string> };

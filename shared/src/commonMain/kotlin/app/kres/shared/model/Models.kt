@@ -446,6 +446,11 @@ data class HandoverDto(
     val relation: String? = null,
     val recordedByName: String,
     val note: String? = null,
+    /**
+     * Teslimde (PICKED_UP): teslim alan kişi velilerden ya da yetkili kişiler listesinden seçildiyse true;
+     * listede olmayan biri teslim aldıysa false (velilere ayrıca bildirilir). Gelişte null.
+     */
+    val verified: Boolean? = null,
 )
 
 @Serializable
@@ -454,6 +459,11 @@ data class RecordHandoverRequest(
     val personName: String? = null,
     val relation: String? = null,
     val note: String? = null,
+    /**
+     * Teslim alan kişi listeden seçildiyse kimliği ([PickupPersonDto.id]: veli ya da yetkili kişi). Seçilince ad ve
+     * yakınlık listeden gelir; verilmezse [personName] zorunludur ve kayıt doğrulanmamış sayılır.
+     */
+    val pickupPersonId: String? = null,
 )
 
 // ---------- Anket ----------
@@ -617,4 +627,5 @@ data class ChildTodayDto(
     val medications: List<MedicationDoseDto>,
     val menu: MenuDayDto? = null,
     val latestMedia: List<MediaDto>,
+    val sleep: List<SleepRecordDto> = emptyList(),
 )

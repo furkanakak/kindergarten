@@ -203,6 +203,10 @@ fun ApiRegistry.authFeature(s: Services) {
     handle(Api.createParticipant) {
         val req = body
         ensure(req.firstName.isNotBlank() && req.lastName.isNotBlank()) { "Ad ve soyad gerekli" }
+        // KVKK: alerji sağlık verisidir ve velinin açık rızasını ister; yeni kaydın henüz velisi yoktur.
+        if (!req.allergies.isNullOrBlank()) {
+            conflict("Alerji bilgisi, veli sağlık rızası verdikten sonra çocuğun sağlık kartına girilir", "health_consent_missing")
+        }
         dbQuery {
             Access.requireStaffGroup(context, parseUuid(req.groupId, "groupId"))
             val id = UUID.randomUUID()
@@ -213,7 +217,6 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[firstName] = req.firstName.trim()
                 it[lastName] = req.lastName.trim()
                 it[birthDate] = req.birthDate
-                it[allergies] = req.allergies?.trim()?.ifBlank { null }
                 it[notes] = req.notes?.trim()?.ifBlank { null }
                 it[active] = true
                 it[createdAt] = s.clock.now()
@@ -235,14 +238,22 @@ fun ApiRegistry.authFeature(s: Services) {
             if (assignmentChanged && !AccessRules.canAssignOrArchiveParticipant(user.role)) {
                 forbidden("Çocuğu sınıfa atama ve kaydı arşivleme yalnızca müdürün yetkisindedir")
             }
-            // Sağlık alanlarını göremeyen personel (ör. sekreter) onları istemeden silmesin: gönderilmezse eski değer kalır.
+            // Sağlık alanlarını göremeyen personel (ör. muhasebe) onları istemeden silmesin: gönderilmezse eski değer kalır.
             val health = AccessRules.canSeeHealth(user.role)
+            if (!health && req.allergies != null) forbidden("Alerji bilgisini yalnızca sınıf personeli ve veli değiştirebilir")
+            if (health) {
+                // Alerjiler sağlık kartında tutulur; değişiyorsa velinin sağlık rızası gerekir.
+                val requested = HealthCard.parseAllergyText(req.allergies).map { it.lowercase() }.toSet()
+                if (requested != HealthCard.allergyNames(id)) {
+                    Access.requireHealthConsent(user.orgId, id, current.participantName)
+                    HealthCard.setAllergiesFromText(id, req.allergies, user.userId, s.clock.now())
+                }
+            }
             Participants.update({ Participants.id eq id }) {
                 it[Participants.groupId] = groupId
                 it[firstName] = req.firstName.trim()
                 it[lastName] = req.lastName.trim()
                 it[birthDate] = req.birthDate
-                if (health || req.allergies != null) it[allergies] = req.allergies?.trim()?.ifBlank { null }
                 if (health || req.notes != null) it[notes] = req.notes?.trim()?.ifBlank { null }
                 it[active] = req.active
             }
@@ -256,18 +267,7 @@ fun ApiRegistry.authFeature(s: Services) {
         dbQuery {
             val participantId = parseUuid(req.participantId, "participantId")
             Access.requireActiveParticipant(context, participantId)
-            val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
-            val expiresAt = s.clock.now() + 14.days
-            Invites.insert {
-                it[Invites.code] = code
-                it[orgId] = user.orgId
-                it[Invites.participantId] = participantId
-                it[relation] = req.relation.trim()
-                it[createdBy] = user.userId
-                it[createdAt] = s.clock.now()
-                it[Invites.expiresAt] = expiresAt
-            }
-            InviteDto(code, req.participantId, req.relation.trim(), expiresAt, null, inviteLink(s, code))
+            createInvite(s, user.orgId, participantId, req.relation.trim(), createdBy = user.userId)
         }
     }
 
@@ -284,6 +284,23 @@ fun ApiRegistry.authFeature(s: Services) {
 }
 
 fun inviteLink(s: Services, code: String) = "${s.config.webBaseUrl}/davet/$code"
+
+/** Veli daveti: 14 gün geçerli, tek kullanımlık kod. Bir `dbQuery` içinden çağrılır. */
+fun createInvite(s: Services, orgId: UUID, participantId: UUID, relation: String, createdBy: UUID): InviteDto {
+    val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
+    val now = s.clock.now()
+    val expiresAt = now + 14.days
+    Invites.insert {
+        it[Invites.code] = code
+        it[Invites.orgId] = orgId
+        it[Invites.participantId] = participantId
+        it[Invites.relation] = relation
+        it[Invites.createdBy] = createdBy
+        it[createdAt] = now
+        it[Invites.expiresAt] = expiresAt
+    }
+    return InviteDto(code, participantId.toString(), relation, expiresAt, null, inviteLink(s, code))
+}
 
 /** Rolüne göre kullanıcının görebildiği gruplar, öğretmen adları ve çocuk sayılarıyla. */
 fun groupsFor(context: UserContext): List<GroupDto> {
