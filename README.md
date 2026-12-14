@@ -72,3 +72,4 @@ Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (b
 - Sunucu ortam değişkenleri: [`server/.env.example`](server/.env.example)
 - [Metinler, diller ve marka (sunucudan yönetim)](docs/metinler-ve-diller.md)
 - [Web: açık konular](docs/web-acik-konular.md)
+- [Arayüz tasarım dökümü](docs/tasarim-dokumu.md)
