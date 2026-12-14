@@ -11,6 +11,7 @@ import app.kres.shared.model.ParticipantDto
 import app.kres.shared.model.Permission
 import app.kres.shared.model.Role
 import app.kres.shared.model.effectivePermissions
+import app.kres.shared.model.effectiveRoles
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -32,13 +33,15 @@ class Access(val me: MeResponse) {
 
     private val features: Set<Feature> = me.enabledFeatures.toSet()
     private val permissions: Set<Permission> = effectivePermissions(role, me.user.permissions)
+    /** Birleşik roller: temel rol + paketten gelen (servis paketli öğretmen: TEACHER + DRIVER). */
+    private val roles: Set<Role> = effectiveRoles(role, permissions)
 
     fun has(feature: Feature): Boolean = feature in features
     fun has(permission: Permission): Boolean = permission in permissions
 
     /** Bu kullanıcı [endpoint] uç noktasını çağırabilir mi? (rol + izin + kurumda açık modül) */
     fun can(endpoint: Endpoint<*, *>): Boolean {
-        val roleAllowed = endpoint.roles?.contains(role) ?: true // null: her rol
+        val roleAllowed = endpoint.roles?.let { allowed -> roles.any { it in allowed } } ?: true // null: her rol
         val permissionHeld = endpoint.permission?.let { it in permissions } ?: true // null: izin gerekmez
         val featureEnabled = endpoint.feature?.let { it in features } ?: true // null: her zaman açık
         return roleAllowed && permissionHeld && featureEnabled

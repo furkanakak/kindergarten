@@ -2,6 +2,7 @@ package app.kres.server.features
 
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.core.*
+import app.kres.server.core.Access.care
 import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
@@ -24,8 +25,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.groupAttendance) {
         val groupId = pathId("groupId")
         dbQuery {
-            Access.requireStaffGroup(user, groupId)
-            attendanceFor(activeParticipantsOf(groupId), dayOrToday())
+            Access.requireStaffGroup(context.care, groupId)
+            attendanceFor(Access.visibleChildrenOf(context.care, groupId), dayOrToday())
         }
     }
 
@@ -33,8 +34,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val groupId = pathId("groupId")
         val req = body
         dbQuery {
-            Access.requireStaffGroup(user, groupId)
-            val children = activeParticipantsOf(groupId)
+            Access.requireStaffGroup(context.care, groupId)
+            val children = Access.visibleChildrenOf(context.care, groupId)
             val inGroup = children.map { it[Participants.id] }.toSet()
             val previous = Attendance.selectAll()
                 .where { (Attendance.participantId inList inGroup) and (Attendance.day eq req.date) }
@@ -64,7 +65,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val participantId = pathId("participantId")
         val req = body
         val (entry, groupId, name) = dbQuery {
-            val row = Access.requireActiveParticipant(user, participantId)
+            val row = Access.requireActiveParticipant(context.care, participantId)
             val today = s.clock.today(orgTimezone(user))
             ensure(req.date >= today) { "Geçmiş bir gün için bildirim yapılamaz" }
             ensure(req.date.toEpochDays() - today.toEpochDays() <= ABSENCE_HORIZON_DAYS) { "En fazla $ABSENCE_HORIZON_DAYS gün sonrası için bildirim yapılabilir" }
@@ -94,8 +95,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.groupReports) {
         val groupId = pathId("groupId")
         dbQuery {
-            Access.requireStaffGroup(user, groupId)
-            reportsFor(activeParticipantsOf(groupId), dayOrToday())
+            Access.requireStaffGroup(context.care, groupId)
+            reportsFor(Access.visibleChildrenOf(context.care, groupId), dayOrToday())
         }
     }
 
@@ -105,8 +106,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
         req.overrides.forEach { validateFields(it.fields) }
         validateFields(req.defaults)
         dbQuery {
-            Access.requireStaffGroup(user, groupId)
-            val children = activeParticipantsOf(groupId)
+            Access.requireStaffGroup(context.care, groupId)
+            val children = Access.visibleChildrenOf(context.care, groupId)
             val ids = children.map { it[Participants.id] }.toSet()
             val present = Attendance.select(Attendance.participantId)
                 .where { (Attendance.participantId inList ids) and (Attendance.day eq req.date) and (Attendance.status eq AttendanceStatus.PRESENT.name) }
@@ -143,7 +144,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.participantReports) {
         val participantId = pathId("participantId")
         dbQuery {
-            val row = Access.requireParticipant(user, participantId)
+            val row = Access.requireParticipant(context.care, participantId)
             val today = s.clock.today(orgTimezone(user))
             val to = queryDate("to") ?: today
             val from = queryDate("from") ?: LocalDate.fromEpochDays(to.toEpochDays() - 30)
@@ -163,7 +164,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.participantMedications) {
         val participantId = pathId("participantId")
         dbQuery {
-            val row = Access.requireParticipant(user, participantId)
+            val row = Access.requireParticipant(context.care, participantId)
             medicationsQuery { Medications.participantId eq participantId }.map { it.toMedicationDto(row.participantName) }
         }
     }
@@ -175,7 +176,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         ensure(TIME_OF_DAY.matches(req.timeOfDay)) { "Saat SS:DD biçiminde olmalı (ör. 12:30)" }
         ensure(req.startDate <= req.endDate) { "Bitiş tarihi başlangıçtan önce olamaz" }
         val (dto, groupId) = dbQuery {
-            val row = Access.requireActiveParticipant(user, participantId)
+            val row = Access.requireActiveParticipant(context.care, participantId)
             Access.requireHealthConsent(user.orgId, participantId, row.participantName)
             val id = UUID.randomUUID()
             Medications.insert {
@@ -207,7 +208,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         ensure(req.dosage.isNotBlank()) { "Doz gerekli" }
         ensure(TIME_OF_DAY.matches(req.timeOfDay)) { "Saat SS:DD biçiminde olmalı (ör. 12:30)" }
         dbQuery {
-            val (med, child) = requireOwnMedication(user, medicationId)
+            val (med, child) = requireOwnMedication(context.care, medicationId)
             ensure(req.endDate >= med[Medications.startDate]) { "Bitiş tarihi başlangıçtan önce olamaz" }
             Medications.update({ Medications.id eq medicationId }) {
                 it[dosage] = req.dosage.trim()
@@ -222,7 +223,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.deleteMedication) {
         val medicationId = pathId("medicationId")
         dbQuery {
-            requireOwnMedication(user, medicationId)
+            requireOwnMedication(context.care, medicationId)
             // Verilmiş doz kaydı olan talimat silinmez (kim, ne zaman ilaç verdi bilgisi korunur); erken bitirilir.
             val given = !MedicationDoses.selectAll().where { MedicationDoses.medicationId eq medicationId }.empty()
             if (given) conflict("Bu ilaçtan doz verilmiş; silmek yerine bitiş tarihini öne çekin", "medication_has_doses")
@@ -234,9 +235,9 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.groupDoses) {
         val groupId = pathId("groupId")
         dbQuery {
-            Access.requireStaffGroup(user, groupId)
+            Access.requireStaffGroup(context.care, groupId)
             val day = dayOrToday()
-            val children = activeParticipantsOf(groupId)
+            val children = Access.visibleChildrenOf(context.care, groupId)
             dosesFor(children, day)
         }
     }
@@ -246,8 +247,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val req = body
         val dose = dbQuery {
             val med = Medications.selectAll().where { Medications.id eq medicationId }.singleOrNull() ?: notFound("İlaç talimatı bulunamadı")
-            val child = Access.requireActiveParticipant(user, med[Medications.participantId])
-            Access.requireStaffGroup(user, child[Participants.groupId])
+            val child = Access.requireActiveParticipant(context.care, med[Medications.participantId])
+            Access.requireStaffGroup(context.care, child[Participants.groupId])
             ensure(req.date >= med[Medications.startDate] && req.date <= med[Medications.endDate]) { "Bu tarih ilacın kullanım aralığında değil" }
             MedicationDoses.upsert {
                 it[MedicationDoses.medicationId] = medicationId
@@ -272,15 +273,15 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.groupHandovers) {
         val groupId = pathId("groupId")
         dbQuery {
-            Access.requireStaffGroup(user, groupId)
-            handoversFor(activeParticipantsOf(groupId).map { it[Participants.id] }, dayOrToday())
+            Access.requireStaffGroup(context.care, groupId)
+            handoversFor(Access.visibleChildrenOf(context.care, groupId).map { it[Participants.id] }, dayOrToday())
         }
     }
 
     handle(Api.participantHandovers) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(user, participantId)
+            Access.requireParticipant(context.care, participantId)
             handoversFor(listOf(participantId), dayOrToday())
         }
     }
@@ -292,8 +293,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
             ensure(!req.personName.isNullOrBlank()) { "Teslim alan kişinin adı gerekli" }
         }
         val dto = dbQuery {
-            val child = Access.requireActiveParticipant(user, participantId)
-            Access.requireStaffGroup(user, child[Participants.groupId])
+            val child = Access.requireActiveParticipant(context.care, participantId)
+            Access.requireStaffGroup(context.care, child[Participants.groupId])
             val today = s.clock.today(orgTimezone(user))
             val id = UUID.randomUUID()
             Handovers.insert {
@@ -337,9 +338,9 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val handoverId = pathId("handoverId")
         dbQuery {
             val row = Handovers.selectAll().where { Handovers.id eq handoverId }.singleOrNull() ?: notFound("Teslim kaydı bulunamadı")
-            val child = Access.requireParticipant(user, row[Handovers.participantId])
-            Access.requireStaffGroup(user, child[Participants.groupId])
-            Access.requireAuthorOrAdmin(user, row[Handovers.recordedBy])
+            val child = Access.requireParticipant(context.care, row[Handovers.participantId])
+            Access.requireStaffGroup(context.care, child[Participants.groupId])
+            Access.requireAuthorOrClassroom(user, row[Handovers.recordedBy])
             ensure(row[Handovers.day] == s.clock.today(orgTimezone(user))) { "Yalnızca bugünkü kayıt geri alınabilir" }
             Handovers.deleteWhere { Handovers.id eq handoverId }
         }
@@ -351,7 +352,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.childToday) {
         val participantId = pathId("participantId")
         dbQuery {
-            val row = Access.requireParticipant(user, participantId)
+            val row = Access.requireParticipant(context.care, participantId)
             val day = dayOrToday()
             val menu = MenuDays.selectAll().where { (MenuDays.orgId eq user.orgId) and (MenuDays.day eq day) }.singleOrNull()
             // Kapalı modüllerin verisi gönderilmez; uygulama o bölümleri hiç göstermez.
@@ -364,7 +365,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
                 handovers = if (on(Feature.HANDOVER)) handoversFor(listOf(participantId), day) else emptyList(),
                 medications = if (on(Feature.MEDICATION)) dosesFor(listOf(row), day) else emptyList(),
                 menu = if (on(Feature.MENU)) menu?.toMenuDto() else null,
-                latestMedia = if (on(Feature.MEDIA)) mediaPage(s, user, groupId = null, participantId = participantId, cursor = null, limit = 6).items else emptyList(),
+                latestMedia = if (on(Feature.MEDIA)) mediaPage(s, context, groupId = null, participantId = participantId, cursor = null, limit = 6).items else emptyList(),
             )
         }
     }
@@ -373,10 +374,10 @@ fun ApiRegistry.dailyFeature(s: Services) {
 // ---------- Ortak sorgular ----------
 
 /** İlaç talimatı + çocuğu; yalnızca talimatı giren kişi ya da yönetici. */
-private fun requireOwnMedication(user: UserPrincipal, medicationId: UUID): Pair<ResultRow, ResultRow> {
+private fun requireOwnMedication(context: UserContext, medicationId: UUID): Pair<ResultRow, ResultRow> {
     val med = Medications.selectAll().where { Medications.id eq medicationId }.singleOrNull() ?: notFound("İlaç talimatı bulunamadı")
-    val child = Access.requireParticipant(user, med[Medications.participantId])
-    Access.requireAuthorOrAdmin(user, med[Medications.createdBy])
+    val child = Access.requireParticipant(context.care, med[Medications.participantId])
+    Access.requireAuthorOrClassroom(context.principal, med[Medications.createdBy])
     return med to child
 }
 

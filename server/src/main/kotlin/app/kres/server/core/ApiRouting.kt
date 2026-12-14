@@ -123,7 +123,8 @@ class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter,
         // Platform oturumu kurum uç noktasında hiç tanınmaz: aynı yanıt, oturum yokmuş gibi.
         if (principal == null) unauthorized()
         val context = dbQuery { Policy.load(principal, clock.now()) } ?: unauthorized("Oturumunuz kapanmış, yeniden giriş yapın")
-        ep.roles?.let { roles -> if (principal.role !in roles) forbidden() }
+        // Roller birleşir: servis paketli öğretmen hem TEACHER hem DRIVER uç noktalarını çağırabilir.
+        ep.roles?.let { roles -> if (context.roles.none { it in roles }) forbidden() }
         ep.permission?.let { if (!context.has(it)) forbidden("Bu işlem için \"${it.title}\" izni gerekiyor") }
         ep.feature?.let { if (!context.has(it)) throw ApiException(HttpStatusCode.Forbidden, "feature_disabled", "${it.title} modülü kurumunuzda kapalı") }
         if (context.closure != null && !ep.allowWhenClosed) {

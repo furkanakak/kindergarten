@@ -546,3 +546,27 @@ object TextOverrides : Table("text_overrides") {
     val updatedBy = uuid("updated_by").nullable()
     override val primaryKey = PrimaryKey(locale, key)
 }
+
+// ---------- V8: servis rotaları ----------
+
+object TransportRoutes : Table("transport_routes") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val name = text("name")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object RouteDrivers : Table("route_drivers") {
+    val routeId = uuid("route_id")
+    val userId = uuid("user_id")
+    override val primaryKey = PrimaryKey(routeId, userId)
+}
+
+object RouteStops : Table("route_stops") {
+    val routeId = uuid("route_id")
+    val participantId = uuid("participant_id")
+    val position = integer("position")
+    val stopName = text("stop_name").nullable()
+    override val primaryKey = PrimaryKey(routeId, participantId)
+}

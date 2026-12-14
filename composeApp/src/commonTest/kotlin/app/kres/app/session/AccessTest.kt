@@ -24,13 +24,14 @@ class AccessTest {
     }
 
     @Test
-    fun teacherSeesAllClassroomSectionsButNoFeesWithoutPermission() {
+    fun teacherIsTheBaseRoleButFeesNeedThePackage() {
         val access = Access(Fixtures.me(Role.TEACHER))
         assertEquals(listOf(Tab.CLASSROOM, Tab.FEED, Tab.CALENDAR, Tab.MORE), tabsFor(access))
         assertEquals(ClassroomSection.entries, access.classroomSections)
         assertFalse(access.showFeesAdmin)
-        assertFalse(access.canBroadcastToOrganization)
-        assertFalse(access.canEditMenu)
+        assertTrue(access.canBroadcastToOrganization)
+        assertTrue(access.canEditMenu)
+        assertTrue(Access(Fixtures.me(Role.TEACHER, permissions = listOf(Permission.FEES))).showFeesAdmin)
     }
 
     @Test
@@ -60,7 +61,7 @@ class AccessTest {
         assertTrue(guardian.canEditVaccinations)
         val teacher = Access(Fixtures.me(Role.TEACHER))
         assertTrue(teacher.can(Api.participantVaccinations))
-        assertFalse(teacher.canEditVaccinations)
+        assertTrue(teacher.canEditVaccinations) // öğretmen temel rol: müdürün yapabildiğini yapar
     }
 
     @Test
@@ -89,10 +90,20 @@ class AccessTest {
     }
 
     @Test
-    fun staffScreenFollowsStaffManagementPermission() {
+    fun staffScreenIsAdminOnly() {
         assertTrue(Access(Fixtures.me(Role.ADMIN)).showStaff)
         assertFalse(Access(Fixtures.me(Role.TEACHER)).showStaff)
-        assertTrue(Access(Fixtures.me(Role.TEACHER, permissions = listOf(Permission.STAFF))).showStaff)
+        // Personel yönetimi paket değildir: verilmiş gibi gelse de rolden hesaplanır.
+        assertFalse(Access(Fixtures.me(Role.TEACHER, permissions = listOf(Permission.STAFF))).showStaff)
         assertFalse(Access(Fixtures.me(Role.GUARDIAN)).showStaff)
+    }
+
+    @Test
+    fun packagesCombineWithTeacherRole() {
+        val teacherDriver = Access(Fixtures.me(Role.TEACHER, permissions = listOf(Permission.TRANSPORT)))
+        assertTrue(teacherDriver.can(Api.transportRoutes))
+        assertTrue(teacherDriver.can(Api.saveAttendance))
+        assertFalse(teacherDriver.can(Api.createRoute))
+        assertFalse(Access(Fixtures.me(Role.TEACHER)).can(Api.transportRoutes))
     }
 }

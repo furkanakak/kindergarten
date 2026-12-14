@@ -47,6 +47,7 @@ object DemoData {
     val fatherNames = listOf("Murat", "Emre", "Serkan", "Onur", "Kaan", "Tolga", "Volkan", "Cem", "Uğur", "Erkan", "Sinan", "Barış", "Okan", "Levent", "Gökhan", "Hakan")
 
     val allergies = listOf("Fıstık alerjisi", "Laktoz intoleransı", "Yumurta alerjisi", "Çilek alerjisi", "Gluten hassasiyeti")
+    val busStops = listOf("Moda Cd. eczane önü", "Bahariye park girişi", "Fenerbahçe durak", "Kalamış sahil", "Acıbadem köprü altı")
     val childNotes = listOf(
         "Öğle uykusunda battaniyesini ister.", "Sol elini kullanıyor.", "Kardeşi yeni doğdu, uyum dönemi.",
         "Gözlük kullanıyor, oyun saatinde çıkarılabilir.", "Yüksek seslerden çekiniyor.",

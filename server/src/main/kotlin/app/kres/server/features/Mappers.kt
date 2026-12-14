@@ -15,13 +15,15 @@ import java.util.UUID
 /** Kullanıcı satırı → DTO. İzinler ayrı tablodan okunur (bkz. [Policy.permissionsOf]). */
 fun ResultRow.toUserDto(): UserDto {
     val role = Role.valueOf(this[Users.role])
+    val permissions = Policy.permissionsOf(this[Users.id], role)
     return UserDto(
         id = this[Users.id].toString(),
         displayName = this[Users.displayName],
         role = role,
         email = this[Users.email],
         phone = this[Users.phone],
-        permissions = Policy.permissionsOf(this[Users.id], role).sorted(),
+        permissions = permissions.sorted(),
+        roles = effectiveRoles(role, permissions).sorted(),
     )
 }
 
@@ -83,8 +85,3 @@ fun groupNames(ids: Collection<UUID?>): Map<UUID, String> {
     return Groups.select(Groups.id, Groups.name).where { Groups.id inList set }.associate { it[Groups.id] to it[Groups.name] }
 }
 
-fun activeParticipantsOf(groupId: UUID): List<ResultRow> =
-    Participants.selectAll()
-        .where { (Participants.groupId eq groupId) and (Participants.active eq true) }
-        .orderBy(Participants.firstName)
-        .toList()

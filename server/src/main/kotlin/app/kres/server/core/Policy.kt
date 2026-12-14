@@ -22,6 +22,9 @@ data class UserContext(
     /** Kurum kapatıldıysa dolu: yalnızca `allowWhenClosed` uç noktaları çalışır. */
     val closure: OrganizationClosureDto? = null,
 ) {
+    /** Birleşik roller: temel rol + paketten gelen (bkz. [effectiveRoles]). */
+    val roles: Set<Role> = effectiveRoles(principal.role, permissions)
+
     fun has(permission: Permission) = permission in permissions
     fun has(feature: Feature) = feature in features
 }

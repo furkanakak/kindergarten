@@ -7,19 +7,22 @@ import type { Feature, MeResponse, Permission, PlatformRole, Role } from "@/api/
  */
 export interface Viewer {
   role: Role;
+  /** Birleşik roller (servis paketli öğretmen: TEACHER + DRIVER). Verilmezse yalnızca temel rol. */
+  roles?: readonly Role[];
   permissions: readonly Permission[];
   features: readonly Feature[];
 }
 
 export function viewerOf(me: MeResponse): Viewer {
-  return { role: me.user.role, permissions: me.user.permissions ?? [], features: me.enabledFeatures };
+  return { role: me.user.role, roles: me.user.roles ?? [me.user.role], permissions: me.user.permissions ?? [], features: me.enabledFeatures };
 }
 
 /** Kullanıcı bu uç noktayı çağırabilir mi (rol, izin ve kurumun açtığı modül)? */
 export function can(viewer: Viewer, endpoint: Endpoint): boolean {
   const rule = endpointAccess[endpoint];
   if (rule.realm !== "organization") return false; // Platform uçları kurum oturumuyla çağrılamaz.
-  if (rule.roles && !(rule.roles as readonly Role[]).includes(viewer.role)) return false;
+  const roles = viewer.roles ?? [viewer.role];
+  if (rule.roles && !roles.some((r) => (rule.roles as readonly Role[]).includes(r))) return false;
   if (rule.permission && !viewer.permissions.includes(rule.permission)) return false;
   if (rule.feature && !viewer.features.includes(rule.feature)) return false;
   return true;

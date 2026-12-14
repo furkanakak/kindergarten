@@ -138,7 +138,8 @@ fun ApiRegistry.authFeature(s: Services) {
             MeResponse(
                 user = userRow.toUserDto(),
                 organization = org.toOrganizationDto(s.storage),
-                groups = groupsFor(u),
+                groups = groupsFor(context),
+                assignedGroupIds = Access.assignedGroupIds(u.userId).map { it.toString() }.sorted(),
                 children = children,
                 unreadNotifications = unread,
                 enabledFeatures = context.features.sorted(),
@@ -166,16 +167,15 @@ fun ApiRegistry.authFeature(s: Services) {
 
     // ---------- Kurum ----------
 
-    handle(Api.groups) { dbQuery { groupsFor(user) } }
+    handle(Api.groups) { dbQuery { groupsFor(context) } }
 
     handle(Api.groupParticipants) {
         val groupId = pathId("groupId")
         val includeInactive = query("includeInactive") == "true"
         if (includeInactive && !context.has(Permission.ENROLLMENT)) forbidden("Arşivdeki kayıtlar için \"${Permission.ENROLLMENT.title}\" izni gerekiyor")
         dbQuery {
-            Access.requireStaffGroup(user, groupId)
-            val rows = if (includeInactive) Participants.selectAll().where { Participants.groupId eq groupId }.orderBy(Participants.firstName).toList()
-            else activeParticipantsOf(groupId)
+            Access.requireStaffGroup(context, groupId)
+            val rows = Access.visibleChildrenOf(context, groupId, includeInactive)
             participantDtos(rows, s.storage, user.role)
         }
     }
@@ -185,7 +185,7 @@ fun ApiRegistry.authFeature(s: Services) {
         if (!AccessRules.canOpenParticipant(user.role, context.permissions)) forbidden()
         val showPhone = AccessRules.canSeeGuardianContact(user.role, context.permissions)
         dbQuery {
-            val row = Access.requireParticipant(user, id)
+            val row = Access.requireParticipant(context, id)
             val guardians = Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id)
                 .selectAll().where { Guardianships.participantId eq id }
                 .map {
@@ -204,7 +204,7 @@ fun ApiRegistry.authFeature(s: Services) {
         val req = body
         ensure(req.firstName.isNotBlank() && req.lastName.isNotBlank()) { "Ad ve soyad gerekli" }
         dbQuery {
-            Access.requireStaffGroup(user, parseUuid(req.groupId, "groupId"))
+            Access.requireStaffGroup(context, parseUuid(req.groupId, "groupId"))
             val id = UUID.randomUUID()
             Participants.insert {
                 it[Participants.id] = id
@@ -227,9 +227,14 @@ fun ApiRegistry.authFeature(s: Services) {
         val req = body
         ensure(req.firstName.isNotBlank() && req.lastName.isNotBlank()) { "Ad ve soyad gerekli" }
         dbQuery {
-            Access.requireParticipant(user, id)
+            val current = Access.requireParticipant(context, id)
             val groupId = parseUuid(req.groupId, "groupId")
-            Access.requireStaffGroup(user, groupId)
+            Access.requireStaffGroup(context, groupId)
+            // Sınıfa atama ve arşivleme (kayıt silme) yalnız müdürün işidir; öğretmen ve muhasebe bilgileri düzeltir.
+            val assignmentChanged = groupId != current[Participants.groupId] || req.active != current[Participants.active]
+            if (assignmentChanged && !AccessRules.canAssignOrArchiveParticipant(user.role)) {
+                forbidden("Çocuğu sınıfa atama ve kaydı arşivleme yalnızca müdürün yetkisindedir")
+            }
             // Sağlık alanlarını göremeyen personel (ör. sekreter) onları istemeden silmesin: gönderilmezse eski değer kalır.
             val health = AccessRules.canSeeHealth(user.role)
             Participants.update({ Participants.id eq id }) {
@@ -250,7 +255,7 @@ fun ApiRegistry.authFeature(s: Services) {
         ensure(req.relation.isNotBlank()) { "Yakınlık gerekli (ör. Anne, Baba)" }
         dbQuery {
             val participantId = parseUuid(req.participantId, "participantId")
-            Access.requireActiveParticipant(user, participantId)
+            Access.requireActiveParticipant(context, participantId)
             val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
             val expiresAt = s.clock.now() + 14.days
             Invites.insert {
@@ -269,7 +274,7 @@ fun ApiRegistry.authFeature(s: Services) {
     handle(Api.invites) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(user, participantId)
+            Access.requireParticipant(context, participantId)
             Invites.selectAll().where { Invites.participantId eq participantId }.orderBy(Invites.createdAt, SortOrder.DESC)
                 .map {
                     InviteDto(it[Invites.code], participantId.toString(), it[Invites.relation], it[Invites.expiresAt], it[Invites.usedAt], inviteLink(s, it[Invites.code]))
@@ -281,8 +286,8 @@ fun ApiRegistry.authFeature(s: Services) {
 fun inviteLink(s: Services, code: String) = "${s.config.webBaseUrl}/davet/$code"
 
 /** Rolüne göre kullanıcının görebildiği gruplar, öğretmen adları ve çocuk sayılarıyla. */
-fun groupsFor(user: UserPrincipal): List<GroupDto> {
-    val ids = Access.groupIds(user)
+fun groupsFor(context: UserContext): List<GroupDto> {
+    val ids = Access.groupIds(context)
     if (ids.isEmpty()) return emptyList()
     val counts = Participants.select(Participants.groupId, Participants.id.count())
         .where { (Participants.groupId inList ids) and (Participants.active eq true) }

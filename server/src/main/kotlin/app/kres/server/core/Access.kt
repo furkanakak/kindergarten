@@ -2,7 +2,10 @@ package app.kres.server.core
 
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.db.*
+import app.kres.shared.model.AccessRules
+import app.kres.shared.model.Permission
 import app.kres.shared.model.Role
+import app.kres.shared.model.TeacherScope
 import org.jetbrains.exposed.sql.ResultRow
 import org.jetbrains.exposed.sql.JoinType
 import org.jetbrains.exposed.sql.and
@@ -10,58 +13,123 @@ import org.jetbrains.exposed.sql.selectAll
 import java.util.UUID
 
 /**
- * Veri düzeyi yetki kuralları. Tümü sunucuda uygulanır; istemciye güvenilmez.
+ * Veri düzeyi yetki kuralları. Tümü sunucuda uygulanır; istemciye güvenilmez. Kimin hangi sınıfı ve çocuğu
+ * gördüğünün tek kaynağı bu nesnedir (bkz. shared AccessRules):
  *
- * - Yönetici: kurumundaki her şey.
- * - Personel (muhasebe, sekreter): kurumdaki tüm gruplar; ama hangi uç noktaları çağırabileceğini
- *   sözleşmedeki rol ve izinler sınırlar (ör. günlük rapor ve fotoğraflar sınıf personeline açıktır).
- * - Öğretmen / servis görevlisi: yalnızca atandığı gruplar ve o gruplardaki çocuklar.
+ * - Müdür ve öğretmen: kurumdaki bütün sınıflar ve çocuklar. "Öğretmen yalnızca kendi sınıfı" kurum ayarı
+ *   gelirse kapsam [teacherScope]'tan okunur; burada atanmış sınıflara daralır, başka hiçbir yer değişmez.
+ * - Paket personeli (muhasebe): bütün sınıflar; hangi uç noktaları çağırabileceğini rol ve paket sınırlar
+ *   (ör. günlük bakım ve fotoğraflar muhasebeye kapalıdır).
+ * - Servis (servis görevlisi ya da servis paketli personel): yalnızca kendi rotalarındaki çocuklar ve onların sınıfları.
+ *   Servis paketli öğretmen öğretmen kapsamında kalır (roller birleşir, kapsam genişler).
  * - Veli: yalnızca kendi çocukları (fotoğraf dahil: yalnızca çocuğunun etiketli olduğu medya).
  *
  * Bu fonksiyonlar bir `dbQuery` içinden çağrılır.
  */
 object Access {
 
-    fun groupIds(user: UserPrincipal): Set<UUID> = when (user.role) {
-        Role.ADMIN, Role.STAFF -> Groups.select(Groups.id).where { Groups.orgId eq user.orgId }.map { it[Groups.id] }.toSet()
-        Role.TEACHER, Role.DRIVER -> StaffGroups.select(StaffGroups.groupId).where { StaffGroups.userId eq user.userId }
-            .map { it[StaffGroups.groupId] }.toSet()
-        // Veli yalnızca okulda kaydı süren (arşivlenmemiş) çocuklarının sınıflarını görür: ayrılan çocuğun
-        // eski sınıfının yeni duyuru, etkinlik ve anketleri veliye gitmez. Çocuğun kendi geçmişi açık kalır.
-        Role.GUARDIAN -> {
+    /** Öğretmenin veri kapsamı. Kurum ayarı eklenene kadar herkes için [AccessRules.defaultTeacherScope]. */
+    @Suppress("UNUSED_PARAMETER")
+    fun teacherScope(orgId: UUID): TeacherScope = AccessRules.defaultTeacherScope
+
+    /**
+     * Personelin görebildiği çocuklar: null = kurumdaki bütün çocuklar; dolu küme = yalnızca bunlar.
+     * Veli için kullanılmaz ([childIds]).
+     */
+    fun staffChildScope(ctx: UserContext): Set<UUID>? {
+        val user = ctx.principal
+        val wide = when (user.role) {
+            Role.ADMIN -> true
+            Role.TEACHER -> teacherScope(user.orgId) == TeacherScope.ALL_CLASSES
+            // Paket personeli: muhasebe paketi kayıt bilgisini (bütün çocuklar) açar; servis yalnızca rotasını görür.
+            Role.STAFF, Role.DRIVER -> Permission.ENROLLMENT in ctx.permissions
+            Role.GUARDIAN -> false
+        }
+        if (wide) return null
+        val own = buildSet {
+            if (user.role == Role.TEACHER) {
+                val groups = assignedGroupIds(user.userId)
+                if (groups.isNotEmpty()) addAll(Participants.select(Participants.id).where { Participants.groupId inList groups }.map { it[Participants.id] })
+            }
+            if (Role.DRIVER in ctx.roles) addAll(routeChildIds(user.userId))
+        }
+        return own
+    }
+
+    fun groupIds(ctx: UserContext): Set<UUID> {
+        val user = ctx.principal
+        if (user.role == Role.GUARDIAN) {
+            // Veli yalnızca okulda kaydı süren (arşivlenmemiş) çocuklarının sınıflarını görür: ayrılan çocuğun
+            // eski sınıfının yeni duyuru, etkinlik ve anketleri veliye gitmez. Çocuğun kendi geçmişi açık kalır.
             val children = childIds(user)
-            if (children.isEmpty()) emptySet()
+            return if (children.isEmpty()) emptySet()
             else Participants.select(Participants.groupId).where { (Participants.id inList children) and (Participants.active eq true) }
                 .map { it[Participants.groupId] }.toSet()
         }
+        val scope = staffChildScope(ctx)
+            ?: return Groups.select(Groups.id).where { Groups.orgId eq user.orgId }.map { it[Groups.id] }.toSet()
+        val fromChildren = if (scope.isEmpty()) emptySet()
+        else Participants.select(Participants.groupId).where { Participants.id inList scope }.map { it[Participants.groupId] }.toSet()
+        val assigned = if (user.role == Role.TEACHER) assignedGroupIds(user.userId) else emptySet()
+        return fromChildren + assigned
     }
+
+    /** Müdürün öğretmene atadığı sınıflar (öğretmen adlarını göstermek ve bildirimleri yönlendirmek için). */
+    fun assignedGroupIds(userId: UUID): Set<UUID> =
+        StaffGroups.select(StaffGroups.groupId).where { StaffGroups.userId eq userId }.map { it[StaffGroups.groupId] }.toSet()
+
+    /** Kişinin sürdüğü rotalardaki çocuklar. */
+    fun routeChildIds(userId: UUID): Set<UUID> =
+        RouteStops.join(RouteDrivers, JoinType.INNER, RouteStops.routeId, RouteDrivers.routeId)
+            .select(RouteStops.participantId).where { RouteDrivers.userId eq userId }
+            .map { it[RouteStops.participantId] }.toSet()
 
     fun childIds(user: UserPrincipal): Set<UUID> =
         Guardianships.select(Guardianships.participantId).where { Guardianships.userId eq user.userId }
             .map { it[Guardianships.participantId] }.toSet()
 
+    /**
+     * Bakım kapsamı: yoklama, teslim zinciri, günlük bakım. Muhasebe paketi kayıt bilgisini açar ama çocuğun günlük
+     * bakımını açmaz; paket personeli (servis + muhasebe) burada yalnızca kendi rotasını görür. Müdür ve öğretmen için
+     * kayıt kapsamıyla aynıdır.
+     */
+    val UserContext.care: UserContext
+        get() = if (principal.role == Role.ADMIN || principal.role == Role.TEACHER) this
+        else copy(permissions = permissions - Permission.ENROLLMENT)
+
     /** Personelin bir grup üzerinde çalışma yetkisi. Veliye her zaman kapalı. */
-    fun requireStaffGroup(user: UserPrincipal, groupId: UUID): ResultRow {
+    fun requireStaffGroup(ctx: UserContext, groupId: UUID): ResultRow {
+        val user = ctx.principal
         val group = Groups.selectAll().where { (Groups.id eq groupId) and (Groups.orgId eq user.orgId) }.singleOrNull()
             ?: notFound("Grup bulunamadı")
-        when (user.role) {
-            Role.ADMIN, Role.STAFF -> Unit
-            Role.TEACHER, Role.DRIVER -> if (groupId !in groupIds(user)) forbidden("Bu sınıfa erişiminiz yok")
-            Role.GUARDIAN -> forbidden()
-        }
+        if (user.role == Role.GUARDIAN) forbidden()
+        if (staffChildScope(ctx) != null && groupId !in groupIds(ctx)) forbidden("Bu sınıfa erişiminiz yok")
         return group
     }
 
-    /** Okuma yetkisi: velinin çocuğu ya da personelin grubundaki çocuk. */
-    fun requireParticipant(user: UserPrincipal, participantId: UUID): ResultRow {
+    /**
+     * Bir grubun, kişinin görebildiği aktif çocukları. Servis bir sınıfın yalnızca kendi rotasındaki çocuklarını görür.
+     */
+    fun visibleChildrenOf(ctx: UserContext, groupId: UUID, includeInactive: Boolean = false): List<ResultRow> {
+        val scope = staffChildScope(ctx)
+        return Participants.selectAll()
+            .where {
+                var op = Participants.groupId eq groupId
+                if (!includeInactive) op = op and (Participants.active eq true)
+                if (scope != null) op = op and (Participants.id inList scope)
+                op
+            }
+            .orderBy(Participants.firstName).toList()
+    }
+
+    /** Okuma yetkisi: velinin çocuğu ya da personelin kapsamındaki çocuk. */
+    fun requireParticipant(ctx: UserContext, participantId: UUID): ResultRow {
+        val user = ctx.principal
         val row = Participants.selectAll()
             .where { (Participants.id eq participantId) and (Participants.orgId eq user.orgId) }
             .singleOrNull() ?: notFound("Çocuk bulunamadı")
-        val allowed = when (user.role) {
-            Role.ADMIN, Role.STAFF -> true
-            Role.TEACHER, Role.DRIVER -> row[Participants.groupId] in groupIds(user)
-            Role.GUARDIAN -> isGuardianOf(user, participantId)
-        }
+        val allowed = if (user.role == Role.GUARDIAN) isGuardianOf(user, participantId)
+        else staffChildScope(ctx)?.contains(participantId) ?: true
         if (!allowed) notFound("Çocuk bulunamadı") // Varlığını da sızdırmayalım.
         return row
     }
@@ -77,15 +145,19 @@ object Access {
     }
 
     /** [requireParticipant] + [requireActive]: yazma işlemleri için. */
-    fun requireActiveParticipant(user: UserPrincipal, participantId: UUID): ResultRow =
-        requireParticipant(user, participantId).also(::requireActive)
+    fun requireActiveParticipant(ctx: UserContext, participantId: UUID): ResultRow =
+        requireParticipant(ctx, participantId).also(::requireActive)
 
     /**
      * Bir kaydı düzeltme / silme yetkisi: kaydı oluşturan kişi ya da kurum yöneticisi.
      * Öğretmen başka öğretmenin duyurusunu, veli başka velinin girdiği ilacı değiştiremez.
      */
-    fun requireAuthorOrAdmin(user: UserPrincipal, authorId: UUID) {
-        if (!user.isAdmin && authorId != user.userId) forbidden("Bu kaydı yalnızca oluşturan kişi ya da yönetici değiştirebilir")
+    /**
+     * Kaydı değiştirebilir mi? Müdür ve öğretmen kurumun kaydını (başkasının girdiği dahil) düzeltebilir; veli ve
+     * paket personeli yalnızca kendi girdiğini.
+     */
+    fun requireAuthorOrClassroom(user: UserPrincipal, authorId: UUID) {
+        if (user.role !in AccessRules.CLASSROOM && authorId != user.userId) forbidden("Bu kaydı yalnızca oluşturan kişi ya da sınıf personeli değiştirebilir")
     }
 
     /**

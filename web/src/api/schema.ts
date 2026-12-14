@@ -367,13 +367,13 @@ export interface paths {
         };
         /**
          * Personel hesapları, izinleri ve sınıfları
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         * @description Roller: ADMIN · İzin: STAFF
          */
         get: operations["getStaff"];
         put?: never;
         /**
          * Personel hesabı açar; şifre belirleme linki döner
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         * @description Roller: ADMIN · İzin: STAFF
          */
         post: operations["postStaff"];
         delete?: never;
@@ -392,7 +392,7 @@ export interface paths {
         get?: never;
         /**
          * Rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         * @description Roller: ADMIN · İzin: STAFF
          */
         put: operations["putStaffUserId"];
         post?: never;
@@ -413,7 +413,7 @@ export interface paths {
         put?: never;
         /**
          * Personel için şifre sıfırlama linki üretir
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         * @description Roller: ADMIN · İzin: STAFF
          */
         post: operations["postStaffUserIdPasswordReset"];
         delete?: never;
@@ -433,7 +433,7 @@ export interface paths {
         put?: never;
         /**
          * Kişiyi sistemden çıkarır: hesap pasife alınır, oturumları hemen düşer; kayıt silinmez
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         * @description Roller: ADMIN · İzin: STAFF
          */
         post: operations["postStaffUserIdDeactivate"];
         delete?: never;
@@ -453,7 +453,7 @@ export interface paths {
         put?: never;
         /**
          * Sistemden çıkarılan kişinin hesabını geri açar
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         * @description Roller: ADMIN · İzin: STAFF
          */
         post: operations["postStaffUserIdReactivate"];
         delete?: never;
@@ -471,7 +471,7 @@ export interface paths {
         };
         /**
          * Yetki değişiklik kaydı: hesap açma, rol, izin, çıkarma ve geri açma; kim, kime, ne zaman (yeniden eskiye)
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: STAFF
+         * @description Roller: ADMIN · İzin: STAFF
          */
         get: operations["getStaffAccessLog"];
         put?: never;
@@ -529,7 +529,7 @@ export interface paths {
         /** Çocuk ayrıntısı ve velileri (telefon yalnızca sınıf ve kayıt personeline) */
         get: operations["getParticipantsParticipantId"];
         /**
-         * Çocuk kaydını güncelle ya da arşivle
+         * Çocuk kaydını güncelle; sınıf değiştirme ve arşivleme (kayıt silme) yalnızca müdür
          * @description İzin: ENROLLMENT
          */
         put: operations["putParticipantsParticipantId"];
@@ -550,8 +550,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Yeni çocuk kaydı
-         * @description İzin: ENROLLMENT
+         * Yeni çocuk kaydı ve sınıfa atama (yalnızca müdür)
+         * @description Roller: ADMIN
          */
         post: operations["postParticipants"];
         delete?: never;
@@ -723,7 +723,7 @@ export interface paths {
         put?: never;
         /**
          * Veli ilaç talimatı girer (sağlık rızası gerekir)
-         * @description Roller: GUARDIAN, ADMIN · Modül: MEDICATION
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION
          */
         post: operations["postParticipantsParticipantIdMedications"];
         delete?: never;
@@ -742,13 +742,13 @@ export interface paths {
         get?: never;
         /**
          * Talimatı düzelt ya da erken bitir (giren veli veya yönetici)
-         * @description Roller: GUARDIAN, ADMIN · Modül: MEDICATION
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION
          */
         put: operations["putMedicationsMedicationId"];
         post?: never;
         /**
          * Henüz doz verilmemiş talimatı sil (giren veli veya yönetici)
-         * @description Roller: GUARDIAN, ADMIN · Modül: MEDICATION
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: MEDICATION
          */
         delete: operations["deleteMedicationsMedicationId"];
         options?: never;
@@ -811,7 +811,7 @@ export interface paths {
         put?: never;
         /**
          * Aşı kaydı ekle (sağlık rızası gerekir)
-         * @description Roller: GUARDIAN, ADMIN · Modül: VACCINATION
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION
          */
         post: operations["postParticipantsParticipantIdVaccinations"];
         delete?: never;
@@ -830,13 +830,13 @@ export interface paths {
         get?: never;
         /**
          * Aşı kaydını düzelt
-         * @description Roller: GUARDIAN, ADMIN · Modül: VACCINATION
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION
          */
         put: operations["putVaccinationsVaccinationId"];
         post?: never;
         /**
          * Aşı kaydını sil
-         * @description Roller: GUARDIAN, ADMIN · Modül: VACCINATION
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: VACCINATION
          */
         delete: operations["deleteVaccinationsVaccinationId"];
         options?: never;
@@ -1127,6 +1127,74 @@ export interface paths {
          * @description Roller: ADMIN, TEACHER, DRIVER · Modül: HANDOVER
          */
         delete: operations["deleteHandoversHandoverId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transport/routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rotalar (servis görevlisi yalnızca kendi rotalarını görür)
+         * @description İzin: TRANSPORT · Modül: HANDOVER
+         */
+        get: operations["getTransportRoutes"];
+        put?: never;
+        /**
+         * Rota oluştur: görevli ve duraklar (yalnızca müdür)
+         * @description Roller: ADMIN · Modül: HANDOVER
+         */
+        post: operations["postTransportRoutes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transport/routes/{routeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Rotayı yenile (yalnızca müdür)
+         * @description Roller: ADMIN · Modül: HANDOVER
+         */
+        put: operations["putTransportRoutesRouteId"];
+        post?: never;
+        /**
+         * Rotayı sil (yalnızca müdür); teslim kayıtları kalır
+         * @description Roller: ADMIN · Modül: HANDOVER
+         */
+        delete: operations["deleteTransportRoutesRouteId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/transport/routes/{routeId}/day": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Rotanın günü: duraklar, yoklama durumu, teslim zinciri
+         * @description İzin: TRANSPORT · Modül: HANDOVER
+         */
+        get: operations["getTransportRoutesRouteIdDay"];
+        put?: never;
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2466,6 +2534,7 @@ export interface components {
             user: components["schemas"]["UserDto"];
             organization: components["schemas"]["OrganizationDto"];
             groups: components["schemas"]["GroupDto"][];
+            assignedGroupIds?: string[];
             children: components["schemas"]["ParticipantDto"][];
             /** Format: int32 */
             unreadNotifications: number;
@@ -2683,7 +2752,7 @@ export interface components {
         /** @enum {string} */
         PasswordTokenPurpose: "SETUP" | "RESET";
         /** @enum {string} */
-        Permission: "FEES" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "SETTINGS" | "STAFF";
+        Permission: "FEES" | "TRANSPORT" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "REPORTS" | "SETTINGS" | "STAFF";
         PlanDto: {
             id: string;
             code: string;
@@ -2810,6 +2879,36 @@ export interface components {
         };
         /** @enum {string} */
         Role: "ADMIN" | "TEACHER" | "STAFF" | "DRIVER" | "GUARDIAN";
+        RouteDayDto: {
+            route: components["schemas"]["TransportRouteDto"];
+            /** Format: date */
+            date: string;
+            stops: components["schemas"]["RouteDayStopDto"][];
+        };
+        RouteDayStopDto: {
+            stop: components["schemas"]["RouteStopDto"];
+            attendance: components["schemas"]["AttendanceStatus"];
+            guardianNote?: string | null;
+            handovers: components["schemas"]["HandoverDto"][];
+        };
+        RouteDriverDto: {
+            userId: string;
+            displayName: string;
+        };
+        RouteStopDto: {
+            participantId: string;
+            participantName: string;
+            groupId: string;
+            groupName: string;
+            photoUrl?: string | null;
+            stopName?: string | null;
+            /** Format: int32 */
+            position: number;
+        };
+        RouteStopInput: {
+            participantId: string;
+            stopName?: string | null;
+        };
         SavePlanRequest: {
             code: string;
             name: string;
@@ -2818,6 +2917,11 @@ export interface components {
             features: components["schemas"]["Feature"][];
             maxParticipants?: number | null;
             active?: boolean;
+        };
+        SaveRouteRequest: {
+            name: string;
+            driverIds: string[];
+            stops: components["schemas"]["RouteStopInput"][];
         };
         SaveVaccinationRequest: {
             vaccine: string;
@@ -2923,6 +3027,12 @@ export interface components {
             /** Format: int32 */
             unreadCount: number;
         };
+        TransportRouteDto: {
+            id: string;
+            name: string;
+            drivers: components["schemas"]["RouteDriverDto"][];
+            stops: components["schemas"]["RouteStopDto"][];
+        };
         UpdateAnnouncementRequest: {
             title: string;
             body: string;
@@ -3019,6 +3129,7 @@ export interface components {
             email?: string | null;
             phone?: string | null;
             permissions?: components["schemas"]["Permission"][];
+            roles?: components["schemas"]["Role"][];
         };
         VaccinationDto: {
             id: string;
@@ -3159,7 +3270,13 @@ export type RedeemInviteRequest = components['schemas']['RedeemInviteRequest'];
 export type RegisterDeviceRequest = components['schemas']['RegisterDeviceRequest'];
 export type ReportAbsenceRequest = components['schemas']['ReportAbsenceRequest'];
 export type Role = components['schemas']['Role'];
+export type RouteDayDto = components['schemas']['RouteDayDto'];
+export type RouteDayStopDto = components['schemas']['RouteDayStopDto'];
+export type RouteDriverDto = components['schemas']['RouteDriverDto'];
+export type RouteStopDto = components['schemas']['RouteStopDto'];
+export type RouteStopInput = components['schemas']['RouteStopInput'];
 export type SavePlanRequest = components['schemas']['SavePlanRequest'];
+export type SaveRouteRequest = components['schemas']['SaveRouteRequest'];
 export type SaveVaccinationRequest = components['schemas']['SaveVaccinationRequest'];
 export type SendFeeReminderRequest = components['schemas']['SendFeeReminderRequest'];
 export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResponse'];
@@ -3177,6 +3294,7 @@ export type StartPasswordResetRequest = components['schemas']['StartPasswordRese
 export type TextEntryDto = components['schemas']['TextEntryDto'];
 export type TextPackDto = components['schemas']['TextPackDto'];
 export type ThreadDto = components['schemas']['ThreadDto'];
+export type TransportRouteDto = components['schemas']['TransportRouteDto'];
 export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
 export type UpdateBrandingRequest = components['schemas']['UpdateBrandingRequest'];
 export type UpdateEventRequest = components['schemas']['UpdateEventRequest'];
@@ -5517,6 +5635,168 @@ export interface operations {
             };
         };
     };
+    getTransportRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportRouteDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postTransportRoutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportRouteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putTransportRoutesRouteId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransportRouteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteTransportRoutesRouteId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getTransportRoutesRouteIdDay: {
+        parameters: {
+            query?: {
+                /** @description YYYY-AA-GG; verilmezse kurumun bugünü */
+                date?: string;
+            };
+            header?: never;
+            path: {
+                routeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RouteDayDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getPolls: {
         parameters: {
             query?: never;
@@ -7336,7 +7616,7 @@ export const mediaKindValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const moodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Mood"]> = ["HAPPY", "CALM", "TIRED", "UPSET", "SICK"];
 export const organizationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OrganizationStatus"]> = ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"];
 export const passwordTokenPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PasswordTokenPurpose"]> = ["SETUP", "RESET"];
-export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "ENROLLMENT", "ORG_BROADCAST", "MENU", "SETTINGS", "STAFF"];
+export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "TRANSPORT", "ENROLLMENT", "ORG_BROADCAST", "MENU", "REPORTS", "SETTINGS", "STAFF"];
 export const platformRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformRole"]> = ["ADMIN", "SUPPORT", "FINANCE"];
 export const roleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Role"]> = ["ADMIN", "TEACHER", "STAFF", "DRIVER", "GUARDIAN"];
 export const staffAccessActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["StaffAccessAction"]> = ["CREATED", "ROLE_CHANGED", "PERMISSION_GRANTED", "PERMISSION_REVOKED", "DEACTIVATED", "REACTIVATED"];

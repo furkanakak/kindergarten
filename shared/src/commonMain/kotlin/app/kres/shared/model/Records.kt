@@ -109,7 +109,7 @@ data class CreateStaffRequest(
     val role: Role,
     val phone: String? = null,
     val permissions: List<Permission> = emptyList(),
-    /** Öğretmen ve servis görevlisinin sorumlu olduğu sınıflar. */
+    /** Öğretmenin atandığı sınıflar (yalnızca öğretmen; servis görevlisi rotaya atanır). */
     val groupIds: List<String> = emptyList(),
 )
 
