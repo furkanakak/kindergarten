@@ -44,6 +44,9 @@ object StorageKeys {
 
     fun participantPhoto(orgId: String, participantId: String): String = "org/$orgId/participants/$participantId.png"
 
+    /** Sürüm adda durur: logo değişince adres de değişir, eski önbellekler yeni logoyu hemen alır. */
+    fun logo(orgId: String, version: Int, contentType: String): String = "org/$orgId/branding/logo-v$version.${extensionFor(contentType)}"
+
     /** Yol geçişi (../) ve beklenmeyen karakterlere karşı. */
     fun isSafe(key: String): Boolean =
         key.startsWith("org/") && !key.contains("..") && key.all { it.isLetterOrDigit() || it in "/-_." }

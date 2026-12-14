@@ -1,18 +1,28 @@
 @import "tailwindcss";
 
 /*
- * Tema. `--brand` kurumun ana rengidir (BrandingDto.primaryColor); oturum açılınca AppShell onu
- * kurumun rengiyle değiştirir. Kuruma özel (white label) derlemede yalnızca bu değişkenler değişir.
+ * Tema. Değişkenler kurumun paletidir (BrandingDto.palette; Platform Yönetimi'nden yönetilir). Oturum açılınca
+ * AppShell, giriş ekranında AuthFrame bunları kurumun renkleriyle değiştirir; aşağıdakiler varsayılan şablondur.
  */
 :root {
   --brand: #2f7d6d;
   --brand-contrast: #ffffff;
+  --brand-secondary: #7a5c1e;
+  --brand-on-secondary: #ffffff;
+  --brand-bg: #f7f7f5;
+  --brand-surface: #ffffff;
+  --brand-ink: #1c1b1f;
 }
 
 @theme inline {
   --color-brand: var(--brand);
   --color-brand-contrast: var(--brand-contrast);
-  --color-brand-soft: color-mix(in srgb, var(--brand) 12%, white);
+  --color-brand-soft: color-mix(in srgb, var(--brand) 12%, var(--brand-surface));
+  --color-brand-secondary: var(--brand-secondary);
+  --color-brand-on-secondary: var(--brand-on-secondary);
+  --color-brand-bg: var(--brand-bg);
+  --color-brand-surface: var(--brand-surface);
+  --color-brand-ink: var(--brand-ink);
   --font-sans: var(--font-sans-family), ui-sans-serif, system-ui, sans-serif;
 }
 

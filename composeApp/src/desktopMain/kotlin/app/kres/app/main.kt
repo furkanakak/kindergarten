@@ -1,5 +1,6 @@
 package app.kres.app
 
+import app.kres.app.data.storage.PreferencesCacheStore
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
@@ -16,6 +17,7 @@ fun main() {
         platform = PlatformDependencies(
             httpEngine = Java.create(),
             tokenStore = PreferencesTokenStore(),
+            cacheStore = PreferencesCacheStore(),
         ),
     )
     application {

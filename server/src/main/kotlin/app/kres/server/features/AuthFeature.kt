@@ -4,6 +4,7 @@ import app.kres.server.auth.Codes
 import app.kres.server.auth.LoginThrottle
 import app.kres.server.auth.Passwords
 import app.kres.server.auth.UserPrincipal
+import app.kres.server.core.Branding
 import app.kres.server.core.*
 import app.kres.server.db.*
 import app.kres.shared.api.Api
@@ -110,7 +111,15 @@ fun ApiRegistry.authFeature(s: Services) {
     handle(Api.branding) {
         val orgId = pathId("organizationId")
         dbQuery {
-            Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull()?.toBrandingDto(s.storage)
+            Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull()?.let { Branding.toDto(it, s.storage) }
+                ?: notFound("Kurum bulunamadı")
+        }
+    }
+
+    handle(Api.brandingBySlug) {
+        val slug = pathString("slug").lowercase()
+        dbQuery {
+            Organizations.selectAll().where { Organizations.slug eq slug }.singleOrNull()?.let { Branding.toDto(it, s.storage) }
                 ?: notFound("Kurum bulunamadı")
         }
     }

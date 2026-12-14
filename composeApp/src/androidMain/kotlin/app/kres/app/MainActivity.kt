@@ -1,5 +1,6 @@
 package app.kres.app
 
+import app.kres.app.data.storage.SharedPreferencesCacheStore
 import android.app.Application
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -23,6 +24,7 @@ class KresApplication : Application() {
             platform = PlatformDependencies(
                 httpEngine = OkHttp.create(),
                 tokenStore = KeystoreTokenStore(this),
+                cacheStore = SharedPreferencesCacheStore(this),
             ),
         )
     }

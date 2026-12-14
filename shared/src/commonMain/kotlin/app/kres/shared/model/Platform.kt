@@ -66,14 +66,41 @@ fun effectivePermissions(role: Role, granted: Collection<Permission>): Set<Permi
     Role.TEACHER, Role.STAFF, Role.DRIVER -> granted.toSet()
 }
 
+/**
+ * Kurumun markası: ad, logo ve renk paleti. Uygulama ve web girişte ve her açılışta bunu sunucudan alır;
+ * Platform Yönetimi'nde yapılan değişiklik yeni sürüm gerektirmeden görünür.
+ */
 @Serializable
 data class BrandingDto(
-    /** Uygulamada görünen ad (ör. "Papatya Kreş"). Ortak uygulamada kurum adıdır. */
+    /** Uygulamada görünen ad (ör. "Papatya Kreş"). */
     val displayName: String,
-    /** Ana renk, #RRGGBB. */
+    /** Ana renk, #RRGGBB. [palette]'in primary değeriyle aynıdır; eski istemciler için durur. */
     val primaryColor: String,
     val logoUrl: String? = null,
+    val palette: BrandPalette,
+    /** Hazır şablonun kimliği ([BrandPalettes]); özel palette null. */
+    val paletteId: String? = null,
+    /** Her marka değişikliğinde artar; istemci önbelleği bununla tazelenir. */
+    val version: Int,
+    /** Kuruma özel giriş adresi için kısa ad (web: /giris?kurum=slug). */
+    val slug: String? = null,
 )
+
+/**
+ * Platform Yönetimi'nden marka güncelleme. [paletteId] verilirse o şablon kullanılır, verilmezse [palette] zorunludur.
+ * Sunucu renkleri ve kontrastı denetler; okunmayan palet 400 ile reddedilir.
+ */
+@Serializable
+data class UpdateBrandingRequest(
+    val displayName: String,
+    val slug: String? = null,
+    val paletteId: String? = null,
+    val palette: BrandPalette? = null,
+)
+
+/** Logo yükleme: base64 kodlu PNG, JPEG ya da WebP (en çok [BrandLogo.MAX_BYTES]). null logoyu kaldırır. */
+@Serializable
+data class UpdateLogoRequest(val dataBase64: String? = null)
 
 @Serializable
 data class UpdateFeaturesRequest(val enabled: List<Feature>)

@@ -14,11 +14,11 @@ import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
 import { Field, Input, Select, Textarea } from "@/components/ui/form";
 import { Badge, Card, Detail, PageHeader } from "@/components/ui/layout";
-import { organizationsKey, statusTone } from "./organizations";
+import { detailKey, organizationsKey, statusTone } from "./organizations";
+import { OrganizationBrandingCard } from "./organization-branding";
 import { OrganizationStaffCard, OrganizationStaffLogCard } from "./organization-staff";
 import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
 
-const detailKey = (id: string) => ["platform-organization", id] as const;
 
 export function OrganizationDetailScreen() {
   const { id } = useParams<{ id: string }>();
@@ -69,6 +69,9 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
           <AccountCard detail={detail} />
           <FeaturesCard detail={detail} editable={can("PUT /api/platform/organizations/{organizationId}/features")} />
           <AdminsCard detail={detail} onLink={(l, recipient) => setLink({ link: l, recipient })} />
+          {can("GET /api/platform/organizations/{organizationId}/branding") && (
+            <OrganizationBrandingCard organizationId={o.id} editable={can("PUT /api/platform/organizations/{organizationId}/branding")} />
+          )}
           {can("GET /api/platform/organizations/{organizationId}/staff") && <OrganizationStaffCard organizationId={o.id} />}
           <NotesCard detail={detail} />
           {can("GET /api/platform/organizations/{organizationId}/staff-log") && <OrganizationStaffLogCard organizationId={o.id} />}

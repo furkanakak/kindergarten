@@ -48,6 +48,12 @@ object PlatformApi {
     val updateFeatureOverrides = psend<UpdateFeatureOverridesRequest, PlatformOrganizationDetailDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/features", "Kuruma özel modül aç / kapat (paket varsayılanının üstüne)", SUPPORT_DESK)
     val addNote = psend<AddNoteRequest, OrganizationNoteDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/notes", "Kuruma iç not ekle")
 
+    // ---- Marka ----
+    val paletteTemplates = pget<List<PaletteTemplate>>("/api/platform/palette-templates", "Hazır renk paletleri", SUPPORT_DESK)
+    val organizationBranding = pget<BrandingDto>("/api/platform/organizations/{organizationId}/branding", "Kurumun markası: ad, kısa ad, logo, palet", SUPPORT_DESK)
+    val updateBranding = psend<UpdateBrandingRequest, BrandingDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/branding", "Kurumun adını, kısa adını ve paletini değiştir (şablon ya da özel; kontrast denetlenir)", SUPPORT_DESK)
+    val updateLogo = psend<UpdateLogoRequest, BrandingDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/logo", "Kurum logosunu yükle ya da kaldır (PNG, JPEG, WebP; en çok 512 KB)", SUPPORT_DESK)
+
     // ---- Destek ----
     val createInstitutionAdmin = psend<CreateInstitutionAdminRequest, InstitutionAdminResponse>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/admins", "Kurum yöneticisi hesabı aç", SUPPORT_DESK)
     val organizationStaff = pget<List<PlatformStaffMemberDto>>("/api/platform/organizations/{organizationId}/staff", "Kurumun öğretmen ve personeli: ad, rol, son giriş, durum (çocuk verisi yok)", SUPPORT_DESK)
@@ -83,6 +89,7 @@ object PlatformApi {
     val all: List<Endpoint<*, *>> = listOf(
         login, logout, me,
         organizations, organization, createOrganization, updateOrganization, updateFeatureOverrides, addNote,
+        paletteTemplates, organizationBranding, updateBranding, updateLogo,
         createInstitutionAdmin, organizationStaff, deactivateStaff, reactivateStaff, updateStaffAccess, organizationStaffLog, startPasswordReset,
         plans, createPlan, updatePlan,
         announcements, createAnnouncement,

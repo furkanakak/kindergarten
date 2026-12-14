@@ -1,5 +1,6 @@
 package app.kres.app
 
+import app.kres.app.data.storage.UserDefaultsCacheStore
 import androidx.compose.ui.window.ComposeUIViewController
 import app.kres.app.config.AppConfig
 import app.kres.app.data.storage.KeychainTokenStore
@@ -13,6 +14,7 @@ private val container: AppContainer by lazy {
         platform = PlatformDependencies(
             httpEngine = Darwin.create(),
             tokenStore = KeychainTokenStore(),
+            cacheStore = UserDefaultsCacheStore(),
         ),
     )
 }

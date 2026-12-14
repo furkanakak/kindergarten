@@ -15,6 +15,11 @@ object Organizations : Table("organizations") {
     val city = text("city").nullable()
     val brandColor = text("brand_color")
     val logoKey = text("logo_key").nullable()
+    val slug = text("slug").nullable()
+    /** Hazır şablon kimliği; özel palette null ve palet [brandPalette]'te JSON olarak durur. */
+    val paletteId = text("palette_id").nullable()
+    val brandPalette = text("brand_palette").nullable()
+    val brandVersion = integer("brand_version").default(1)
     val createdAt = timestamp("created_at")
     val status = text("status")
     val planId = uuid("plan_id").nullable()

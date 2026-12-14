@@ -12,6 +12,8 @@ object DemoData {
     const val ORG_NAME = "Papatya Çocuk Evi"
     const val ORG_CITY = "İstanbul, Kadıköy"
     const val BRAND_COLOR = "#2F7D6D"
+    /** Kuruma özel giriş adresi: /giris?kurum=papatya */
+    const val ORG_SLUG = "papatya"
 
     data class Staff(val name: String, val email: String, val phone: String)
 

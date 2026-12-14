@@ -1,5 +1,6 @@
 package app.kres.server.features
 
+import app.kres.server.core.Branding
 import app.kres.server.core.Policy
 import app.kres.server.db.*
 import app.kres.server.storage.ObjectStorage
@@ -24,11 +25,6 @@ fun ResultRow.toUserDto(): UserDto {
     )
 }
 
-fun ResultRow.toBrandingDto(storage: ObjectStorage) = BrandingDto(
-    displayName = this[Organizations.name],
-    primaryColor = this[Organizations.brandColor],
-    logoUrl = this[Organizations.logoKey]?.let { storage.presignDownload(it) },
-)
 
 fun ResultRow.toOrganizationDto(storage: ObjectStorage) = OrganizationDto(
     id = this[Organizations.id].toString(),
@@ -36,7 +32,7 @@ fun ResultRow.toOrganizationDto(storage: ObjectStorage) = OrganizationDto(
     kind = this[Organizations.kind],
     timezone = this[Organizations.timezone],
     city = this[Organizations.city],
-    branding = toBrandingDto(storage),
+    branding = Branding.toDto(this, storage),
 )
 
 /**

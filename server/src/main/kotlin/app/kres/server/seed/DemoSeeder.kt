@@ -112,7 +112,7 @@ class DemoSeeder(private val s: Services) {
             val trialOrg = UUID.randomUUID()
             Organizations.insert {
                 it[id] = trialOrg; it[name] = "Lale Anaokulu"; it[kind] = "kindergarten"; it[timezone] = tz.id; it[city] = "İzmir, Bornova"
-                it[brandColor] = "#C2185B"; it[createdAt] = now; it[status] = OrganizationStatus.TRIAL.name; it[planId] = starter
+                it[brandColor] = "#C2185B"; it[paletteId] = "gul"; it[slug] = "lale"; it[createdAt] = now; it[status] = OrganizationStatus.TRIAL.name; it[planId] = starter
                 it[trialEndsAt] = today.plus(DatePeriod(days = 9))
             }
             OrganizationFeatures.batchInsert(starterFeatures) { f -> this[OrganizationFeatures.orgId] = trialOrg; this[OrganizationFeatures.feature] = f.name }
@@ -191,7 +191,7 @@ class DemoSeeder(private val s: Services) {
             // ---------- Kurum ----------
             Organizations.insert {
                 it[id] = orgId; it[name] = DemoData.ORG_NAME; it[kind] = "kindergarten"; it[timezone] = tz.id
-                it[city] = DemoData.ORG_CITY; it[brandColor] = DemoData.BRAND_COLOR; it[createdAt] = now
+                it[city] = DemoData.ORG_CITY; it[brandColor] = DemoData.BRAND_COLOR; it[paletteId] = "orman"; it[slug] = DemoData.ORG_SLUG; it[createdAt] = now
             }
             OrganizationFeatures.batchInsert(Feature.entries) { f -> this[OrganizationFeatures.orgId] = orgId; this[OrganizationFeatures.feature] = f.name }
             DemoData.groups.forEachIndexed { i, g ->

@@ -174,6 +174,48 @@
                 }
             }
         },
+        "/api/brand/{slug}": {
+            "get": {
+                "operationId": "getBrandSlugId",
+                "x-realm": "organization",
+                "summary": "Giriş ekranı için kurum markası, kısa adla (web: /giris?kurum=papatya)",
+                "tags": [
+                    "Oturum"
+                ],
+                "parameters": [
+                    {
+                        "name": "slug",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BrandingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/me": {
             "get": {
                 "operationId": "getMe",
@@ -4999,6 +5041,225 @@
                 }
             }
         },
+        "/api/platform/palette-templates": {
+            "get": {
+                "operationId": "getPlatformPaletteTemplates",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Hazır renk paletleri",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PaletteTemplate"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/branding": {
+            "get": {
+                "operationId": "getPlatformOrganizationsOrganizationIdBranding",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurumun markası: ad, kısa ad, logo, palet",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BrandingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putPlatformOrganizationsOrganizationIdBranding",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurumun adını, kısa adını ve paletini değiştir (şablon ya da özel; kontrast denetlenir)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateBrandingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BrandingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/organizations/{organizationId}/logo": {
+            "put": {
+                "operationId": "putPlatformOrganizationsOrganizationIdLogo",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "summary": "Kurum logosunu yükle ya da kaldır (PNG, JPEG, WebP; en çok 512 KB)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateLogoRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BrandingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/platform/organizations/{organizationId}/admins": {
             "post": {
                 "operationId": "postPlatformOrganizationsOrganizationIdAdmins",
@@ -6152,6 +6413,41 @@
                     "user"
                 ]
             },
+            "BrandPalette": {
+                "type": "object",
+                "properties": {
+                    "primary": {
+                        "type": "string"
+                    },
+                    "onPrimary": {
+                        "type": "string"
+                    },
+                    "secondary": {
+                        "type": "string"
+                    },
+                    "onSecondary": {
+                        "type": "string"
+                    },
+                    "background": {
+                        "type": "string"
+                    },
+                    "surface": {
+                        "type": "string"
+                    },
+                    "onSurface": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "primary",
+                    "onPrimary",
+                    "secondary",
+                    "onSecondary",
+                    "background",
+                    "surface",
+                    "onSurface"
+                ]
+            },
             "BrandingDto": {
                 "type": "object",
                 "properties": {
@@ -6170,11 +6466,40 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "palette": {
+                        "$ref": "#/components/schemas/BrandPalette"
+                    },
+                    "paletteId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "version": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "slug": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
                     "displayName",
-                    "primaryColor"
+                    "primaryColor",
+                    "palette",
+                    "version"
                 ]
             },
             "BulkAttendanceRequest": {
@@ -8359,6 +8684,25 @@
                     "storageBytes"
                 ]
             },
+            "PaletteTemplate": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "palette": {
+                        "$ref": "#/components/schemas/BrandPalette"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "palette"
+                ]
+            },
             "ParticipantDetailDto": {
                 "type": "object",
                 "properties": {
@@ -9629,6 +9973,47 @@
                     "body"
                 ]
             },
+            "UpdateBrandingRequest": {
+                "type": "object",
+                "properties": {
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "slug": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "paletteId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "palette": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/BrandPalette"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "displayName"
+                ]
+            },
             "UpdateEventRequest": {
                 "type": "object",
                 "properties": {
@@ -9697,6 +10082,21 @@
                 "required": [
                     "enabled"
                 ]
+            },
+            "UpdateLogoRequest": {
+                "type": "object",
+                "properties": {
+                    "dataBase64": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
             },
             "UpdateMedicationRequest": {
                 "type": "object",

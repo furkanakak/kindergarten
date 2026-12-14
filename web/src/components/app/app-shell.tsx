@@ -9,7 +9,8 @@ import { ConsentDocuments } from "@/features/legal/consent-documents";
 import { isRouteVisible, visibleNavigation } from "@/lib/navigation";
 import { api, unwrap } from "@/lib/api/client";
 import { logout } from "@/lib/api/session";
-import { brandStyle } from "@/lib/brand";
+import { brandingStyle } from "@/lib/brand";
+import { rememberBrandSlug } from "@/lib/brand-slug";
 import { roleLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, Loading } from "@/components/ui/feedback";
@@ -42,9 +43,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   }
 
   const { organization, user } = me.data;
+  rememberBrandSlug(organization.branding.slug);
   return (
     <SessionProvider me={me.data}>
-      <div style={brandStyle(organization.branding.primaryColor)} className="flex min-h-screen flex-col">
+      <div style={brandingStyle(organization.branding)} className="flex min-h-screen flex-col bg-brand-bg text-brand-ink">
         <TopBar title={organization.branding.displayName} logoUrl={organization.branding.logoUrl} userName={user.displayName} role={roleLabel[user.role]} />
         {me.data.consentRequired ? (
           <main className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">

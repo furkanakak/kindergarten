@@ -3,6 +3,7 @@ package app.kres.app
 import app.kres.app.config.AppConfig
 import app.kres.app.data.network.ApiClient
 import app.kres.app.data.repository.AuthRepository
+import app.kres.app.data.repository.BrandingCache
 import app.kres.app.data.repository.ChildRepository
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.data.repository.CommunityRepository
@@ -22,6 +23,8 @@ import app.kres.app.data.repository.RemoteLegalRepository
 import app.kres.app.data.repository.RemoteMediaRepository
 import app.kres.app.data.repository.RemoteMessagesRepository
 import app.kres.app.data.repository.RemoteNotificationsRepository
+import app.kres.app.data.storage.CacheStore
+import app.kres.app.data.storage.InMemoryCacheStore
 import app.kres.app.data.storage.TokenStore
 import app.kres.app.navigation.AppNavigator
 import app.kres.app.session.SessionManager
@@ -54,6 +57,8 @@ class AppContainer(
     val staffRepository: StaffRepository = RemoteStaffRepository(api)
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
 
+    val brandingCache = BrandingCache(platform.cacheStore)
+
     val navigator = AppNavigator()
 
     val session = SessionManager(authRepository, platform.tokenStore, api.sessionExpired, scope)
@@ -65,4 +70,6 @@ class PlatformDependencies(
     val httpEngine: HttpClientEngine,
     /** Oturum anahtarının güvenli deposu. */
     val tokenStore: TokenStore,
+    /** Marka ve dil paketi gibi gizli olmayan önbellek. */
+    val cacheStore: CacheStore = InMemoryCacheStore(),
 )
