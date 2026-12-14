@@ -1,0 +1,122 @@
+package app.kres.app.session
+
+import app.kres.shared.api.Api
+import app.kres.shared.api.Endpoint
+import app.kres.shared.model.Feature
+import app.kres.shared.model.GroupDto
+import app.kres.shared.model.MeResponse
+import app.kres.shared.model.ParticipantDto
+import app.kres.shared.model.Permission
+import app.kres.shared.model.Role
+import app.kres.shared.model.effectivePermissions
+import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.todayIn
+
+/**
+ * Oturum açmış kullanıcının neyi görüp neyi yapabileceği.
+ *
+ * Kural tek yerde durur: bir düğmenin görünüp görünmeyeceğine, o düğmenin çağırdığı uç noktanın
+ * sözleşmesine bakarak karar verilir ([can]). Uç noktanın rolü, izni ve modülü `:shared` modülündeki
+ * `Api.kt` içinde tanımlıdır; sunucu da aynı tanımla denetler. Böylece "öğretmen aidat ekranını görüyor ama
+ * sunucu 403 dönüyor" gibi tutarsızlıklar oluşamaz.
+ *
+ * Ekranı gizlemek yalnızca kolaylıktır; asıl yetki denetimi her zaman sunucudadır.
+ */
+class Access(val me: MeResponse) {
+    val role: Role = me.user.role
+    val isGuardian: Boolean = role == Role.GUARDIAN
+
+    private val features: Set<Feature> = me.enabledFeatures.toSet()
+    private val permissions: Set<Permission> = effectivePermissions(role, me.user.permissions)
+
+    fun has(feature: Feature): Boolean = feature in features
+    fun has(permission: Permission): Boolean = permission in permissions
+
+    /** Bu kullanıcı [endpoint] uç noktasını çağırabilir mi? (rol + izin + kurumda açık modül) */
+    fun can(endpoint: Endpoint<*, *>): Boolean {
+        val roleAllowed = endpoint.roles?.contains(role) ?: true // null: her rol
+        val permissionHeld = endpoint.permission?.let { it in permissions } ?: true // null: izin gerekmez
+        val featureEnabled = endpoint.feature?.let { it in features } ?: true // null: her zaman açık
+        return roleAllowed && permissionHeld && featureEnabled
+    }
+
+    /** Velinin çocukları. */
+    val children: List<ParticipantDto> = me.children
+
+    /** Personel için erişebildiği sınıflar, veli için çocuklarının sınıfları. */
+    val groups: List<GroupDto> = me.groups
+
+    // ---- Ekranlar: hangi sekme ve menü öğesi gösterilir ----
+
+    /** Velinin "Bugün" ekranı. */
+    val showChildToday: Boolean get() = isGuardian && children.isNotEmpty()
+
+    /** Sınıf ekranının bölümleri. */
+    val classroomSections: List<ClassroomSection>
+        get() = buildList {
+            if (can(Api.groupAttendance)) add(ClassroomSection.ATTENDANCE)
+            if (can(Api.groupReports)) add(ClassroomSection.MEALS)
+            if (can(Api.groupDoses)) add(ClassroomSection.MEDICATION)
+            if (can(Api.groupHandovers)) add(ClassroomSection.HANDOVER)
+        }
+
+    val showClassroom: Boolean get() = !isGuardian && groups.isNotEmpty() && classroomSections.isNotEmpty()
+
+    val showAnnouncements: Boolean get() = can(Api.announcements)
+    val showMedia: Boolean get() = can(Api.media)
+    val showFeed: Boolean get() = showAnnouncements || showMedia
+
+    val showEvents: Boolean get() = can(Api.events)
+    val showMenu: Boolean get() = can(Api.menus)
+    val showCalendar: Boolean get() = showEvents || showMenu
+
+    val showPolls: Boolean get() = can(Api.polls)
+
+    /** Öğretmen ↔ veli mesajlaşma (muhasebe ve servis görmez). */
+    val showMessages: Boolean get() = can(Api.threads)
+    val canStartThread: Boolean get() = can(Api.openThread) && (if (isGuardian) children.isNotEmpty() else groups.isNotEmpty())
+
+    /** Veli: çocuğunun ilaç talimatları. */
+    val showChildMedications: Boolean get() = isGuardian && can(Api.participantMedications)
+
+    /** Veli: çocuğunun aşı kartı. */
+    val showChildVaccinations: Boolean get() = isGuardian && can(Api.participantVaccinations)
+
+    /** Veli: kendi çocuğunun aidatı. */
+    val showOwnFees: Boolean get() = isGuardian && can(Api.participantFees)
+
+    /** Personel: aidat yönetimi (FEES izni + aidat modülü). */
+    val showFeesAdmin: Boolean get() = can(Api.feePeriods)
+
+    // ---- Eylemler ----
+
+    val canPublish: Boolean get() = can(Api.createAnnouncement)
+    val canCreateEvent: Boolean get() = can(Api.createEvent)
+    val canCreatePoll: Boolean get() = can(Api.createPoll)
+
+    /** Duyuru, etkinlik ve anketi "tüm kurum" hedefiyle paylaşabilir mi? Yoksa yalnızca kendi sınıfları. */
+    val canBroadcastToOrganization: Boolean get() = has(Permission.ORG_BROADCAST)
+
+    val canUploadMedia: Boolean get() = can(Api.createUpload)
+    val canEditMenu: Boolean get() = can(Api.upsertMenus)
+    val canVote: Boolean get() = can(Api.vote)
+    val canGiveEventConsent: Boolean get() = can(Api.giveConsent)
+    val canReportAbsence: Boolean get() = can(Api.reportAbsence)
+    val canAddMedication: Boolean get() = can(Api.createMedication)
+    val canDeleteMedication: Boolean get() = can(Api.deleteMedication)
+    val canEditVaccinations: Boolean get() = can(Api.createVaccination)
+
+    /** Kurumun bugünkü tarihi (cihazın değil, kurumun saat dilimine göre). */
+    fun today(): LocalDate = Clock.System.todayIn(timeZone)
+
+    val timeZone: TimeZone = runCatching { TimeZone.of(me.organization.timezone) }.getOrDefault(TimeZone.currentSystemDefault())
+}
+
+enum class ClassroomSection(val title: String) {
+    ATTENDANCE("Yoklama"),
+    MEALS("Yemek"),
+    MEDICATION("İlaç"),
+    HANDOVER("Teslim"),
+}

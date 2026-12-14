@@ -1,0 +1,41 @@
+package app.kres.app.ui.common
+
+import app.kres.app.data.network.ApiException
+import kotlinx.coroutines.CancellationException
+
+/**
+ * Sunucudan yüklenen her ekranın üç hâli. ViewModel'ler `StateFlow<LoadState<...>>` yayınlar,
+ * ekranlar [LoadStateView] ile bu üç hâli aynı biçimde gösterir.
+ */
+sealed interface LoadState<out T> {
+    data object Loading : LoadState<Nothing>
+    data class Failed(val message: String) : LoadState<Nothing>
+    data class Ready<T>(val value: T) : LoadState<T>
+}
+
+/** Yüklenmiş değer; yükleniyorsa ya da hata varsa null. */
+val <T> LoadState<T>.valueOrNull: T? get() = (this as? LoadState.Ready<T>)?.value
+
+/** Hatayı kullanıcıya gösterilecek Türkçe metne çevirir. Sunucu mesajları zaten Türkçedir. */
+fun Throwable.userMessage(): String = when (this) {
+    is ApiException -> message
+    else -> "Beklenmeyen bir hata oluştu"
+}
+
+/**
+ * [block]'u çalıştırır; başarılıysa sonucu, değilse kullanıcıya gösterilecek hatayı döner.
+ * Ekrandan çıkıldığında oluşan iptal (CancellationException) yutulmaz, yukarı iletilir.
+ */
+suspend fun <T> attempt(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    Result.failure(e)
+}
+
+suspend fun <T> loadState(block: suspend () -> T): LoadState<T> =
+    attempt(block).fold(
+        onSuccess = { LoadState.Ready(it) },
+        onFailure = { LoadState.Failed(it.userMessage()) },
+    )

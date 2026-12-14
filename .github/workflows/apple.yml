@@ -1,0 +1,100 @@
+# iOS simülatör ve macOS masaüstü derlemesi + testleri.
+#
+# Repo özel olduğu için macOS dakikası kotadan 10 kat düşer: bu iş akışı yalnızca elle (Actions › Apple › Run workflow)
+# ve main'e açılan PR'larda çalışır; push'ta çalışmaz. Aynı PR'a yeni commit gelince eski koşu iptal edilir.
+name: Apple
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "composeApp/**"
+      - "shared/**"
+      - "iosApp/**"
+      - "gradle/**"
+      - "*.gradle.kts"
+      - ".github/workflows/apple.yml"
+
+concurrency:
+  group: apple-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  apple:
+    runs-on: macos-15
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Kotlin/Native önbelleği
+        uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+
+      # ---------- macOS masaüstü ----------
+      - name: Ortak testler (masaüstü JVM)
+        run: ./gradlew :composeApp:desktopTest --console=plain
+
+      # Kurulum paketi (.dmg) canlı adres ister (build.gradle.kts'deki koruma); CI'da aynı .app paketini
+      # yerel adresle derleyip açılabildiğini görmek yeterli.
+      - name: macOS uygulaması (.app)
+        run: ./gradlew :composeApp:createDistributable --console=plain
+
+      # ---------- iOS ----------
+      - name: Ortak testler (iOS simülatörü)
+        run: ./gradlew :composeApp:iosSimulatorArm64Test --console=plain
+
+      - name: iOS uygulaması (simülatör, imzasız)
+        run: |
+          xcodebuild -project iosApp/iosApp.xcodeproj -scheme iosApp -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO build | tail -n 40
+          test "${PIPESTATUS[0]}" -eq 0
+
+      # ---------- Ekran görüntüleri ----------
+      # Yerel sunucu demo verisiyle açılır (gömülü PostgreSQL; yalnızca bu makinede, canlıya hiçbir şey gitmez).
+      - name: Demo sunucusunu başlat
+        run: |
+          nohup ./gradlew :server:run --console=plain > server.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://localhost:8080/health && exit 0; sleep 2; done
+          cat server.log; exit 1
+
+      - name: Masaüstü ekran görüntüleri (macOS'ta Skia ile)
+        run: ./gradlew :composeApp:desktopTest --tests "*ScreenshotTour*" -Pkres.screenshots.dir=build/screenshots --console=plain
+
+      - name: iOS simülatöründe giriş ekranı
+        run: |
+          DEVICE=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,v in d.items() if "iOS" in k for x in v if x["name"].startswith("iPhone")))')
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+          APP=$(find build/ios/Build/Products/Debug-iphonesimulator -maxdepth 1 -name "*.app" | head -n 1)
+          xcrun simctl install "$DEVICE" "$APP"
+          xcrun simctl launch "$DEVICE" app.kres.app
+          sleep 15
+          mkdir -p build/screenshots/ios-simulator
+          xcrun simctl io "$DEVICE" screenshot build/screenshots/ios-simulator/giris.png
+
+      - name: Görüntüleri yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: apple-ekran-goruntuleri
+          path: build/screenshots
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Sunucu günlüğü (hata olursa)
+        if: failure()
+        run: tail -n 200 server.log || true

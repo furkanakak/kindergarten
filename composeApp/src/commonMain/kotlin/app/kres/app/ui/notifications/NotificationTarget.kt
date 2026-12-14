@@ -1,0 +1,24 @@
+package app.kres.app.ui.notifications
+
+import app.kres.app.session.Access
+import app.kres.app.ui.main.ChildMedicationsRoute
+import app.kres.app.ui.main.ChildVaccinationsRoute
+import app.kres.app.ui.main.ConversationRoute
+import app.kres.app.ui.main.OwnFeesRoute
+import app.kres.app.ui.main.PollsRoute
+import app.kres.shared.model.NotificationDto
+import app.kres.shared.model.NotificationType
+
+/**
+ * Bildirime dokununca açılacak ekran; yoksa `null` (bildirim yalnızca okundu işaretlenir).
+ * Tür adları ve veri anahtarları sözleşmeden gelir ([NotificationType]). Sekme ekranları (Akış, Takvim, Sınıf)
+ * buradan açılmaz: geri yığınını karıştırmamak için kullanıcı alttaki sekmeyle geçer.
+ */
+fun notificationRoute(item: NotificationDto, access: Access): Any? = when (NotificationType.fromWire(item.type)) {
+    NotificationType.MESSAGE -> item.data["threadId"]?.takeIf { access.showMessages }?.let { ConversationRoute(it) }
+    NotificationType.POLL -> PollsRoute.takeIf { access.showPolls }
+    NotificationType.MEDICATION_ADDED, NotificationType.MEDICATION_GIVEN -> ChildMedicationsRoute.takeIf { access.showChildMedications }
+    NotificationType.VACCINATION_ADDED -> ChildVaccinationsRoute.takeIf { access.showChildVaccinations }
+    NotificationType.FEE_REMINDER -> OwnFeesRoute.takeIf { access.showOwnFees }
+    else -> null
+}

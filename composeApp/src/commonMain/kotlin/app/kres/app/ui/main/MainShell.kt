@@ -1,0 +1,191 @@
+package app.kres.app.ui.main
+
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.ShoppingCart
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import app.kres.app.AppContainer
+import app.kres.app.session.Access
+import app.kres.app.ui.calendar.CalendarScreen
+import app.kres.app.ui.classroom.ClassroomScreen
+import app.kres.app.ui.consent.ConsentScreen
+import app.kres.app.ui.feed.FeedScreen
+import app.kres.app.ui.fees.FeeChargesScreen
+import app.kres.app.ui.fees.FeesAdminScreen
+import app.kres.app.ui.fees.OwnFeesScreen
+import app.kres.app.ui.health.ChildMedicationsScreen
+import app.kres.app.ui.health.ChildVaccinationsScreen
+import app.kres.app.ui.media.MediaViewerScreen
+import app.kres.app.ui.media.toViewerRoute
+import app.kres.app.ui.messages.ConversationScreen
+import app.kres.app.ui.messages.ThreadsScreen
+import app.kres.app.ui.messages.titleFor
+import app.kres.app.ui.more.MoreScreen
+import app.kres.app.ui.notifications.NotificationsScreen
+import app.kres.app.ui.polls.PollsScreen
+import app.kres.app.ui.today.TodayScreen
+import app.kres.shared.model.MediaDto
+import kotlin.reflect.KClass
+
+/** Alt sekmeler. Hangilerinin görüneceği [tabsFor] içinde kullanıcının erişimine göre seçilir. */
+enum class Tab(val title: String, val icon: ImageVector, val route: Any) {
+    TODAY("Bugün", Icons.Filled.Home, TodayRoute),
+    CLASSROOM("Sınıf", Icons.Filled.Face, ClassroomRoute),
+    FEES("Aidat", Icons.Filled.ShoppingCart, FeesAdminRoute),
+    FEED("Akış", Icons.Filled.Star, FeedRoute),
+    CALENDAR("Takvim", Icons.Filled.DateRange, CalendarRoute),
+    MORE("Daha", Icons.Filled.Menu, MoreRoute),
+}
+
+/**
+ * Veli: Bugün · Akış · Takvim · Daha
+ * Öğretmen / yönetici / servis: Sınıf · Akış · Takvim · Daha
+ * Yalnızca aidat izni olan personel (muhasebe): Aidat · Akış · Takvim · Daha
+ * Kapalı modüllerin sekmesi görünmez.
+ */
+fun tabsFor(access: Access): List<Tab> = buildList {
+    if (access.showChildToday) add(Tab.TODAY)
+    if (access.showClassroom) add(Tab.CLASSROOM)
+    if (!access.showClassroom && !access.isGuardian && access.showFeesAdmin) add(Tab.FEES)
+    if (access.showFeed) add(Tab.FEED)
+    if (access.showCalendar) add(Tab.CALENDAR)
+    add(Tab.MORE)
+}
+
+/**
+ * Oturum açıkken görünen kabuk: sekmeler ve ekranlar arası geçiş.
+ * Geniş ekranda (tablet, masaüstü) sekmeler solda dikey, telefonda altta durur.
+ */
+@Composable
+fun MainShell(container: AppContainer, access: Access) {
+    val navController = rememberNavController()
+    val tabs = tabsFor(access)
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val destination = backStackEntry?.destination
+    val currentTab = tabs.firstOrNull { tab -> destination?.hierarchy?.any { it.hasRoute(tab.route::class as KClass<*>) } == true }
+    val onTabSelected: (Tab) -> Unit = { tab -> navController.navigateToTab(tab) }
+    val back: () -> Unit = { navController.popBackStack() }
+    val openMedia: (MediaDto) -> Unit = { navController.navigate(it.toViewerRoute(access.timeZone)) }
+
+    // Ekran dışından gelen gezinme istekleri (bildirime dokunma, derin bağlantı); bkz. AppNavigator.
+    LaunchedEffect(navController) {
+        container.navigator.requests.collect { route ->
+            container.navigator.handled()
+            navController.navigate(route)
+        }
+    }
+
+    val content = @Composable { modifier: Modifier ->
+        NavHost(navController, startDestination = tabs.first().route, modifier = modifier) {
+            composable<TodayRoute> { TodayScreen(container, access, onOpenMedia = openMedia) }
+            composable<ClassroomRoute> { ClassroomScreen(container, access) }
+            composable<FeesAdminRoute> {
+                FeesAdminScreen(
+                    container,
+                    onBack = if (currentTab == Tab.FEES) null else back,
+                    onOpenPeriod = { navController.navigate(FeeChargesRoute(it.id, it.name)) },
+                )
+            }
+            composable<FeedRoute> { FeedScreen(container, access, onOpenMedia = openMedia) }
+            composable<CalendarRoute> { CalendarScreen(container, access) }
+            composable<MoreRoute> {
+                MoreScreen(access, onNavigate = { navController.navigate(it) }, onSignOut = container.session::signOut)
+            }
+
+            composable<PollsRoute> { PollsScreen(container, access, onBack = back) }
+            composable<MessagesRoute> {
+                ThreadsScreen(container, access, onBack = back, onOpenThread = { navController.navigate(ConversationRoute(it.id, it.titleFor(access))) })
+            }
+            composable<ConversationRoute> { entry ->
+                val route = entry.toRoute<ConversationRoute>()
+                ConversationScreen(container, access, route.threadId, route.title, onBack = back)
+            }
+            composable<NotificationsRoute> { NotificationsScreen(container, access, onBack = back, onNavigate = { navController.navigate(it) }) }
+            composable<PrivacyRoute> { ConsentScreen(container, mandatory = false, onBack = back) }
+            composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }
+            composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }
+            composable<OwnFeesRoute> { OwnFeesScreen(container, access, onBack = back) }
+            composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
+            composable<FeeChargesRoute> { entry ->
+                val route = entry.toRoute<FeeChargesRoute>()
+                FeeChargesScreen(container, route.periodId, route.periodName, onBack = back)
+            }
+        }
+    }
+
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val wide = maxWidth >= 840.dp
+        val showNavigation = currentTab != null && tabs.size > 1
+        if (wide) {
+            Row(Modifier.fillMaxSize()) {
+                if (showNavigation) {
+                    NavigationRail(Modifier.padding(top = 8.dp)) {
+                        tabs.forEach { tab ->
+                            NavigationRailItem(
+                                selected = tab == currentTab,
+                                onClick = { onTabSelected(tab) },
+                                icon = { Icon(tab.icon, contentDescription = null) },
+                                label = { Text(tab.title) },
+                            )
+                        }
+                    }
+                }
+                content(Modifier.weight(1f))
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                content(Modifier.weight(1f))
+                if (showNavigation) {
+                    NavigationBar {
+                        tabs.forEach { tab ->
+                            NavigationBarItem(
+                                selected = tab == currentTab,
+                                onClick = { onTabSelected(tab) },
+                                icon = { Icon(tab.icon, contentDescription = null) },
+                                label = { Text(tab.title) },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Sekmeler arası geçiş: her sekme kendi geçmişini korur, aynı sekmeye iki kez basınca yığın büyümez. */
+private fun NavHostController.navigateToTab(tab: Tab) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
