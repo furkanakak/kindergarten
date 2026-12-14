@@ -1,6 +1,7 @@
 package app.kres.server.core
 
 import app.kres.server.auth.JwtService
+import app.kres.server.auth.LoginThrottle
 import app.kres.server.config.AppConfig
 import app.kres.server.notify.Notifier
 import app.kres.server.storage.ObjectStorage
@@ -12,4 +13,5 @@ class Services(
     val storage: ObjectStorage,
     val notifier: Notifier,
     val jwt: JwtService,
+    val loginThrottle: LoginThrottle = LoginThrottle(clock),
 )

@@ -1,6 +1,7 @@
 package app.kres.server.features
 
 import app.kres.server.auth.Codes
+import app.kres.server.auth.LoginThrottle
 import app.kres.server.auth.Passwords
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.core.*
@@ -32,11 +33,15 @@ fun ApiRegistry.authFeature(s: Services) {
     handle(Api.login) {
         val email = body.email.trim().lowercase()
         val agent = call.request.userAgent()
+        val throttleKey = LoginThrottle.organizationKey(email)
+        s.loginThrottle.ensureAllowed(throttleKey)
         dbQuery {
             val row = Users.selectAll().where { (Users.email.lowerCase() eq email) and (Users.active eq true) }.singleOrNull()
             if (!Passwords.verifyOrBurn(body.password, row?.get(Users.passwordHash))) {
+                s.loginThrottle.failed(throttleKey)
                 unauthorized("E-posta ya da şifre hatalı")
             }
+            s.loginThrottle.succeeded(throttleKey)
             openUserSession(s, row!!, agent)
         }
     }

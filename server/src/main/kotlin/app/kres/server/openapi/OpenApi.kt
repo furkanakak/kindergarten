@@ -67,6 +67,11 @@ object OpenApi {
     private fun operation(ep: Endpoint<*, *>, schemas: MutableMap<String, JsonObject>) = buildJsonObject {
         put("operationId", ep.operationId)
         put("x-realm", ep.realm.name.lowercase())
+        // Erişim kuralları makine okunur biçimde de yazılır (istemciler açıklama metnini ayrıştırmasın).
+        ep.roles?.let { roles -> putJsonArray("x-kres-roles") { roles.forEach { add(it.name) } } }
+        ep.permission?.let { put("x-kres-permission", it.name) }
+        ep.feature?.let { put("x-kres-feature", it.name) }
+        ep.platformRoles?.let { roles -> putJsonArray("x-kres-platform-roles") { roles.forEach { add(it.name) } } }
         put("summary", ep.summary)
         putJsonArray("tags") { add(ep.tag) }
         val notes = buildList {
