@@ -446,6 +446,143 @@
                 }
             }
         },
+        "/api/me/contexts": {
+            "get": {
+                "operationId": "getMeContexts",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Hesabın bağlamları (kurum üyelikleri): kurum adı, logosu, renkleri, çocuklar ve okunmamış bildirim sayısı. Kurum içeriği dönmez.",
+                "tags": [
+                    "Oturum"
+                ],
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ContextDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/context": {
+            "post": {
+                "operationId": "postAuthContext",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Aynı cihaz oturumunda başka bir bağlama (kurum üyeliğine) geçer; yeni token döner, çıkış gerekmez",
+                "tags": [
+                    "Oturum"
+                ],
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SwitchContextRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/auth/invites/accept": {
+            "post": {
+                "operationId": "postAuthInvitesAccept",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Girişli hesap davet kodunu kabul eder: çocuk bu hesaba bağlanır (başka kurumdaysa yeni bağlam açılır) ve o bağlama geçilir",
+                "tags": [
+                    "Oturum"
+                ],
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AcceptInviteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AuthResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/organization/export": {
             "post": {
                 "operationId": "postOrganizationExport",
@@ -879,6 +1016,155 @@
                             "application/json": {
                                 "schema": {
                                     "$ref": "#/components/schemas/OrganizationSettingsDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/organization/branding/palettes": {
+            "get": {
+                "operationId": "getOrganizationBrandingPalettes",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Seçilebilecek hazır renk paletleri",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PaletteTemplate"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/organization/branding/palette": {
+            "put": {
+                "operationId": "putOrganizationBrandingPalette",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kurum rengi: hazır paletlerden birini seç; paletId boşsa logodan otomatik seçilir",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetPaletteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BrandingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/organization/branding/logo": {
+            "put": {
+                "operationId": "putOrganizationBrandingLogo",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kurum logosu (PNG, JPEG, WebP); otomatik paletteyse renk logodan çıkarılıp en yakın hazır palete oturtulur",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateLogoRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/BrandingDto"
                                 }
                             }
                         }
@@ -11782,6 +12068,17 @@
             }
         },
         "schemas": {
+            "AcceptInviteRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
             "AddNoteRequest": {
                 "type": "object",
                 "properties": {
@@ -12478,6 +12775,19 @@
                         "type": "integer",
                         "format": "int32"
                     },
+                    "paletteAuto": {
+                        "type": "boolean"
+                    },
+                    "logoColor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "slug": {
                         "anyOf": [
                             {
@@ -13015,6 +13325,104 @@
                 "required": [
                     "participantId",
                     "decision"
+                ]
+            },
+            "ContextChildDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "lastName": {
+                        "type": "string"
+                    },
+                    "photoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "firstName",
+                    "lastName"
+                ]
+            },
+            "ContextDto": {
+                "type": "object",
+                "properties": {
+                    "membershipId": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "$ref": "#/components/schemas/Role"
+                    },
+                    "organization": {
+                        "$ref": "#/components/schemas/ContextOrganizationDto"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ContextChildDto"
+                        }
+                    },
+                    "unreadNotifications": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "current": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "membershipId",
+                    "role",
+                    "organization"
+                ]
+            },
+            "ContextOrganizationDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "logoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "primaryColor": {
+                        "type": "string"
+                    },
+                    "palette": {
+                        "$ref": "#/components/schemas/BrandPalette"
+                    },
+                    "brandVersion": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "primaryColor",
+                    "palette"
                 ]
             },
             "CreateAnnouncementRequest": {
@@ -15465,6 +15873,16 @@
                     },
                     "password": {
                         "type": "string"
+                    },
+                    "membershipId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -15494,6 +15912,12 @@
                     },
                     "organization": {
                         "$ref": "#/components/schemas/OrganizationDto"
+                    },
+                    "contexts": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ContextDto"
+                        }
                     },
                     "groups": {
                         "type": "array",
@@ -18361,6 +18785,21 @@
                     "paid"
                 ]
             },
+            "SetPaletteRequest": {
+                "type": "object",
+                "properties": {
+                    "paletteId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            },
             "SetPaymentRequest": {
                 "type": "object",
                 "properties": {
@@ -18851,6 +19290,17 @@
                     "guardianRelation",
                     "guardianPhone",
                     "privacyNoticeAccepted"
+                ]
+            },
+            "SwitchContextRequest": {
+                "type": "object",
+                "properties": {
+                    "membershipId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "membershipId"
                 ]
             },
             "SyncOpStatus": {

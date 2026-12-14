@@ -51,6 +51,14 @@ class SessionManager(
     private val _state = MutableStateFlow<SessionState>(SessionState.Starting)
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
+    /** Seçili çocuk (aynı kurumdaki kardeşler arasında). Bağlam değişince o bağlamın çocuğuna geçer. */
+    private var selectedChildId: String? = null
+
+    private val _switching = MutableStateFlow(false)
+
+    /** Başka kuruma geçiş sürüyor (seçici dokunmaları bu sırada yok sayılır). */
+    val switching: StateFlow<Boolean> = _switching.asStateFlow()
+
     private val _notice = MutableStateFlow<String?>(null)
 
     /** Giriş ekranında bir kez gösterilecek açıklama (ör. "Kurumunuzun hesabı askıya alındı"). */
@@ -79,7 +87,7 @@ class SessionManager(
     /** `GET /api/me` yeniden okunur: KVKK kararından, modül değişikliğinden sonra çağrılır. */
     suspend fun refresh() {
         _state.value = try {
-            SessionState.SignedIn(Access(auth.me()))
+            SessionState.SignedIn(Access(auth.me(), selectedChildId))
         } catch (e: ApiException) {
             when {
                 e.status == 401 -> {
@@ -99,7 +107,48 @@ class SessionManager(
     /** Ekranlar `me` bilgisini değiştiren bir işlemden sonra yerel kopyayı güncelleyebilir. */
     fun update(transform: (MeResponse) -> MeResponse) {
         val current = _state.value as? SessionState.SignedIn ?: return
-        _state.value = SessionState.SignedIn(Access(transform(current.access.me)))
+        _state.value = SessionState.SignedIn(Access(transform(current.access.me), selectedChildId))
+    }
+
+    /**
+     * Seçicide bir çocuğa dokunuldu. Aynı kurumdaysa yalnızca seçili çocuk değişir (token, kurum ve tema aynı kalır);
+     * başka kurumdaysa önce o bağlama geçilir: sunucudan yeni token alınır, `me` yeniden okunur, tema o kurumun
+     * paletine geçer. Çıkış yapılmaz.
+     */
+    fun selectChild(membershipId: String, childId: String?) {
+        val current = _state.value as? SessionState.SignedIn ?: return
+        if (membershipId == current.access.me.user.id) {
+            selectedChildId = childId
+            _state.value = SessionState.SignedIn(Access(current.access.me, childId))
+            return
+        }
+        switchContext(membershipId, childId)
+    }
+
+    /** Başka bir bağlama geçer (bkz. [selectChild]); başarısız olursa bulunulan bağlamda kalınır. */
+    fun switchContext(membershipId: String, childId: String? = null) {
+        if (_switching.value) return
+        _switching.value = true
+        scope.launch {
+            try {
+                val response = auth.switchContext(membershipId)
+                tokens.write(response.token)
+                selectedChildId = childId
+                refresh()
+            } catch (e: ApiException) {
+                if (e.status == 401) endLocally(e.message) else _notice.value = e.message
+            } finally {
+                _switching.value = false
+            }
+        }
+    }
+
+    /** Girişli hesapla davet kodu: çocuk hesaba eklenir ve onun bağlamına geçilir. Hata ekrana iletilir. */
+    suspend fun acceptInvite(code: String) {
+        val response = auth.acceptInvite(code)
+        tokens.write(response.token)
+        selectedChildId = null
+        refresh()
     }
 
     /**

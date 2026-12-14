@@ -103,7 +103,7 @@ object StaffAccess {
                 UserModules.deleteWhere { UserModules.userId eq userId }
             }
             // Rol değişince açık oturumlar kapanır; izin değişikliği zaten her istekte okunur.
-            Sessions.revokeAllForUser(userId, now)
+            Sessions.endMembership(userId, now)
             log(orgId, userId, StaffAccessAction.ROLE_CHANGED, "${oldRole.title} → ${role.title}", actor, reason, now)
         }
         if (permissions != current) {
@@ -159,8 +159,7 @@ object StaffAccess {
         if (member[Users.role] == Role.ADMIN.name) requireAnotherActiveAdmin(orgId, userId)
         val now = s.clock.now()
         Users.update({ Users.id eq userId }) { it[active] = false }
-        Sessions.revokeAllForUser(userId, now)
-        DeviceTokens.deleteWhere { DeviceTokens.userId eq userId }
+        Sessions.endMembership(userId, now)
         PasswordTokens.update({ (PasswordTokens.userId eq userId) and PasswordTokens.usedAt.isNull() }) { it[usedAt] = now }
         log(orgId, userId, StaffAccessAction.DEACTIVATED, null, actor, reason, now)
     }

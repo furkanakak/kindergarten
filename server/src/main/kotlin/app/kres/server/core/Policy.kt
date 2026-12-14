@@ -44,11 +44,14 @@ object Policy {
      * Kurum askıdaysa ya da iptal edildiyse 403 `organization_suspended` fırlatır.
      */
     fun load(principal: UserPrincipal, now: Instant): UserContext? {
-        if (!Sessions.isActive(principal.sessionId, now)) return null
+        val sessionAccount = Sessions.activeAccount(principal.sessionId, now) ?: return null
         val row = Users.join(Organizations, JoinType.INNER, Users.orgId, Organizations.id)
-            .select(Users.active, Users.orgId, Organizations.status, Organizations.closedAt, Organizations.deletionDueAt)
+            .select(Users.active, Users.orgId, Users.accountId, Users.role, Organizations.status, Organizations.closedAt, Organizations.deletionDueAt)
             .where { Users.id eq principal.userId }.singleOrNull() ?: return null
-        if (!row[Users.active] || row[Users.orgId] != principal.orgId) return null
+        // Token'daki üyelik bu oturumun hesabına ait, açık ve token'daki kurumda olmalı.
+        if (!row[Users.active] || row[Users.orgId] != principal.orgId || row[Users.accountId] != sessionAccount) return null
+        // Rol üyelikten okunur: rol değişikliği oturumu kapatmadan hemen etkili olur.
+        if (row[Users.role] != principal.role.name) return null
         requireOrganizationOpen(row[Organizations.status], principal.role)
         val access = accessOf(principal.userId, principal.role)
         return UserContext(
@@ -91,13 +94,14 @@ object Policy {
      * Pasif kurumun kullanıcıları giriş yapamaz ve API'yi kullanamaz. Kapatılan (silinmeyi bekleyen) kurumda
      * yalnızca kurum yöneticisi girebilir; o da yalnızca verileri dışa aktarabilir (bkz. [UserContext.closure]).
      */
+    fun isOrganizationOpen(status: String, role: Role): Boolean = when (status) {
+        OrganizationStatus.SUSPENDED.name -> false
+        OrganizationStatus.CANCELLED.name -> role == Role.ADMIN
+        else -> true
+    }
+
     fun requireOrganizationOpen(status: String, role: Role) {
-        val closedForUser = when (status) {
-            OrganizationStatus.SUSPENDED.name -> true
-            OrganizationStatus.CANCELLED.name -> role != Role.ADMIN
-            else -> false
-        }
-        if (closedForUser) {
+        if (!isOrganizationOpen(status, role)) {
             throw ApiException(HttpStatusCode.Forbidden, "organization_suspended", "Kurumunuzun hesabı şu anda kapalı. Kurum yönetiminizle iletişime geçin.")
         }
     }

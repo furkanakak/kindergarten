@@ -23,6 +23,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -129,7 +130,10 @@ class ChildMedicationsViewModel(
 
 @Composable
 fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
-    val vm = viewModel { ChildMedicationsViewModel(container.childRepository, access.children.first().id) }
+    val vm = viewModel { ChildMedicationsViewModel(container.childRepository, (access.selectedChild ?: access.children.first()).id) }
+    // Seçili çocuk tek yerden gelir (üstteki seçici ya da bu ekrandaki seçim); ekran onu izler.
+    val selectedId = access.selectedChild?.id
+    LaunchedEffect(selectedId) { if (selectedId != null && selectedId != vm.state.value.childId) vm.selectChild(selectedId) }
     val state by vm.state.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
     var cancelling by remember { mutableStateOf<MedicationDto?>(null) }
@@ -152,7 +156,7 @@ fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             if (access.children.size > 1) {
-                ChoiceRow(access.children.map { it.id }, state.childId, label = { id -> access.children.first { it.id == id }.firstName }, onSelect = vm::selectChild)
+                ChoiceRow(access.children.map { it.id }, state.childId, label = { id -> access.children.first { it.id == id }.firstName }, onSelect = { id -> container.session.selectChild(access.me.user.id, id) })
             }
             Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
                 LoadStateView(state.medications, onRetry = vm::load) { meds ->

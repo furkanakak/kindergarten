@@ -11,6 +11,8 @@ import app.kres.shared.model.LoginRequest
 import app.kres.shared.model.MeResponse
 import app.kres.shared.model.OkResponse
 import app.kres.shared.model.RedeemInviteRequest
+import app.kres.shared.model.AcceptInviteRequest
+import app.kres.shared.model.SwitchContextRequest
 
 /*
  * Repository'ler ekranların veriye eriştiği arayüzlerdir. Ekranlar (ViewModel'ler) yalnızca bu arayüzleri bilir;
@@ -25,6 +27,12 @@ interface AuthRepository {
     suspend fun previewInvite(code: String): InvitePreviewResponse
     suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse
     suspend fun me(): MeResponse
+
+    /** Aynı oturumda başka bir bağlama (kurum üyeliğine) geçer; yeni token döner. */
+    suspend fun switchContext(membershipId: String): AuthResponse
+
+    /** Girişli hesap davet kodunu kabul eder; çocuğun bağlandığı bağlama geçilmiş token döner. */
+    suspend fun acceptInvite(code: String): AuthResponse
 
     /** Oturumu sunucuda kapatır: token o anda geçersiz olur. */
     suspend fun logout()
@@ -44,6 +52,12 @@ class RemoteAuthRepository(private val api: ApiClient) : AuthRepository {
         api.send(Api.redeemInvite, request)
 
     override suspend fun me() = api.get(Api.me)
+
+    override suspend fun switchContext(membershipId: String) =
+        api.send(Api.switchContext, SwitchContextRequest(membershipId))
+
+    override suspend fun acceptInvite(code: String) =
+        api.send(Api.acceptInvite, AcceptInviteRequest(code.trim()))
 
     override suspend fun logout() {
         api.send(Api.logout, OkResponse())

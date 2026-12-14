@@ -51,10 +51,11 @@ fun ApiRegistry.accountsFeature(s: Services) {
             val userId = row[PasswordTokens.userId]
             val user = Users.selectAll().where { Users.id eq userId }.single()
             if (!user[Users.active]) conflict("Hesap kapatılmış", "account_inactive")
-            Users.update({ Users.id eq userId }) { it[passwordHash] = hash }
+            val accountId = user[Users.accountId]
+            AccountStore.setPassword(accountId, hash)
             PasswordTokens.update({ PasswordTokens.tokenHash eq row[PasswordTokens.tokenHash] }) { it[usedAt] = now }
             // Şifre değişti: başka cihazlarda açık kalan oturumlar kapanır.
-            Sessions.revokeAllForUser(userId, now)
+            Sessions.revokeAllForAccount(accountId, now)
             openUserSession(s, Users.selectAll().where { Users.id eq userId }.single(), agent)
         }
     }
@@ -82,19 +83,10 @@ fun ApiRegistry.accountsFeature(s: Services) {
             val actor = institutionActor(context)
             val permissions = StaffAccess.permissionsForNewAccount(actor, req.role, req.permissions.toSet())
             val groups = requireOwnGroups(user.orgId, req.groupIds)
-            if (!Users.selectAll().where { Users.email.lowerCase() eq email }.empty()) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
-            val id = UUID.randomUUID()
-            Users.insert {
-                it[Users.id] = id
-                it[orgId] = user.orgId
-                it[role] = req.role.name
-                it[displayName] = req.displayName.trim()
-                it[Users.email] = email
-                it[phone] = req.phone?.trim()?.ifBlank { null }
-                it[passwordHash] = null
-                it[active] = true
-                it[createdAt] = s.clock.now()
-            }
+            // Yeni personel yeni bir hesaptır; şifresini müdürün ürettiği linkle kendisi belirler.
+            val id = AccountStore.createWithMembership(
+                user.orgId, req.role, req.displayName.trim(), email, req.phone?.trim()?.ifBlank { null }, null, s.clock.now(),
+            )
             UserPermissions.batchInsert(permissions) { p ->
                 this[UserPermissions.userId] = id
                 this[UserPermissions.permission] = p.name
@@ -201,6 +193,7 @@ private fun writeGroups(userId: UUID, role: Role, groups: Set<UUID>) {
 private fun staffDtos(rows: List<ResultRow>): List<StaffMemberDto> {
     if (rows.isEmpty()) return emptyList()
     val ids = rows.map { it[Users.id] }
+    val withPassword = AccountStore.passwordSet(ids)
     val permissions = UserPermissions.selectAll().where { UserPermissions.userId inList ids }
         .groupBy({ it[UserPermissions.userId] }, { row -> Permission.entries.firstOrNull { it.name == row[UserPermissions.permission] } })
     val groups = StaffGroups.selectAll().where { StaffGroups.userId inList ids }
@@ -222,7 +215,7 @@ private fun staffDtos(rows: List<ResultRow>): List<StaffMemberDto> {
             grantedPermissions = permissions[id].orEmpty().filterNotNull().sorted(),
             groupIds = groups[id].orEmpty().sorted(),
             active = it[Users.active],
-            passwordSet = it[Users.passwordHash] != null,
+            passwordSet = id in withPassword,
             lastLoginAt = it[Users.lastLoginAt],
             lastStatusChange = statusChanges[id],
             modules = staffModules(role, effectivePermissions(role, packages, granted), granted).sorted(),

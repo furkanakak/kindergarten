@@ -92,7 +92,7 @@ fun ApiRegistry.platformFeature(s: Services) {
         ensure(runCatching { TimeZone.of(req.timezone) }.isSuccess) { "Geçersiz saat dilimi" }
         dbQuery {
             val planId = req.planId?.let { requirePlan(parseUuid(it, "planId")) }
-            if (!Users.selectAll().where { Users.email.lowerCase() eq email }.empty()) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
+            if (AccountStore.emailTaken(email)) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
             val orgId = UUID.randomUUID()
             val now = s.clock.now()
             Organizations.insert {
@@ -281,7 +281,7 @@ fun ApiRegistry.platformFeature(s: Services) {
         ensure(EMAIL.matches(email)) { "Geçerli bir e-posta yazın" }
         dbQuery {
             requireOrganization(orgId)
-            if (!Users.selectAll().where { Users.email.lowerCase() eq email }.empty()) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
+            if (AccountStore.emailTaken(email)) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
             val id = insertInstitutionAdmin(s, orgId, req.displayName, email)
             val link = PasswordLinks.create(s, id, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
             audit(s, platform, "support.admin_create", orgId, "Kurum yöneticisi hesabı açıldı")
@@ -546,20 +546,9 @@ private fun requirePlan(id: UUID): UUID {
     return id
 }
 
-private fun insertInstitutionAdmin(s: Services, orgId: UUID, name: String, email: String): UUID {
-    val id = UUID.randomUUID()
-    Users.insert {
-        it[Users.id] = id
-        it[Users.orgId] = orgId
-        it[role] = Role.ADMIN.name
-        it[displayName] = name.trim()
-        it[Users.email] = email
-        it[passwordHash] = null // Şifreyi kendisi belirler; platform ekibi bilmez.
-        it[active] = true
-        it[createdAt] = s.clock.now()
-    }
-    return id
-}
+/** Şifreyi kendisi belirler; platform ekibi bilmez. */
+private fun insertInstitutionAdmin(s: Services, orgId: UUID, name: String, email: String): UUID =
+    AccountStore.createWithMembership(orgId, Role.ADMIN, name.trim(), email, null, null, s.clock.now())
 
 private fun SavePlanRequest.validated(): SavePlanRequest {
     val clean = copy(code = code.trim().lowercase(), name = name.trim())
@@ -706,17 +695,20 @@ private fun platformOrganizationDtos(rows: List<ResultRow>, now: kotlinx.datetim
     }
 }
 
-private fun institutionAdmins(orgId: UUID): List<InstitutionAdminDto> =
-    Users.selectAll().where { (Users.orgId eq orgId) and (Users.role eq Role.ADMIN.name) }.orderBy(Users.displayName).map {
+private fun institutionAdmins(orgId: UUID): List<InstitutionAdminDto> {
+    val rows = Users.selectAll().where { (Users.orgId eq orgId) and (Users.role eq Role.ADMIN.name) }.orderBy(Users.displayName).toList()
+    val withPassword = AccountStore.passwordSet(rows.map { it[Users.id] })
+    return rows.map {
         InstitutionAdminDto(
             id = it[Users.id].toString(),
             displayName = it[Users.displayName],
             email = it[Users.email],
             active = it[Users.active],
-            passwordSet = it[Users.passwordHash] != null,
+            passwordSet = it[Users.id] in withPassword,
             lastLoginAt = it[Users.lastLoginAt],
         )
     }
+}
 
 private fun organizationDetail(orgId: UUID, now: kotlinx.datetime.Instant, today: LocalDate): PlatformOrganizationDetailDto {
     val row = Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull() ?: notFound("Kurum bulunamadı")
@@ -741,6 +733,7 @@ private fun platformActor(platform: PlatformContext) = AccessActor.Platform(plat
 private fun platformStaffDtos(rows: List<ResultRow>): List<PlatformStaffMemberDto> {
     val ids = rows.map { it[Users.id] }
     val changes = StaffAccess.lastStatusChanges(ids, AccessViewer.PLATFORM)
+    val withPassword = AccountStore.passwordSet(ids)
     return rows.map {
         PlatformStaffMemberDto(
             id = it[Users.id].toString(),
@@ -748,7 +741,7 @@ private fun platformStaffDtos(rows: List<ResultRow>): List<PlatformStaffMemberDt
             role = Role.valueOf(it[Users.role]),
             grantedPermissions = StaffAccess.permissionsOf(it[Users.id]).sorted(),
             active = it[Users.active],
-            passwordSet = it[Users.passwordHash] != null,
+            passwordSet = it[Users.id] in withPassword,
             lastLoginAt = it[Users.lastLoginAt],
             lastStatusChange = changes[it[Users.id]],
         )

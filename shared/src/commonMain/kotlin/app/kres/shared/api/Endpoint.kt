@@ -89,11 +89,20 @@ class Endpoint<Req : Any, Res : Any>(
      * Varsayılan: kurum özelliğinin modülü.
      */
     val module: StaffModule? = feature?.staffModule,
+    /**
+     * Hesap düzeyinde uç nokta: yalnızca cihaz oturumunun açık olması gerekir, seçili bağlamın (üyeliğin) değil.
+     * Bağlam listesi, bağlam değiştirme, davet kabulü ve çıkış böyledir: kişi bir kurumdan çıkarılsa da öbür
+     * kurumlarına geçebilmelidir. Kurum verisi dönmez.
+     */
+    val accountLevel: Boolean = false,
 ) {
     val rateLimit: RateLimit = rateLimit ?: if (authenticated) RateLimit.STANDARD else RateLimit.PUBLIC
 
     init {
         require(realm == Realm.PLATFORM || platformRoles == null) { "$path: platformRoles yalnızca platform uç noktasında" }
+        require(!accountLevel || (authenticated && realm == Realm.ORGANIZATION && roles == null && permission == null && feature == null)) {
+            "$path: hesap düzeyindeki uç nokta rol, izin ya da modül taşımaz"
+        }
         require(realm == Realm.ORGANIZATION || (roles == null && permission == null && feature == null)) {
             "$path: platform uç noktası kurum rolü, izni ya da modülü taşımaz"
         }

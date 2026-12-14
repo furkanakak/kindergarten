@@ -1,5 +1,7 @@
 package app.kres.app.ui.theme
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.lightColorScheme
@@ -18,20 +20,22 @@ import app.kres.shared.model.BrandPalettes
 @Composable
 fun KresTheme(palette: BrandPalette?, content: @Composable () -> Unit) {
     val p = palette ?: BrandPalettes.default.palette
-    val primary = parseHexColor(p.primary) ?: DefaultBrand
-    val surface = parseHexColor(p.surface) ?: Color.White
-    val onSurface = parseHexColor(p.onSurface) ?: Color(0xFF1C1B1F)
-    val secondary = parseHexColor(p.secondary) ?: primary
+    // Başka kurumdaki çocuğa geçince tema kısa bir geçişle o kurumun renklerine döner (açılış ekranına dönmeden).
+    @Composable fun animated(color: Color) = animateColorAsState(color, tween(ThemeTransitionMillis)).value
+    val primary = animated(parseHexColor(p.primary) ?: DefaultBrand)
+    val surface = animated(parseHexColor(p.surface) ?: Color.White)
+    val onSurface = animated(parseHexColor(p.onSurface) ?: Color(0xFF1C1B1F))
+    val secondary = animated(parseHexColor(p.secondary) ?: primary)
     val colors = lightColorScheme(
         primary = primary,
-        onPrimary = parseHexColor(p.onPrimary) ?: Color.White,
+        onPrimary = animated(parseHexColor(p.onPrimary) ?: Color.White),
         primaryContainer = primary.copy(alpha = 0.14f).compositeOver(surface),
         onPrimaryContainer = primary.darken(0.45f),
         secondary = secondary,
-        onSecondary = parseHexColor(p.onSecondary) ?: Color.White,
+        onSecondary = animated(parseHexColor(p.onSecondary) ?: Color.White),
         secondaryContainer = secondary.copy(alpha = 0.10f).compositeOver(surface),
         onSecondaryContainer = secondary.darken(0.5f),
-        background = parseHexColor(p.background) ?: Color(0xFFF7F7F5),
+        background = animated(parseHexColor(p.background) ?: Color(0xFFF7F7F5)),
         onBackground = onSurface,
         surface = surface,
         onSurface = onSurface,
@@ -49,6 +53,9 @@ fun KresTheme(palette: BrandPalette?, content: @Composable () -> Unit) {
         content = content,
     )
 }
+
+/** Kurumlar arası geçişte renklerin değişme süresi. */
+const val ThemeTransitionMillis = 450
 
 /** Marka rengi gelmeden (ortak uygulamanın giriş ekranı) kullanılan renk. */
 val DefaultBrand = Color(0xFF2F7D6D)

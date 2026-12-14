@@ -2,6 +2,7 @@ package app.kres.server.notify
 
 import app.kres.server.core.AppClock
 import app.kres.server.db.DeviceTokens
+import app.kres.server.db.Users
 import app.kres.server.db.NotificationPreferences
 import app.kres.server.db.Notifications
 import app.kres.server.db.dbQuery
@@ -10,6 +11,7 @@ import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import org.jetbrains.exposed.sql.batchInsert
+import org.jetbrains.exposed.sql.JoinType
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
@@ -66,12 +68,21 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
                 .map { it[NotificationPreferences.userId] }.toSet()
             val pushTo = recipients - muted
             if (pushTo.isEmpty()) emptyList()
-            else DeviceTokens.select(DeviceTokens.token, DeviceTokens.platform).where { DeviceTokens.userId inList pushTo }
-                .map { it[DeviceTokens.token] to it[DeviceTokens.platform] }
+            else {
+                // Cihaz hesabındır: kişinin bütün kurumlarındaki bildirimleri alır. Kapalı üyeliğe anlık bildirim gitmez.
+                // Yükteki "membershipId", uygulamanın bildirime dokununca doğru bağlama geçmesi içindir.
+                DeviceTokens.join(Users, JoinType.INNER, DeviceTokens.accountId, Users.accountId)
+                    .select(DeviceTokens.token, DeviceTokens.platform, Users.id)
+                    .where { (Users.id inList pushTo) and (Users.active eq true) }
+                    .map { Triple(it[DeviceTokens.token], it[DeviceTokens.platform], it[Users.id]) }
+                    .distinctBy { it.first }
+            }
         }
         if (tokens.isEmpty()) return
         try {
-            val invalid = push.send(tokens.map { (token, platform) -> PushMessage(token, title, body, data + ("type" to type.wire), platform) })
+            val invalid = push.send(tokens.map { (token, platform, membership) ->
+                PushMessage(token, title, body, data + ("type" to type.wire) + ("membershipId" to membership.toString()), platform)
+            })
             if (invalid.isNotEmpty()) dbQuery { DeviceTokens.deleteWhere { token inList invalid } }
         } catch (e: Exception) {
             // Anlık bildirim düşse bile uygulama içi bildirim kaydedildi; işlemi bozmayalım.

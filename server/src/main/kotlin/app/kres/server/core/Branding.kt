@@ -37,6 +37,8 @@ object Branding {
             paletteId = row[Organizations.paletteId]?.takeIf { BrandPalettes.byId(it) != null },
             version = row[Organizations.brandVersion],
             slug = row[Organizations.slug],
+            paletteAuto = row[Organizations.paletteAuto],
+            logoColor = row[Organizations.logoColor],
         )
     }
 
@@ -61,7 +63,26 @@ object Branding {
             it[paletteId] = template?.id
             it[brandPalette] = if (template == null) ApiJson.encodeToString(BrandPalette.serializer(), palette) else null
             it[brandColor] = palette.primary
+            it[paletteAuto] = false
             it[brandVersion] = current(orgId)[brandVersion] + 1
+        }
+        return toDto(current(orgId), s.storage)
+    }
+
+    /**
+     * Müdürün palet seçimi: hazır paletlerden biri. null otomatik seçime döner: logodan çıkarılan renge en yakın
+     * hazır palet (logo yoksa ya da renksizse varsayılan palet). Bir `dbQuery` içinden çağrılır.
+     */
+    fun setPalette(s: Services, orgId: UUID, paletteId: String?): BrandingDto {
+        val row = current(orgId)
+        val template = if (paletteId != null) BrandPalettes.byId(paletteId) ?: badRequest("Böyle bir hazır palet yok")
+        else row[Organizations.logoColor]?.let { BrandPalettes.nearest(it) } ?: BrandPalettes.default
+        Organizations.update({ Organizations.id eq orgId }) {
+            it[Organizations.paletteId] = template.id
+            it[brandPalette] = null
+            it[brandColor] = template.palette.primary
+            it[paletteAuto] = paletteId == null
+            it[brandVersion] = row[brandVersion] + 1
         }
         return toDto(current(orgId), s.storage)
     }
@@ -74,10 +95,20 @@ object Branding {
         val newKey = if (bytes != null && contentType != null) {
             StorageKeys.logo(orgId.toString(), nextVersion, contentType).also { s.storage.put(it, bytes, contentType) }
         } else null
+        // Logonun baskın rengi; palet otomatikse en yakın hazır palete oturtulur (logo kaldırılınca palet aynı kalır).
+        val color = bytes?.let { LogoColors.dominant(it) }
         val dto = dbQuery {
+            val auto = current(orgId)[Organizations.paletteAuto]
+            val template = if (auto) color?.let { BrandPalettes.nearest(it) } else null
             Organizations.update({ Organizations.id eq orgId }) {
                 it[logoKey] = newKey
+                it[logoColor] = color
                 it[brandVersion] = nextVersion
+                if (template != null) {
+                    it[paletteId] = template.id
+                    it[brandPalette] = null
+                    it[brandColor] = template.palette.primary
+                }
             }
             toDto(current(orgId), s.storage)
         }

@@ -24,6 +24,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -129,7 +130,12 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<FeedRoute> { FeedScreen(container, access, onOpenMedia = openMedia) }
             composable<CalendarRoute> { CalendarScreen(container, access) }
             composable<MoreRoute> {
-                MoreScreen(access, onNavigate = { navController.navigate(it) }, onSignOut = container.session::signOut)
+                MoreScreen(
+                    access,
+                    onNavigate = { navController.navigate(it) },
+                    onSignOut = container.session::signOut,
+                    onAcceptInvite = container.session::acceptInvite,
+                )
             }
 
             composable<PollsRoute> { PollsScreen(container, access, onBack = back) }
@@ -155,6 +161,17 @@ fun MainShell(container: AppContainer, access: Access) {
         }
     }
 
+    // Üstteki çocuk / kurum seçicisi yalnız sekme köklerinde görünür; alt sayfalar seçili çocukla açılır.
+    val switching by container.session.switching.collectAsStateWithLifecycle()
+    val pickedContent = @Composable { modifier: Modifier ->
+        Column(modifier) {
+            if (access.showContextPicker && currentTab != null) {
+                ContextPicker(access, switching, onSelect = { container.session.selectChild(it.membershipId, it.childId) })
+            }
+            content(Modifier.weight(1f))
+        }
+    }
+
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val wide = maxWidth >= 840.dp
         val showNavigation = currentTab != null && tabs.size > 1
@@ -172,11 +189,11 @@ fun MainShell(container: AppContainer, access: Access) {
                         }
                     }
                 }
-                content(Modifier.weight(1f))
+                pickedContent(Modifier.weight(1f))
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                content(Modifier.weight(1f))
+                pickedContent(Modifier.weight(1f))
                 if (showNavigation) {
                     NavigationBar {
                         tabs.forEach { tab ->

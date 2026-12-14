@@ -31,6 +31,8 @@ class SessionManagerTest {
         override suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse = error("kullanılmıyor")
         override suspend fun me(): MeResponse = me.invoke()
         override suspend fun branding(organizationId: String): BrandingDto = error("kullanılmıyor")
+        override suspend fun switchContext(membershipId: String): AuthResponse = error("kullanılmıyor")
+        override suspend fun acceptInvite(code: String): AuthResponse = error("kullanılmıyor")
         var logouts = 0
         override suspend fun logout() {
             logouts++

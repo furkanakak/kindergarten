@@ -9,10 +9,15 @@ const AUTH_PATHS = {
   "/api/auth/login": "organization",
   "/api/auth/invites/redeem": "organization",
   "/api/auth/password-tokens/complete": "organization",
+  "/api/auth/context": "organization",
+  "/api/auth/invites/accept": "organization",
   "/api/platform/auth/login": "platform",
 } as const satisfies Record<string, SessionRealm>;
 
 export type AuthPath = keyof typeof AUTH_PATHS;
+
+/** Açık oturumla çağrılanlar (bağlam değiştirme, girişli hesapla davet kabulü): mevcut token iletilir, yenisi yazılır. */
+const NEEDS_SESSION: ReadonlySet<AuthPath> = new Set(["/api/auth/context", "/api/auth/invites/accept"]);
 
 /** Bu yollar /bff vekilinden çağrılamaz: token çereze yalnızca /session uç noktalarında yazılır. */
 export const authPaths: readonly string[] = Object.keys(AUTH_PATHS);
@@ -29,11 +34,13 @@ export function authenticateVia(backendPath: AuthPath) {
   const realm = AUTH_PATHS[backendPath];
   return async function POST(request: NextRequest) {
     if (!isSameOrigin(request)) return forbiddenOrigin();
-    const upstream = await callBackend(backendPath, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: await request.text(),
-    }, request);
+    const headers: Record<string, string> = { "Content-Type": "application/json" };
+    if (NEEDS_SESSION.has(backendPath)) {
+      const current = readSessionToken(request, realm);
+      if (!current) return NextResponse.json({ code: "unauthorized", message: "Oturum bulunamadı" }, { status: 401 });
+      headers.Authorization = `Bearer ${current}`;
+    }
+    const upstream = await callBackend(backendPath, { method: "POST", headers, body: await request.text() }, request);
     if (!upstream) return backendUnreachable();
     if (!upstream.ok) return passThrough(upstream);
 

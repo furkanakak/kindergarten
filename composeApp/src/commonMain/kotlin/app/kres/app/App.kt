@@ -113,7 +113,8 @@ private fun Screens(
             when {
                 closure != null -> Closed(closure, state.access.timeZone, onSignOut = container.session::signOut)
                 state.needsConsent -> ConsentScreen(container, mandatory = true, onBack = null)
-                else -> MainShell(container, state.access)
+                // Bağlam (kurum üyeliği) değişince gezinme yığını ana sayfadan yeniden kurulur: önceki kurumun ekranı açık kalmaz.
+                else -> key(state.access.me.user.id) { MainShell(container, state.access) }
             }
         }
     }

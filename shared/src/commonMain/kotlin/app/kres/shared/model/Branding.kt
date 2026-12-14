@@ -61,11 +61,52 @@ object BrandPalettes {
         PaletteTemplate("lavanta", "Lavanta", BrandPalette("#6D4BB5", "#FFFFFF", "#B4235A", "#FFFFFF", "#F8F6FC", "#FFFFFF", "#1E1A2B")),
         PaletteTemplate("mercan", "Mercan", BrandPalette("#C2410C", "#FFFFFF", "#155E75", "#FFFFFF", "#FDF7F4", "#FFFFFF", "#231812")),
         PaletteTemplate("gece", "Gece", BrandPalette("#334155", "#FFFFFF", "#0E7490", "#FFFFFF", "#F4F5F7", "#FFFFFF", "#0F172A")),
+        PaletteTemplate("kiraz", "Kiraz", BrandPalette("#B91C1C", "#FFFFFF", "#1D4ED8", "#FFFFFF", "#FEF7F7", "#FFFFFF", "#241414")),
+        PaletteTemplate("deniz", "Deniz", BrandPalette("#0E7490", "#FFFFFF", "#B45309", "#FFFFFF", "#F3FAFC", "#FFFFFF", "#0F1E24")),
+        PaletteTemplate("zeytin", "Zeytin", BrandPalette("#4D7C0F", "#FFFFFF", "#7C3AED", "#FFFFFF", "#F8FBF3", "#FFFFFF", "#18200F")),
+        PaletteTemplate("seker", "Şeker pembesi", BrandPalette("#C2255C", "#FFFFFF", "#0E7490", "#FFFFFF", "#FFF5F8", "#FFFFFF", "#2A1620")),
     )
 
     val default: PaletteTemplate get() = templates.first()
 
     fun byId(id: String?): PaletteTemplate? = templates.firstOrNull { it.id == id }
+
+    /**
+     * Logodan çıkarılan rengin en yakın hazır paleti. Logonun kendi rengi doğrudan kullanılmaz: açık ya da soluk bir
+     * renk düğme ve yazıda okunmaz; hazır paletler okunurluk denetiminden geçmiştir. Uzaklık renk tonu ağırlıklı
+     * ölçülür (mavi logo gece grisine değil gök mavisine düşer).
+     */
+    fun nearest(hex: String): PaletteTemplate {
+        val target = Hsl.of(Contrast.normalize(hex) ?: return default)
+        return templates.minBy { t ->
+            val c = Hsl.of(t.palette.primary)
+            val dh = kotlin.math.abs(target.h - c.h).let { if (it > 180) 360 - it else it } / 180.0
+            2.0 * dh * kotlin.math.min(target.s, c.s).coerceAtLeast(0.2) / 0.2 * 0.2 + kotlin.math.abs(target.s - c.s) + 0.5 * kotlin.math.abs(target.l - c.l)
+        }
+    }
+}
+
+/** HSL: ton (0-360), doygunluk ve açıklık (0-1). */
+data class Hsl(val h: Double, val s: Double, val l: Double) {
+    companion object {
+        fun of(hex: String): Hsl {
+            val n = Contrast.normalize(hex) ?: error("Geçersiz renk: $hex")
+            val r = n.substring(1, 3).toInt(16) / 255.0
+            val g = n.substring(3, 5).toInt(16) / 255.0
+            val b = n.substring(5, 7).toInt(16) / 255.0
+            val mx = max(r, max(g, b)); val mn = min(r, min(g, b))
+            val l = (mx + mn) / 2
+            if (mx == mn) return Hsl(0.0, 0.0, l)
+            val d = mx - mn
+            val s = if (l > 0.5) d / (2 - mx - mn) else d / (mx + mn)
+            val h = when (mx) {
+                r -> (g - b) / d + (if (g < b) 6 else 0)
+                g -> (b - r) / d + 2
+                else -> (r - g) / d + 4
+            } * 60
+            return Hsl(h, s, l)
+        }
+    }
 }
 
 /** Okunurluk sorunu: hangi iki renk, oranı ve gereken en az oran. */

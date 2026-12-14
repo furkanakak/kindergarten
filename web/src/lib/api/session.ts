@@ -13,6 +13,16 @@ export function redeemInvite(body: RedeemInviteRequest) {
   return postSession<{ user: UserDto }>("/session/redeem", body);
 }
 
+/** Aynı oturumda başka bir kuruma (bağlama) geçer; çerezdeki token yenisiyle değişir. */
+export function switchContext(membershipId: string) {
+  return postSession<{ user: UserDto }>("/session/context", { membershipId });
+}
+
+/** Girişli hesapla davet kodu: çocuk hesaba eklenir ve onun kurumuna geçilir. */
+export function acceptInvite(code: string) {
+  return postSession<{ user: UserDto }>("/session/accept", { code: code.trim() });
+}
+
 /** Çıkış: oturum sunucuda da kapatılır. */
 export function logout() {
   return postSession<{ ok: boolean }>("/session/logout");

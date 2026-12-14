@@ -198,6 +198,7 @@ fun Application.kresModule(s: Services) {
         accountsFeature(s)
         settingsFeature(s)
         guardiansFeature(s)
+        contextsFeature(s)
         dailyFeature(s)
         mediaFeature(s)
         sharingFeature(s)

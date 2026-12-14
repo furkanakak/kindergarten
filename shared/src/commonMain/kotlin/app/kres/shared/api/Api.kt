@@ -30,11 +30,11 @@ private inline fun <reified Res : Any> get(
     roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null,
     query: List<QueryParam> = emptyList(), authenticated: Boolean = true, allowWithoutConsent: Boolean = false,
     allowWhenClosed: Boolean = false, rateLimit: RateLimit? = null, deprecated: Boolean = false,
-    module: StaffModule? = feature?.staffModule,
+    module: StaffModule? = feature?.staffModule, accountLevel: Boolean = false,
 ) = Endpoint<Nothing, Res>(
     HttpVerb.GET, path, null, serializer<Res>(), tag, summary,
     authenticated, roles, permission, feature, allowWithoutConsent, query, allowWhenClosed = allowWhenClosed,
-    rateLimit = rateLimit, deprecated = deprecated, module = module,
+    rateLimit = rateLimit, deprecated = deprecated, module = module, accountLevel = accountLevel,
 )
 
 /** Gövdesiz silme. */
@@ -52,10 +52,11 @@ private inline fun <reified Req : Any, reified Res : Any> send(
     roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null,
     authenticated: Boolean = true, allowWithoutConsent: Boolean = false, allowWhenClosed: Boolean = false,
     rateLimit: RateLimit? = null, deprecated: Boolean = false, module: StaffModule? = feature?.staffModule,
+    accountLevel: Boolean = false,
 ) = Endpoint<Req, Res>(
     method, path, serializer<Req>(), serializer<Res>(), tag, summary,
     authenticated, roles, permission, feature, allowWithoutConsent, allowWhenClosed = allowWhenClosed,
-    rateLimit = rateLimit, deprecated = deprecated, module = module,
+    rateLimit = rateLimit, deprecated = deprecated, module = module, accountLevel = accountLevel,
 )
 
 private fun date() = QueryParam("date", ParamType.DATE, description = "YYYY-AA-GG; verilmezse kurumun bugünü")
@@ -77,7 +78,22 @@ object Api {
     )
     val me = get<MeResponse>("/api/me", "Oturum", "Kullanıcı, kurum, izinler, açık modüller, gruplar ve çocuklar", allowWithoutConsent = true, allowWhenClosed = true)
     val registerDevice = send<RegisterDeviceRequest, OkResponse>(HttpVerb.POST, "/api/me/devices", "Oturum", "Anlık bildirim için cihaz kaydı", allowWithoutConsent = true)
-    val logout = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/auth/logout", "Oturum", "Bu oturumu kapatır; token sunucuda iptal edilir", allowWithoutConsent = true, allowWhenClosed = true)
+    val logout = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/auth/logout", "Oturum", "Bu oturumu kapatır; token sunucuda iptal edilir", allowWithoutConsent = true, allowWhenClosed = true, accountLevel = true)
+    val contexts = get<List<ContextDto>>(
+        "/api/me/contexts", "Oturum",
+        "Hesabın bağlamları (kurum üyelikleri): kurum adı, logosu, renkleri, çocuklar ve okunmamış bildirim sayısı. Kurum içeriği dönmez.",
+        accountLevel = true,
+    )
+    val switchContext = send<SwitchContextRequest, AuthResponse>(
+        HttpVerb.POST, "/api/auth/context", "Oturum",
+        "Aynı cihaz oturumunda başka bir bağlama (kurum üyeliğine) geçer; yeni token döner, çıkış gerekmez",
+        accountLevel = true,
+    )
+    val acceptInvite = send<AcceptInviteRequest, AuthResponse>(
+        HttpVerb.POST, "/api/auth/invites/accept", "Oturum",
+        "Girişli hesap davet kodunu kabul eder: çocuk bu hesaba bağlanır (başka kurumdaysa yeni bağlam açılır) ve o bağlama geçilir",
+        accountLevel = true, rateLimit = RateLimit.SENSITIVE,
+    )
     val passwordTokenPreview = get<PasswordTokenPreview>("/api/auth/password-tokens/{token}", "Oturum", "Şifre belirleme linkinin kime ait olduğunu gösterir", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val completePassword = send<CompletePasswordRequest, AuthResponse>(HttpVerb.POST, "/api/auth/password-tokens/complete", "Oturum", "Linkle yeni şifre belirler; eski oturumlar kapanır", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val exportOrganization = send<OkResponse, OrganizationExportDto>(
@@ -96,6 +112,17 @@ object Api {
     val settings = get<OrganizationSettingsDto>("/api/organization/settings", "Kurum", "Kurum bilgisi ve modüller", permission = Permission.SETTINGS)
     val updateFeatures = send<UpdateFeaturesRequest, OrganizationSettingsDto>(HttpVerb.PUT, "/api/organization/features", "Kurum", "Paketteki modülleri aç / kapat", permission = Permission.SETTINGS)
     val saveHealthScope = send<SaveHealthScopeRequest, OrganizationSettingsDto>(HttpVerb.PUT, "/api/organization/health-scope", "Kurum", "Öğretmen sağlık ve ilaç verisini yalnız kendi sınıfında görsün (varsayılan kapalı)", permission = Permission.SETTINGS)
+    val organizationPaletteTemplates = get<List<PaletteTemplate>>(
+        "/api/organization/branding/palettes", "Kurum", "Seçilebilecek hazır renk paletleri", ADMIN_ONLY,
+    )
+    val organizationPalette = send<SetPaletteRequest, BrandingDto>(
+        HttpVerb.PUT, "/api/organization/branding/palette", "Kurum",
+        "Kurum rengi: hazır paletlerden birini seç; paletId boşsa logodan otomatik seçilir", ADMIN_ONLY,
+    )
+    val organizationLogo = send<UpdateLogoRequest, BrandingDto>(
+        HttpVerb.PUT, "/api/organization/branding/logo", "Kurum",
+        "Kurum logosu (PNG, JPEG, WebP); otomatik paletteyse renk logodan çıkarılıp en yakın hazır palete oturtulur", ADMIN_ONLY,
+    )
     val recordAudit = get<List<RecordAuditDto>>(
         "/api/audit", "Kurum", "İşlem kaydı: yoklama, aidat, ilaç ve çocuk kaydı değişiklikleri; kim, ne, ne zaman (yeniden eskiye)", ADMIN_ONLY,
         query = listOf(
@@ -363,9 +390,9 @@ object Api {
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, exportOrganization, passwordTokenPreview, completePassword, meta,
+        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, exportOrganization, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
-        settings, updateFeatures, saveHealthScope, recordAudit, institutionNotices,
+        settings, updateFeatures, saveHealthScope, organizationPaletteTemplates, organizationPalette, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
         groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, invites,
         childToday,

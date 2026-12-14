@@ -303,6 +303,11 @@ object AppText {
 
     // ---- more ----
     val moreDaha = TextKey("more.daha", "Daha")
+    val moreDavetKoduylaCocukEkle = TextKey("more.davet_koduyla_cocuk_ekle", "Davet koduyla çocuk ekle")
+    val moreDavetKodu = TextKey("more.davet_kodu", "Davet kodu")
+    val moreDavetKoduAciklama = TextKey("more.davet_kodu_aciklama", "Kurumun verdiği kodu yazın. Çocuk hesabınıza eklenir; başka bir kurumdaysa üstteki seçiciden geçebilirsiniz.")
+    val moreCocukEklendi = TextKey("more.cocuk_eklendi", "Çocuk hesabınıza eklendi")
+    val contextCocukSec = TextKey("context.cocuk_sec", "Çocuk ya da kurum seç")
     val moreDil = TextKey("more.dil", "Dil")
 
     // ---- notifications ----
@@ -640,6 +645,11 @@ object AppText {
             messagesSecilecekKimseYok,
             messagesVeliyeYaz,
             moreDaha,
+            moreDavetKoduylaCocukEkle,
+            moreDavetKodu,
+            moreDavetKoduAciklama,
+            moreCocukEklendi,
+            contextCocukSec,
             moreDil,
             notificationsBildirimYok,
             notificationsTumunuOkunduSay,

@@ -183,6 +183,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/me/contexts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Hesabın bağlamları (kurum üyelikleri): kurum adı, logosu, renkleri, çocuklar ve okunmamış bildirim sayısı. Kurum içeriği dönmez. */
+        get: operations["getMeContexts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Aynı cihaz oturumunda başka bir bağlama (kurum üyeliğine) geçer; yeni token döner, çıkış gerekmez */
+        post: operations["postAuthContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/auth/invites/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Girişli hesap davet kodunu kabul eder: çocuk bu hesaba bağlanır (başka kurumdaysa yeni bağlam açılır) ve o bağlama geçilir */
+        post: operations["postAuthInvitesAccept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/organization/export": {
         parameters: {
             query?: never;
@@ -351,6 +402,66 @@ export interface paths {
          * @description İzin: SETTINGS
          */
         put: operations["putOrganizationHealthScope"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organization/branding/palettes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seçilebilecek hazır renk paletleri
+         * @description Roller: ADMIN
+         */
+        get: operations["getOrganizationBrandingPalettes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organization/branding/palette": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kurum rengi: hazır paletlerden birini seç; paletId boşsa logodan otomatik seçilir
+         * @description Roller: ADMIN
+         */
+        put: operations["putOrganizationBrandingPalette"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/organization/branding/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kurum logosu (PNG, JPEG, WebP); otomatik paletteyse renk logodan çıkarılıp en yakın hazır palete oturtulur
+         * @description Roller: ADMIN
+         */
+        put: operations["putOrganizationBrandingLogo"];
         post?: never;
         delete?: never;
         options?: never;
@@ -3338,6 +3449,9 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AcceptInviteRequest: {
+            code: string;
+        };
         AddNoteRequest: {
             body: string;
         };
@@ -3487,6 +3601,8 @@ export interface components {
             paletteId?: string | null;
             /** Format: int32 */
             version: number;
+            paletteAuto?: boolean;
+            logoColor?: string | null;
             slug?: string | null;
         };
         BulkAttendanceRequest: {
@@ -3603,6 +3719,30 @@ export interface components {
         ConsentRequest: {
             participantId: string;
             decision: components["schemas"]["ConsentDecision"];
+        };
+        ContextChildDto: {
+            id: string;
+            firstName: string;
+            lastName: string;
+            photoUrl?: string | null;
+        };
+        ContextDto: {
+            membershipId: string;
+            role: components["schemas"]["Role"];
+            organization: components["schemas"]["ContextOrganizationDto"];
+            children?: components["schemas"]["ContextChildDto"][];
+            /** Format: int32 */
+            unreadNotifications?: number;
+            current?: boolean;
+        };
+        ContextOrganizationDto: {
+            id: string;
+            name: string;
+            logoUrl?: string | null;
+            primaryColor: string;
+            palette: components["schemas"]["BrandPalette"];
+            /** Format: int32 */
+            brandVersion?: number;
         };
         CreateAnnouncementRequest: {
             title: string;
@@ -4127,6 +4267,7 @@ export interface components {
         LoginRequest: {
             email: string;
             password: string;
+            membershipId?: string | null;
         };
         MarkNotificationsReadRequest: {
             ids?: string[];
@@ -4135,6 +4276,7 @@ export interface components {
         MeResponse: {
             user: components["schemas"]["UserDto"];
             organization: components["schemas"]["OrganizationDto"];
+            contexts?: components["schemas"]["ContextDto"][];
             groups: components["schemas"]["GroupDto"][];
             assignedGroupIds?: string[];
             children: components["schemas"]["ParticipantDto"][];
@@ -4727,6 +4869,9 @@ export interface components {
             paid: boolean;
             note?: string | null;
         };
+        SetPaletteRequest: {
+            paletteId?: string | null;
+        };
         SetPaymentRequest: {
             paid: boolean;
             note?: string | null;
@@ -4813,6 +4958,9 @@ export interface components {
             guardianEmail?: string | null;
             note?: string | null;
             privacyNoticeAccepted: boolean;
+        };
+        SwitchContextRequest: {
+            membershipId: string;
         };
         /** @enum {string} */
         SyncOpStatus: "APPLIED" | "PARTIAL" | "DUPLICATE" | "REJECTED";
@@ -4989,6 +5137,7 @@ export interface components {
     headers: never;
     pathItems: never;
 }
+export type AcceptInviteRequest = components['schemas']['AcceptInviteRequest'];
 export type AddNoteRequest = components['schemas']['AddNoteRequest'];
 export type AllergyDto = components['schemas']['AllergyDto'];
 export type AllergySeverity = components['schemas']['AllergySeverity'];
@@ -5031,6 +5180,9 @@ export type ConsentDecisionDto = components['schemas']['ConsentDecisionDto'];
 export type ConsentDto = components['schemas']['ConsentDto'];
 export type ConsentPurpose = components['schemas']['ConsentPurpose'];
 export type ConsentRequest = components['schemas']['ConsentRequest'];
+export type ContextChildDto = components['schemas']['ContextChildDto'];
+export type ContextDto = components['schemas']['ContextDto'];
+export type ContextOrganizationDto = components['schemas']['ContextOrganizationDto'];
 export type CreateAnnouncementRequest = components['schemas']['CreateAnnouncementRequest'];
 export type CreateApprovalRequest = components['schemas']['CreateApprovalRequest'];
 export type CreateDocumentRequest = components['schemas']['CreateDocumentRequest'];
@@ -5188,6 +5340,7 @@ export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResp
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
 export type SetEventCoverRequest = components['schemas']['SetEventCoverRequest'];
 export type SetInvoicePaymentRequest = components['schemas']['SetInvoicePaymentRequest'];
+export type SetPaletteRequest = components['schemas']['SetPaletteRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
 export type SleepBulkRequest = components['schemas']['SleepBulkRequest'];
 export type SleepRecordDto = components['schemas']['SleepRecordDto'];
@@ -5201,6 +5354,7 @@ export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto']
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
 export type SubmitPreRegistrationRequest = components['schemas']['SubmitPreRegistrationRequest'];
+export type SwitchContextRequest = components['schemas']['SwitchContextRequest'];
 export type SyncOpStatus = components['schemas']['SyncOpStatus'];
 export type TemplateCategory = components['schemas']['TemplateCategory'];
 export type TextEntryDto = components['schemas']['TextEntryDto'];
@@ -5547,6 +5701,101 @@ export interface operations {
             };
         };
     };
+    getMeContexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContextDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postAuthContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SwitchContextRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postAuthInvitesAccept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptInviteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     postOrganizationExport: {
         parameters: {
             query?: never;
@@ -5850,6 +6099,101 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationSettingsDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getOrganizationBrandingPalettes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaletteTemplate"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putOrganizationBrandingPalette: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetPaletteRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putOrganizationBrandingLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLogoRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */

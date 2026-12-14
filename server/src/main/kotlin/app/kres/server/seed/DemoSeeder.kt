@@ -1,6 +1,7 @@
 package app.kres.server.seed
 
 import app.kres.server.auth.Passwords
+import app.kres.server.core.AccountStore
 import app.kres.server.core.Services
 import app.kres.server.db.*
 import app.kres.server.features.FeeMonth
@@ -15,6 +16,7 @@ import org.jetbrains.exposed.sql.update
 import org.slf4j.LoggerFactory
 import java.util.UUID
 import kotlin.random.Random
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Yerel geliştirme için gerçekçi bir kreş kurar. Yalnızca SEED_DEMO_DATA=true iken ve veritabanı
@@ -28,7 +30,7 @@ import kotlin.random.Random
  *  - elif@papatya.test      Öğretmen (Papatyalar)
  *  - muhasebe@papatya.test  Personel, muhasebe paketi (aidat ve kayıt bilgisi; sağlık ve bakım kapalı)
  *  - servis@papatya.test    Servis görevlisi: yalnızca "Sabah servisi" rotasındaki çocuklar
- *  - veli@papatya.test      Veli: iki çocuğu var, KVKK onaylı
+ *  - veli@papatya.test      Veli: Papatya'da iki çocuğu (farklı sınıflar), Lale Anaokulu'nda bir çocuğu var (iki kurum, tek hesap)
  *  - veli2@papatya.test     Veli: KVKK onayı bekliyor (onay ekranını görmek için)
  *
  * Platform Yönetimi (aynı şifre): platform@kres.test (yönetici), destek@kres.test, finans@kres.test.
@@ -117,9 +119,19 @@ class DemoSeeder(private val s: Services) {
                 it[trialEndsAt] = today.plus(DatePeriod(days = 9))
             }
             OrganizationFeatures.batchInsert(starterFeatures) { f -> this[OrganizationFeatures.orgId] = trialOrg; this[OrganizationFeatures.feature] = f.name }
-            Users.insert {
-                it[id] = UUID.randomUUID(); it[orgId] = trialOrg; it[role] = Role.ADMIN.name; it[displayName] = "Burcu Tan"
-                it[email] = "mudur@lale.test"; it[passwordHash] = hash; it[active] = true; it[createdAt] = now
+            AccountStore.createWithMembership(trialOrg, Role.ADMIN, "Burcu Tan", "mudur@lale.test", null, hash, now)
+            // Ayşe Çelik'in küçük kızı Lale Anaokulu'nda: aynı hesapla iki kurum (uygulamada kurumlar arası geçiş).
+            AccountStore.byEmail("veli@papatya.test")?.let { ayse ->
+                val group = UUID.randomUUID()
+                val child = UUID.randomUUID()
+                Groups.insert { it[id] = group; it[Groups.orgId] = trialOrg; it[name] = "Minikler"; it[ageRange] = "2-3 yaş"; it[color] = "#F2557F"; it[createdAt] = now }
+                Participants.insert {
+                    it[id] = child; it[Participants.orgId] = trialOrg; it[groupId] = group; it[firstName] = "Ece"; it[lastName] = "Çelik"
+                    it[birthDate] = LocalDate(today.year - 2, 4, 9); it[active] = true; it[createdAt] = now
+                }
+                // İlk açılışta Papatya bağlamı gelsin diye üyelik bir dakika sonra açılmış sayılır.
+                val membership = AccountStore.addMembership(ayse[Accounts.id], trialOrg, Role.GUARDIAN, "Ayşe Çelik", "veli@papatya.test", null, now + 1.minutes)
+                Guardianships.insert { it[userId] = membership; it[participantId] = child; it[relation] = "Anne" }
             }
             PlatformAnnouncements.insert {
                 it[id] = UUID.randomUUID(); it[title] = "Aşı takibi modülü yayında"; it[authorId] = platformAdmin; it[publishedAt] = now
@@ -208,9 +220,16 @@ class DemoSeeder(private val s: Services) {
             }
 
             // ---------- Kullanıcılar ----------
-            fun user(id: UUID, role: Role, name: String, email: String, phone: String?) = Users.insert {
-                it[Users.id] = id; it[Users.orgId] = orgId; it[Users.role] = role.name; it[displayName] = name
-                it[Users.email] = email; it[Users.phone] = phone; it[passwordHash] = demoPasswordHash; it[active] = true; it[createdAt] = now
+            // Demo kişileri: her biri kendi hesabı ve bu kurumdaki üyeliği (hesap kimliği üyelikle aynı, okunur olsun diye).
+            fun user(id: UUID, role: Role, name: String, email: String, phone: String?) {
+                Accounts.insert {
+                    it[Accounts.id] = id; it[displayName] = name; it[Accounts.email] = email; it[Accounts.phone] = phone
+                    it[passwordHash] = demoPasswordHash; it[createdAt] = now
+                }
+                Users.insert {
+                    it[Users.id] = id; it[accountId] = id; it[Users.orgId] = orgId; it[Users.role] = role.name; it[displayName] = name
+                    it[Users.email] = email; it[Users.phone] = phone; it[active] = true; it[createdAt] = now
+                }
             }
             user(adminId, Role.ADMIN, DemoData.admin.name, DemoData.admin.email, DemoData.admin.phone)
             user(accountantId, Role.STAFF, DemoData.accountant.name, DemoData.accountant.email, DemoData.accountant.phone)

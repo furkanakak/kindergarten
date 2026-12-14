@@ -27,6 +27,7 @@ fun openUserSession(s: Services, row: ResultRow, userAgent: String?): AuthRespon
     Policy.requireOrganizationOpen(orgStatus, role)
     val issued = Sessions.open(s, { sid -> UserPrincipal(row[Users.id], row[Users.orgId], role, sid) }, userAgent)
     Users.update({ Users.id eq row[Users.id] }) { it[lastLoginAt] = s.clock.now() }
+    Accounts.update({ Accounts.id eq row[Users.accountId] }) { it[lastLoginAt] = s.clock.now() }
     return AuthResponse(issued.token, issued.expiresAt, row.toUserDto(s.storage))
 }
 
@@ -37,14 +38,16 @@ fun ApiRegistry.authFeature(s: Services) {
         val agent = call.request.userAgent()
         val throttleKey = LoginThrottle.organizationKey(email)
         s.loginThrottle.ensureAllowed(throttleKey)
+        val requested = body.membershipId
         dbQuery {
-            val row = Users.selectAll().where { (Users.email.lowerCase() eq email) and (Users.active eq true) }.singleOrNull()
-            if (!Passwords.verifyOrBurn(body.password, row?.get(Users.passwordHash))) {
+            // Giriş hesabadır; kurum sorulmaz. Açılacak bağlam istenen ya da en son kullanılandır.
+            val account = AccountStore.byEmail(email)
+            if (!Passwords.verifyOrBurn(body.password, account?.get(Accounts.passwordHash))) {
                 s.loginThrottle.failed(throttleKey)
                 unauthorized("E-posta ya da şifre hatalı")
             }
             s.loginThrottle.succeeded(throttleKey)
-            openUserSession(s, row!!, agent)
+            openUserSession(s, Contexts.forLogin(account!![Accounts.id], requested), agent)
         }
     }
 
@@ -70,52 +73,8 @@ fun ApiRegistry.authFeature(s: Services) {
         ensure(req.password.length >= PASSWORD_MIN_LENGTH) { "Şifre en az $PASSWORD_MIN_LENGTH karakter olmalı" }
         val agent = call.request.userAgent()
         dbQuery {
-            // Aynı kodu iki kez kullanmayı önlemek için satırı kilitle.
-            val invite = Invites.selectAll().where { Invites.code eq req.code.trim().uppercase() }.forUpdate().singleOrNull()
-                ?: notFound("Davet kodu bulunamadı")
-            if (invite[Invites.usedAt] != null) conflict("Bu davet kodu daha önce kullanılmış", "invite_used")
-            if (invite[Invites.expiresAt] < s.clock.now()) conflict("Davet kodunun süresi dolmuş", "invite_expired")
-            val deleted = Participants.select(Participants.deletedAt).where { Participants.id eq invite[Invites.participantId] }.single()[Participants.deletedAt]
-            if (deleted != null) notFound("Davet kodu bulunamadı")
-
-            val existing = Users.selectAll().where { Users.email.lowerCase() eq email }.singleOrNull()
-            val userId = if (existing != null) {
-                // İkinci çocuğun daveti: aynı veli hesabına bağla, şifresini doğrula.
-                if (existing[Users.role] != Role.GUARDIAN.name || existing[Users.orgId] != invite[Invites.orgId])
-                    conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
-                if (!Passwords.verify(req.password, existing[Users.passwordHash]))
-                    unauthorized("Bu e-posta ile hesabınız var; mevcut şifrenizi yazın")
-                if (!existing[Users.active]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
-                val ended = !EndedGuardianships.selectAll()
-                    .where { (EndedGuardianships.userId eq existing[Users.id]) and (EndedGuardianships.participantId eq invite[Invites.participantId]) }
-                    .empty()
-                // Müdürün ayırdığı bağlantıyı yalnızca müdür yeniden kurar (davet kodu bunu aşamaz).
-                if (ended) conflict("Bu çocukla bağlantınız kurum tarafından kaldırıldı; kurumla görüşün", "guardian_unlinked")
-                existing[Users.id]
-            } else {
-                UUID.randomUUID().also { id ->
-                    Users.insert {
-                        it[Users.id] = id
-                        it[orgId] = invite[Invites.orgId]
-                        it[role] = Role.GUARDIAN.name
-                        it[displayName] = req.displayName.trim()
-                        it[Users.email] = email
-                        it[passwordHash] = Passwords.hash(req.password)
-                        it[active] = true
-                        it[createdAt] = s.clock.now()
-                    }
-                }
-            }
-            Guardianships.upsert {
-                it[Guardianships.userId] = userId
-                it[participantId] = invite[Invites.participantId]
-                it[relation] = invite[Invites.relation]
-            }
-            Invites.update({ Invites.code eq invite[Invites.code] }) {
-                it[usedAt] = s.clock.now()
-                it[usedBy] = userId
-            }
-            openUserSession(s, Users.selectAll().where { Users.id eq userId }.single(), agent)
+            val membershipId = Invitations.redeemWithCredentials(s, req, email)
+            openUserSession(s, Users.selectAll().where { Users.id eq membershipId }.single(), agent)
         }
     }
 
@@ -150,6 +109,7 @@ fun ApiRegistry.authFeature(s: Services) {
             MeResponse(
                 user = userRow.toUserDto(s.storage),
                 organization = org.toOrganizationDto(s.storage),
+                contexts = Contexts.list(s, userRow[Users.accountId], u.userId),
                 groups = groupsFor(context),
                 assignedGroupIds = Access.assignedGroupIds(u.userId).map { it.toString() }.sorted(),
                 children = children,
@@ -169,6 +129,7 @@ fun ApiRegistry.authFeature(s: Services) {
             DeviceTokens.upsert {
                 it[token] = req.token
                 it[userId] = user.userId
+                it[accountId] = AccountStore.accountIdOf(user.userId)
                 it[platform] = req.platform
                 it[updatedAt] = s.clock.now()
                 it[sessionId] = user.sessionId
