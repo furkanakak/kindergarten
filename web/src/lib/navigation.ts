@@ -29,6 +29,7 @@ export const navigation: NavItem[] = [
   { href: "/galeri", label: "Fotoğraf ve video", visible: (v) => can(v, "GET /api/media") },
   { href: "/duyurular", label: "Duyurular", visible: (v) => can(v, "GET /api/announcements") },
   { href: "/etkinlikler", label: "Etkinlik takvimi", visible: (v) => can(v, "GET /api/events") },
+  { href: "/mesajlar", label: "Mesajlar", visible: (v) => can(v, "GET /api/threads") },
   { href: "/anketler", label: "Anketler", visible: (v) => can(v, "GET /api/polls") },
   { href: "/yemek-listesi", label: "Yemek listesi", visible: (v) => can(v, "GET /api/menus") },
   {

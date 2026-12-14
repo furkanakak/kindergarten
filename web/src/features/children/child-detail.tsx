@@ -2,12 +2,13 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { InviteDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
 import { VaccinationList } from "@/features/vaccination/vaccinations";
 import { MedicationForm } from "@/features/medication/medication-form";
+import { useOpenThread } from "@/features/messages/messages-screen";
 import { MedicationList } from "@/features/medication/medication-screen";
 import { ReportFields } from "@/features/today/child-today";
 import { can } from "@/lib/access";
@@ -56,11 +57,14 @@ export function ChildDetail() {
                       <span>
                         {g.displayName} <span className="text-stone-500">· {g.relation}</span>
                       </span>
-                      {g.phone && (
-                        <a href={`tel:${g.phone.replace(/\s/g, "")}`} className="text-brand">
-                          {g.phone}
-                        </a>
-                      )}
+                      <span className="flex items-center gap-3">
+                        {g.phone && (
+                          <a href={`tel:${g.phone.replace(/\s/g, "")}`} className="text-brand">
+                            {g.phone}
+                          </a>
+                        )}
+                        {can(viewer, "POST /api/threads") && <MessageGuardianButton participantId={p.id} guardianId={g.userId} />}
+                      </span>
                     </li>
                   ))}
                 </ul>
@@ -192,6 +196,17 @@ function CopyButton({ text }: { text: string }) {
   return (
     <Button size="sm" variant="secondary" onClick={copy} title={text}>
       {copied ? "Kopyalandı" : "Bağlantıyı kopyala"}
+    </Button>
+  );
+}
+
+/** Personel, çocuğun bir velisiyle konuşmayı açar (varsa var olanı) ve mesajlara geçer. */
+function MessageGuardianButton({ participantId, guardianId }: { participantId: string; guardianId: string }) {
+  const router = useRouter();
+  const open = useOpenThread((threadId) => router.push(`/mesajlar?k=${threadId}`));
+  return (
+    <Button size="sm" variant="secondary" busy={open.isPending} onClick={() => open.mutate({ participantId, guardianId })}>
+      Mesaj
     </Button>
   );
 }
