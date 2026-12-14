@@ -1,0 +1,369 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useState, type FormEvent } from "react";
+import type { Feature, OrganizationStatus, PasswordLinkDto, PlatformOrganizationDetailDto } from "@/api/schema";
+import { featureValues, organizationStatusValues } from "@/api/schema";
+import { PasswordLinkNotice } from "@/components/app/password-link-notice";
+import { api, unwrap } from "@/lib/api/client";
+import { formatDate, formatDateTime } from "@/lib/format";
+import { featureLabel, organizationStatusLabel } from "@/lib/labels";
+import { Button } from "@/components/ui/button";
+import { Empty, ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
+import { Field, Input, Select, Textarea } from "@/components/ui/form";
+import { Badge, Card, Detail, PageHeader } from "@/components/ui/layout";
+import { organizationsKey, statusTone } from "./organizations";
+import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
+
+const detailKey = (id: string) => ["platform-organization", id] as const;
+
+export function OrganizationDetailScreen() {
+  const { id } = useParams<{ id: string }>();
+  const query = useQuery({
+    queryKey: detailKey(id),
+    queryFn: () => unwrap(api.GET("/api/platform/organizations/{organizationId}", { params: { path: { organizationId: id } } })),
+  });
+  return (
+    <QueryView query={query}>
+      {(detail) => <Detailed detail={detail} />}
+    </QueryView>
+  );
+}
+
+function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
+  const { can } = usePlatformSession();
+  const [link, setLink] = useState<{ link: PasswordLinkDto; recipient: string } | null>(null);
+  const o = detail.organization;
+  return (
+    <>
+      <PageHeader
+        title={o.name}
+        description={
+          <span className="flex flex-wrap items-center gap-2">
+            <Badge tone={statusTone[o.status]}>{organizationStatusLabel[o.status]}</Badge>
+            {o.planName ?? "Paketsiz"} · açılış {formatDate(o.createdAt.slice(0, 10))}
+          </span>
+        }
+        actions={
+          <Link href="/platform" className="text-sm text-stone-600 underline">
+            Kurumlar
+          </Link>
+        }
+      />
+      <div className="space-y-4">
+        {link && <PasswordLinkNotice link={link.link} recipient={link.recipient} timeZone={PLATFORM_TIME_ZONE} />}
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card title="Kullanım">
+            <dl>
+              <Detail label="Öğrenci (aktif kayıt)">{o.usage.participants}</Detail>
+              <Detail label="Veli hesabı">{o.usage.guardians}</Detail>
+              <Detail label="Son 30 günde giren veli">{o.usage.activeGuardians30d}</Detail>
+              <Detail label="Personel hesabı">{o.usage.staff}</Detail>
+              <Detail label="Depolama (fotoğraf/video)">{formatBytes(o.usage.storageBytes)}</Detail>
+              <Detail label="Son giriş">{o.usage.lastLoginAt ? formatDateTime(o.usage.lastLoginAt, PLATFORM_TIME_ZONE) : "—"}</Detail>
+            </dl>
+          </Card>
+          <AccountCard detail={detail} />
+          <FeaturesCard detail={detail} editable={can("PUT /api/platform/organizations/{organizationId}/features")} />
+          <AdminsCard detail={detail} onLink={(l, recipient) => setLink({ link: l, recipient })} />
+          <NotesCard detail={detail} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Durum, paket ve tarihler. Görev ayrımı sunucuda: kurum bilgisi ve durumu destek, paket ve tarihler finans
+ * değiştirir (yönetici hepsini). Askıya alınan kurumun kullanıcıları hemen çıkarılır ve giremez; veri silinmez.
+ */
+function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
+  const queryClient = useQueryClient();
+  const o = detail.organization;
+  const plans = useQuery({ queryKey: ["platform-plans"], queryFn: () => unwrap(api.GET("/api/platform/plans")) });
+  const [name, setName] = useState(o.name);
+  const [city, setCity] = useState(o.city ?? "");
+  const [status, setStatus] = useState<OrganizationStatus>(o.status);
+  const [planId, setPlanId] = useState(o.planId ?? "");
+  const [trialEndsAt, setTrialEndsAt] = useState(o.trialEndsAt ?? "");
+  const [paidUntil, setPaidUntil] = useState(o.paidUntil ?? "");
+
+  const save = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.PUT("/api/platform/organizations/{organizationId}", {
+          params: { path: { organizationId: o.id } },
+          body: { name: name.trim(), city: city.trim() || null, status, planId: planId || null, trialEndsAt: trialEndsAt || null, paidUntil: paidUntil || null },
+        }),
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: detailKey(o.id) });
+      void queryClient.invalidateQueries({ queryKey: organizationsKey });
+    },
+  });
+  const closing = (status === "SUSPENDED" || status === "CANCELLED") && status !== o.status;
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    if (closing && !window.confirm(`${o.name} ${organizationStatusLabel[status].toLowerCase()} durumuna alınacak. Kurumdaki herkesin oturumu kapanır ve giremez. Devam edilsin mi?`)) return;
+    save.mutate();
+  };
+
+  return (
+    <Card title="Hesap ve abonelik">
+      <form onSubmit={submit} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Kurum adı">{(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+          <Field label="Şehir / ilçe">{(id) => <Input id={id} value={city} onChange={(e) => setCity(e.target.value)} />}</Field>
+          <Field label="Durum">
+            {(id) => (
+              <Select id={id} value={status} onChange={(e) => setStatus(e.target.value as OrganizationStatus)}>
+                {organizationStatusValues.map((s) => (
+                  <option key={s} value={s}>
+                    {organizationStatusLabel[s]}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Paket">
+            {(id) => (
+              <Select id={id} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                <option value="">Paketsiz</option>
+                {plans.data?.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                    {p.active ? "" : " (satışta değil)"}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Deneme bitişi" hint="Süre dolunca kurum otomatik kapanmaz; buradan değiştirilir.">
+            {(id) => <Input id={id} type="date" value={trialEndsAt} onChange={(e) => setTrialEndsAt(e.target.value)} />}
+          </Field>
+          <Field label="Abonelik bitişi">{(id) => <Input id={id} type="date" value={paidUntil} onChange={(e) => setPaidUntil(e.target.value)} />}</Field>
+        </div>
+        {closing && (
+          <p className="rounded-lg bg-red-50 p-2 text-sm text-red-800">
+            Kaydedince kurumdaki herkesin oturumu kapanır ve giriş yapamaz. Veriler silinmez; durumu geri alınca hesaplar yeniden açılır.
+          </p>
+        )}
+        {save.isError && <ErrorNotice error={save.error} />}
+        {save.isSuccess && <SuccessNotice>Kaydedildi.</SuccessNotice>}
+        <Button type="submit" busy={save.isPending} variant={closing ? "danger" : "primary"}>
+          Kaydet
+        </Button>
+      </form>
+    </Card>
+  );
+}
+
+type OverrideChoice = "default" | "on" | "off";
+
+/** Kuruma özel modül kararı: paket varsayılanının üstüne aç ya da kapat. */
+function FeaturesCard({ detail, editable }: { detail: PlatformOrganizationDetailDto; editable: boolean }) {
+  const queryClient = useQueryClient();
+  const initial = Object.fromEntries(
+    detail.overrides.map((o) => [o.feature, o.enabled == null ? "default" : o.enabled ? "on" : "off"]),
+  ) as Partial<Record<Feature, OverrideChoice>>;
+  const [choices, setChoices] = useState(initial);
+  const save = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.PUT("/api/platform/organizations/{organizationId}/features", {
+          params: { path: { organizationId: detail.organization.id } },
+          body: {
+            overrides: featureValues
+              .filter((f) => (choices[f] ?? "default") !== "default")
+              .map((f) => ({ feature: f, enabled: choices[f] === "on" })),
+          },
+        }),
+      ),
+    onSuccess: (updated) => queryClient.setQueryData(detailKey(detail.organization.id), updated),
+  });
+
+  return (
+    <Card title="Modüller">
+      <p className="mb-3 text-sm text-stone-600">
+        <strong>Hak</strong>: paket + kuruma özel karar. <strong>Açık</strong>: kurum yöneticisinin hak içinden açtıkları.
+      </p>
+      <table className="w-full text-sm">
+        <thead className="text-xs text-stone-500">
+          <tr>
+            <th className="py-1 text-left">Modül</th>
+            <th className="py-1">Hak</th>
+            <th className="py-1">Açık</th>
+            <th className="py-1 text-right">Kuruma özel</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-stone-100">
+          {featureValues.map((f) => (
+            <tr key={f}>
+              <td className="py-1.5">{featureLabel[f]}</td>
+              <td className="py-1.5 text-center">{detail.entitledFeatures.includes(f) ? "✓" : "—"}</td>
+              <td className="py-1.5 text-center">{detail.enabledFeatures.includes(f) ? "✓" : "—"}</td>
+              <td className="py-1.5 text-right">
+                <Select
+                  inline
+                  disabled={!editable}
+                  aria-label={`${featureLabel[f]} için kuruma özel karar`}
+                  value={choices[f] ?? "default"}
+                  onChange={(e) => setChoices({ ...choices, [f]: e.target.value as OverrideChoice })}
+                >
+                  <option value="default">Paket varsayılanı</option>
+                  <option value="on">Aç</option>
+                  <option value="off">Kapat</option>
+                </Select>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {editable && (
+        <div className="mt-3 space-y-2">
+          {save.isError && <ErrorNotice error={save.error} />}
+          {save.isSuccess && <SuccessNotice>Modül kararları kaydedildi.</SuccessNotice>}
+          <Button busy={save.isPending} onClick={() => save.mutate()}>
+            Kaydet
+          </Button>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Kurum yöneticileri ve destek işlemleri: yeni yönetici hesabı, personel için şifre sıfırlama linki. */
+function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto; onLink: (link: PasswordLinkDto, recipient: string) => void }) {
+  const { can } = usePlatformSession();
+  const queryClient = useQueryClient();
+  const organizationId = detail.organization.id;
+  const [displayName, setDisplayName] = useState("");
+  const [email, setEmail] = useState("");
+  const [resetEmail, setResetEmail] = useState("");
+
+  const createAdmin = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/platform/organizations/{organizationId}/admins", { params: { path: { organizationId } }, body: { displayName: displayName.trim(), email: email.trim() } })),
+    onSuccess: (result) => {
+      onLink(result.passwordLink, result.admin.displayName);
+      setDisplayName("");
+      setEmail("");
+      void queryClient.invalidateQueries({ queryKey: detailKey(organizationId) });
+    },
+  });
+  const reset = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/platform/organizations/{organizationId}/password-resets", { params: { path: { organizationId } }, body: { email: resetEmail.trim() } })),
+    onSuccess: (link) => {
+      onLink(link, resetEmail.trim());
+      setResetEmail("");
+    },
+  });
+
+  return (
+    <Card title="Kurum yöneticileri ve destek">
+      {detail.admins.length === 0 ? (
+        <Empty>Yönetici hesabı yok.</Empty>
+      ) : (
+        <ul className="mb-4 divide-y divide-stone-100 text-sm">
+          {detail.admins.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <span>
+                <strong>{a.displayName}</strong> <span className="text-stone-500">{a.email}</span>
+              </span>
+              <span className="flex gap-1">
+                {!a.active && <Badge tone="danger">Kapalı</Badge>}
+                {!a.passwordSet && <Badge tone="warning">Şifre belirlemedi</Badge>}
+                <span className="text-xs text-stone-500">{a.lastLoginAt ? `son giriş ${formatDateTime(a.lastLoginAt, PLATFORM_TIME_ZONE)}` : "hiç girmedi"}</span>
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {can("POST /api/platform/organizations/{organizationId}/admins") && (
+        <form
+          className="space-y-2 border-t border-stone-100 pt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            createAdmin.mutate();
+          }}
+        >
+          <p className="text-sm font-medium">Yönetici hesabı aç</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Input aria-label="Ad soyad" placeholder="Ad soyad" required value={displayName} onChange={(e) => setDisplayName(e.target.value)} />
+            <Input aria-label="E-posta" placeholder="E-posta" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+          </div>
+          {createAdmin.isError && <ErrorNotice error={createAdmin.error} />}
+          <Button type="submit" size="sm" busy={createAdmin.isPending}>
+            Hesap aç ve link üret
+          </Button>
+        </form>
+      )}
+      {can("POST /api/platform/organizations/{organizationId}/password-resets") && (
+        <form
+          className="mt-3 space-y-2 border-t border-stone-100 pt-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            reset.mutate();
+          }}
+        >
+          <p className="text-sm font-medium">Şifre sıfırlama başlat</p>
+          <p className="text-xs text-stone-500">Yalnızca kurum personeli için. Veli hesapları kapsam dışıdır: platform ekibi veli hesabına dokunmaz.</p>
+          <div className="flex gap-2">
+            <Input aria-label="Personelin e-postası" placeholder="Personelin e-postası" type="email" required value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
+            <Button type="submit" size="sm" variant="secondary" busy={reset.isPending}>
+              Link üret
+            </Button>
+          </div>
+          {reset.isError && <ErrorNotice error={reset.error} />}
+        </form>
+      )}
+    </Card>
+  );
+}
+
+/** Kuruma iç notlar (yalnızca platform ekibi görür). Kişisel veri yazılmamalı. */
+function NotesCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
+  const queryClient = useQueryClient();
+  const [body, setBody] = useState("");
+  const add = useMutation({
+    mutationFn: () => unwrap(api.POST("/api/platform/organizations/{organizationId}/notes", { params: { path: { organizationId: detail.organization.id } }, body: { body: body.trim() } })),
+    onSuccess: () => {
+      setBody("");
+      void queryClient.invalidateQueries({ queryKey: detailKey(detail.organization.id) });
+    },
+  });
+  return (
+    <Card title="Notlar">
+      <form
+        className="mb-3 space-y-2"
+        onSubmit={(e) => {
+          e.preventDefault();
+          add.mutate();
+        }}
+      >
+        <Field label="Yeni not" hint="Yalnızca platform ekibi görür. Çocuk ya da veli bilgisi yazmayın.">
+          {(id) => <Textarea id={id} rows={2} required maxLength={2000} value={body} onChange={(e) => setBody(e.target.value)} />}
+        </Field>
+        {add.isError && <ErrorNotice error={add.error} />}
+        <Button type="submit" size="sm" busy={add.isPending}>
+          Not ekle
+        </Button>
+      </form>
+      {detail.notes.length === 0 ? (
+        <p className="text-sm text-stone-500">Not yok.</p>
+      ) : (
+        <ul className="divide-y divide-stone-100 text-sm">
+          {detail.notes.map((n) => (
+            <li key={n.id} className="py-2">
+              <p className="whitespace-pre-line">{n.body}</p>
+              <p className="text-xs text-stone-500">
+                {n.authorName} · {formatDateTime(n.createdAt, PLATFORM_TIME_ZONE)}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}

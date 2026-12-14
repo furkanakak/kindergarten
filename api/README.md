@@ -14,7 +14,7 @@ Sunucu çalışırken aynı şema `http://localhost:8080/openapi.json` adresinde
 
 - **Compose Multiplatform uygulaması** şemayı kullanmaz. `:shared` modülüne doğrudan bağımlıdır ve
   aynı Kotlin modellerini ve `Api.*` uç nokta tanımlarını kullanır (yol, metot, istek ve yanıt tipi tek yerden gelir).
-- **Web (Next.js)** tiplerini bu dosyadan üretir: `npx openapi-typescript ../api/openapi.json -o src/api/schema.d.ts`.
+- **Web (Next.js)** tiplerini ve uç nokta erişim tablosunu bu dosyadan üretir: `web/` içinde `npm run api:generate` (bkz. [web/README.md](../web/README.md)).
 
 ## Üç yüz, iki oturum türü
 
