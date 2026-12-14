@@ -7,6 +7,7 @@ import { consentPurposeValues, featureValues, legalDocumentKindValues } from "@/
 import { useSession } from "@/components/app/session-context";
 import { can } from "@/lib/access";
 import { api, unwrap } from "@/lib/api/client";
+import { formatDateTime } from "@/lib/format";
 import { consentPurposeLabel, featureLabel, legalKindLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
@@ -23,6 +24,7 @@ export function SettingsScreen() {
         {(settings) => (
           <div className="grid gap-4 lg:grid-cols-2">
             <FeaturesCard key={settings.enabledFeatures.join()} settings={settings} />
+            {can(viewer, "GET /api/organization/notices") && <InstitutionNotices />}
             {can(viewer, "POST /api/legal/documents") && <PublishLegalDocument />}
           </div>
         )}
@@ -36,7 +38,7 @@ function FeaturesCard({ settings }: { settings: OrganizationSettingsDto }) {
   const queryClient = useQueryClient();
   const [enabled, setEnabled] = useState<Set<Feature>>(new Set(settings.enabledFeatures));
   const save = useMutation({
-    mutationFn: () => unwrap(api.PUT("/api/organization/features", { body: { enabled: featureValues.filter((f) => enabled.has(f)) } })),
+    mutationFn: () => unwrap(api.PUT("/api/organization/features", { body: { enabled: available.filter((f) => enabled.has(f)) } })),
     onSuccess: (updated) => {
       queryClient.setQueryData(["organization-settings"], updated);
       // Menü ve ekranlar açık modüllere göre yeniden çizilsin.
@@ -50,16 +52,23 @@ function FeaturesCard({ settings }: { settings: OrganizationSettingsDto }) {
       else next.add(feature);
       return next;
     });
-  const changed = featureValues.some((f) => enabled.has(f) !== settings.enabledFeatures.includes(f));
+  // Yalnızca kurumun paketindeki modüller açılıp kapatılabilir (paket Platform Yönetimi'nde belirlenir).
+  const available = featureValues.filter((f) => (settings.availableFeatures ?? []).includes(f));
+  const changed = available.some((f) => enabled.has(f) !== settings.enabledFeatures.includes(f));
 
   return (
     <Card title="Modüller">
       <p className="mb-3 text-sm text-stone-600">Kapattığınız modül veli ve personel ekranlarından kalkar; kayıtlı veriler silinmez.</p>
       <div className="grid gap-2 sm:grid-cols-2">
-        {featureValues.map((f) => (
+        {available.map((f) => (
           <Checkbox key={f} label={featureLabel[f]} checked={enabled.has(f)} onChange={() => toggle(f)} />
         ))}
       </div>
+      {available.length < featureValues.length && (
+        <p className="mt-3 text-xs text-stone-500">
+          Paketinizde olmayan modüller: {featureValues.filter((f) => !available.includes(f)).map((f) => featureLabel[f]).join(", ")}.
+        </p>
+      )}
       <div className="mt-4 space-y-2">
         {save.isError && <ErrorNotice error={save.error} />}
         {save.isSuccess && !changed && <SuccessNotice>Modüller güncellendi.</SuccessNotice>}
@@ -144,6 +153,33 @@ function PublishLegalDocument() {
           Yeni sürümü yayınla
         </Button>
       </form>
+    </Card>
+  );
+}
+
+/** Platform ekibinin kurumlara duyuruları (yeni modül, bakım, sözleşme). */
+function InstitutionNotices() {
+  const { timeZone } = useSession();
+  const query = useQuery({ queryKey: ["institution-notices"], queryFn: () => unwrap(api.GET("/api/organization/notices")) });
+  return (
+    <Card title="Platform duyuruları">
+      <QueryView query={query}>
+        {(notices) =>
+          notices.length === 0 ? (
+            <p className="text-sm text-stone-500">Duyuru yok.</p>
+          ) : (
+            <ul className="divide-y divide-stone-100">
+              {notices.map((n) => (
+                <li key={n.id} className="py-2 text-sm">
+                  <p className="font-medium">{n.title}</p>
+                  <p className="text-xs text-stone-500">{formatDateTime(n.publishedAt, timeZone)}</p>
+                  <p className="mt-1 whitespace-pre-line text-stone-700">{n.body}</p>
+                </li>
+              ))}
+            </ul>
+          )
+        }
+      </QueryView>
     </Card>
   );
 }

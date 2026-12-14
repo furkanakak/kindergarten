@@ -4,14 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { api, unwrap } from "@/lib/api/client";
+import { useMeta } from "@/lib/api/meta";
 import { redeemInvite } from "@/lib/api/session";
 import { formatDateTime } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, Loading } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 
-/** Sunucudaki kuralla aynı (AuthFeature: şifre en az 8 karakter). */
-const MIN_PASSWORD = 8;
 
 /** Davet önizlemesi kurumun saat dilimini taşımaz; tarayıcınınkini kullanırız. */
 const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -44,6 +43,7 @@ function RedeemForm({ code }: { code: string }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
+  const MIN_PASSWORD = useMeta().data?.passwordMinLength ?? 8;
   const router = useRouter();
   const queryClient = useQueryClient();
   const mutation = useMutation({

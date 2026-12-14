@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { InviteDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
+import { VaccinationList } from "@/features/vaccination/vaccinations";
 import { MedicationForm } from "@/features/medication/medication-form";
 import { MedicationList } from "@/features/medication/medication-screen";
 import { ReportFields } from "@/features/today/child-today";
@@ -78,6 +79,11 @@ export function ChildDetail() {
                     </div>
                   </details>
                 )}
+              </Card>
+            )}
+            {can(viewer, "GET /api/participants/{participantId}/vaccinations") && (
+              <Card title="Aşı kartı">
+                <VaccinationList participantId={p.id} />
               </Card>
             )}
           </div>

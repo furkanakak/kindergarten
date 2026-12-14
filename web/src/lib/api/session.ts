@@ -1,4 +1,4 @@
-import type { LoginRequest, RedeemInviteRequest, UserDto } from "@/api/schema";
+import type { CompletePasswordRequest, LoginRequest, PlatformUserDto, RedeemInviteRequest, UserDto } from "@/api/schema";
 import { ApiError } from "./client";
 
 /**
@@ -13,8 +13,22 @@ export function redeemInvite(body: RedeemInviteRequest) {
   return postSession<{ user: UserDto }>("/session/redeem", body);
 }
 
+/** Çıkış: oturum sunucuda da kapatılır. */
 export function logout() {
   return postSession<{ ok: boolean }>("/session/logout");
+}
+
+/** Şifre belirleme / sıfırlama linkiyle yeni şifre; başarılıysa oturum açılır. */
+export function completePassword(body: CompletePasswordRequest) {
+  return postSession<{ user: UserDto }>("/session/password", body);
+}
+
+export function platformLogin(body: LoginRequest) {
+  return postSession<{ user: PlatformUserDto }>("/session/platform/login", body);
+}
+
+export function platformLogout() {
+  return postSession<{ ok: boolean }>("/session/platform/logout");
 }
 
 async function postSession<T>(path: string, body?: unknown): Promise<T> {

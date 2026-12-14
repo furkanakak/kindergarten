@@ -64,8 +64,17 @@ export function MedicationList({ participantId }: { participantId: string }) {
 }
 
 function MedicationItem({ medication: m }: { medication: MedicationDto }) {
-  const { today } = useSession();
+  const { today, viewer } = useSession();
+  const queryClient = useQueryClient();
   const active = m.startDate <= today && today <= m.endDate;
+  // Doz verilmiş talimatı sunucu silmez (409 medication_has_doses); mesajı gösteririz.
+  const remove = useMutation({
+    mutationFn: () => unwrap(api.DELETE("/api/medications/{medicationId}", { params: { path: { medicationId: m.id } } })),
+    onSuccess: () => void queryClient.invalidateQueries({ queryKey: ["medications", m.participantId] }),
+  });
+  const confirmDelete = () => {
+    if (window.confirm(`${m.name} talimatı silinsin mi?`)) remove.mutate();
+  };
   return (
     <li className="py-2 text-sm">
       <div className="flex items-center justify-between gap-2">
@@ -79,6 +88,12 @@ function MedicationItem({ medication: m }: { medication: MedicationDto }) {
         {formatDate(m.startDate)} – {formatDate(m.endDate)} · giren {m.createdByName}
       </p>
       {m.instructions && <p className="mt-1 text-stone-700">{m.instructions}</p>}
+      {can(viewer, "DELETE /api/medications/{medicationId}") && m.endDate >= today && (
+        <Button size="sm" variant="ghost" busy={remove.isPending} onClick={confirmDelete}>
+          Talimatı sil
+        </Button>
+      )}
+      {remove.isError && <ErrorNotice error={remove.error} />}
     </li>
   );
 }

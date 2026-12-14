@@ -1,35 +1,46 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { buildAccessTable, parseAccessNotes } from "./endpoint-access.mjs";
+import { buildAccessTable, buildEnumLabels } from "./endpoint-access.mjs";
 
-const enums = { roles: ["ADMIN", "TEACHER", "GUARDIAN"], permissions: ["FEES"], features: ["ATTENDANCE", "FEES"] };
+const schemas = {
+  Role: { type: "string", enum: ["ADMIN", "TEACHER"], "x-enum-labels": { ADMIN: "Yönetici", TEACHER: "Öğretmen" } },
+  Permission: { type: "string", enum: ["FEES"], "x-enum-labels": { FEES: "Aidat yönetimi" } },
+  Feature: { type: "string", enum: ["ATTENDANCE"], "x-enum-labels": { ATTENDANCE: "Yoklama" } },
+  PlatformRole: { type: "string", enum: ["ADMIN", "SUPPORT"], "x-enum-labels": { ADMIN: "Yönetici", SUPPORT: "Destek" } },
+};
 
-describe("parseAccessNotes", () => {
-  it("rol, izin ve modülü okur", () => {
-    expect(parseAccessNotes("Roller: ADMIN, TEACHER · Modül: ATTENDANCE", enums)).toEqual({
-      roles: ["ADMIN", "TEACHER"],
-      permission: null,
-      feature: "ATTENDANCE",
+function openapi(operation) {
+  return { components: { schemas }, paths: { "/api/x": { get: operation } } };
+}
+
+describe("buildAccessTable", () => {
+  it("makine okunur alanlardan kural çıkarır", () => {
+    const table = buildAccessTable(openapi({
+      security: [{ bearer: [] }], "x-realm": "organization",
+      "x-kres-roles": ["ADMIN", "TEACHER"], "x-kres-feature": "ATTENDANCE",
+    }));
+    expect(table["GET /api/x"]).toEqual({
+      authenticated: true, realm: "organization", roles: ["ADMIN", "TEACHER"], permission: null, feature: "ATTENDANCE", platformRoles: null,
     });
-    expect(parseAccessNotes("İzin: FEES · Modül: FEES", enums)).toEqual({ roles: null, permission: "FEES", feature: "FEES" });
   });
 
-  it("açıklama yoksa kısıt yoktur", () => {
-    expect(parseAccessNotes(undefined, enums)).toEqual({ roles: null, permission: null, feature: null });
-    expect(parseAccessNotes("KVKK onayı beklenirken de çağrılabilir", enums)).toEqual({ roles: null, permission: null, feature: null });
+  it("platform uçlarını ayırır", () => {
+    const table = buildAccessTable(openapi({ security: [{ bearer: [] }], "x-realm": "platform", "x-kres-platform-roles": ["SUPPORT"] }));
+    expect(table["GET /api/x"]).toMatchObject({ realm: "platform", roles: null, platformRoles: ["SUPPORT"] });
   });
 
-  it("tanımadığı not ya da değer görünce durur (sözleşme değişmiş demektir)", () => {
-    expect(() => parseAccessNotes("Kota: 5", enums)).toThrow(/Tanınmayan/);
-    expect(() => parseAccessNotes("Roller: DIRECTOR", enums)).toThrow(/bilinmeyen değer/);
+  it("bilinmeyen değerde hata verir", () => {
+    expect(() => buildAccessTable(openapi({ "x-kres-roles": ["DIRECTOR"] }))).toThrow(/bilinmeyen değer/);
+    expect(() => buildAccessTable(openapi({ "x-realm": "galaxy" }))).toThrow(/bilinmeyen değer/);
   });
 });
 
-describe("buildAccessTable", () => {
-  it("gerçek sözleşmedeki her uç noktayı çözer", () => {
-    const openapi = JSON.parse(readFileSync(new URL("../../api/openapi.json", import.meta.url), "utf8"));
-    const table = buildAccessTable(openapi);
-    expect(table["PUT /api/groups/{groupId}/attendance"]).toEqual({ authenticated: true, roles: ["ADMIN", "TEACHER"], permission: null, feature: "ATTENDANCE" });
-    expect(table["POST /api/auth/login"].authenticated).toBe(false);
+describe("buildEnumLabels", () => {
+  it("her enum için etiket tablosu üretir", () => {
+    expect(buildEnumLabels({ components: { schemas } }).Role).toEqual({ ADMIN: "Yönetici", TEACHER: "Öğretmen" });
+  });
+
+  it("etiketi eksik enum'da hata verir", () => {
+    const broken = { components: { schemas: { Mood: { type: "string", enum: ["HAPPY", "SICK"], "x-enum-labels": { HAPPY: "Neşeli" } } } } };
+    expect(() => buildEnumLabels(broken)).toThrow(/SICK/);
   });
 });

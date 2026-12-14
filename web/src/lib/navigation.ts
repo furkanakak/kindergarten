@@ -24,6 +24,7 @@ export const navigation: NavItem[] = [
     visible: (v) =>
       guardian(v) ? can(v, "GET /api/participants/{participantId}/medications") : can(v, "GET /api/groups/{groupId}/medication-doses"),
   },
+  { href: "/asilar", label: "Aşı kartı", visible: (v) => guardian(v) && can(v, "GET /api/participants/{participantId}/vaccinations") },
   { href: "/teslim", label: "Teslim ve servis", visible: (v) => staff(v) && can(v, "GET /api/groups/{groupId}/handovers") },
   { href: "/galeri", label: "Fotoğraf ve video", visible: (v) => can(v, "GET /api/media") },
   { href: "/duyurular", label: "Duyurular", visible: (v) => can(v, "GET /api/announcements") },
@@ -38,6 +39,7 @@ export const navigation: NavItem[] = [
   { href: "/cocuklar", label: "Çocuklar", visible: (v) => staff(v) && can(v, "GET /api/groups/{groupId}/participants") },
   { href: "/bildirimler", label: "Bildirimler", visible: () => true },
   { href: "/kvkk", label: "Gizlilik ve onaylar", visible: () => true },
+  { href: "/personel", label: "Personel", visible: (v) => can(v, "GET /api/staff") },
   { href: "/ayarlar", label: "Kurum ayarları", visible: (v) => can(v, "GET /api/organization/settings") },
 ];
 

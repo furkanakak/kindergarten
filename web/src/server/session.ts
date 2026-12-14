@@ -1,18 +1,18 @@
 import "server-only";
 import type { NextRequest, NextResponse } from "next/server";
-import { SESSION_COOKIE } from "@/lib/session-cookie";
+import { cookieFor, type SessionRealm } from "@/lib/session-cookie";
 import { secureCookies } from "./config";
 
 /**
  * Oturum: Ktor'un verdiği JWT tarayıcıda JavaScript'in okuyamadığı (httpOnly) bir çerezde durur.
  * Tarayıcı API'ye doğrudan değil /bff vekili üzerinden gider; vekil çerezi Authorization başlığına çevirir.
  */
-export function readSessionToken(request: NextRequest): string | undefined {
-  return request.cookies.get(SESSION_COOKIE)?.value;
+export function readSessionToken(request: NextRequest, realm: SessionRealm = "organization"): string | undefined {
+  return request.cookies.get(cookieFor(realm))?.value;
 }
 
-export function writeSessionCookie(response: NextResponse, token: string, expiresAt: string) {
-  response.cookies.set(SESSION_COOKIE, token, {
+export function writeSessionCookie(response: NextResponse, token: string, expiresAt: string, realm: SessionRealm = "organization") {
+  response.cookies.set(cookieFor(realm), token, {
     httpOnly: true,
     secure: secureCookies,
     sameSite: "lax",
@@ -21,8 +21,8 @@ export function writeSessionCookie(response: NextResponse, token: string, expire
   });
 }
 
-export function clearSessionCookie(response: NextResponse) {
-  response.cookies.set(SESSION_COOKIE, "", { httpOnly: true, secure: secureCookies, sameSite: "lax", path: "/", maxAge: 0 });
+export function clearSessionCookie(response: NextResponse, realm: SessionRealm = "organization") {
+  response.cookies.set(cookieFor(realm), "", { httpOnly: true, secure: secureCookies, sameSite: "lax", path: "/", maxAge: 0 });
 }
 
 /**
