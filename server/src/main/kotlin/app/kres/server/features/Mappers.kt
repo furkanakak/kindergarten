@@ -39,21 +39,25 @@ fun ResultRow.toOrganizationDto(storage: ObjectStorage) = OrganizationDto(
     branding = toBrandingDto(storage),
 )
 
-/** Birden çok çocuk satırını, fotoğraf rızalarıyla birlikte tek seferde dönüştürür. */
-fun participantDtos(rows: List<ResultRow>, storage: ObjectStorage): List<ParticipantDto> {
+/**
+ * Birden çok çocuk satırını, fotoğraf rızalarıyla birlikte tek seferde dönüştürür.
+ * Alerji ve not gibi sağlık alanları yalnızca [AccessRules.canSeeHealth] izin veren role gönderilir.
+ */
+fun participantDtos(rows: List<ResultRow>, storage: ObjectStorage, viewer: Role): List<ParticipantDto> {
     if (rows.isEmpty()) return emptyList()
     val consent = Policy.mediaConsent(rows.first()[Participants.orgId], rows.map { it[Participants.id] })
-    return rows.map { it.toParticipantDto(storage, consent[it[Participants.id]] ?: false) }
+    val health = AccessRules.canSeeHealth(viewer)
+    return rows.map { it.toParticipantDto(storage, consent[it[Participants.id]] ?: false, health) }
 }
 
-fun ResultRow.toParticipantDto(storage: ObjectStorage, mediaConsent: Boolean) = ParticipantDto(
+private fun ResultRow.toParticipantDto(storage: ObjectStorage, mediaConsent: Boolean, includeHealth: Boolean) = ParticipantDto(
     id = this[Participants.id].toString(),
     groupId = this[Participants.groupId].toString(),
     firstName = this[Participants.firstName],
     lastName = this[Participants.lastName],
     birthDate = this[Participants.birthDate],
-    allergies = this[Participants.allergies],
-    notes = this[Participants.notes],
+    allergies = if (includeHealth) this[Participants.allergies] else null,
+    notes = if (includeHealth) this[Participants.notes] else null,
     photoUrl = this[Participants.photoKey]?.let { storage.presignDownload(it) },
     active = this[Participants.active],
     mediaConsent = mediaConsent,

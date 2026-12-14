@@ -154,7 +154,12 @@ data class CreateParticipantRequest(
 // ---------- Yoklama ----------
 
 @Serializable
-enum class AttendanceStatus { PRESENT, ABSENT, REPORTED_ABSENT, UNKNOWN }
+enum class AttendanceStatus(val title: String) {
+    PRESENT("Geldi"),
+    ABSENT("Gelmedi"),
+    REPORTED_ABSENT("Veli bildirdi: gelmeyecek"),
+    UNKNOWN("İşaretlenmedi"),
+}
 
 @Serializable
 data class AttendanceEntryDto(
@@ -180,10 +185,22 @@ data class ReportAbsenceRequest(val date: LocalDate, val reason: String? = null)
 // ---------- Günlük rapor ----------
 
 @Serializable
-enum class MealAmount { ALL, MOST, HALF, LITTLE, NONE }
+enum class MealAmount(val title: String) {
+    ALL("Hepsini yedi"),
+    MOST("Çoğunu yedi"),
+    HALF("Yarısını yedi"),
+    LITTLE("Az yedi"),
+    NONE("Yemedi"),
+}
 
 @Serializable
-enum class Mood { HAPPY, CALM, TIRED, UPSET, SICK }
+enum class Mood(val title: String) {
+    HAPPY("Neşeli"),
+    CALM("Sakin"),
+    TIRED("Yorgun"),
+    UPSET("Huzursuz"),
+    SICK("Hasta"),
+}
 
 /** Tüm alanlar isteğe bağlı: toplu girişte yalnızca dolu olanlar uygulanır. */
 @Serializable
@@ -264,7 +281,10 @@ data class RecordDoseRequest(val date: LocalDate, val note: String? = null)
 // ---------- Medya ----------
 
 @Serializable
-enum class MediaKind { PHOTO, VIDEO }
+enum class MediaKind(val title: String) {
+    PHOTO("Fotoğraf"),
+    VIDEO("Video"),
+}
 
 @Serializable
 data class CreateUploadRequest(
@@ -320,7 +340,10 @@ data class AnnouncementDto(
 data class CreateAnnouncementRequest(val title: String, val body: String, val groupId: String? = null)
 
 @Serializable
-enum class ConsentDecision { APPROVED, DECLINED }
+enum class ConsentDecision(val title: String) {
+    APPROVED("İzin verildi"),
+    DECLINED("İzin verilmedi"),
+}
 
 @Serializable
 data class EventDto(
@@ -380,7 +403,10 @@ data class UpsertMenuRequest(val days: List<MenuDayDto>)
 // ---------- Teslim zinciri ----------
 
 @Serializable
-enum class HandoverType { ARRIVED, PICKED_UP }
+enum class HandoverType(val title: String) {
+    ARRIVED("Okula ulaştı"),
+    PICKED_UP("Teslim edildi"),
+}
 
 @Serializable
 data class HandoverDto(
@@ -469,7 +495,11 @@ data class SendMessageRequest(val body: String)
 // ---------- Aidat ----------
 
 @Serializable
-enum class FeeStatus { PAID, UNPAID, OVERDUE }
+enum class FeeStatus(val title: String) {
+    PAID("Ödendi"),
+    UNPAID("Ödenmedi"),
+    OVERDUE("Gecikmiş"),
+}
 
 @Serializable
 data class FeePeriodDto(

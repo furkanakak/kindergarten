@@ -6,9 +6,11 @@ import app.kres.server.db.*
 import app.kres.server.storage.StorageKeys
 import app.kres.shared.model.*
 import kotlinx.datetime.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.batchInsert
 import org.jetbrains.exposed.sql.insert
 import org.jetbrains.exposed.sql.selectAll
+import org.jetbrains.exposed.sql.update
 import org.slf4j.LoggerFactory
 import java.util.UUID
 import kotlin.random.Random
@@ -27,6 +29,8 @@ import kotlin.random.Random
  *  - servis@papatya.test    Servis görevlisi
  *  - veli@papatya.test      Veli: iki çocuğu var, KVKK onaylı
  *  - veli2@papatya.test     Veli: KVKK onayı bekliyor (onay ekranını görmek için)
+ *
+ * Platform Yönetimi (aynı şifre): platform@kres.test (yönetici), destek@kres.test, finans@kres.test.
  */
 class DemoSeeder(private val s: Services) {
     private val log = LoggerFactory.getLogger(DemoSeeder::class.java)
@@ -39,10 +43,88 @@ class DemoSeeder(private val s: Services) {
     private class Guardian(val id: UUID, val name: String, val relation: String, val email: String)
 
     suspend fun seedIfEmpty() {
-        if (dbQuery { !Organizations.selectAll().empty() }) return
-        log.info("Veritabanı boş: demo verisi yükleniyor (yalnızca yerel geliştirme)")
-        seed()
-        log.info("Demo verisi hazır. Giriş: veli@papatya.test / mudur@papatya.test / elif@papatya.test, şifre: {}", DemoData.PASSWORD)
+        if (dbQuery { Organizations.selectAll().empty() }) {
+            log.info("Veritabanı boş: demo verisi yükleniyor (yalnızca yerel geliştirme)")
+            seed()
+            log.info("Demo verisi hazır. Giriş: veli@papatya.test / mudur@papatya.test / elif@papatya.test, şifre: {}", DemoData.PASSWORD)
+        }
+        // Platform Yönetimi verisi ayrı yüklenir: V2 göçünden önce kurulmuş yerel veritabanlarında da görünsün.
+        if (dbQuery { PlatformUsers.selectAll().empty() }) {
+            seedPlatform()
+            log.info("Platform Yönetimi demo hesabı: platform@kres.test, şifre: {}", DemoData.PASSWORD)
+        }
+    }
+
+    /** Paketler, ikinci (deneme) kurum, faturalar ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */
+    private suspend fun seedPlatform() {
+        val now = s.clock.now()
+        val today = now.toLocalDateTime(tz).date
+        val hash = Passwords.hash(DemoData.PASSWORD)
+        dbQuery {
+            val platformAdmin = UUID.randomUUID()
+            listOf(
+                Triple(platformAdmin, PlatformRole.ADMIN, "Deniz Kaya" to "platform@kres.test"),
+                Triple(UUID.randomUUID(), PlatformRole.SUPPORT, "Ece Yıldız" to "destek@kres.test"),
+                Triple(UUID.randomUUID(), PlatformRole.FINANCE, "Okan Er" to "finans@kres.test"),
+            ).forEach { (id, role, person) ->
+                PlatformUsers.insert {
+                    it[PlatformUsers.id] = id; it[email] = person.second; it[displayName] = person.first; it[PlatformUsers.role] = role.name
+                    it[passwordHash] = hash; it[active] = true; it[createdAt] = now
+                }
+            }
+
+            fun plan(code: String, name: String, price: Long, features: Collection<Feature>, max: Int?): UUID {
+                val id = UUID.randomUUID()
+                Plans.insert {
+                    it[Plans.id] = id; it[Plans.code] = code; it[Plans.name] = name; it[monthlyPriceKurus] = price
+                    it[maxParticipants] = max; it[active] = true; it[createdAt] = now
+                }
+                PlanFeatures.batchInsert(features) { f -> this[PlanFeatures.planId] = id; this[PlanFeatures.feature] = f.name }
+                return id
+            }
+            val starterFeatures = listOf(Feature.ATTENDANCE, Feature.DAILY_REPORT, Feature.ANNOUNCEMENTS, Feature.EVENTS, Feature.MENU, Feature.MEDICATION)
+            val starter = plan("baslangic", "Başlangıç", 150_000, starterFeatures, 40)
+            plan("standart", "Standart", 290_000, starterFeatures + listOf(Feature.MEDIA, Feature.HANDOVER, Feature.POLLS, Feature.MESSAGES, Feature.VACCINATION), 120)
+            val full = plan("tam", "Tam", 450_000, Feature.entries, null)
+
+            val demoOrg = Organizations.selectAll().where { Organizations.name eq DemoData.ORG_NAME }.singleOrNull()?.get(Organizations.id)
+            if (demoOrg != null) {
+                val monthEnd = LocalDate(today.year, today.monthNumber, 1).plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+                Organizations.update({ Organizations.id eq demoOrg }) {
+                    it[status] = OrganizationStatus.ACTIVE.name; it[planId] = full; it[paidUntil] = monthEnd
+                }
+                val months = (0..2).map { LocalDate(today.year, today.monthNumber, 1).minus(DatePeriod(months = it)) }
+                months.forEachIndexed { i, first ->
+                    PlatformInvoices.insert {
+                        it[id] = UUID.randomUUID(); it[orgId] = demoOrg; it[number] = "KRS-${first.year}-${first.monthNumber.toString().padStart(2, '0')}-001"
+                        it[periodLabel] = "${DemoData.monthNames[first.monthNumber - 1]} ${first.year}"; it[amountKurus] = 450_000
+                        it[issuedOn] = first; it[dueOn] = first.plus(DatePeriod(days = 10))
+                        it[paidAt] = if (i == 0) null else first.plus(DatePeriod(days = 5)).atStartOfDayIn(tz); it[createdAt] = now
+                    }
+                }
+                OrganizationNotes.insert {
+                    it[id] = UUID.randomUUID(); it[orgId] = demoOrg; it[authorId] = platformAdmin; it[createdAt] = now
+                    it[body] = "Pilot kurum. Müdür Selin Hanım aylık geri bildirim toplantısı istiyor."
+                }
+            }
+
+            // İkinci kurum: denemede, Başlangıç paketi. Platform listesinde farklı durumları göstermek için.
+            val trialOrg = UUID.randomUUID()
+            Organizations.insert {
+                it[id] = trialOrg; it[name] = "Lale Anaokulu"; it[kind] = "kindergarten"; it[timezone] = tz.id; it[city] = "İzmir, Bornova"
+                it[brandColor] = "#C2185B"; it[createdAt] = now; it[status] = OrganizationStatus.TRIAL.name; it[planId] = starter
+                it[trialEndsAt] = today.plus(DatePeriod(days = 9))
+            }
+            OrganizationFeatures.batchInsert(starterFeatures) { f -> this[OrganizationFeatures.orgId] = trialOrg; this[OrganizationFeatures.feature] = f.name }
+            Users.insert {
+                it[id] = UUID.randomUUID(); it[orgId] = trialOrg; it[role] = Role.ADMIN.name; it[displayName] = "Burcu Tan"
+                it[email] = "mudur@lale.test"; it[passwordHash] = hash; it[active] = true; it[createdAt] = now
+            }
+            PlatformAnnouncements.insert {
+                it[id] = UUID.randomUUID(); it[title] = "Aşı takibi modülü yayında"; it[authorId] = platformAdmin; it[publishedAt] = now
+                it[body] = "Veliler çocuklarının aşı kartını uygulamadan girebilir. Modülü Ayarlar › Modüller bölümünden açıp kapatabilirsiniz."
+            }
+        }
     }
 
     /** O günün yerel saatinde bir an. Dakika 59'u aşarsa sonraki saate taşar (rastgele saatler için). */

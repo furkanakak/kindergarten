@@ -1,0 +1,214 @@
+"use client";
+
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { useState, type FormEvent } from "react";
+import type { OrganizationStatus, PasswordLinkDto, PlatformOrganizationDto } from "@/api/schema";
+import { organizationStatusValues } from "@/api/schema";
+import { PasswordLinkNotice } from "@/components/app/password-link-notice";
+import { api, unwrap } from "@/lib/api/client";
+import { formatDate, formatDateTime, todayIn } from "@/lib/format";
+import { organizationStatusLabel } from "@/lib/labels";
+import { Button } from "@/components/ui/button";
+import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
+import { Field, Input, Select } from "@/components/ui/form";
+import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
+import { RENEWAL_WARNING_DAYS, renewalAlerts } from "./renewals";
+
+export const statusTone: Record<OrganizationStatus, "success" | "warning" | "danger" | "neutral"> = {
+  ACTIVE: "success",
+  TRIAL: "warning",
+  SUSPENDED: "danger",
+  CANCELLED: "neutral",
+};
+
+export const organizationsKey = ["platform-organizations"] as const;
+
+/** Kurumlar: durum, paket, kullanım sayıları. Kişi listesi yoktur, yalnızca sayılar. */
+export function OrganizationsScreen() {
+  const { can } = usePlatformSession();
+  const [status, setStatus] = useState<OrganizationStatus | "">("");
+  const [created, setCreated] = useState<{ link: PasswordLinkDto; name: string } | null>(null);
+  const query = useQuery({
+    queryKey: [...organizationsKey, status],
+    queryFn: () => unwrap(api.GET("/api/platform/organizations", { params: { query: { status: status || undefined } } })),
+  });
+
+  return (
+    <>
+      <PageHeader
+        title="Kurumlar"
+        description="Durum, paket ve kullanım. Çocuk ve veli verisi bu panelde görünmez."
+        actions={
+          <Select inline value={status} onChange={(e) => setStatus(e.target.value as OrganizationStatus | "")} aria-label="Duruma göre süz">
+            <option value="">Tüm durumlar</option>
+            {organizationStatusValues.map((s) => (
+              <option key={s} value={s}>
+                {organizationStatusLabel[s]}
+              </option>
+            ))}
+          </Select>
+        }
+      />
+      <div className="space-y-4">
+        {created && <PasswordLinkNotice link={created.link} recipient={`${created.name} yöneticisi`} timeZone={PLATFORM_TIME_ZONE} />}
+        <QueryView query={query}>
+          {(organizations) =>
+            organizations.length === 0 ? (
+              <Empty>Kurum yok.</Empty>
+            ) : (
+              <>
+                <RenewalNotice organizations={organizations} />
+                <OrganizationTable organizations={organizations} />
+              </>
+            )
+          }
+        </QueryView>
+        {can("POST /api/platform/organizations") && <NewOrganization onCreated={(link, name) => setCreated({ link, name })} />}
+      </div>
+    </>
+  );
+}
+
+/** Denemesi ya da aboneliği bitmek üzere olan kurumlar: destek ekibi önceden arayabilsin. */
+function RenewalNotice({ organizations }: { organizations: PlatformOrganizationDto[] }) {
+  const alerts = renewalAlerts(organizations, todayIn(PLATFORM_TIME_ZONE));
+  if (alerts.length === 0) return null;
+  return (
+    <Card title="Yakında bitenler">
+      <p className="text-xs text-stone-500">Denemesi ya da ödenmiş dönemi {RENEWAL_WARNING_DAYS} gün içinde biten veya bitmiş kurumlar.</p>
+      <ul className="divide-y divide-stone-100 text-sm">
+        {alerts.map(({ organization, kind, endsOn, expired }) => (
+          <li key={organization.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <Link href={`/platform/kurumlar/${organization.id}`} className="font-medium text-stone-900 underline-offset-2 hover:underline">
+              {organization.name}
+            </Link>
+            <span className={expired ? "text-red-700" : "text-amber-800"}>
+              {kind === "trial" ? "Deneme" : "Ödenmiş dönem"} {expired ? "bitti" : "bitiyor"}: {formatDate(endsOn)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function OrganizationTable({ organizations }: { organizations: PlatformOrganizationDto[] }) {
+  return (
+    <div className="overflow-x-auto rounded-xl border border-stone-200 bg-white shadow-sm">
+      <table className="w-full text-left text-sm">
+        <thead className="bg-stone-50 text-xs text-stone-500 uppercase">
+          <tr>
+            <th className="px-3 py-2">Kurum</th>
+            <th className="px-3 py-2">Durum</th>
+            <th className="px-3 py-2">Paket</th>
+            <th className="px-3 py-2 text-right">Öğrenci</th>
+            <th className="px-3 py-2 text-right">Aktif veli (30 gün)</th>
+            <th className="px-3 py-2 text-right">Depolama</th>
+            <th className="px-3 py-2">Son giriş</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-stone-100">
+          {organizations.map((o) => (
+            <tr key={o.id} className="hover:bg-stone-50">
+              <td className="px-3 py-2">
+                <Link href={`/platform/kurumlar/${o.id}`} className="font-medium text-stone-900 underline-offset-2 hover:underline">
+                  {o.name}
+                </Link>
+                {o.city && <p className="text-xs text-stone-500">{o.city}</p>}
+              </td>
+              <td className="px-3 py-2">
+                <Badge tone={statusTone[o.status]}>{organizationStatusLabel[o.status]}</Badge>
+                {o.status === "TRIAL" && o.trialEndsAt && <p className="text-xs text-stone-500">bitiş {formatDate(o.trialEndsAt)}</p>}
+                {(o.overdueInvoices ?? 0) > 0 && <p className="text-xs text-red-700">{o.overdueInvoices} geciken fatura</p>}
+              </td>
+              <td className="px-3 py-2">{o.planName ?? <span className="text-stone-400">Paketsiz</span>}</td>
+              <td className="px-3 py-2 text-right tabular-nums">{o.usage.participants}</td>
+              <td className="px-3 py-2 text-right tabular-nums">
+                {o.usage.activeGuardians30d} / {o.usage.guardians}
+              </td>
+              <td className="px-3 py-2 text-right tabular-nums">{formatBytes(o.usage.storageBytes)}</td>
+              <td className="px-3 py-2 text-xs text-stone-600">{o.usage.lastLoginAt ? formatDateTime(o.usage.lastLoginAt, PLATFORM_TIME_ZONE) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function NewOrganization({ onCreated }: { onCreated: (link: PasswordLinkDto, name: string) => void }) {
+  const queryClient = useQueryClient();
+  const plans = useQuery({ queryKey: ["platform-plans"], queryFn: () => unwrap(api.GET("/api/platform/plans")) });
+  const [name, setName] = useState("");
+  const [city, setCity] = useState("");
+  const [planId, setPlanId] = useState("");
+  const [trialDays, setTrialDays] = useState("14");
+  const [adminName, setAdminName] = useState("");
+  const [adminEmail, setAdminEmail] = useState("");
+
+  const create = useMutation({
+    mutationFn: () =>
+      unwrap(
+        api.POST("/api/platform/organizations", {
+          body: {
+            name: name.trim(),
+            city: city.trim() || null,
+            planId: planId || null,
+            trialDays: Number(trialDays),
+            adminName: adminName.trim(),
+            adminEmail: adminEmail.trim(),
+          },
+        }),
+      ),
+    onSuccess: (result) => {
+      onCreated(result.adminPasswordLink, result.organization.name);
+      setName("");
+      setCity("");
+      setAdminName("");
+      setAdminEmail("");
+      void queryClient.invalidateQueries({ queryKey: organizationsKey });
+    },
+  });
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    create.mutate();
+  };
+
+  return (
+    <Card title="Yeni kurum">
+      <form onSubmit={submit} className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Kurum adı">{(id) => <Input id={id} required value={name} onChange={(e) => setName(e.target.value)} />}</Field>
+          <Field label="Şehir / ilçe">{(id) => <Input id={id} value={city} onChange={(e) => setCity(e.target.value)} />}</Field>
+          <Field label="Paket" hint="Paketin modülleri kurumda açık başlar.">
+            {(id) => (
+              <Select id={id} value={planId} onChange={(e) => setPlanId(e.target.value)}>
+                <option value="">Paketsiz (tüm modüller)</option>
+                {plans.data
+                  ?.filter((p) => p.active)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.name}
+                    </option>
+                  ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Deneme süresi (gün)" hint="0: denemesiz, hemen aktif.">
+            {(id) => <Input id={id} type="number" min={0} max={90} required value={trialDays} onChange={(e) => setTrialDays(e.target.value)} />}
+          </Field>
+          <Field label="Yöneticinin adı">{(id) => <Input id={id} required value={adminName} onChange={(e) => setAdminName(e.target.value)} />}</Field>
+          <Field label="Yöneticinin e-postası" hint="Şifreyi kendisi, oluşacak linkle belirler.">
+            {(id) => <Input id={id} type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />}
+          </Field>
+        </div>
+        {create.isError && <ErrorNotice error={create.error} />}
+        <Button type="submit" busy={create.isPending}>
+          Kurumu aç
+        </Button>
+      </form>
+    </Card>
+  );
+}

@@ -1,0 +1,128 @@
+"use client";
+
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { use, useState, type ReactNode } from "react";
+import { browser } from "react-dom";
+import { ConsentDocuments } from "@/features/legal/consent-documents";
+import { isRouteVisible, visibleNavigation } from "@/lib/navigation";
+import { api, unwrap } from "@/lib/api/client";
+import { logout } from "@/lib/api/session";
+import { brandStyle } from "@/lib/brand";
+import { roleLabel } from "@/lib/labels";
+import { Button } from "@/components/ui/button";
+import { Empty, ErrorNotice, Loading } from "@/components/ui/feedback";
+import { RemoteImage } from "@/components/ui/remote-image";
+import { SessionProvider, useSession } from "./session-context";
+
+export const meQueryKey = ["me"] as const;
+
+export function useMeQuery() {
+  return useQuery({ queryKey: meQueryKey, queryFn: () => unwrap(api.GET("/api/me")) });
+}
+
+/**
+ * Oturum açmış kullanıcının çerçevesi: kurum markası, menü ve KVKK kapısı. Yalnızca tarayıcıda çizilir
+ * (bkz. (app)/layout.tsx); bu yüzden alt ekranlar sessionStorage gibi tarayıcı API'lerini rahatça kullanabilir.
+ * KVKK onayı bekleniyorsa diğer ekranlar yerine onay ekranı gösterilir (sunucu da diğer
+ * uç noktalara 403 consent_required döner).
+ */
+export function AppShell({ children }: { children: ReactNode }) {
+  use(browser("Oturum httpOnly çerezde; kullanıcı bilgisi tarayıcıda /bff üzerinden yüklenir."));
+  const me = useMeQuery();
+
+  if (me.isPending) return <Loading label="Hesabınız açılıyor…" />;
+  if (me.isError) {
+    return (
+      <main className="mx-auto max-w-lg p-6">
+        <ErrorNotice error={me.error} onRetry={() => me.refetch()} />
+      </main>
+    );
+  }
+
+  const { organization, user } = me.data;
+  return (
+    <SessionProvider me={me.data}>
+      <div style={brandStyle(organization.branding.primaryColor)} className="flex min-h-screen flex-col">
+        <TopBar title={organization.branding.displayName} logoUrl={organization.branding.logoUrl} userName={user.displayName} role={roleLabel[user.role]} />
+        {me.data.consentRequired ? (
+          <main className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">
+            <ConsentDocuments mode="gate" />
+          </main>
+        ) : (
+          <Frame unread={me.data.unreadNotifications}>{children}</Frame>
+        )}
+      </div>
+    </SessionProvider>
+  );
+}
+
+function TopBar({ title, logoUrl, userName, role }: { title: string; logoUrl?: string | null; userName: string; role: string }) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const signOut = async () => {
+    setBusy(true);
+    try {
+      await logout();
+    } finally {
+      // Önceki kullanıcının verisi bellekte kalmasın.
+      queryClient.clear();
+      router.replace("/giris");
+    }
+  };
+  return (
+    <header className="sticky top-0 z-20 flex items-center justify-between gap-3 bg-brand px-4 py-3 text-brand-contrast shadow">
+      <Link href="/" className="flex min-w-0 items-center gap-2 font-semibold">
+        {logoUrl && <RemoteImage src={logoUrl} alt="" className="size-8 rounded bg-white object-contain" />}
+        <span className="truncate">{title}</span>
+      </Link>
+      <div className="flex items-center gap-3 text-sm">
+        <span className="hidden sm:inline">
+          {userName} <span className="opacity-75">· {role}</span>
+        </span>
+        <Button variant="secondary" size="sm" busy={busy} onClick={signOut}>
+          Çıkış
+        </Button>
+      </div>
+    </header>
+  );
+}
+
+function Frame({ unread, children }: { unread: number; children: ReactNode }) {
+  const pathname = usePathname();
+  const { viewer } = useSession();
+  const items = visibleNavigation(viewer);
+  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col md:flex-row">
+      <nav aria-label="Ana menü" className="border-b border-stone-200 bg-white md:w-60 md:shrink-0 md:border-r md:border-b-0">
+        <ul className="flex gap-1 overflow-x-auto p-2 md:flex-col md:overflow-visible">
+          {items.map((item) => (
+            <li key={item.href} className="shrink-0">
+              <Link
+                href={item.href}
+                aria-current={isActive(item.href) ? "page" : undefined}
+                className={`flex items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm whitespace-nowrap ${
+                  isActive(item.href) ? "bg-brand-soft font-semibold text-brand" : "text-stone-700 hover:bg-stone-100"
+                }`}
+              >
+                {item.label}
+                {item.href === "/bildirimler" && unread > 0 && (
+                  <span className="rounded-full bg-brand px-1.5 text-xs text-brand-contrast" aria-label={`${unread} okunmamış`}>
+                    {unread}
+                  </span>
+                )}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      <main className="min-w-0 flex-1 p-4 sm:p-6">
+        {isRouteVisible(pathname, viewer) ? children : <Empty>Bu ekran hesabınıza ya da kurumunuzda açık değil.</Empty>}
+      </main>
+    </div>
+  );
+}

@@ -2,12 +2,20 @@ package app.kres.shared.api
 
 import app.kres.shared.model.Feature
 import app.kres.shared.model.Permission
+import app.kres.shared.model.PlatformRole
 import app.kres.shared.model.Role
 import kotlinx.serialization.KSerializer
 
 enum class HttpVerb { GET, POST, PUT, DELETE }
 
 enum class ParamType { STRING, DATE, INT, BOOLEAN }
+
+/**
+ * Uç noktanın hangi oturumla çağrıldığı.
+ * - ORGANIZATION: kurum kullanıcıları (veli ve personel). Veli Uygulaması ve Kurum Paneli.
+ * - PLATFORM: bizim ekip. Platform Yönetimi. Kurum uç noktaları platform oturumunu reddeder, tersi de geçerli.
+ */
+enum class Realm { ORGANIZATION, PLATFORM }
 
 data class QueryParam(
     val name: String,
@@ -26,6 +34,7 @@ data class QueryParam(
  *  3. [permission]          personelin bu izni var mı? (null = izin gerekmez)
  *  4. [feature]             kurumda bu modül açık mı? (null = her zaman açık)
  *  5. [allowWithoutConsent] zorunlu KVKK metinleri onaylanmadan çağrılabilir mi?
+ * Platform uç noktalarında ([realm] = PLATFORM) 2-5 yerine [platformRoles] denetlenir.
  * Ardından işleyici veri düzeyi kuralı uygular (ör. veli yalnızca kendi çocuğu).
  *
  * [path] Ktor biçiminde yol parametreleri içerir: `/api/groups/{groupId}/attendance`.
@@ -44,7 +53,17 @@ class Endpoint<Req : Any, Res : Any>(
     val feature: Feature? = null,
     val allowWithoutConsent: Boolean = false,
     val query: List<QueryParam> = emptyList(),
+    val realm: Realm = Realm.ORGANIZATION,
+    /** Platform uç noktası için izinli platform rolleri (null = hepsi). */
+    val platformRoles: Set<PlatformRole>? = null,
 ) {
+    init {
+        require(realm == Realm.PLATFORM || platformRoles == null) { "$path: platformRoles yalnızca platform uç noktasında" }
+        require(realm == Realm.ORGANIZATION || (roles == null && permission == null && feature == null)) {
+            "$path: platform uç noktası kurum rolü, izni ya da modülü taşımaz"
+        }
+    }
+
     val pathParams: List<String> = Regex("\\{([a-zA-Z]+)}").findAll(path).map { it.groupValues[1] }.toList()
 
     val operationId: String = buildString {

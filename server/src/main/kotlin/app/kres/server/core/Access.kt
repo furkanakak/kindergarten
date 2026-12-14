@@ -64,6 +64,27 @@ object Access {
         return row
     }
 
+    /**
+     * Bir kaydı düzeltme / silme yetkisi: kaydı oluşturan kişi ya da kurum yöneticisi.
+     * Öğretmen başka öğretmenin duyurusunu, veli başka velinin girdiği ilacı değiştiremez.
+     */
+    fun requireAuthorOrAdmin(user: UserPrincipal, authorId: UUID) {
+        if (!user.isAdmin && authorId != user.userId) forbidden("Bu kaydı yalnızca oluşturan kişi ya da yönetici değiştirebilir")
+    }
+
+    /**
+     * KVKK: sağlık verisi (ilaç, aşı) işlenmeden önce velinin güncel sağlık açık rızası olmalı.
+     * Rıza yoksa 409 `health_consent_missing`; istemci veliyi rıza ekranına yönlendirir.
+     */
+    fun requireHealthConsent(orgId: UUID, participantId: UUID, participantName: String) {
+        if (Policy.healthConsent(orgId, listOf(participantId))[participantId] != true) {
+            throw ApiException(
+                io.ktor.http.HttpStatusCode.Conflict, "health_consent_missing",
+                "$participantName için sağlık verisi açık rızası yok. Veli, Ayarlar › KVKK bölümünden rıza verebilir.",
+            )
+        }
+    }
+
     fun isGuardianOf(user: UserPrincipal, participantId: UUID): Boolean =
         !Guardianships.selectAll()
             .where { (Guardianships.userId eq user.userId) and (Guardianships.participantId eq participantId) }

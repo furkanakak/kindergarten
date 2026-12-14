@@ -123,7 +123,7 @@ fun ApiRegistry.feesFeature(s: Services) {
                     .replace("{donem}", charge.periodName)
                     .replace("{tutar}", formatTry(charge.amountKurus))
                     .replace("{sonOdeme}", formatDate(charge.dueDate))
-                s.notifier.notify(listOf(guardianId), "fee_reminder", req.title, text, mapOf("participantId" to charge.participantId, "chargeId" to charge.id))
+                s.notifier.notify(listOf(guardianId), NotificationType.FEE_REMINDER, req.title, text, mapOf("participantId" to charge.participantId, "chargeId" to charge.id))
                 notified++
             }
         }

@@ -1,0 +1,25 @@
+/**
+ * Bu dosya scripts/generate-api.mjs tarafından ../api/openapi.json'dan (x-enum-labels) üretilir. Elle düzenlenmez.
+ * Etiketlerin kaynağı shared/.../model/ altındaki enum'ların `title` alanıdır.
+ */
+import type * as S from "./schema";
+
+export const enumLabels = {
+  AttendanceStatus: {"PRESENT":"Geldi","ABSENT":"Gelmedi","REPORTED_ABSENT":"Veli bildirdi: gelmeyecek","UNKNOWN":"İşaretlenmedi"},
+  ConsentDecision: {"APPROVED":"İzin verildi","DECLINED":"İzin verilmedi"},
+  ConsentPurpose: {"GENERAL":"Genel","MEDIA":"Fotoğraf ve video paylaşımı","HEALTH":"Sağlık verisi (ilaç, alerji)"},
+  Feature: {"ATTENDANCE":"Yoklama","DAILY_REPORT":"Günlük rapor","MEDICATION":"İlaç takibi","MEDIA":"Fotoğraf ve video","ANNOUNCEMENTS":"Duyurular","EVENTS":"Etkinlik ve izin formu","MENU":"Yemek listesi","HANDOVER":"Teslim zinciri","POLLS":"Anket","MESSAGES":"Mesajlaşma","FEES":"Aidat takibi","VACCINATION":"Aşı takibi"},
+  FeeStatus: {"PAID":"Ödendi","UNPAID":"Ödenmedi","OVERDUE":"Gecikmiş"},
+  HandoverType: {"ARRIVED":"Okula ulaştı","PICKED_UP":"Teslim edildi"},
+  InvoiceStatus: {"PAID":"Ödendi","OPEN":"Bekliyor","OVERDUE":"Gecikti"},
+  LegalDocumentKind: {"PRIVACY_NOTICE":"Aydınlatma metni","EXPLICIT_CONSENT":"Açık rıza"},
+  MealAmount: {"ALL":"Hepsini yedi","MOST":"Çoğunu yedi","HALF":"Yarısını yedi","LITTLE":"Az yedi","NONE":"Yemedi"},
+  MediaKind: {"PHOTO":"Fotoğraf","VIDEO":"Video"},
+  Mood: {"HAPPY":"Neşeli","CALM":"Sakin","TIRED":"Yorgun","UPSET":"Huzursuz","SICK":"Hasta"},
+  OrganizationStatus: {"TRIAL":"Deneme","ACTIVE":"Aktif","SUSPENDED":"Askıda","CANCELLED":"İptal"},
+  PasswordTokenPurpose: {"SETUP":"Hesap açılışı","RESET":"Şifre sıfırlama"},
+  Permission: {"FEES":"Aidat yönetimi","ENROLLMENT":"Kayıt ve davet","ORG_BROADCAST":"Kurum geneli paylaşım","MENU":"Yemek listesi düzenleme","SETTINGS":"Kurum ayarları"},
+  PlatformRole: {"ADMIN":"Platform yöneticisi","SUPPORT":"Destek","FINANCE":"Finans"},
+  Role: {"ADMIN":"Yönetici","TEACHER":"Öğretmen","STAFF":"Personel","DRIVER":"Servis görevlisi","GUARDIAN":"Veli"},
+  VaccinationStatus: {"DONE":"Yapıldı","PLANNED":"Planlandı","OVERDUE":"Gecikti"},
+} as const satisfies { AttendanceStatus: Record<S.AttendanceStatus, string>; ConsentDecision: Record<S.ConsentDecision, string>; ConsentPurpose: Record<S.ConsentPurpose, string>; Feature: Record<S.Feature, string>; FeeStatus: Record<S.FeeStatus, string>; HandoverType: Record<S.HandoverType, string>; InvoiceStatus: Record<S.InvoiceStatus, string>; LegalDocumentKind: Record<S.LegalDocumentKind, string>; MealAmount: Record<S.MealAmount, string>; MediaKind: Record<S.MediaKind, string>; Mood: Record<S.Mood, string>; OrganizationStatus: Record<S.OrganizationStatus, string>; PasswordTokenPurpose: Record<S.PasswordTokenPurpose, string>; Permission: Record<S.Permission, string>; PlatformRole: Record<S.PlatformRole, string>; Role: Record<S.Role, string>; VaccinationStatus: Record<S.VaccinationStatus, string> };

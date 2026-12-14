@@ -1,7 +1,12 @@
 # Kreş uygulaması
 
-Kreş ve anaokulları için veli, öğretmen ve yönetici uygulaması. Veli ve personel aynı uygulamayı kullanır;
-kimin neyi göreceğini rol, izin ve kurumun açtığı modüller belirler.
+Kreş ve anaokulları için üç yüzlü ürün:
+
+- **Veli Uygulaması** (parent): velinin çocuğunun gününü, fotoğraflarını, aşı ve ilaçlarını, aidatını gördüğü uygulama.
+- **Kurum Paneli** (institution): yönetici, öğretmen, personel ve servisin kullandığı panel. Veliyle aynı uygulamadır;
+  kimin neyi göreceğini rol, izin ve kurumun açtığı modüller belirler.
+- **Platform Yönetimi** (platform): bizim ekibin kurumları, paketleri, kullanımı, destek işlerini ve faturaları yönettiği panel.
+  Çocuk verisine erişemez.
 
 | Klasör | İçerik | Durum |
 | --- | --- | --- |
@@ -9,7 +14,7 @@ kimin neyi göreceğini rol, izin ve kurumun açtığı modüller belirler.
 | `server/` | Ktor sunucusu: PostgreSQL + Flyway, S3 uyumlu medya, FCM bildirim, demo verisi | ilk sürüm |
 | `api/` | Üretilmiş OpenAPI şeması (`openapi.json`) ve istemci kuralları | ilk sürüm |
 | `composeApp/` | Compose Multiplatform uygulaması (Android, iOS, masaüstü) | ayrı branch |
-| `web/` | Next.js + TypeScript + Tailwind yönetim ve veli paneli | ayrı branch |
+| `web/` | Next.js + TypeScript + Tailwind veli ve kurum paneli (bkz. [web/README.md](web/README.md)) | ilk sürüm |
 | `docs/` | KVKK, canlıya geçiş | |
 
 ## Yerelde çalıştırma
@@ -39,7 +44,11 @@ Sıfırdan başlamak için sunucuyu durdurup `server/.data` klasörünü sil.
 | `elif@papatya.test` | Öğretmen | Papatyalar sınıfı: yoklama, toplu rapor, fotoğraf izni olmayan çocuk |
 | `mudur@papatya.test` | Yönetici | Her şey: modüller, KVKK metinleri, aidat |
 | `muhasebe@papatya.test` | Personel + aidat izni | Yalnızca aidat ekranları |
-| `servis@papatya.test` | Servis | Teslim zinciri |
+| `servis@papatya.test` | Servis | Teslim zinciri (sağlık, rapor, fotoğraf ve veli telefonu görünmez) |
+| `mudur@lale.test` | Yönetici, ikinci kurum | Denemedeki kurum (Başlangıç paketi) |
+| `platform@kres.test` | Platform yöneticisi | Platform Yönetimi: kurumlar, paketler, faturalar, değişiklik kaydı |
+| `destek@kres.test` | Platform destek | Kurum açma, yönetici hesabı, şifre sıfırlama linki |
+| `finans@kres.test` | Platform finans | Faturalar, abonelik tarihleri |
 
 Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (bkz. `docs/canliya-gecis.md`).
 
@@ -50,6 +59,7 @@ Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (b
 .\gradlew.bat :server:test             # testler
 .\gradlew.bat :server:exportOpenApi    # api/openapi.json dosyasını yeniden üret
 .\gradlew.bat :server:buildFatJar      # canlı için tek jar
+.\gradlew.bat :server:createPlatformUser --args="ad@firma.com 'Ad Soyad' ADMIN"  # canlıda ilk platform hesabı (şifre: PLATFORM_USER_PASSWORD)
 ```
 
 ## Belgeler
@@ -58,3 +68,4 @@ Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (b
 - [KVKK: aydınlatma ve açık rıza](docs/kvkk.md)
 - [Canlıya geçiş: PostgreSQL, Cloudflare R2, FCM](docs/canliya-gecis.md)
 - Sunucu ortam değişkenleri: [`server/.env.example`](server/.env.example)
+- [Web: açık konular](docs/web-acik-konular.md)

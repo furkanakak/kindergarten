@@ -1,0 +1,102 @@
+package app.kres.shared.model
+
+import kotlinx.serialization.Serializable
+
+/*
+ * İstemcilerin kendi kopyasını tutmaması gereken sabitler: enum etiketleri, yükleme kuralları,
+ * bildirim türleri. Sunucu bunları `GET /api/meta` ile verir; OpenAPI şeması da etiketleri
+ * `x-enum-labels` olarak taşır. Web tipleri şemadan üretildiği için etiketler de oradan gelir.
+ */
+
+/**
+ * Uygulama içi ve anlık bildirimlerin türleri. `NotificationDto.type` alanı [wire] değerini taşır;
+ * istemci bilmediği bir türü genel bildirim olarak gösterir (eski sürümler yeni türlerde bozulmaz).
+ * [dataKeys]: `NotificationDto.data` içinde gelen anahtarlar; istemci ilgili ekrana bunlarla gider.
+ */
+enum class NotificationType(val wire: String, val title: String, val dataKeys: List<String>) {
+    ANNOUNCEMENT("announcement", "Yeni duyuru", listOf("announcementId")),
+    EVENT("event", "Yeni etkinlik", listOf("eventId")),
+    POLL("poll", "Yeni anket", listOf("pollId")),
+    ABSENCE("absence", "Devamsızlık bildirimi", listOf("participantId", "date")),
+    MEDICATION_ADDED("medication_added", "Yeni ilaç talimatı", listOf("participantId")),
+    MEDICATION_GIVEN("medication_given", "İlaç verildi", listOf("participantId", "date")),
+    VACCINATION_ADDED("vaccination_added", "Aşı kaydı", listOf("participantId")),
+    HANDOVER("handover", "Teslim zinciri", listOf("participantId")),
+    MEDIA("media", "Yeni fotoğraf / video", listOf("mediaId", "groupId")),
+    MESSAGE("message", "Yeni mesaj", listOf("threadId")),
+    FEE_REMINDER("fee_reminder", "Aidat hatırlatması", listOf("participantId", "chargeId")),
+    INSTITUTION_NOTICE("institution_notice", "Platform duyurusu", listOf("noticeId")),
+    ;
+
+    companion object {
+        fun fromWire(value: String): NotificationType? = entries.firstOrNull { it.wire == value }
+    }
+}
+
+/**
+ * Medya yükleme kuralları. Sunucu bunlarla doğrular; istemci dosya seçerken aynı listeyi kullanır.
+ * Boyut sınırı ortama göre değişebildiği için `MetaDto.upload.maxBytes` sunucudan okunur.
+ */
+object UploadRules {
+    val photoContentTypes: List<String> = listOf("image/jpeg", "image/png", "image/webp", "image/heic")
+    val videoContentTypes: List<String> = listOf("video/mp4", "video/quicktime", "video/webm")
+    const val CAPTION_MAX_LENGTH = 500
+
+    fun allowedFor(kind: MediaKind): List<String> = when (kind) {
+        MediaKind.PHOTO -> photoContentTypes
+        MediaKind.VIDEO -> videoContentTypes
+    }
+
+    fun kindOf(contentType: String): MediaKind? = MediaKind.entries.firstOrNull { contentType in allowedFor(it) }
+}
+
+@Serializable
+data class UploadRulesDto(
+    val photoContentTypes: List<String>,
+    val videoContentTypes: List<String>,
+    val maxBytes: Long,
+    val captionMaxLength: Int,
+)
+
+@Serializable
+data class NotificationTypeDto(val type: String, val title: String, val dataKeys: List<String>)
+
+@Serializable
+data class MetaDto(
+    /** Enum adı → (değer → Türkçe etiket). ör. labels["MealAmount"]["ALL"] = "Hepsini yedi". */
+    val labels: Map<String, Map<String, String>>,
+    val upload: UploadRulesDto,
+    val notificationTypes: List<NotificationTypeDto>,
+    /** Uygulama yüzlerinin adları: PARENT → "Veli Uygulaması" ... */
+    val surfaces: Map<String, String>,
+    val passwordMinLength: Int,
+)
+
+/** Şifre kuralı: istemci formda, sunucu kayıtta aynı sınırı kullanır. */
+const val PASSWORD_MIN_LENGTH = 8
+
+/**
+ * Sözleşmedeki bütün enum'ların Türkçe etiketleri. Yeni bir enum eklenince buraya da eklenir;
+ * OpenAPI üretimi etiketi olmayan enum görürse hata verir (test: AuthorizationTest › OpenAPI).
+ */
+object EnumLabels {
+    val all: Map<String, Map<String, String>> = listOf(
+        "Role" to Role.entries.associate { it.name to it.title },
+        "Permission" to Permission.entries.associate { it.name to it.title },
+        "Feature" to Feature.entries.associate { it.name to it.title },
+        "AttendanceStatus" to AttendanceStatus.entries.associate { it.name to it.title },
+        "MealAmount" to MealAmount.entries.associate { it.name to it.title },
+        "Mood" to Mood.entries.associate { it.name to it.title },
+        "MediaKind" to MediaKind.entries.associate { it.name to it.title },
+        "ConsentDecision" to ConsentDecision.entries.associate { it.name to it.title },
+        "HandoverType" to HandoverType.entries.associate { it.name to it.title },
+        "FeeStatus" to FeeStatus.entries.associate { it.name to it.title },
+        "LegalDocumentKind" to LegalDocumentKind.entries.associate { it.name to it.title },
+        "ConsentPurpose" to ConsentPurpose.entries.associate { it.name to it.title },
+        "VaccinationStatus" to VaccinationStatus.entries.associate { it.name to it.title },
+        "PasswordTokenPurpose" to PasswordTokenPurpose.entries.associate { it.name to it.title },
+        "PlatformRole" to PlatformRole.entries.associate { it.name to it.title },
+        "OrganizationStatus" to OrganizationStatus.entries.associate { it.name to it.title },
+        "InvoiceStatus" to InvoiceStatus.entries.associate { it.name to it.title },
+    ).toMap()
+}
