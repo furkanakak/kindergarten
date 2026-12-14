@@ -56,6 +56,11 @@ class Endpoint<Req : Any, Res : Any>(
     val realm: Realm = Realm.ORGANIZATION,
     /** Platform uç noktası için izinli platform rolleri (null = hepsi). */
     val platformRoles: Set<PlatformRole>? = null,
+    /**
+     * Kurum kapatılmış ve silinmeyi beklerken (30 gün) de çalışır. O sürede yalnızca kurum yöneticisi girebilir
+     * ve yalnızca bu uç noktaları kullanabilir: oturum, verileri dışa aktarma.
+     */
+    val allowWhenClosed: Boolean = false,
 ) {
     init {
         require(realm == Realm.PLATFORM || platformRoles == null) { "$path: platformRoles yalnızca platform uç noktasında" }

@@ -97,6 +97,7 @@ object EnumLabels {
         "PasswordTokenPurpose" to PasswordTokenPurpose.entries.associate { it.name to it.title },
         "PlatformRole" to PlatformRole.entries.associate { it.name to it.title },
         "OrganizationStatus" to OrganizationStatus.entries.associate { it.name to it.title },
+        "DeletionMode" to DeletionMode.entries.associate { it.name to it.title },
         "InvoiceStatus" to InvoiceStatus.entries.associate { it.name to it.title },
         "StaffAccessAction" to StaffAccessAction.entries.associate { it.name to it.title },
     ).toMap()

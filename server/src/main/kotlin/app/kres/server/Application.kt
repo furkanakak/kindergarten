@@ -2,6 +2,7 @@ package app.kres.server
 
 import app.kres.server.auth.JwtService
 import app.kres.server.config.AppConfig
+import app.kres.server.config.MailDriver
 import app.kres.server.config.PushDriver
 import app.kres.server.config.StorageDriver
 import app.kres.server.core.*
@@ -9,7 +10,11 @@ import app.kres.server.db.DatabaseFactory
 import app.kres.server.db.dbQuery
 import app.kres.server.features.*
 import app.kres.server.notify.FcmPushSender
+import app.kres.server.notify.LogMailer
 import app.kres.server.notify.LogPushSender
+import app.kres.server.notify.MailOutbox
+import app.kres.server.notify.Mailer
+import app.kres.server.notify.ResendMailer
 import app.kres.server.notify.Notifier
 import app.kres.server.openapi.OpenApi
 import app.kres.server.seed.DemoSeeder
@@ -37,7 +42,15 @@ import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlin.time.Duration.Companion.hours
 import org.slf4j.LoggerFactory
 import org.slf4j.event.Level
 import java.util.TimeZone
@@ -63,6 +76,20 @@ fun main() {
 
     embeddedServer(Netty, port = config.port, host = config.host) {
         kresModule(services)
+        // Deneme bitişi, uyarılar ve zamanı gelen kalıcı silmeler saatte bir denetlenir.
+        launch {
+            val lifecycle = LifecycleJob(services)
+            while (isActive) {
+                try {
+                    lifecycle.runOnce()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    serverLog.error("Yaşam döngüsü işi başarısız", e)
+                }
+                delay(1.hours)
+            }
+        }
         monitor.subscribe(ApplicationStopped) {
             (services.storage as? AutoCloseable)?.close()
             database.close()
@@ -70,7 +97,12 @@ fun main() {
     }.start(wait = true)
 }
 
-fun createServices(config: AppConfig, clock: AppClock = SystemClock): Services {
+fun createServices(
+    config: AppConfig,
+    clock: AppClock = SystemClock,
+    mailer: Mailer? = null,
+    mailScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+): Services {
     val storage: ObjectStorage = when (config.storage.driver) {
         StorageDriver.LOCAL -> LocalObjectStorage(
             root = config.storage.localDir,
@@ -86,7 +118,11 @@ fun createServices(config: AppConfig, clock: AppClock = SystemClock): Services {
         PushDriver.LOG -> LogPushSender()
         PushDriver.FCM -> FcmPushSender(config.fcmCredentialsFile!!)
     }
-    return Services(config, clock, storage, Notifier(push, clock), JwtService(config.auth))
+    val mail = mailer ?: when (config.mail.driver) {
+        MailDriver.LOG -> LogMailer()
+        MailDriver.RESEND -> ResendMailer(config.mail.resendApiKey, config.mail.from)
+    }
+    return Services(config, clock, storage, Notifier(push, clock), JwtService(config.auth), mail = MailOutbox(mail, mailScope))
 }
 
 /** Ktor uygulaması. Testler de bunu kullanır. */
@@ -149,6 +185,7 @@ fun Application.kresModule(s: Services) {
         vaccinationsFeature(s)
         textsFeature(s)
         platformFeature(s)
+        lifecycleFeature(s)
         verifyComplete()
     }
 

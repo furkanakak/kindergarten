@@ -17,6 +17,7 @@ export const legalKindLabel = enumLabels.LegalDocumentKind;
 export const consentPurposeLabel = enumLabels.ConsentPurpose;
 export const vaccinationStatusLabel = enumLabels.VaccinationStatus;
 export const organizationStatusLabel = enumLabels.OrganizationStatus;
+export const deletionModeLabel = enumLabels.DeletionMode;
 export const invoiceStatusLabel = enumLabels.InvoiceStatus;
 export const platformRoleLabel = enumLabels.PlatformRole;
 export const staffAccessActionLabel = enumLabels.StaffAccessAction;

@@ -19,6 +19,8 @@ data class UserContext(
     val permissions: Set<Permission>,
     val features: Set<Feature>,
     val consentRequired: Boolean,
+    /** Kurum kapatıldıysa dolu: yalnızca `allowWhenClosed` uç noktaları çalışır. */
+    val closure: OrganizationClosureDto? = null,
 ) {
     fun has(permission: Permission) = permission in permissions
     fun has(feature: Feature) = feature in features
@@ -36,15 +38,16 @@ object Policy {
     fun load(principal: UserPrincipal, now: Instant): UserContext? {
         if (!Sessions.isActive(principal.sessionId, now)) return null
         val row = Users.join(Organizations, JoinType.INNER, Users.orgId, Organizations.id)
-            .select(Users.active, Users.orgId, Organizations.status)
+            .select(Users.active, Users.orgId, Organizations.status, Organizations.closedAt, Organizations.deletionDueAt)
             .where { Users.id eq principal.userId }.singleOrNull() ?: return null
         if (!row[Users.active] || row[Users.orgId] != principal.orgId) return null
-        requireOrganizationOpen(row[Organizations.status])
+        requireOrganizationOpen(row[Organizations.status], principal.role)
         return UserContext(
             principal = principal,
             permissions = permissionsOf(principal.userId, principal.role),
             features = enabledFeatures(principal.orgId),
             consentRequired = consentRequired(principal),
+            closure = closureOf(row[Organizations.status], row[Organizations.closedAt], row[Organizations.deletionDueAt]),
         )
     }
 
@@ -62,12 +65,23 @@ object Policy {
         return PlatformContext(principal, row[PlatformUsers.displayName])
     }
 
-    /** Askıdaki ya da iptal edilmiş kurumun kullanıcıları giriş yapamaz ve API'yi kullanamaz. */
-    fun requireOrganizationOpen(status: String) {
-        if (status == OrganizationStatus.SUSPENDED.name || status == OrganizationStatus.CANCELLED.name) {
+    /**
+     * Pasif kurumun kullanıcıları giriş yapamaz ve API'yi kullanamaz. Kapatılan (silinmeyi bekleyen) kurumda
+     * yalnızca kurum yöneticisi girebilir; o da yalnızca verileri dışa aktarabilir (bkz. [UserContext.closure]).
+     */
+    fun requireOrganizationOpen(status: String, role: Role) {
+        val closedForUser = when (status) {
+            OrganizationStatus.SUSPENDED.name -> true
+            OrganizationStatus.CANCELLED.name -> role != Role.ADMIN
+            else -> false
+        }
+        if (closedForUser) {
             throw ApiException(HttpStatusCode.Forbidden, "organization_suspended", "Kurumunuzun hesabı şu anda kapalı. Kurum yönetiminizle iletişime geçin.")
         }
     }
+
+    fun closureOf(status: String, closedAt: Instant?, deletionDueAt: Instant?): OrganizationClosureDto? =
+        if (status == OrganizationStatus.CANCELLED.name && closedAt != null && deletionDueAt != null) OrganizationClosureDto(closedAt, deletionDueAt) else null
 
     /**
      * Kurumda çalışan modüller: kurumun açtıkları ile paketinin izin verdiklerinin kesişimi.

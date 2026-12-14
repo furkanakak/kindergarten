@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { use, useState, type ReactNode } from "react";
 import { browser } from "react-dom";
+import { ClosureScreen } from "@/features/closure/closure-screen";
 import { ConsentDocuments } from "@/features/legal/consent-documents";
 import { isRouteVisible, visibleNavigation } from "@/lib/navigation";
 import { api, unwrap } from "@/lib/api/client";
@@ -27,7 +28,7 @@ export function useMeQuery() {
  * Oturum açmış kullanıcının çerçevesi: kurum markası, menü ve KVKK kapısı. Yalnızca tarayıcıda çizilir
  * (bkz. (app)/layout.tsx); bu yüzden alt ekranlar sessionStorage gibi tarayıcı API'lerini rahatça kullanabilir.
  * KVKK onayı bekleniyorsa diğer ekranlar yerine onay ekranı gösterilir (sunucu da diğer
- * uç noktalara 403 consent_required döner).
+ * uç noktalara 403 consent_required döner). Kurum kapatıldıysa yönetici yalnızca verileri indirme ekranını görür.
  */
 export function AppShell({ children }: { children: ReactNode }) {
   use(browser("Oturum httpOnly çerezde; kullanıcı bilgisi tarayıcıda /bff üzerinden yüklenir."));
@@ -48,7 +49,11 @@ export function AppShell({ children }: { children: ReactNode }) {
     <SessionProvider me={me.data}>
       <div style={brandingStyle(organization.branding)} className="flex min-h-screen flex-col bg-brand-bg text-brand-ink">
         <TopBar title={organization.branding.displayName} logoUrl={organization.branding.logoUrl} userName={user.displayName} role={roleLabel[user.role]} />
-        {me.data.consentRequired ? (
+        {me.data.closure ? (
+          <main className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">
+            <ClosureScreen closure={me.data.closure} timeZone={organization.timezone} />
+          </main>
+        ) : me.data.consentRequired ? (
           <main className="mx-auto w-full max-w-3xl flex-1 p-4 sm:p-6">
             <ConsentDocuments mode="gate" />
           </main>

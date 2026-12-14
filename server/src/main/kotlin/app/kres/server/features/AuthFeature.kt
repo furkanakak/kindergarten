@@ -21,8 +21,8 @@ val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
  */
 fun openUserSession(s: Services, row: ResultRow, userAgent: String?): AuthResponse {
     val orgStatus = Organizations.select(Organizations.status).where { Organizations.id eq row[Users.orgId] }.single()[Organizations.status]
-    Policy.requireOrganizationOpen(orgStatus)
     val role = Role.valueOf(row[Users.role])
+    Policy.requireOrganizationOpen(orgStatus, role)
     val issued = Sessions.open(s, { sid -> UserPrincipal(row[Users.id], row[Users.orgId], role, sid) }, userAgent)
     Users.update({ Users.id eq row[Users.id] }) { it[lastLoginAt] = s.clock.now() }
     return AuthResponse(issued.token, issued.expiresAt, row.toUserDto())
@@ -143,6 +143,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 unreadNotifications = unread,
                 enabledFeatures = context.features.sorted(),
                 consentRequired = context.consentRequired,
+                closure = context.closure,
             )
         }
     }

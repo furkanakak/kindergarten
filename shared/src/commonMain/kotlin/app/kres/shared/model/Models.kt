@@ -101,6 +101,27 @@ data class MeResponse(
     val enabledFeatures: List<Feature>,
     /** Kullanıcının henüz onaylamadığı zorunlu KVKK metni varsa true; istemci önce onay ekranını açar. */
     val consentRequired: Boolean,
+    /**
+     * Kurum kapatıldıysa dolu: yalnızca kurum yöneticisi girebilir ve yalnızca verileri dışa aktarabilir.
+     * İstemci normal ekranlar yerine kapanış ekranını gösterir.
+     */
+    val closure: OrganizationClosureDto? = null,
+)
+
+/** Kapatılan kurumun bekleme süresi: [deletionDueAt] anında veriler kalıcı silinir. */
+@Serializable
+data class OrganizationClosureDto(val closedAt: Instant, val deletionDueAt: Instant)
+
+/** Kurum verisi dışa aktarımı: süreli indirme linki. */
+@Serializable
+data class OrganizationExportDto(
+    val url: String,
+    val expiresAt: Instant,
+    val sizeBytes: Long,
+    /** ZIP içindeki kayıt tablosu sayısı. */
+    val tables: Int,
+    /** ZIP içindeki medya dosyası sayısı. */
+    val mediaFiles: Int,
 )
 
 // ---------- Kimlik doğrulama ----------

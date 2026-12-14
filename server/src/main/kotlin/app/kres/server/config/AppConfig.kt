@@ -60,6 +60,7 @@ data class AppConfig(
     val push: PushDriver,
     /** Firebase servis hesabı JSON dosyasının yolu (PUSH_DRIVER=fcm). */
     val fcmCredentialsFile: Path?,
+    val mail: MailConfig = MailConfig(),
     val seedDemoData: Boolean,
 ) {
     companion object {
@@ -126,6 +127,11 @@ data class AppConfig(
                 ),
                 push = PushDriver.valueOf(req("PUSH_DRIVER", "log").uppercase()),
                 fcmCredentialsFile = v("FCM_CREDENTIALS_FILE")?.let { Paths.get(it) },
+                mail = MailConfig(
+                    driver = MailDriver.valueOf(req("MAIL_DRIVER", "log").uppercase()),
+                    from = req("MAIL_FROM", ""),
+                    resendApiKey = req("RESEND_API_KEY", ""),
+                ),
                 seedDemoData = req("SEED_DEMO_DATA", if (local) "true" else "false").toBoolean(),
             ).also { it.validate() }
         }
@@ -137,6 +143,8 @@ data class AppConfig(
             if (auth.jwtSecret.length < 32) add("JWT_SECRET en az 32 karakter olmalı")
             if (database.mode == DatabaseMode.EXTERNAL && database.url.isBlank())
                 add("DATABASE_MODE=external için DATABASE_URL gerekli (ör. jdbc:postgresql://sunucu:5432/kres)")
+            if (mail.driver == MailDriver.RESEND && (mail.from.isBlank() || mail.resendApiKey.isBlank()))
+                add("MAIL_DRIVER=resend için MAIL_FROM ve RESEND_API_KEY gerekli")
             if (storage.driver == StorageDriver.S3) {
                 val s = storage.s3
                 if (s == null || s.endpoint.isBlank() || s.bucket.isBlank() || s.accessKeyId.isBlank() || s.secretAccessKey.isBlank())
@@ -160,3 +168,12 @@ data class AppConfig(
     }
 
 }
+
+enum class MailDriver { LOG, RESEND }
+
+/** Otomatik e-posta (şifre linkleri, kurum uyarıları). Varsayılan: gönderme, günlüğe yaz. */
+data class MailConfig(
+    val driver: MailDriver = MailDriver.LOG,
+    val from: String = "",
+    val resendApiKey: String = "",
+)
