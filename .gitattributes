@@ -1,3 +1,7 @@
-*.sh text eol=lf
-Dockerfile text eol=lf
-*.yml text eol=lf
+# Satır sonları her makinede aynı kalsın: gradlew macOS/Linux/CI'da LF ister.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.jar binary
+*.png binary
+*.jpg binary
