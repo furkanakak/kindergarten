@@ -3,6 +3,7 @@ package app.kres.server.features
 import app.kres.server.auth.LoginThrottle
 import app.kres.server.auth.Passwords
 import app.kres.server.auth.PlatformPrincipal
+import app.kres.server.core.Branding
 import app.kres.server.core.*
 import app.kres.server.db.*
 import app.kres.shared.api.PlatformApi
@@ -100,7 +101,8 @@ fun ApiRegistry.platformFeature(s: Services) {
                 it[kind] = "kindergarten"
                 it[timezone] = req.timezone
                 it[city] = req.city?.trim()?.ifBlank { null }
-                it[brandColor] = "#2F7D6D"
+                it[brandColor] = BrandPalettes.default.palette.primary
+                it[paletteId] = BrandPalettes.default.id
                 it[createdAt] = now
                 it[status] = if (req.trialDays > 0) OrganizationStatus.TRIAL.name else OrganizationStatus.ACTIVE.name
                 it[Organizations.planId] = planId
@@ -186,6 +188,34 @@ fun ApiRegistry.platformFeature(s: Services) {
             audit(s, platform, "organization.features", orgId, "Kuruma özel modüller: $summary")
             organizationDetail(orgId, s.clock.now(), today())
         }
+    }
+
+    handle(PlatformApi.paletteTemplates) { BrandPalettes.templates }
+
+    handle(PlatformApi.organizationBranding) {
+        val orgId = pathId("organizationId")
+        dbQuery {
+            Organizations.selectAll().where { Organizations.id eq orgId }.singleOrNull()?.let { Branding.toDto(it, s.storage) }
+                ?: notFound("Kurum bulunamadı")
+        }
+    }
+
+    handle(PlatformApi.updateBranding) {
+        val orgId = pathId("organizationId")
+        dbQuery {
+            requireOrganization(orgId)
+            val dto = Branding.update(s, orgId, body)
+            audit(s, platform, "organization.branding", orgId, "Marka: ${dto.displayName}, palet ${dto.paletteId ?: "özel"}, kısa ad ${dto.slug ?: "-"}")
+            dto
+        }
+    }
+
+    handle(PlatformApi.updateLogo) {
+        val orgId = pathId("organizationId")
+        dbQuery { requireOrganization(orgId) }
+        val dto = Branding.replaceLogo(s, orgId, body.dataBase64)
+        dbQuery { audit(s, platform, "organization.logo", orgId, if (body.dataBase64 == null) "Logo kaldırıldı" else "Logo değiştirildi") }
+        dto
     }
 
     handle(PlatformApi.addNote) {

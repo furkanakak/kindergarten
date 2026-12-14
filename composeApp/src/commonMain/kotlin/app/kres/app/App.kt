@@ -45,21 +45,28 @@ fun KresApp(container: AppContainer) {
     val state by container.session.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
-    // Kuruma özel derlemede giriş ekranının rengi; ortak uygulamada girişten sonra kurumdan gelir.
-    var loginBrandColor by remember { mutableStateOf<String?>(null) }
+    // Giriş ekranının markası: kuruma özel derlemede sunucudan, yoksa cihazdaki son kurumun markası.
+    var loginBranding by remember { mutableStateOf(container.brandingCache.read()) }
 
     LaunchedEffect(Unit) { container.session.restore() }
 
-    val brandColor = (state as? SessionState.SignedIn)?.access?.me?.organization?.branding?.primaryColor ?: loginBrandColor
+    val signedInBranding = (state as? SessionState.SignedIn)?.access?.me?.organization?.branding
+    LaunchedEffect(signedInBranding) {
+        signedInBranding?.let {
+            container.brandingCache.write(it)
+            loginBranding = it
+        }
+    }
+    val branding = signedInBranding ?: loginBranding
 
-    KresTheme(brandColor) {
+    KresTheme(branding?.palette) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             when (val current = state) {
                 SessionState.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
                 }
 
-                SessionState.SignedOut -> AuthFlow(container, onBrandColor = { loginBrandColor = it })
+                SessionState.SignedOut -> AuthFlow(container, cached = loginBranding, onBranding = { loginBranding = it })
 
                 is SessionState.Unreachable -> Unreachable(
                     message = current.message,

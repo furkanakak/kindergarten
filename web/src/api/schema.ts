@@ -72,6 +72,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/brand/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Giriş ekranı için kurum markası, kısa adla (web: /giris?kurum=papatya) */
+        get: operations["getBrandSlugId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -1485,6 +1502,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/palette-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hazır renk paletleri
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformPaletteTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/branding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kurumun markası: ad, kısa ad, logo, palet
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformOrganizationsOrganizationIdBranding"];
+        /**
+         * Kurumun adını, kısa adını ve paletini değiştir (şablon ya da özel; kontrast denetlenir)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        put: operations["putPlatformOrganizationsOrganizationIdBranding"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/organizations/{organizationId}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Kurum logosunu yükle ya da kaldır (PNG, JPEG, WebP; en çok 512 KB)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        put: operations["putPlatformOrganizationsOrganizationIdLogo"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/organizations/{organizationId}/admins": {
         parameters: {
             query?: never;
@@ -1807,10 +1888,24 @@ export interface components {
             expiresAt: string;
             user: components["schemas"]["UserDto"];
         };
+        BrandPalette: {
+            primary: string;
+            onPrimary: string;
+            secondary: string;
+            onSecondary: string;
+            background: string;
+            surface: string;
+            onSurface: string;
+        };
         BrandingDto: {
             displayName: string;
             primaryColor: string;
             logoUrl?: string | null;
+            palette: components["schemas"]["BrandPalette"];
+            paletteId?: string | null;
+            /** Format: int32 */
+            version: number;
+            slug?: string | null;
         };
         BulkAttendanceRequest: {
             /** Format: date */
@@ -2294,6 +2389,11 @@ export interface components {
             storageBytes: number;
             lastLoginAt?: string | null;
         };
+        PaletteTemplate: {
+            id: string;
+            name: string;
+            palette: components["schemas"]["BrandPalette"];
+        };
         ParticipantDetailDto: {
             participant: components["schemas"]["ParticipantDto"];
             groupName: string;
@@ -2555,6 +2655,12 @@ export interface components {
             title: string;
             body: string;
         };
+        UpdateBrandingRequest: {
+            displayName: string;
+            slug?: string | null;
+            paletteId?: string | null;
+            palette?: components["schemas"]["BrandPalette"] | null;
+        };
         UpdateEventRequest: {
             title: string;
             description: string;
@@ -2568,6 +2674,9 @@ export interface components {
         };
         UpdateFeaturesRequest: {
             enabled: components["schemas"]["Feature"][];
+        };
+        UpdateLogoRequest: {
+            dataBase64?: string | null;
         };
         UpdateMedicationRequest: {
             dosage: string;
@@ -2665,6 +2774,7 @@ export type AttendanceMark = components['schemas']['AttendanceMark'];
 export type AttendanceStatus = components['schemas']['AttendanceStatus'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
+export type BrandPalette = components['schemas']['BrandPalette'];
 export type BrandingDto = components['schemas']['BrandingDto'];
 export type BulkAttendanceRequest = components['schemas']['BulkAttendanceRequest'];
 export type BulkDailyReportRequest = components['schemas']['BulkDailyReportRequest'];
@@ -2734,6 +2844,7 @@ export type OrganizationNoteDto = components['schemas']['OrganizationNoteDto'];
 export type OrganizationSettingsDto = components['schemas']['OrganizationSettingsDto'];
 export type OrganizationStatus = components['schemas']['OrganizationStatus'];
 export type OrganizationUsageDto = components['schemas']['OrganizationUsageDto'];
+export type PaletteTemplate = components['schemas']['PaletteTemplate'];
 export type ParticipantDetailDto = components['schemas']['ParticipantDetailDto'];
 export type ParticipantDto = components['schemas']['ParticipantDto'];
 export type ParticipantFieldsOverride = components['schemas']['ParticipantFieldsOverride'];
@@ -2775,9 +2886,11 @@ export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
 export type ThreadDto = components['schemas']['ThreadDto'];
 export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
+export type UpdateBrandingRequest = components['schemas']['UpdateBrandingRequest'];
 export type UpdateEventRequest = components['schemas']['UpdateEventRequest'];
 export type UpdateFeatureOverridesRequest = components['schemas']['UpdateFeatureOverridesRequest'];
 export type UpdateFeaturesRequest = components['schemas']['UpdateFeaturesRequest'];
+export type UpdateLogoRequest = components['schemas']['UpdateLogoRequest'];
 export type UpdateMedicationRequest = components['schemas']['UpdateMedicationRequest'];
 export type UpdateOrganizationRequest = components['schemas']['UpdateOrganizationRequest'];
 export type UpdateParticipantRequest = components['schemas']['UpdateParticipantRequest'];
@@ -2895,6 +3008,37 @@ export interface operations {
             header?: never;
             path: {
                 organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getBrandSlugId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
             };
             cookie?: never;
         };
@@ -5807,6 +5951,136 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationNoteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformPaletteTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaletteTemplate"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformOrganizationsOrganizationIdBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putPlatformOrganizationsOrganizationIdBranding: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateBrandingRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putPlatformOrganizationsOrganizationIdLogo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                organizationId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLogoRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrandingDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */

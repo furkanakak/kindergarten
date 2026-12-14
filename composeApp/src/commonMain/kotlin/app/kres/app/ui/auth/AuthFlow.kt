@@ -20,20 +20,21 @@ import kotlinx.serialization.Serializable
 /**
  * Oturum açılmamışken görünen ekranlar: e-posta ile giriş ve veli davet kodu.
  *
- * Kuruma özel derlemede (`kres.brandOrganizationId`) kurumun adı ve rengi sunucudan alınır ve
- * [onBrandColor] ile temaya iletilir. Ortak uygulamada bu adım atlanır.
+ * Kuruma özel derlemede (`kres.brandOrganizationId`) kurumun adı, logosu ve paleti her açılışta sunucudan alınır
+ * ve [onBranding] ile temaya iletilir. Ortak uygulamada cihazdaki son kurumun markası ([cached]) gösterilir.
  */
 @Composable
-fun AuthFlow(container: AppContainer, onBrandColor: (String?) -> Unit) {
+fun AuthFlow(container: AppContainer, cached: BrandingDto?, onBranding: (BrandingDto) -> Unit) {
     val navController = rememberNavController()
-    var branding by remember { mutableStateOf<BrandingDto?>(null) }
+    var branding by remember { mutableStateOf(cached) }
 
     LaunchedEffect(container.config.brandOrganizationId) {
         val orgId = container.config.brandOrganizationId ?: return@LaunchedEffect
-        // Marka alınamazsa giriş yine çalışır; yalnızca varsayılan renkle görünür.
+        // Marka alınamazsa giriş yine çalışır; son bilinen ya da varsayılan markayla görünür.
         attempt { container.authRepository.branding(orgId) }.onSuccess {
             branding = it
-            onBrandColor(it.primaryColor)
+            container.brandingCache.write(it)
+            onBranding(it)
         }
     }
 

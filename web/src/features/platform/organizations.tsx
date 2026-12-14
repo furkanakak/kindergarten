@@ -24,6 +24,7 @@ export const statusTone: Record<OrganizationStatus, "success" | "warning" | "dan
 };
 
 export const organizationsKey = ["platform-organizations"] as const;
+export const detailKey = (id: string) => ["platform-organization", id] as const;
 
 /** Kurumlar: durum, paket, kullanım sayıları. Kişi listesi yoktur, yalnızca sayılar. */
 export function OrganizationsScreen() {

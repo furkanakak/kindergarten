@@ -60,6 +60,7 @@ object Api {
     val invitePreview = get<InvitePreviewResponse>("/api/auth/invites/{code}", "Oturum", "Davet kodunun hangi çocuğa ait olduğunu gösterir", authenticated = false)
     val redeemInvite = send<RedeemInviteRequest, AuthResponse>(HttpVerb.POST, "/api/auth/invites/redeem", "Oturum", "Veli davet koduyla hesabını açar", authenticated = false)
     val branding = get<BrandingDto>("/api/organizations/{organizationId}/branding", "Oturum", "Giriş ekranı için kurum markası (kuruma özel uygulama derlemesi kullanır)", authenticated = false)
+    val brandingBySlug = get<BrandingDto>("/api/brand/{slug}", "Oturum", "Giriş ekranı için kurum markası, kısa adla (web: /giris?kurum=papatya)", authenticated = false)
     val me = get<MeResponse>("/api/me", "Oturum", "Kullanıcı, kurum, izinler, açık modüller, gruplar ve çocuklar", allowWithoutConsent = true)
     val registerDevice = send<RegisterDeviceRequest, OkResponse>(HttpVerb.POST, "/api/me/devices", "Oturum", "Anlık bildirim için cihaz kaydı", allowWithoutConsent = true)
     val logout = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/auth/logout", "Oturum", "Bu oturumu kapatır; token sunucuda iptal edilir", allowWithoutConsent = true)
@@ -193,7 +194,7 @@ object Api {
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, me, registerDevice, logout, passwordTokenPreview, completePassword, meta,
+        login, invitePreview, redeemInvite, branding, brandingBySlug, me, registerDevice, logout, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, staffAccessLog,

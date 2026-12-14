@@ -7,26 +7,36 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.shape.RoundedCornerShape
+import app.kres.shared.model.BrandPalette
+import app.kres.shared.model.BrandPalettes
 
 /**
- * Uygulamanın teması kurumun markasından türetilir (`BrandingDto.primaryColor`).
- * Ortak uygulamada renk girişten sonra kullanıcının kurumundan gelir; kuruma özel derlemede
- * giriş ekranında da aynı renk kullanılır. Böylece white label'a geçişte tema kodu değişmez.
+ * Uygulamanın teması kurumun paletinden kurulur ([BrandPalette]; Platform Yönetimi'nden yönetilir).
+ * Palet gelmeden (ilk açılış, ortak uygulamanın giriş ekranı) varsayılan şablon kullanılır.
+ * Kap (container) renkleri ana renkten türetilir; paletteki rol adları Material rolleriyle eşleşir.
  */
 @Composable
-fun KresTheme(brandColorHex: String?, content: @Composable () -> Unit) {
-    val primary = brandColorHex?.let(::parseHexColor) ?: DefaultBrand
+fun KresTheme(palette: BrandPalette?, content: @Composable () -> Unit) {
+    val p = palette ?: BrandPalettes.default.palette
+    val primary = parseHexColor(p.primary) ?: DefaultBrand
+    val surface = parseHexColor(p.surface) ?: Color.White
+    val onSurface = parseHexColor(p.onSurface) ?: Color(0xFF1C1B1F)
+    val secondary = parseHexColor(p.secondary) ?: primary
     val colors = lightColorScheme(
         primary = primary,
-        onPrimary = Color.White,
-        primaryContainer = primary.copy(alpha = 0.14f).compositeOver(Color.White),
+        onPrimary = parseHexColor(p.onPrimary) ?: Color.White,
+        primaryContainer = primary.copy(alpha = 0.14f).compositeOver(surface),
         onPrimaryContainer = primary.darken(0.45f),
-        secondary = primary.darken(0.2f),
-        secondaryContainer = primary.copy(alpha = 0.08f).compositeOver(Color.White),
-        onSecondaryContainer = primary.darken(0.5f),
-        background = Color(0xFFF7F7F5),
-        surface = Color.White,
-        surfaceVariant = Color(0xFFF0F0EC),
+        secondary = secondary,
+        onSecondary = parseHexColor(p.onSecondary) ?: Color.White,
+        secondaryContainer = secondary.copy(alpha = 0.10f).compositeOver(surface),
+        onSecondaryContainer = secondary.darken(0.5f),
+        background = parseHexColor(p.background) ?: Color(0xFFF7F7F5),
+        onBackground = onSurface,
+        surface = surface,
+        onSurface = onSurface,
+        surfaceVariant = onSurface.copy(alpha = 0.05f).compositeOver(surface),
+        onSurfaceVariant = onSurface.copy(alpha = 0.72f).compositeOver(surface),
         error = Color(0xFFB3261E),
     )
     MaterialTheme(

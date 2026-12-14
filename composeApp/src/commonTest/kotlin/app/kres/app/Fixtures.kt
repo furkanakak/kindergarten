@@ -1,5 +1,6 @@
 package app.kres.app
 
+import app.kres.shared.model.BrandPalettes
 import app.kres.shared.model.BrandingDto
 import app.kres.shared.model.Feature
 import app.kres.shared.model.GroupDto
@@ -30,7 +31,7 @@ object Fixtures {
             name = "Papatya Çocuk Evi",
             kind = "kindergarten",
             timezone = "Europe/Istanbul",
-            branding = BrandingDto(displayName = "Papatya Çocuk Evi", primaryColor = "#2F7D6D"),
+            branding = BrandingDto(displayName = "Papatya Çocuk Evi", primaryColor = "#2F7D6D", palette = BrandPalettes.default.palette, paletteId = "orman", version = 1),
         ),
         groups = listOf(group),
         children = if (role == Role.GUARDIAN) listOf(child) else emptyList(),
