@@ -59,10 +59,13 @@ class ApiClient(
         }
     }
 
-    private val _sessionExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val _sessionExpired = MutableSharedFlow<SessionEnd>(extraBufferCapacity = 1)
 
-    /** Oturumlu bir istek 401 dönerse yayılır; oturum yöneticisi kullanıcıyı giriş ekranına döndürür. */
-    val sessionExpired: SharedFlow<Unit> = _sessionExpired.asSharedFlow()
+    /**
+     * Oturumlu bir istek oturumu bitirirse yayılır: 401 (çıkış yapılmış, şifre değişmiş, hesap kapatılmış) ya da
+     * 403 `organization_suspended`. Oturum yöneticisi kullanıcıyı giriş ekranına döndürür.
+     */
+    val sessionExpired: SharedFlow<SessionEnd> = _sessionExpired.asSharedFlow()
 
     /** Gövdesiz (GET) uç nokta. [query] içindeki null değerler gönderilmez. */
     suspend fun <Res : Any> get(
@@ -70,6 +73,10 @@ class ApiClient(
         path: Map<String, String> = emptyMap(),
         query: Map<String, Any?> = emptyMap(),
     ): Res = execute(endpoint, body = null, path, query)
+
+    /** Silme uç noktası (gövdesiz DELETE). */
+    suspend fun <Res : Any> delete(endpoint: Endpoint<Nothing, Res>, path: Map<String, String>): Res =
+        execute(endpoint, body = null, path, emptyMap())
 
     /** Gövdeli (POST / PUT) uç nokta. */
     suspend fun <Req : Any, Res : Any> send(
@@ -131,8 +138,13 @@ class ApiClient(
 
     private fun errorFrom(response: HttpResponse, text: String, endpoint: Endpoint<*, *>): ApiException {
         val status = response.status.value
-        if (status == 401 && endpoint.authenticated) _sessionExpired.tryEmit(Unit)
         val error = runCatching { json.decodeFromString(ErrorResponse.serializer(), text) }.getOrNull()
+        if (endpoint.authenticated) {
+            when {
+                status == 401 -> _sessionExpired.tryEmit(SessionEnd(notice = null))
+                error?.code == ApiException.ORGANIZATION_SUSPENDED -> _sessionExpired.tryEmit(SessionEnd(notice = error.message))
+            }
+        }
         return ApiException(
             status = status,
             code = error?.code ?: "http_$status",
@@ -174,5 +186,14 @@ class ApiException(
 
         /** Yanıt sözleşmeye uymuyor (sunucu ile uygulama sürümleri uyumsuz olabilir). */
         const val BAD_RESPONSE = "bad_response"
+
+        /** Kurum askıya alındı ya da kapatıldı; kullanıcı giriş ekranına döner, mesaj orada gösterilir. */
+        const val ORGANIZATION_SUSPENDED = "organization_suspended"
+
+        /** Velinin güncel sağlık açık rızası yok; ilaç ya da aşı girilemez. */
+        const val HEALTH_CONSENT_MISSING = "health_consent_missing"
     }
 }
+
+/** Sunucunun bitirdiği oturum. [notice] giriş ekranında gösterilecek açıklamadır (ör. kurum askıya alındı). */
+data class SessionEnd(val notice: String?)

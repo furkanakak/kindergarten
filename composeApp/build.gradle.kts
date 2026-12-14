@@ -187,3 +187,12 @@ fun javaFxClassifier(): String {
         else -> if (arm) "linux-aarch64" else "linux"
     }
 }
+
+// Ekran görüntüsü turu (bkz. desktopTest › ScreenshotTour): yalnızca -Pkres.screenshots.dir verilince çalışır.
+tasks.withType<Test>().configureEach {
+    listOf("kres.screenshots.dir", "kres.apiBaseUrl").forEach { key ->
+        providers.gradleProperty(key).orNull?.let { value ->
+            systemProperty(key, if (key.endsWith(".dir")) rootProject.file(value).absolutePath else value)
+        }
+    }
+}

@@ -41,6 +41,28 @@ class AccessTest {
         assertTrue(access.can(Api.recordHandover))
     }
 
+    /** KVKK: servis ve aidat personeli çocuğun fotoğrafını, raporunu ve sağlık verisini görmez (sözleşmedeki AccessRules). */
+    @Test
+    fun driverAndAccountantDoNotSeeChildCareData() {
+        for (access in listOf(Access(Fixtures.me(Role.DRIVER)), Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES))))) {
+            assertFalse(access.showMedia, "${access.role} fotoğraf görmemeli")
+            assertFalse(access.can(Api.childToday))
+            assertFalse(access.can(Api.participantReports))
+            assertFalse(access.can(Api.participantMedications))
+            assertFalse(access.can(Api.participantVaccinations))
+        }
+    }
+
+    @Test
+    fun guardianManagesVaccinationCardTeacherOnlyReads() {
+        val guardian = Access(Fixtures.me(Role.GUARDIAN))
+        assertTrue(guardian.showChildVaccinations)
+        assertTrue(guardian.canEditVaccinations)
+        val teacher = Access(Fixtures.me(Role.TEACHER))
+        assertTrue(teacher.can(Api.participantVaccinations))
+        assertFalse(teacher.canEditVaccinations)
+    }
+
     @Test
     fun accountantWithFeesPermissionGetsFeesTab() {
         val access = Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES)))

@@ -46,7 +46,6 @@ import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.StatusPill
 import app.kres.app.ui.common.attempt
-import app.kres.app.ui.common.label
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
@@ -105,7 +104,7 @@ class FeeChargesViewModel(
             attempt { fees.setPaid(charge.id, paid, note) }
                 .onSuccess { updated ->
                     val list = _state.value.charges.valueOrNull.orEmpty().map { if (it.id == updated.id) updated else it }
-                    _state.update { it.copy(charges = LoadState.Ready(list), busy = false, message = "${updated.participantName}: ${updated.status.label}") }
+                    _state.update { it.copy(charges = LoadState.Ready(list), busy = false, message = "${updated.participantName}: ${updated.status.title}") }
                 }
                 .onFailure { e -> _state.update { it.copy(busy = false, message = e.userMessage()) } }
         }
@@ -152,7 +151,7 @@ fun FeeChargesScreen(container: AppContainer, periodId: String, periodName: Stri
             ChoiceRow(
                 items = listOf(null, FeeStatus.OVERDUE, FeeStatus.UNPAID, FeeStatus.PAID),
                 selected = state.status,
-                label = { it?.label ?: "Tümü" },
+                label = { it?.title ?: "Tümü" },
                 onSelect = vm::selectStatus,
             )
             Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
@@ -208,7 +207,7 @@ private fun ChargeRow(
                 Text(charge.participantName, fontWeight = FontWeight.Medium)
                 Text("${charge.groupName} · ${Format.money(charge.amountKurus)}", style = MaterialTheme.typography.bodySmall)
             }
-            StatusPill(charge.status.label, charge.status.color())
+            StatusPill(charge.status.title, charge.status.color())
         }
         val details = listOfNotNull(
             charge.paidAt?.let { "Ödendi: ${Format.dateTime(it, zone)}" },

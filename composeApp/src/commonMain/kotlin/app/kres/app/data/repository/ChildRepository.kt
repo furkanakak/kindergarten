@@ -8,15 +8,24 @@ import app.kres.shared.model.CreateMedicationRequest
 import app.kres.shared.model.FeeChargeDto
 import app.kres.shared.model.MedicationDto
 import app.kres.shared.model.ReportAbsenceRequest
+import app.kres.shared.model.SaveVaccinationRequest
+import app.kres.shared.model.VaccinationDto
 import kotlinx.datetime.LocalDate
 
-/** Velinin kendi çocuğuyla ilgili ekranları: günün özeti, devamsızlık bildirimi, ilaç talimatı, aidat. */
+/** Velinin kendi çocuğuyla ilgili ekranları: günün özeti, devamsızlık bildirimi, ilaç talimatı, aşı kartı, aidat. */
 interface ChildRepository {
     /** Yoklama, yemek, teslim, ilaç, menü ve son fotoğraflar tek istekte. Kapalı modüllerin alanları boş gelir. */
     suspend fun today(participantId: String, date: LocalDate): ChildTodayDto
     suspend fun reportAbsence(participantId: String, date: LocalDate, reason: String?): AttendanceEntryDto
     suspend fun medications(participantId: String): List<MedicationDto>
     suspend fun createMedication(participantId: String, request: CreateMedicationRequest): MedicationDto
+
+    /** Henüz doz verilmemiş talimatı siler; doz verildiyse sunucu `409 medication_has_doses` döner. */
+    suspend fun deleteMedication(medicationId: String)
+    suspend fun vaccinations(participantId: String): List<VaccinationDto>
+    suspend fun createVaccination(participantId: String, request: SaveVaccinationRequest): VaccinationDto
+    suspend fun updateVaccination(vaccinationId: String, request: SaveVaccinationRequest): VaccinationDto
+    suspend fun deleteVaccination(vaccinationId: String)
     suspend fun fees(participantId: String): List<FeeChargeDto>
 }
 
@@ -34,6 +43,23 @@ class RemoteChildRepository(private val api: ApiClient) : ChildRepository {
 
     override suspend fun createMedication(participantId: String, request: CreateMedicationRequest) =
         api.send(Api.createMedication, request, path = child(participantId))
+
+    override suspend fun deleteMedication(medicationId: String) {
+        api.delete(Api.deleteMedication, path = mapOf("medicationId" to medicationId))
+    }
+
+    override suspend fun vaccinations(participantId: String) =
+        api.get(Api.participantVaccinations, path = child(participantId))
+
+    override suspend fun createVaccination(participantId: String, request: SaveVaccinationRequest) =
+        api.send(Api.createVaccination, request, path = child(participantId))
+
+    override suspend fun updateVaccination(vaccinationId: String, request: SaveVaccinationRequest) =
+        api.send(Api.updateVaccination, request, path = mapOf("vaccinationId" to vaccinationId))
+
+    override suspend fun deleteVaccination(vaccinationId: String) {
+        api.delete(Api.deleteVaccination, path = mapOf("vaccinationId" to vaccinationId))
+    }
 
     override suspend fun fees(participantId: String) =
         api.get(Api.participantFees, path = child(participantId))

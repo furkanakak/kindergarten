@@ -2,6 +2,7 @@ package app.kres.app.session
 
 import app.kres.app.Fixtures
 import app.kres.app.data.network.ApiException
+import app.kres.app.data.network.SessionEnd
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.data.storage.InMemoryTokenStore
 import app.kres.shared.model.AuthResponse
@@ -30,9 +31,13 @@ class SessionManagerTest {
         override suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse = error("kullanılmıyor")
         override suspend fun me(): MeResponse = me.invoke()
         override suspend fun branding(organizationId: String): BrandingDto = error("kullanılmıyor")
+        var logouts = 0
+        override suspend fun logout() {
+            logouts++
+        }
     }
 
-    private fun TestScope.manager(token: String?, auth: FakeAuth, expired: MutableSharedFlow<Unit> = MutableSharedFlow()) =
+    private fun TestScope.manager(token: String?, auth: FakeAuth, expired: MutableSharedFlow<SessionEnd> = MutableSharedFlow()) =
         InMemoryTokenStore(token).let { tokens ->
             tokens to SessionManager(auth, tokens, expired, backgroundScope)
         }
@@ -70,13 +75,40 @@ class SessionManagerTest {
 
     @Test
     fun expiredSessionSignalSignsUserOut() = runTest(UnconfinedTestDispatcher()) {
-        val expired = MutableSharedFlow<Unit>()
+        val expired = MutableSharedFlow<SessionEnd>()
         val (tokens, session) = manager(token = "t", auth = FakeAuth { Fixtures.me(Role.TEACHER) }, expired = expired)
         session.restore()
         assertIs<SessionState.SignedIn>(session.state.value)
 
-        expired.emit(Unit)
+        expired.emit(SessionEnd(notice = null))
 
+        assertEquals(SessionState.SignedOut, session.state.value)
+        assertNull(tokens.read())
+        assertNull(session.notice.value)
+    }
+
+    @Test
+    fun suspendedOrganizationSignsOutWithNotice() = runTest(UnconfinedTestDispatcher()) {
+        val expired = MutableSharedFlow<SessionEnd>()
+        val (tokens, session) = manager(token = "t", auth = FakeAuth { Fixtures.me(Role.TEACHER) }, expired = expired)
+        session.restore()
+
+        expired.emit(SessionEnd(notice = "Kurumunuzun hesabı askıya alındı"))
+
+        assertEquals(SessionState.SignedOut, session.state.value)
+        assertNull(tokens.read())
+        assertEquals("Kurumunuzun hesabı askıya alındı", session.notice.value)
+    }
+
+    @Test
+    fun signOutClosesSessionOnServerToo() = runTest(UnconfinedTestDispatcher()) {
+        val auth = FakeAuth { Fixtures.me(Role.GUARDIAN) }
+        val (tokens, session) = manager(token = "t", auth = auth)
+        session.restore()
+
+        session.signOut()
+
+        assertEquals(1, auth.logouts)
         assertEquals(SessionState.SignedOut, session.state.value)
         assertNull(tokens.read())
     }

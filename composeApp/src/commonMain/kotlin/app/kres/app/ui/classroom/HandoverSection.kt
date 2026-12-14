@@ -42,7 +42,6 @@ import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.attempt
-import app.kres.app.ui.common.label
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
@@ -110,7 +109,7 @@ class HandoverViewModel(
                 .onSuccess { saved ->
                     val rows = _state.value.rows.valueOrNull.orEmpty()
                         .map { if (it.child.id == child.id) it.copy(handovers = it.handovers + saved) else it }
-                    _state.update { it.copy(rows = LoadState.Ready(rows), busy = false, message = "${child.firstName}: ${saved.type.label}") }
+                    _state.update { it.copy(rows = LoadState.Ready(rows), busy = false, message = "${child.firstName}: ${saved.type.title}") }
                 }
                 .onFailure { e -> _state.update { it.copy(busy = false, message = e.userMessage()) } }
         }
@@ -149,7 +148,7 @@ internal fun HandoverSection(
                             Text("${row.child.firstName} ${row.child.lastName}", fontWeight = FontWeight.Medium)
                             val last = row.last
                             Text(
-                                if (last == null) "Kayıt yok" else "${last.type.label} · ${Format.time(last.at, access.timeZone)}" +
+                                if (last == null) "Kayıt yok" else "${last.type.title} · ${Format.time(last.at, access.timeZone)}" +
                                     (last.personName?.let { " · $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

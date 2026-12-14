@@ -48,7 +48,6 @@ import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.common.StatusPill
 import app.kres.app.ui.common.attempt
-import app.kres.app.ui.common.label
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.media.MediaThumbnail
@@ -221,7 +220,7 @@ private fun AttendanceCard(
     val attendance = day.attendance
     SectionCard(
         title = "Yoklama",
-        trailing = { StatusPill(attendance.status.label, attendance.status.color()) },
+        trailing = { StatusPill(attendance.status.title, attendance.status.color()) },
     ) {
         attendance.checkInAt?.let { LabeledValue("Geliş saati", Format.time(it, zone)) }
         attendance.guardianNote?.let { LabeledValue("Notunuz", it) }
@@ -243,7 +242,7 @@ private fun HandoverCard(day: ChildTodayDto, zone: TimeZone) {
             Column(Modifier.padding(vertical = 4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(Format.time(h.at, zone), fontWeight = FontWeight.SemiBold, modifier = Modifier.width(56.dp))
-                    Text(h.type.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(h.type.title, style = MaterialTheme.typography.bodyLarge)
                 }
                 val who = listOfNotNull(h.personName, h.relation?.let { "($it)" }).joinToString(" ")
                 Text(
@@ -265,11 +264,11 @@ private fun ReportCard(day: ChildTodayDto) {
             Text("Öğretmen henüz girmedi", color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionCard
         }
-        fields.breakfast?.let { LabeledValue("Kahvaltı", it.label) }
-        fields.lunch?.let { LabeledValue("Öğle yemeği", it.label) }
-        fields.snack?.let { LabeledValue("İkindi", it.label) }
+        fields.breakfast?.let { LabeledValue("Kahvaltı", it.title) }
+        fields.lunch?.let { LabeledValue("Öğle yemeği", it.title) }
+        fields.snack?.let { LabeledValue("İkindi", it.title) }
         fields.napMinutes?.let { LabeledValue("Uyku", Format.napMinutes(it)) }
-        fields.mood?.let { LabeledValue("Ruh hâli", it.label) }
+        fields.mood?.let { LabeledValue("Ruh hâli", it.title) }
         fields.note?.let {
             Spacer(Modifier.height(6.dp))
             Text(it, style = MaterialTheme.typography.bodyMedium)

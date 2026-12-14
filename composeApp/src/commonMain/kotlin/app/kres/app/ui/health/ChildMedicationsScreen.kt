@@ -37,6 +37,7 @@ import app.kres.app.AppContainer
 import app.kres.app.data.repository.ChildRepository
 import app.kres.app.session.Access
 import app.kres.app.ui.common.ChoiceRow
+import app.kres.app.ui.common.ConfirmDialog
 import app.kres.app.ui.common.ContentPadding
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
@@ -62,8 +63,7 @@ import kotlinx.datetime.LocalDate
 /**
  * Velinin ilaç talimatları: çocuğa okulda verilecek ilaçlar. Veli talimatı girer, öğretmen günün
  * listesinde "Verildi" işaretler ve veliye bildirim gider.
- *
- * Not: Aşı takibi sözleşmede henüz yok (bkz. composeApp/README.md › Açık konular); bu ekran yalnızca ilacı kapsar.
+ * Henüz doz verilmemiş bir talimat silinebilir (yanlış girişleri düzeltmek için). Aşılar ayrı ekrandadır.
  */
 class ChildMedicationsViewModel(
     private val children: ChildRepository,
@@ -111,6 +111,18 @@ class ChildMedicationsViewModel(
         }
     }
 
+    fun delete(medication: MedicationDto) {
+        _state.update { it.copy(saving = true) }
+        viewModelScope.launch {
+            attempt { children.deleteMedication(medication.id) }
+                .onSuccess {
+                    val list = _state.value.medications.valueOrNull.orEmpty().filterNot { it.id == medication.id }
+                    _state.update { it.copy(medications = LoadState.Ready(list), saving = false, message = "${medication.name} talimatı silindi") }
+                }
+                .onFailure { e -> _state.update { it.copy(saving = false, message = e.userMessage()) } }
+        }
+    }
+
     fun messageShown() = _state.update { it.copy(message = null) }
 }
 
@@ -119,6 +131,7 @@ fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -
     val vm = viewModel { ChildMedicationsViewModel(container.childRepository, access.children.first().id) }
     val state by vm.state.collectAsStateWithLifecycle()
     var adding by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<MedicationDto?>(null) }
     val today = remember { access.today() }
 
     Page(
@@ -160,12 +173,25 @@ fun ChildMedicationsScreen(container: AppContainer, access: Access, onBack: () -
                                 Text("${Format.date(med.startDate)} – ${Format.date(med.endDate)}", style = MaterialTheme.typography.bodySmall)
                                 med.instructions?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                 Text("Giren: ${med.createdByName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                if (access.canDeleteMedication && today <= med.endDate) {
+                                    TextButton(onClick = { deleting = med }, enabled = !state.saving) { Text("Talimatı sil") }
+                                }
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    deleting?.let { med ->
+        ConfirmDialog(
+            title = "Talimat silinsin mi?",
+            text = "${med.name} (${med.timeOfDay}) talimatı silinecek. Doz verildiyse silinemez; o durumda öğretmenle görüşün.",
+            confirm = "Sil",
+            onConfirm = { vm.delete(med); deleting = null },
+            onDismiss = { deleting = null },
+        )
     }
 
     if (adding) {

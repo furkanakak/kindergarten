@@ -74,6 +74,7 @@ class LoginViewModel(
     fun submit() {
         val current = _state.value
         if (!current.canSubmit) return
+        session.noticeShown()
         _state.update { it.copy(busy = true, error = null) }
         viewModelScope.launch {
             attempt { auth.login(current.email, current.password) }
@@ -92,6 +93,8 @@ fun LoginScreen(
 ) {
     val vm = viewModel { LoginViewModel(container.authRepository, container.session) }
     val state by vm.state.collectAsStateWithLifecycle()
+    // Oturum sunucu tarafından bitirildiyse (ör. kurum askıya alındı) nedeni burada gösterilir.
+    val notice by container.session.notice.collectAsStateWithLifecycle()
 
     Column(
         Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
@@ -105,7 +108,7 @@ fun LoginScreen(
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(4.dp))
-            Text("Veli, öğretmen ve yönetici girişi", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Veli Uygulaması ve Kurum Paneli", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(32.dp))
 
             OutlinedTextField(
@@ -128,6 +131,10 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
             )
 
+            notice?.let {
+                Spacer(Modifier.height(12.dp))
+                Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+            }
             state.error?.let {
                 Spacer(Modifier.height(12.dp))
                 Text(it, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)

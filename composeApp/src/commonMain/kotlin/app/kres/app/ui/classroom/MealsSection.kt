@@ -44,7 +44,6 @@ import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.common.attempt
-import app.kres.app.ui.common.label
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.shortLabel
 import app.kres.app.ui.common.userMessage
@@ -214,7 +213,7 @@ private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReport
                 FilterChip(
                     selected = fields.mood == mood,
                     onClick = { onChange(fields.copy(mood = if (fields.mood == mood) null else mood)) },
-                    label = { Text(mood.label) },
+                    label = { Text(mood.title) },
                 )
             }
         }
@@ -251,5 +250,5 @@ private fun DailyReportFields.summary(): String = listOfNotNull(
     lunch?.let { "Öğle: ${it.shortLabel}" },
     snack?.let { "İkindi: ${it.shortLabel}" },
     napMinutes?.let { "Uyku: ${Format.napMinutes(it)}" },
-    mood?.label,
+    mood?.title,
 ).joinToString(" · ")

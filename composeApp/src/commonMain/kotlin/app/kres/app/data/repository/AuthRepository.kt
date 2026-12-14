@@ -9,6 +9,7 @@ import app.kres.shared.model.InvitePreviewResponse
 import app.kres.shared.model.LegalDocumentDto
 import app.kres.shared.model.LoginRequest
 import app.kres.shared.model.MeResponse
+import app.kres.shared.model.OkResponse
 import app.kres.shared.model.RedeemInviteRequest
 
 /*
@@ -25,6 +26,9 @@ interface AuthRepository {
     suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse
     suspend fun me(): MeResponse
 
+    /** Oturumu sunucuda kapatır: token o anda geçersiz olur. */
+    suspend fun logout()
+
     /** Kuruma özel derlemede giriş ekranının markası. */
     suspend fun branding(organizationId: String): BrandingDto
 }
@@ -40,6 +44,10 @@ class RemoteAuthRepository(private val api: ApiClient) : AuthRepository {
         api.send(Api.redeemInvite, request)
 
     override suspend fun me() = api.get(Api.me)
+
+    override suspend fun logout() {
+        api.send(Api.logout, OkResponse())
+    }
 
     override suspend fun branding(organizationId: String) =
         api.get(Api.branding, path = mapOf("organizationId" to organizationId))

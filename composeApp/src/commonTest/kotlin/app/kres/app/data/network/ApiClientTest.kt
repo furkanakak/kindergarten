@@ -103,6 +103,16 @@ class ApiClientTest {
     }
 
     @Test
+    fun suspendedOrganizationEndsSessionWithServerMessage() = runTest {
+        val api = client { HttpStatusCode.Forbidden to """{"code":"organization_suspended","message":"Kurumunuzun hesabı askıya alındı"}""" }
+        val expired = async(start = CoroutineStart.UNDISPATCHED) { api.sessionExpired.first() }
+
+        assertFailsWith<ApiException> { api.get(Api.me) }
+
+        assertEquals("Kurumunuzun hesabı askıya alındı", expired.await().notice)
+    }
+
+    @Test
     fun connectionFailureBecomesNetworkError() = runTest {
         val api = ApiClient(MockEngine { error("bağlantı yok") }, "http://test", InMemoryTokenStore())
 

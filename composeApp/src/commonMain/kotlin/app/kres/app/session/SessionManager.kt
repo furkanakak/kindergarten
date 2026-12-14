@@ -1,6 +1,7 @@
 package app.kres.app.session
 
 import app.kres.app.data.network.ApiException
+import app.kres.app.data.network.SessionEnd
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.data.storage.TokenStore
 import app.kres.shared.model.AuthResponse
@@ -41,14 +42,19 @@ sealed interface SessionState {
 class SessionManager(
     private val auth: AuthRepository,
     private val tokens: TokenStore,
-    sessionExpired: Flow<Unit>,
-    scope: CoroutineScope,
+    sessionExpired: Flow<SessionEnd>,
+    private val scope: CoroutineScope,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.Starting)
     val state: StateFlow<SessionState> = _state.asStateFlow()
 
+    private val _notice = MutableStateFlow<String?>(null)
+
+    /** Giriş ekranında bir kez gösterilecek açıklama (ör. "Kurumunuzun hesabı askıya alındı"). */
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
     init {
-        scope.launch { sessionExpired.collect { signOut() } }
+        scope.launch { sessionExpired.collect { end -> endLocally(end.notice) } }
     }
 
     /** Uygulama açılışında bir kez çağrılır. */
@@ -77,6 +83,11 @@ class SessionManager(
                     tokens.write(null)
                     SessionState.SignedOut
                 }
+                e.code == ApiException.ORGANIZATION_SUSPENDED -> {
+                    tokens.write(null)
+                    _notice.value = e.message
+                    SessionState.SignedOut
+                }
                 else -> SessionState.Unreachable(e.message)
             }
         }
@@ -88,8 +99,24 @@ class SessionManager(
         _state.value = SessionState.SignedIn(Access(transform(current.access.me)))
     }
 
+    /**
+     * Kullanıcının çıkışı: önce oturum sunucuda kapatılır (token başka yerde kullanılamasın), sonra yerel anahtar silinir.
+     * Sunucuya ulaşılamasa da yerelde çıkış yapılır; o token süresi dolunca zaten geçersizdir.
+     */
     fun signOut() {
+        scope.launch {
+            if (tokens.read() != null) runCatching { auth.logout() }
+            endLocally(notice = null)
+        }
+    }
+
+    fun noticeShown() {
+        _notice.value = null
+    }
+
+    private fun endLocally(notice: String?) {
         tokens.write(null)
+        if (notice != null) _notice.value = notice
         _state.value = SessionState.SignedOut
     }
 }

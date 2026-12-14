@@ -77,6 +77,9 @@ class Access(val me: MeResponse) {
     /** Veli: çocuğunun ilaç talimatları. */
     val showChildMedications: Boolean get() = isGuardian && can(Api.participantMedications)
 
+    /** Veli: çocuğunun aşı kartı. */
+    val showChildVaccinations: Boolean get() = isGuardian && can(Api.participantVaccinations)
+
     /** Veli: kendi çocuğunun aidatı. */
     val showOwnFees: Boolean get() = isGuardian && can(Api.participantFees)
 
@@ -98,6 +101,8 @@ class Access(val me: MeResponse) {
     val canGiveEventConsent: Boolean get() = can(Api.giveConsent)
     val canReportAbsence: Boolean get() = can(Api.reportAbsence)
     val canAddMedication: Boolean get() = can(Api.createMedication)
+    val canDeleteMedication: Boolean get() = can(Api.deleteMedication)
+    val canEditVaccinations: Boolean get() = can(Api.createVaccination)
 
     /** Kurumun bugünkü tarihi (cihazın değil, kurumun saat dilimine göre). */
     fun today(): LocalDate = Clock.System.todayIn(timeZone)

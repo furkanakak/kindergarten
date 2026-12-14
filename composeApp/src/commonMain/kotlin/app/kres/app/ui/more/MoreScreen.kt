@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -37,6 +38,7 @@ import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.main.ChildMedicationsRoute
+import app.kres.app.ui.main.ChildVaccinationsRoute
 import app.kres.app.ui.main.FeesAdminRoute
 import app.kres.app.ui.main.NotificationsRoute
 import app.kres.app.ui.main.OwnFeesRoute
@@ -66,6 +68,7 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
                     MenuItem(Icons.Filled.Notifications, "Bildirimler", badge = me.unreadNotifications) { onNavigate(NotificationsRoute) }
                     if (access.showPolls) MenuItem(Icons.Filled.CheckCircle, "Anketler") { onNavigate(PollsRoute) }
                     if (access.showChildMedications) MenuItem(Icons.Filled.Favorite, "İlaç talimatları") { onNavigate(ChildMedicationsRoute) }
+                    if (access.showChildVaccinations) MenuItem(Icons.Filled.DateRange, "Aşı kartı") { onNavigate(ChildVaccinationsRoute) }
                     if (access.showOwnFees) MenuItem(Icons.Filled.ShoppingCart, "Aidat") { onNavigate(OwnFeesRoute) }
                     if (access.showFeesAdmin && access.showClassroom) MenuItem(Icons.Filled.ShoppingCart, "Aidat yönetimi") { onNavigate(FeesAdminRoute) }
                     MenuItem(Icons.Filled.Lock, "KVKK ve gizlilik") { onNavigate(PrivacyRoute) }

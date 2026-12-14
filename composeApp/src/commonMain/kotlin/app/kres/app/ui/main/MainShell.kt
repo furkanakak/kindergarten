@@ -42,6 +42,7 @@ import app.kres.app.ui.fees.FeeChargesScreen
 import app.kres.app.ui.fees.FeesAdminScreen
 import app.kres.app.ui.fees.OwnFeesScreen
 import app.kres.app.ui.health.ChildMedicationsScreen
+import app.kres.app.ui.health.ChildVaccinationsScreen
 import app.kres.app.ui.media.MediaViewerScreen
 import app.kres.app.ui.media.toViewerRoute
 import app.kres.app.ui.more.MoreScreen
@@ -112,6 +113,7 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<NotificationsRoute> { NotificationsScreen(container, onBack = back) }
             composable<PrivacyRoute> { ConsentScreen(container, mandatory = false, onBack = back) }
             composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }
+            composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }
             composable<OwnFeesRoute> { OwnFeesScreen(container, access, onBack = back) }
             composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
             composable<FeeChargesRoute> { entry ->

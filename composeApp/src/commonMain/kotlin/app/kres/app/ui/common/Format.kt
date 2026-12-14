@@ -1,10 +1,6 @@
 package app.kres.app.ui.common
 
-import app.kres.shared.model.AttendanceStatus
-import app.kres.shared.model.FeeStatus
-import app.kres.shared.model.HandoverType
 import app.kres.shared.model.MealAmount
-import app.kres.shared.model.Mood
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
@@ -109,16 +105,7 @@ object Format {
     private fun Int.pad(): String = toString().padStart(2, '0')
 }
 
-// ---- Sözleşmedeki enum'ların Türkçe etiketleri ----
-
-val MealAmount.label: String
-    get() = when (this) {
-        MealAmount.ALL -> "Hepsini yedi"
-        MealAmount.MOST -> "Çoğunu yedi"
-        MealAmount.HALF -> "Yarısını yedi"
-        MealAmount.LITTLE -> "Az yedi"
-        MealAmount.NONE -> "Yemedi"
-    }
+// Enum'ların Türkçe etiketleri sözleşmededir (ör. `MealAmount.ALL.title`); burada yalnızca dar alan için kısa biçim durur.
 
 /** Seçim düğmeleri için kısa etiket. */
 val MealAmount.shortLabel: String
@@ -128,34 +115,4 @@ val MealAmount.shortLabel: String
         MealAmount.HALF -> "Yarısı"
         MealAmount.LITTLE -> "Az"
         MealAmount.NONE -> "Hiç"
-    }
-
-val Mood.label: String
-    get() = when (this) {
-        Mood.HAPPY -> "Mutlu"
-        Mood.CALM -> "Sakin"
-        Mood.TIRED -> "Yorgun"
-        Mood.UPSET -> "Huzursuz"
-        Mood.SICK -> "Rahatsız"
-    }
-
-val AttendanceStatus.label: String
-    get() = when (this) {
-        AttendanceStatus.PRESENT -> "Geldi"
-        AttendanceStatus.ABSENT -> "Gelmedi"
-        AttendanceStatus.REPORTED_ABSENT -> "Veli bildirdi: gelmeyecek"
-        AttendanceStatus.UNKNOWN -> "Henüz alınmadı"
-    }
-
-val HandoverType.label: String
-    get() = when (this) {
-        HandoverType.ARRIVED -> "Okula ulaştı"
-        HandoverType.PICKED_UP -> "Teslim edildi"
-    }
-
-val FeeStatus.label: String
-    get() = when (this) {
-        FeeStatus.PAID -> "Ödendi"
-        FeeStatus.UNPAID -> "Ödenmedi"
-        FeeStatus.OVERDUE -> "Gecikmiş"
     }

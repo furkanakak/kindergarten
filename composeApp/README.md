@@ -107,12 +107,26 @@ için ilgili `*Repository` arayüzünün yeni bir uygulamasını yazıp `AppCont
 
 Kurumun kapattığı modül, sunucunun `enabledFeatures` listesinde olmadığı için menüde hiç görünmez.
 
+## Sözleşme v2 ile gelenler
+
+- Çıkışta oturum sunucuda kapatılır (`POST /api/auth/logout`). Sunucu oturumu bitirirse (401) ya da kurum askıya
+  alınırsa (`organization_suspended`) kullanıcı giriş ekranına döner, neden orada yazar.
+- Veli için **Aşı kartı** (Daha › Aşı kartı): ekle, düzelt, sil. Öğretmen sınıfındaki çocuğunkini görür.
+  Sağlık rızası yoksa ekran "Gizlilik ve izinler"e yönlendirir.
+- İlaç talimatı silinebilir (doz verilmediyse).
+- Enum etiketleri sözleşmeden gelir (`MealAmount.ALL.title`); istemcide kopya yoktur.
+- KVKK rol kuralları sözleşmede olduğu için `Access.can(...)` servis ve muhasebeden fotoğraf, rapor ve sağlık
+  ekranlarını kendiliğinden gizler.
+
+## Ekran görüntüleri
+
+`docs/screenshots/` (nasıl üretildiği ve neden birebir iOS/macOS olmadığı oradaki README'de).
+
 ## Açık konular
 
-- **Aşı takibi yok:** API sözleşmesinde aşı için uç nokta ya da model bulunmuyor. Uygulamada ilaç talimatları
-  ve ilaç verme kaydı var; aşı ekranı sözleşmeye eklendiğinde yapılmalı. Sunucu değiştirilmedi.
-- **Çıkış sunucuya bildirilmiyor:** sözleşmede oturum kapatma / token iptal uç noktası yok; çıkışta anahtar
-  yalnızca cihazdan silinir.
+- **Duyuru / fotoğraf silme istemcide yok:** sunucu yazana ya da yöneticiye izin veriyor, ama DTO'larda yazarın
+  kimliği olmadığı için istemci "bu benim mi" diye karar veremiyor. Sözleşmeye `createdById` eklenince yapılmalı.
+- **Kurum Paneli'nin yönetim ekranları (personel, modüller, KVKK metni yayınlama) web'de;** mobilde yok.
 - **Video önizleme görseli yok:** sunucu videolar için küçük resim üretmiyor; ızgarada video simgesi gösteriliyor.
 - **Yükleme belleğe alınıyor:** dosya tek parça gönderiliyor (sunucu sınırı 200 MB); parçalı/devam ettirilebilir
   yükleme sözleşmede yok.
@@ -127,4 +141,5 @@ Kurumun kapattığı modül, sunucunun `enabledFeatures` listesinde olmadığı 
   gerektiği için istemci tarafı eklenmedi. Bildirimler şimdilik uygulama içi listeden okunuyor.
 - **Davet bağlantıları:** davet kodu giriş ekranından elle giriliyor; derin bağlantı (deep link) eklenmedi.
 - **Mesajlaşma** sözleşmede var ama v1 kapsamında değildi; yapılmadı.
-- **iOS** kodu ve Xcode projesi bir Mac'te derlenip denenmedi.
+- **iOS ve macOS** yalnızca GitHub Actions'taki macOS makinesinde derlenip test edilir (`.github/workflows/apple.yml`);
+  gerçek bir cihazda denenmedi.

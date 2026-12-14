@@ -31,7 +31,6 @@ import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.SectionCard
 import app.kres.app.ui.common.StatusPill
-import app.kres.app.ui.common.label
 import app.kres.app.ui.common.loadState
 import app.kres.shared.model.FeeChargeDto
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,7 +83,7 @@ fun OwnFeesScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (charges.isEmpty()) item { EmptyState("Aidat kaydı yok") }
                         items(charges, key = { it.id }) { charge ->
-                            SectionCard(title = charge.periodName, trailing = { StatusPill(charge.status.label, charge.status.color()) }) {
+                            SectionCard(title = charge.periodName, trailing = { StatusPill(charge.status.title, charge.status.color()) }) {
                                 Text(Format.money(charge.amountKurus), style = MaterialTheme.typography.headlineSmall)
                                 Text("Son ödeme: ${Format.date(charge.dueDate)}", style = MaterialTheme.typography.bodyMedium)
                                 charge.paidAt?.let {
