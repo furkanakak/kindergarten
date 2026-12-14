@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { InviteDto, InviteStatus } from "@/api/schema";
 import { childFirstNames, inviteMessage, whatsappUrl } from "@/lib/invite-share";
 import { enumLabels } from "@/api/labels.generated";
@@ -31,6 +32,8 @@ export function ChildDetail() {
   const { viewer } = useSession();
   const router = useRouter();
   const [addingMedication, setAddingMedication] = useState(false);
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(can(viewer, "POST /api/participants/{participantId}/medications"));
   const query = useQuery({
     queryKey: ["participant", id],
     queryFn: () => unwrap(api.GET("/api/participants/{participantId}", { params: { path: { participantId: id } } })),

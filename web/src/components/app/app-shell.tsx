@@ -21,6 +21,7 @@ import { Icon, moduleColor } from "@/components/ui/icon";
 import { RemoteImage } from "@/components/ui/remote-image";
 import { Sheet } from "@/components/ui/sheet";
 import { SekerBulutRoot } from "@/components/ui/root";
+import { AddActionProvider, useAddActionClaimed } from "./add-action";
 import { SessionProvider, useSession } from "./session-context";
 
 export const meQueryKey = ["me"] as const;
@@ -71,7 +72,9 @@ export function AppShell({ children }: { children: ReactNode }) {
             {gated}
           </main>
         ) : (
-          <Frame unread={me.data.unreadNotifications}>{children}</Frame>
+          <AddActionProvider>
+            <Frame unread={me.data.unreadNotifications}>{children}</Frame>
+          </AddActionProvider>
         )}
       </SekerBulutRoot>
     </SessionProvider>
@@ -177,13 +180,16 @@ function Frame({ unread, children }: { unread: number; children: ReactNode }) {
   const bar = barNavigation(viewer);
   const quick = quickOrder.map((h) => items.find((n) => n.href === h)).filter((n): n is NavItem => !!n).slice(0, 9);
   const [sheet, setSheet] = useState<"menu" | "quick" | null>(null);
+  // Kendi ekleme düğmesi olan ekranda hızlı işlem düğmesi görünmez: bir ekranda iki "+" olmaz.
+  const addClaimed = useAddActionClaimed();
+  const showQuick = quick.length > 0 && !addClaimed;
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
   const onBar = bar.some((n) => isActive(n.href));
   const close = () => setSheet(null);
 
   return (
     <div className="sb-shell">
-      <Rail items={items} isActive={isActive} unread={unread} onQuick={quick.length ? () => setSheet("quick") : undefined} />
+      <Rail items={items} isActive={isActive} unread={unread} onQuick={showQuick ? () => setSheet("quick") : undefined} />
       <main className="sb-main">{isRouteVisible(pathname, viewer) ? children : <Empty>Bu ekran hesabınıza ya da kurumunuzda açık değil.</Empty>}</main>
       <BottomBar
         items={bar}
@@ -192,7 +198,7 @@ function Frame({ unread, children }: { unread: number; children: ReactNode }) {
         unread={unread}
         onMenu={() => setSheet("menu")}
         quickOpen={sheet === "quick"}
-        onQuick={quick.length ? () => setSheet(sheet === "quick" ? null : "quick") : undefined}
+        onQuick={showQuick ? () => setSheet(sheet === "quick" ? null : "quick") : undefined}
       />
       <Sheet open={sheet === "quick"} onClose={close} title="Hızlı işlemler">
         <div className="grid3">

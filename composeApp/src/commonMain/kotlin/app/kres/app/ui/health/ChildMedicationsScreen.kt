@@ -55,6 +55,8 @@ import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.KDateField
+import app.kres.app.ui.design.KTimeField
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.moduleColor
 import app.kres.app.ui.theme.KresType
@@ -68,6 +70,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalTime
 
 /**
  * Velinin ilaç talimatları: çocuğa okulda verilecek ilaçlar. Veli talimatı girer, öğretmen günün
@@ -246,27 +249,22 @@ private fun MedicationCard(med: MedicationDto, today: LocalDate, canCancel: Bool
 private fun MedicationForm(today: LocalDate, busy: Boolean, onDismiss: () -> Unit, onSave: (CreateMedicationRequest) -> Unit) {
     var name by remember { mutableStateOf("") }
     var dosage by remember { mutableStateOf("") }
-    var time by remember { mutableStateOf("12:30") }
-    var start by remember { mutableStateOf(Format.dateInput(today)) }
-    var end by remember { mutableStateOf(Format.dateInput(today)) }
+    var time by remember { mutableStateOf<LocalTime?>(LocalTime(12, 30)) }
+    var startDate by remember { mutableStateOf<LocalDate?>(today) }
+    var endDate by remember { mutableStateOf<LocalDate?>(today) }
     var instructions by remember { mutableStateOf("") }
 
-    val startDate = Format.parseDate(start)
-    val endDate = Format.parseDate(end)
-    val timeValid = Format.isValidTime(time)
-    val rangeValid = startDate != null && endDate != null && startDate <= endDate
-    val valid = name.isNotBlank() && dosage.isNotBlank() && timeValid && rangeValid
-    val invalid = AppText.designGecersizDeger()
+    val rangeValid = startDate != null && endDate != null && startDate!! <= endDate!!
+    val valid = name.isNotBlank() && dosage.isNotBlank() && time != null && rangeValid
 
     KField(name, { name = it }, label = AppText.healthIlacinAdi(), icon = KI.Med)
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         KField(dosage, { dosage = it }, label = AppText.healthDozOr5Ml(), modifier = Modifier.weight(1f))
-        KField(time, { time = it }, label = AppText.healthSaatSsDd(), icon = KI.Clock, error = if (timeValid) null else invalid, modifier = Modifier.weight(1f))
+        KTimeField(time, { time = it }, label = AppText.v2formsSaat(), modifier = Modifier.weight(1f))
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        KField(start, { start = it }, label = AppText.commonBaslangic(), icon = KI.Cal, error = if (startDate == null) invalid else null, modifier = Modifier.weight(1f))
-        KField(end, { end = it }, label = AppText.commonBitis(), icon = KI.Cal, error = if (endDate == null || !rangeValid) invalid else null, modifier = Modifier.weight(1f))
-    }
+    // Başlangıç bugünden önce olamaz; bitiş başlangıçtan önce olamaz (başlangıç ileri alınınca bitiş de gelir).
+    KDateField(startDate, { d -> startDate = d; if (endDate?.let { it < d } == true) endDate = d }, label = AppText.commonBaslangic(), min = today)
+    KDateField(endDate, { endDate = it }, label = AppText.commonBitis(), min = startDate ?: today, error = if (rangeValid) null else AppText.designGecersizDeger())
     KField(instructions, { instructions = it }, label = AppText.healthAciklamaIstegeBagli(), lines = 3)
     Note(AppText.healthGundeBirdenCokDozIcin())
     KButton(
@@ -277,7 +275,7 @@ private fun MedicationForm(today: LocalDate, busy: Boolean, onDismiss: () -> Uni
                     name = name.trim(),
                     dosage = dosage.trim(),
                     instructions = instructions.trim().ifBlank { null },
-                    timeOfDay = time,
+                    timeOfDay = time!!.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" },
                     startDate = startDate!!,
                     endDate = endDate!!,
                 ),

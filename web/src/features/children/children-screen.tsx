@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type CSSProperties, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import { GroupSelect, useSelectedGroup } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
 import { can } from "@/lib/access";
@@ -24,6 +25,8 @@ export function ChildrenScreen() {
   const [creating, setCreating] = useState(false);
   const participants = useGroupParticipants(group?.id);
   const canEnroll = can(viewer, "POST /api/participants");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canEnroll);
 
   return (
     <>

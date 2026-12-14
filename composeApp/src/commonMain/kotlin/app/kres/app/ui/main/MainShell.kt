@@ -7,6 +7,8 @@ import app.kres.app.ui.design.FloatingNavBar
 import app.kres.app.ui.design.FloatingNavBarHeight
 import app.kres.app.ui.design.LocalBottomBarInset
 import app.kres.app.ui.more.LanguageScreen
+import app.kres.app.ui.common.AddActionOwners
+import app.kres.app.ui.common.LocalAddActionOwners
 import app.kres.shared.i18n.TextKey
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -203,6 +205,9 @@ fun MainShell(container: AppContainer, access: Access) {
         }
     }
 
+    // Kendi ekleme düğmesi olan ekran açıkken hızlı işlem düğmesi gizlenir: bir ekranda iki "+" olmaz (bkz. ClaimAddAction).
+    val addOwners = remember { AddActionOwners() }
+
     // Üstteki çocuk / kurum seçicisi yalnız sekme köklerinde görünür; alt sayfalar seçili çocukla açılır.
     val switching by container.session.switching.collectAsStateWithLifecycle()
     val pickedContent = @Composable { modifier: Modifier ->
@@ -216,7 +221,10 @@ fun MainShell(container: AppContainer, access: Access) {
         } else if (currentTab != null && access.showContextPicker) {
             { ContextPicker(access, switching, onSelect = { container.session.selectChild(it.membershipId, it.childId) }) }
         } else null
-        CompositionLocalProvider(app.kres.app.ui.common.LocalPageHeaderExtra provides extra) {
+        CompositionLocalProvider(
+            app.kres.app.ui.common.LocalPageHeaderExtra provides extra,
+            LocalAddActionOwners provides addOwners,
+        ) {
             content(modifier)
         }
     }
@@ -235,6 +243,7 @@ fun MainShell(container: AppContainer, access: Access) {
     // Alt menünün artısı: erişime göre seçilmiş hızlı işlemler (her birinin menüde de kendi ekranı var).
     var quickOpen by remember { mutableStateOf(false) }
     val quick = quickActionsFor(access)
+    val showQuick = quick.isNotEmpty() && !addOwners.claimed
     val go: (Any) -> Unit = { route ->
         quickOpen = false
         val tab = tabs.firstOrNull { it.route == route }
@@ -248,7 +257,7 @@ fun MainShell(container: AppContainer, access: Access) {
             if (wide) {
                 Row(Modifier.fillMaxSize()) {
                     if (showNavigation) {
-                        SideRail(tabs, currentTab, onTabSelected, onQuick = { quickOpen = true }.takeIf { quick.isNotEmpty() })
+                        SideRail(tabs, currentTab, onTabSelected, onQuick = { quickOpen = true }.takeIf { showQuick })
                     }
                     pickedContent(Modifier.weight(1f))
                 }
@@ -270,8 +279,8 @@ fun MainShell(container: AppContainer, access: Access) {
                             onSelect = { onTabSelected(tabs[it]) },
                             modifier = Modifier.align(Alignment.BottomCenter),
                         )
-                        if (quick.isNotEmpty()) {
-                            // FAB: barın sağ üstünde, 12 yukarıda.
+                        if (showQuick) {
+                            // FAB: barın sağ üstünde, 12 yukarıda. Ekranın kendi düğmesi varsa onun yerine o durur.
                             NavFab(
                                 open = quickOpen,
                                 onClick = { quickOpen = !quickOpen },

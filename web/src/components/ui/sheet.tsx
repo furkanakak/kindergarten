@@ -10,6 +10,8 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<{ start: number; dy: number } | null>(null);
+  // Kapanırken içerik, sayfa aşağı kayıp gidene kadar yerinde kalır; yoksa sayfa önce boşalır, sonra kayar (titreme).
+  const shown = useLingering(open, { title, children });
 
   useEffect(() => {
     if (!open) return;
@@ -27,7 +29,7 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
       inert={!open}
     >
       <div className="sh-bd" onClick={onClose} />
-      <div ref={panel} className="sh-p" role="dialog" aria-modal="true" aria-labelledby={title ? titleId : undefined} tabIndex={-1}>
+      <div ref={panel} className="sh-p" role="dialog" aria-modal="true" aria-labelledby={shown?.title ? titleId : undefined} tabIndex={-1}>
         <div
           className="sh-h"
           onPointerDown={(e) => {
@@ -44,10 +46,26 @@ export function Sheet({ open, onClose, title, children }: { open: boolean; onClo
           <i />
         </div>
         <div className="sh-c">
-          {title && <h3 id={titleId}>{title}</h3>}
-          {open && children}
+          {shown?.title && <h3 id={titleId}>{shown.title}</h3>}
+          {shown?.children}
         </div>
       </div>
     </div>
   );
+}
+
+/**
+ * Açıkken [value]'yu, kapanınca da çıkış animasyonu ([ms]) bitene kadar açılıştaki değeri döner; sonra null. Alt sayfa
+ * ve ortadaki pencere bununla kapanırken boşalmaz. Açılışta içerik yeniden kurulur (form her açılışta temiz başlar).
+ */
+export function useLingering<T>(open: boolean, value: T, ms = 550): T | null {
+  const [state, setState] = useState<{ open: boolean; kept: T | null; gone: boolean }>({ open, kept: open ? value : null, gone: !open });
+  // Önceki çizimden bilgi saklama kalıbı: açılıp kapanma anında durum çizim sırasında güncellenir.
+  if (state.open !== open) setState({ open, kept: open ? value : state.kept, gone: false });
+  useEffect(() => {
+    if (open || state.gone) return;
+    const timer = setTimeout(() => setState((s) => (s.open ? s : { open: false, kept: null, gone: true })), ms);
+    return () => clearTimeout(timer);
+  }, [open, state.gone, ms]);
+  return open ? value : state.kept;
 }

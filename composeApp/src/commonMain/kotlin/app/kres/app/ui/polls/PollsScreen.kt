@@ -57,6 +57,8 @@ import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KRadio
 import app.kres.app.ui.design.KSheet
+import app.kres.app.ui.design.KDateField
+import app.kres.app.ui.design.KTimeField
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.OptionBox
@@ -72,6 +74,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.LocalTime
+import kotlinx.datetime.toInstant
 
 /** Anketler. Veli oy verir (oyunu sonradan değiştirebilir), personel anket açar ve sonuçları görür. */
 class PollsViewModel(private val community: CommunityRepository) : ViewModel() {
@@ -249,6 +255,9 @@ private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss
     var options by remember { mutableStateOf(listOf("", "")) }
     var multiple by remember { mutableStateOf(false) }
     var groupId by remember { mutableStateOf(access.defaultAudience()) }
+    // İsteğe bağlı kapanış: gün seçilmezse anket elle kapatılana kadar açık kalır; saat seçilmezse gün sonunda kapanır.
+    var closeDate by remember { mutableStateOf<LocalDate?>(null) }
+    var closeTime by remember { mutableStateOf<LocalTime?>(null) }
     // Her açılışta boş formla başlar.
     LaunchedEffect(visible) {
         if (visible) {
@@ -256,9 +265,13 @@ private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss
             options = listOf("", "")
             multiple = false
             groupId = access.defaultAudience()
+            closeDate = null
+            closeTime = null
         }
     }
     val filled = options.map { it.trim() }.filter { it.isNotEmpty() }
+    val closesAt = closeDate?.let { LocalDateTime(it, closeTime ?: LocalTime(23, 59)).toInstant(access.timeZone) }
+    val closesValid = closesAt == null || closesAt > Clock.System.now()
 
     KSheet(visible = visible, onDismiss = onDismiss, title = AppText.pollsYeniAnket()) {
         AudiencePicker(access, groupId, onChange = { groupId = it })
@@ -272,10 +285,28 @@ private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss
         }
         KButton(AppText.pollsSecenekEkle(), onClick = { options = options + "" }, kind = ButtonKind.Secondary, icon = KI.Plus, fill = true)
         KCheckbox(AppText.pollsBirdenCokSecilebilsin(), multiple, onCheckedChange = { multiple = it })
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            KDateField(
+                closeDate, { closeDate = it },
+                label = AppText.v2formsKapanisIstegeBagli(),
+                min = access.today(),
+                onClear = { closeDate = null; closeTime = null },
+                modifier = Modifier.weight(1f),
+            )
+            if (closeDate != null) {
+                KTimeField(
+                    closeTime, { closeTime = it },
+                    label = AppText.v2formsSaat(),
+                    optional = true,
+                    error = if (closesValid) null else AppText.designGecersizDeger(),
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
         KButton(
             AppText.commonYayinla(),
-            onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId)) },
-            enabled = question.isNotBlank() && filled.size >= 2,
+            onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId, closesAt = closesAt)) },
+            enabled = question.isNotBlank() && filled.size >= 2 && closesValid,
             loading = busy,
             fill = true,
         )

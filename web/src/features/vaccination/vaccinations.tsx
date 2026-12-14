@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
+import { useOwnAddAction } from "@/components/app/add-action";
 import type { SaveVaccinationRequest, VaccinationDto, VaccinationStatus } from "@/api/schema";
 import { ChildTabs, useSelectedChild } from "@/components/app/pickers";
 import { useSession } from "@/components/app/session-context";
@@ -14,6 +15,7 @@ import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Field, Input } from "@/components/ui/form";
 import { moduleColor } from "@/components/ui/icon";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
+import { ConfirmDialog } from "@/components/ui/dialog";
 import { Sheet } from "@/components/ui/sheet";
 
 const tone: Record<VaccinationStatus, "success" | "warning" | "danger"> = { DONE: "success", PLANNED: "warning", OVERDUE: "danger" };
@@ -25,6 +27,8 @@ export function VaccinationScreen() {
   const { children, child, setChildId } = useSelectedChild();
   const [adding, setAdding] = useState(false);
   const canEdit = can(viewer, "POST /api/participants/{participantId}/vaccinations");
+  // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
+  useOwnAddAction(canEdit);
   return (
     <>
       <PageHeader
@@ -97,9 +101,7 @@ function VaccinationItem({ vaccination: v, canEdit, onEdit }: { vaccination: Vac
     mutationFn: () => unwrap(api.DELETE("/api/vaccinations/{vaccinationId}", { params: { path: { vaccinationId: v.id } } })),
     onSuccess: () => void queryClient.invalidateQueries({ queryKey: vaccinationsKey(v.participantId) }),
   });
-  const confirmDelete = () => {
-    if (window.confirm(`${v.vaccine} kaydı silinsin mi?`)) remove.mutate();
-  };
+  const [confirming, setConfirming] = useState(false);
   return (
     <li className="grid gap-1" style={{ padding: "8px 0", borderTop: "1.5px solid var(--line)" }}>
       <div className="row between" style={{ flexWrap: "nowrap" }}>
@@ -121,11 +123,24 @@ function VaccinationItem({ vaccination: v, canEdit, onEdit }: { vaccination: Vac
           <Button size="sm" variant="ghost" icon="edit" onClick={onEdit}>
             Düzelt
           </Button>
-          <Button size="sm" variant="ghost" icon="trash" busy={remove.isPending} onClick={confirmDelete}>
+          <Button size="sm" variant="ghost" icon="trash" busy={remove.isPending} onClick={() => setConfirming(true)}>
             Sil
           </Button>
         </div>
       )}
+      <ConfirmDialog
+        open={confirming}
+        title="Kayıt silinsin mi?"
+        message={`${v.vaccine}${v.doseLabel ? ` (${v.doseLabel})` : ""} kaydı silinecek.`}
+        confirmLabel="Sil"
+        danger
+        icon="trash"
+        onConfirm={() => {
+          setConfirming(false);
+          remove.mutate();
+        }}
+        onClose={() => setConfirming(false)}
+      />
       {remove.isError && <ErrorNotice error={remove.error} />}
     </li>
   );

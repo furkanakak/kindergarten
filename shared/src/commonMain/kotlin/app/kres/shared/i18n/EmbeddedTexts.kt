@@ -400,6 +400,9 @@ object EmbeddedTexts {
             "design.gecersiz_deger" to "This value is not valid",
             "design.tamam" to "OK",
             "design.temizle" to "Clear",
+            "v2forms.saat" to "Time",
+            "v2forms.son_odeme_gunu" to "Due date",
+            "v2forms.kapanis_istege_bagli" to "Closes (optional)",
         )
     }
 }

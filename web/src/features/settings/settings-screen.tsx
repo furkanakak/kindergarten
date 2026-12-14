@@ -14,6 +14,7 @@ import { ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback"
 import { Checkbox, Field, Input, Select, Switch, Textarea } from "@/components/ui/form";
 import { moduleColor } from "@/components/ui/icon";
 import { Card, PageHeader, Section } from "@/components/ui/layout";
+import { Sheet } from "@/components/ui/sheet";
 import { BrandingCard } from "./branding-card";
 
 export function SettingsScreen() {
@@ -92,10 +93,13 @@ function PublishLegalDocument() {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [confirmed, setConfirmed] = useState(false);
+  // Form alt sayfada açılır (bütün ekleme formları gibi); sonuç kartta kalır.
+  const [open, setOpen] = useState(false);
 
   const publish = useMutation({
     mutationFn: () => unwrap(api.POST("/api/legal/documents", { body: { kind, purpose, title: title.trim(), body: body.trim() } })),
     onSuccess: () => {
+      setOpen(false);
       setTitle("");
       setBody("");
       setConfirmed(false);
@@ -110,50 +114,61 @@ function PublishLegalDocument() {
 
   return (
     <Card title="KVKK metni yayınla">
-      <form onSubmit={submit} className="grid gap-[14px]">
-        <div className="grid gap-[14px] sm:grid-cols-2">
-          <Field label="Tür">
-            {(id) => (
-              <Select id={id} value={kind} onChange={(e) => setKind(e.target.value as LegalDocumentKind)}>
-                {legalDocumentKindValues.map((k) => (
-                  <option key={k} value={k}>
-                    {legalKindLabel[k]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-          <Field label="Amaç">
-            {(id) => (
-              <Select id={id} value={purpose} onChange={(e) => setPurpose(e.target.value as ConsentPurpose)}>
-                {consentPurposeValues.map((p) => (
-                  <option key={p} value={p}>
-                    {consentPurposeLabel[p]}
-                  </option>
-                ))}
-              </Select>
-            )}
-          </Field>
-        </div>
-        <Field label="Başlık">{(id) => <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
-        <Field label="Metin" hint="Paragrafları boş satırla ayırın.">
-          {(id) => <Textarea id={id} required rows={10} value={body} onChange={(e) => setBody(e.target.value)} />}
-        </Field>
-        <Checkbox
-          label="Bu metin hukuki danışmanımızca onaylandı. Yayınlanınca ilgili herkesten yeniden onay istenecek."
-          checked={confirmed}
-          onChange={(e) => setConfirmed(e.target.checked)}
-        />
-        {publish.isError && <ErrorNotice error={publish.error} />}
-        {publish.isSuccess && (
-          <SuccessNotice>
-            “{publish.data.title}” sürüm {publish.data.version} yayınlandı.
-          </SuccessNotice>
-        )}
-        <Button type="submit" icon="lock" fill busy={publish.isPending} disabled={!confirmed}>
-          Yeni sürümü yayınla
+      <p className="muted">Aydınlatma metni ya da açık rıza metninin yeni sürümü; yayınlanınca ilgili herkesten yeniden karar istenir.</p>
+      {publish.isSuccess && (
+        <SuccessNotice>
+          “{publish.data.title}” sürüm {publish.data.version} yayınlandı.
+        </SuccessNotice>
+      )}
+      <div>
+        <Button icon="plus" onClick={() => setOpen(true)}>
+          Yeni sürüm
         </Button>
-      </form>
+      </div>
+      <Sheet open={open} onClose={() => setOpen(false)} title="KVKK metni yayınla">
+        <form onSubmit={submit} className="grid gap-[14px]">
+          <div className="grid gap-[14px] sm:grid-cols-2">
+            <Field label="Tür">
+              {(id) => (
+                <Select id={id} value={kind} onChange={(e) => setKind(e.target.value as LegalDocumentKind)}>
+                  {legalDocumentKindValues.map((k) => (
+                    <option key={k} value={k}>
+                      {legalKindLabel[k]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+            <Field label="Amaç">
+              {(id) => (
+                <Select id={id} value={purpose} onChange={(e) => setPurpose(e.target.value as ConsentPurpose)}>
+                  {consentPurposeValues.map((p) => (
+                    <option key={p} value={p}>
+                      {consentPurposeLabel[p]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          </div>
+          <Field label="Başlık">{(id) => <Input id={id} required value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
+          <Field label="Metin" hint="Paragrafları boş satırla ayırın.">
+            {(id) => <Textarea id={id} required rows={10} value={body} onChange={(e) => setBody(e.target.value)} />}
+          </Field>
+          <Checkbox
+            label="Bu metin hukuki danışmanımızca onaylandı. Yayınlanınca ilgili herkesten yeniden onay istenecek."
+            checked={confirmed}
+            onChange={(e) => setConfirmed(e.target.checked)}
+          />
+          {publish.isError && <ErrorNotice error={publish.error} />}
+          <Button type="submit" icon="lock" fill busy={publish.isPending} disabled={!confirmed}>
+            Yeni sürümü yayınla
+          </Button>
+          <Button variant="ghost" fill onClick={() => setOpen(false)}>
+            Vazgeç
+          </Button>
+        </form>
+      </Sheet>
     </Card>
   );
 }

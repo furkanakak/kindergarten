@@ -1,6 +1,7 @@
 @import "tailwindcss";
 /* Şeker Bulut: onaylı prototipin kuralları. Bileşen katmanında; Tailwind yardımcı sınıfları gerektiğinde üstün gelir. */
 @import "./seker-bulut.css" layer(components);
+@import "./dialog.css" layer(components);
 
 
 /*

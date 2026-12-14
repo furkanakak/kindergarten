@@ -33,7 +33,8 @@ import kotlinx.datetime.toLocalDateTime
 
 /**
  * Tarih alanı: tek bir alan, dokununca alttan takvim açılır (gün/ay/yıl kutuları yok). [date] boşsa yalnızca etiket
- * görünür. [min]/[max] seçilebilecek aralığı sınırlar.
+ * görünür. [min]/[max] seçilebilecek aralığı sınırlar. [onClear] verilirse (isteğe bağlı tarih) seçicide "Temizle" de
+ * çıkar.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -46,6 +47,7 @@ fun KDateField(
     max: LocalDate? = null,
     error: String? = null,
     enabled: Boolean = true,
+    onClear: (() -> Unit)? = null,
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     KField(
@@ -86,15 +88,21 @@ fun KDateField(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
-        KButton(
-            AppText.designTamam(),
-            onClick = {
-                state.selectedDateMillis?.let { onChange(it.utcDate()) }
-                open = false
-            },
-            enabled = state.selectedDateMillis != null,
-            fill = true,
-        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (onClear != null) {
+                KButton(AppText.designTemizle(), { onClear(); open = false }, Modifier.weight(1f), kind = ButtonKind.Neutral, fill = true)
+            }
+            KButton(
+                AppText.designTamam(),
+                onClick = {
+                    state.selectedDateMillis?.let { onChange(it.utcDate()) }
+                    open = false
+                },
+                modifier = Modifier.weight(1f),
+                enabled = state.selectedDateMillis != null,
+                fill = true,
+            )
+        }
     }
 }
 
