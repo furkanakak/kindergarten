@@ -149,10 +149,10 @@ class TodayViewModel(
     }
 
     /** Çekip yenile: eski gün görünür kalır, yenisi gelince yerine konur (başarısızsa eskisi korunur). */
-    fun refresh() {
+    fun refresh(quiet: Boolean = false) {
         val s = _state.value
         if (s.refreshing) return
-        _state.update { it.copy(refreshing = true) }
+        if (!quiet) _state.update { it.copy(refreshing = true) }
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             val result = loadState { children.today(s.childId, s.date) }
@@ -199,6 +199,17 @@ class TodayViewModel(
         day.date >= today && day.attendance.status == AttendanceStatus.UNKNOWN
 }
 
+/**
+ * Ekran yığında bekleyip yeniden göründüğünde (alt sayfadan geri, sekmeye dönüş) [onReturn] çağrılır; ilk açılışta
+ * çağrılmaz (o zaman ViewModel zaten yükler). Bayrak ekranın kayıtlı durumunda tutulur: yığındaki ekran
+ * kompozisyondan çıkıp geri gelince de korunur.
+ */
+@Composable
+internal fun RefreshOnReturn(onReturn: () -> Unit) {
+    var shown by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (shown) onReturn() else shown = true }
+}
+
 /** Velinin sayfaları aynı çocuğu izler: üstteki seçici değişince sayfanın ViewModel'i de o çocuğa geçer. */
 @Composable
 internal fun rememberChildDay(container: AppContainer, access: Access, key: String, withExtras: Boolean = false): TodayViewModel {
@@ -223,6 +234,8 @@ internal fun rememberChildDay(container: AppContainer, access: Access, key: Stri
 fun TodayScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Unit = {}) {
     val vm = rememberChildDay(container, access, key = "home", withExtras = true)
     val state by vm.state.collectAsStateWithLifecycle()
+    // Kartın sayfasından (teslim planı, devamsızlık bildirimi, ilaç) dönünce kartlar sessizce yenilenir.
+    RefreshOnReturn { vm.refresh(quiet = true) }
     val child = access.children.firstOrNull { it.id == state.childId } ?: access.selectedChild ?: access.children.first()
     val loaded = (state.content as? LoadState.Ready)?.value
 

@@ -24,6 +24,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.unit.dp
 import app.kres.app.AppContainer
 import app.kres.app.Fixtures
@@ -70,6 +71,7 @@ import kotlinx.serialization.json.Json
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertTrue
+import kotlin.test.assertEquals
 
 /**
  * Kaydırma: ana sekme ekranları fare tekerleğiyle sonuna kadar kayar (masaüstünde tekerlek büyük, kesikli adımlarla
@@ -87,6 +89,9 @@ class ScrollUiTest {
     private val now = Clock.System.now()
     private val today = now.toLocalDateTime(TimeZone.of("Europe/Istanbul")).date
     private val kids = (1..30).map { ParticipantDto(id = "p$it", groupId = "g1", firstName = "Çocuk$it", lastName = "Soyad") }
+
+    /** Velinin sunucudaki bugünkü planı (teslim sayfasında kaydedilmiş gibi değiştirilir). */
+    @Volatile private var plan: app.kres.shared.model.PickupPlanDto? = null
 
     private fun container(): AppContainer {
         val engine = MockEngine { request ->
@@ -122,6 +127,7 @@ class ScrollUiTest {
                         attendance = AttendanceEntryDto("p1", "Defne Çelik", today, AttendanceStatus.PRESENT, checkInAt = now),
                         handovers = emptyList(),
                         medications = emptyList(),
+                        pickupPlan = plan,
                         latestMedia = (1..3).map {
                             MediaDto("x$it", "g1", MediaKind.PHOTO, null, "http://test/none.jpg", "image/jpeg", now, "Öğretmen", listOf("p1"), listOf("Defne"))
                         },
@@ -268,5 +274,94 @@ class ScrollUiTest {
         onNode(isRoot()).performTouchInput { swipeUp() }
         waitForIdle()
         assertTrue(headerBottom() < start)
+    }
+
+    /**
+     * Dokunmatik: başlık tamamen toplanır, sonra aşağı sürükleme ve savurmayla başa dönülür; başlık her seferinde ilk
+     * hâline (aynı yükseklik, aynı yerde ve ölçekte başlık yazısı: tam görünür) varır. Sayfa, ana sayfadaki gibi
+     * çekip yenile kabının içindedir.
+     */
+    @Test
+    fun touchExpandAlwaysReturnsToTheInitialHeader() = runDesktopComposeUiTest(400, 800) {
+        setContent {
+            TestHost {
+                app.kres.app.ui.design.motion.CloudRefreshBox(isRefreshing = false, onRefresh = {}) {
+                    CloudPage(title = "Başlık", subtitle = "Alt satır", header = { Text("Çocuk kartı") }) { padding ->
+                        LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(16.dp)) {
+                            items((1..80).toList()) { Box(Modifier.padding(8.dp)) { Text("Satır$it") } }
+                        }
+                    }
+                }
+            }
+        }
+        waitForIdle()
+        fun header() = onNodeWithTag(CloudHeaderTags.HEADER).fetchSemanticsNode().boundsInRoot
+        fun title() = onNodeWithTag(CloudHeaderTags.TITLE).fetchSemanticsNode().boundsInRoot
+        val header0 = header()
+        val title0 = title()
+        repeat(2) { round ->
+            // Tamamen topla.
+            repeat(3) { onNode(isRoot()).performTouchInput { swipeUp(startY = height * 0.85f, endY = height * 0.15f, durationMillis = 300) } }
+            mainClock.advanceTimeBy(2_000)
+            waitForIdle()
+            assertTrue(header().bottom < header0.bottom - 50f, "tur $round: başlık toplanmadı")
+            // Geri: önce yavaş sürüklemeler (savurmasız), sonra hızlı savurma.
+            repeat(6) { onNode(isRoot()).performTouchInput { swipeDown(startY = height * 0.3f, endY = height * 0.6f, durationMillis = 1_200) } }
+            onNode(isRoot()).performTouchInput { swipeDown(startY = height * 0.2f, endY = height * 0.9f, durationMillis = 120) }
+            mainClock.advanceTimeBy(3_000)
+            waitForIdle()
+            assertEquals(header0, header(), "tur $round: başlık ilk yüksekliğine dönmedi")
+            assertEquals(title0, title(), "tur $round: başlık yazısı ilk hâline dönmedi")
+        }
+        // Yarıda bırakılan açılış da tamamlanır: biraz topla, kısa sürükleyip bırak.
+        onNode(isRoot()).performTouchInput { swipeUp(startY = height * 0.6f, endY = height * 0.5f, durationMillis = 600) }
+        mainClock.advanceTimeBy(1_000)
+        onNode(isRoot()).performTouchInput { swipeDown(startY = height * 0.5f, endY = height * 0.53f, durationMillis = 600) }
+        mainClock.advanceTimeBy(1_000)
+        waitForIdle()
+        assertEquals(header0, header())
+        assertEquals(title0, title())
+    }
+
+    /** Teslim sayfasında plan kaydedilip geri dönülünce ana sayfanın Teslim kartı yeni planı gösterir. */
+    @Test
+    fun guardianHomeRefreshesWhenReturningFromAPage() = runDesktopComposeUiTest(400, 900) {
+        val c = container()
+        var onHome by androidx.compose.runtime.mutableStateOf(true)
+        setContent {
+            TestHost {
+                // Gezinme yığını gibi: ekran kompozisyondan çıkar, kayıtlı durumu saklanır, geri gelince yeniden kurulur.
+                val holder = androidx.compose.runtime.saveable.rememberSaveableStateHolder()
+                if (onHome) holder.SaveableStateProvider("home") { TodayScreen(c, guardian) } else Text("Teslim sayfası")
+            }
+        }
+        waitForText(AppText.akisKimAlacakSec())
+        onHome = false
+        waitForIdle()
+        plan = app.kres.shared.model.PickupPlanDto("p1", today, app.kres.shared.model.PickupPlanWho.FATHER, setByName = "Anne", setAt = now)
+        onHome = true
+        waitForText(AppText.akisAlacak(AppText.classroomBaba()))
+    }
+
+    /** Sekme kökünde (alt menü + "+" düğmesi) en çok kaydırınca Menü'nün son satırı ikisinin de üstünde kalır. */
+    @Test
+    fun staffMenuLastRowClearsNavBarAndFab() = runDesktopComposeUiTest(400, 640) {
+        val c = container()
+        val barInset = 86.dp
+        setContent {
+            TestHost {
+                androidx.compose.runtime.CompositionLocalProvider(app.kres.app.ui.design.LocalBottomBarInset provides barInset) {
+                    MoreScreen(c, staff, onNavigate = {})
+                }
+            }
+        }
+        val last = menuGroupsFor(staff).last().items.last().label()
+        repeat(40) {
+            onNode(isRoot()).performMouseInput { moveTo(Offset(width / 2f, height * 0.5f)); scroll(3f, ScrollWheel.Vertical) }
+            waitForIdle()
+        }
+        val bottom = onNodeWithText(last).fetchSemanticsNode().boundsInRoot.bottom
+        val limit = with(density) { 640.dp.toPx() - (barInset + 54.dp + 12.dp).toPx() }
+        assertTrue(bottom <= limit, "son satır alt menünün ya da düğmenin altında: $bottom > $limit")
     }
 }

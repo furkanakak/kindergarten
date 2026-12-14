@@ -65,16 +65,18 @@ fun HomeCardGrid(cards: List<HomeCard>, onOpen: (Any) -> Unit) {
 private fun HomeCardView(card: HomeCard, modifier: Modifier, onClick: () -> Unit) {
     val t = LocalSekerBulut.current
     Card(modifier.bounceOnce(card.complete), padding = PaddingValues(14.dp), spacing = 8.dp, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Üst satır: ikon solda, rozetler (tamamlandı bulutu, ev) sağda. Konu adı ikonun ALTINDA, kartın tüm
+        // genişliğinde ve en çok iki satır: dar kartta da rozet yüzünden kesilmez ("Att…", "…" olmaz).
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
                 Modifier.size(36.dp).background(mix(moduleColor(card.icon), 0.16f, t.surface), RoundedCornerShape(12.dp)),
                 contentAlignment = Alignment.Center,
             ) { KIcon(card.icon, size = 22.dp) }
-            Text(card.label, style = KresType.tileSub, color = t.muted, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
             Box(Modifier.weight(1f))
             CloudHop(card.complete, size = 30.dp)
             HomeBadge(card.home, size = 26.dp)
         }
+        Text(card.label, style = KresType.tileSub, color = t.muted, maxLines = 2, overflow = TextOverflow.Ellipsis)
         val count = card.count
         if (count != null) {
             CountUpText(count.value, count.total, style = MaterialTheme.typography.titleSmall, color = t.ink, maxLines = 2, format = count.text)

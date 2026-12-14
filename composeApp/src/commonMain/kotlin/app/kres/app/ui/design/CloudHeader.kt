@@ -231,6 +231,7 @@ object CloudHeaderTags {
     const val BAR = "cloud-bar"
     const val BAR_CLOUDS = "cloud-bar-clouds"
     const val HEADER_CLOUDS = "cloud-header-clouds"
+    const val TITLE = "cloud-header-title"
 }
 
 /**
@@ -262,9 +263,30 @@ class CloudHeaderState(initial: Float = 0f) {
         offset = (offset + dy).coerceIn(0f, range.coerceAtLeast(0f))
     }
 
+    /** Son jestin yönü: > 0 açılıyor, < 0 toplanıyor. Jest bitince başlık bu yönde sonuna tamamlanır. */
+    private var lastDirection = 0f
+
+    /**
+     * Jest (sürükleme ya da savurma) bitti: başlık yarıda kaldıysa son yönde tamamlanır. Başlık yalnız içerik başta
+     * iken açıldığından ve içerik başlık toplanmadan kaymadığından, yarım başlık her zaman içerik baştayken olur;
+     * açılış böylece her seferinde ilk hâline (tam yükseklik, tam görünür yazı) varır.
+     */
+    internal suspend fun settle() {
+        val target = when {
+            offset <= 0f || offset >= range -> return
+            lastDirection > 0f -> 0f
+            lastDirection < 0f -> range
+            else -> if (offset < range / 2) 0f else range
+        }
+        androidx.compose.animation.core.animate(offset, target, animationSpec = tween(220, easing = FastOutSlowInEasing)) { v, _ ->
+            offset = v.coerceIn(0f, range.coerceAtLeast(0f))
+        }
+    }
+
     internal val connection = object : NestedScrollConnection {
         override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
             val dy = available.y
+            if (dy != 0f) lastDirection = dy
             if (dy >= 0f || range <= 0f) return Offset.Zero
             val next = (offset - dy).coerceAtMost(range)
             val used = next - offset
@@ -279,6 +301,12 @@ class CloudHeaderState(initial: Float = 0f) {
             val used = offset - next
             offset = next
             return Offset(0f, used)
+        }
+
+        // Savurmanın hızı başlığa harcanmaz (içerik kullanır); hız tükenince ya da parmak kalkınca başlık tamamlanır.
+        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            settle()
+            return androidx.compose.ui.unit.Velocity.Zero
         }
     }
 
@@ -402,6 +430,7 @@ fun CloudPage(
                             color = t.ink,
                             modifier = Modifier
                                 .semantics { heading() }
+                                .testTag(CloudHeaderTags.TITLE)
                                 .graphicsLayer {
                                     val q = p()
                                     transformOrigin = TransformOrigin(0f, 1f)

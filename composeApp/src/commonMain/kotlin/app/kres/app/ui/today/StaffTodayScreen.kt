@@ -118,9 +118,9 @@ class StaffTodayViewModel(
     }
 
     /** Çekip yenile: eski içerik görünür kalır; yenileme başarısızsa eskisi korunur. */
-    fun refresh() {
+    fun refresh(quiet: Boolean = false) {
         if (_refreshing.value) return
-        _refreshing.value = true
+        if (!quiet) _refreshing.value = true
         viewModelScope.launch {
             val result = fetch()
             _state.update { old -> if (result is LoadState.Ready || old !is LoadState.Ready) result else old }
@@ -176,6 +176,8 @@ fun StaffTodayScreen(container: AppContainer, access: Access, onNavigate: (Any) 
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
+    // Bir kartın sayfasından (yoklama, ilaç, teslim) dönünce kartlar sessizce yenilenir: orada yapılan iş görünür.
+    RefreshOnReturn { vm.refresh(quiet = true) }
 
     CloudRefreshBox(refreshing, onRefresh = vm::refresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
         Page(

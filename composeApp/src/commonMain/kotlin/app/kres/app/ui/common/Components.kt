@@ -127,9 +127,15 @@ fun Page(
             Box(Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = fabBottom)) { floatingActionButton() }
         },
     ) { inner ->
-        content(PaddingValues(top = inner.calculateTopPadding(), bottom = bottomInset))
+        // Sekme köklerinde alttaki yüzen menü ve onun üstündeki "+" düğmesi içeriğin üstünde durur: içerik ikisinin de
+        // üstüne kadar kayabilsin diye düğme payı (54 düğme + 10 boşluk) da eklenir; son satır her zaman tam görünür.
+        val contentBottom = if (bottomInset > 0.dp) bottomInset + NavFabClearance else bottomInset
+        content(PaddingValues(top = inner.calculateTopPadding(), bottom = contentBottom))
     }
 }
+
+/** Alt menünün "+" düğmesinin menü çubuğunun üstünde kapladığı yükseklik (düğme 54 + boşluk). */
+internal val NavFabClearance = 64.dp
 
 /** Sayfanın kendi "ekle" düğmesi: alt menünün artısıyla aynı görünüm. Göründüğü sürece kabuğun artısı gizlenir. */
 @Composable
