@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 
 class PushRegistrationTest {
     @Test
-    fun `token varsa sunucuya kaydedilir, yoksa ya da hata olursa sessizce gecilir`() = runTest {
+    fun `token varsa sunucuya kaydedilir yoksa ya da hata olursa sessizce gecilir`() = runTest {
         val sent = mutableListOf<RegisterDeviceRequest>()
         assertTrue(PushRegistration({ PushToken("abc", "android") }) { sent += it }.registerOnce())
         assertEquals(listOf(RegisterDeviceRequest("abc", "android")), sent)
