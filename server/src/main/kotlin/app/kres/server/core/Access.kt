@@ -59,6 +59,13 @@ object Access {
         return own
     }
 
+    /**
+     * Duyuru, etkinlik, anket, bülten ve onay formlarının kitlesi için gruplar. Hiçbir çocuğa bağlı olmayan veli
+     * (müdür son çocuğundan da ayırdı) için null: kurum geneli içerik dahil hiçbir şey görmez.
+     */
+    fun audienceGroups(ctx: UserContext): Set<UUID>? =
+        if (ctx.principal.role == Role.GUARDIAN && childIds(ctx.principal).isEmpty()) null else groupIds(ctx)
+
     fun groupIds(ctx: UserContext): Set<UUID> {
         val user = ctx.principal
         if (user.role == Role.GUARDIAN) {

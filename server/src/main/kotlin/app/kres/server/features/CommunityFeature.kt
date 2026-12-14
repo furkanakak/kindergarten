@@ -22,7 +22,7 @@ fun ApiRegistry.communityFeature(s: Services) {
 
     handle(Api.announcements) {
         dbQuery {
-            val groups = Access.groupIds(context)
+            val groups = Access.audienceGroups(context)
             val rows = Announcements.selectAll()
                 .where { (Announcements.orgId eq user.orgId) and audience(Announcements.groupId, groups) }
                 .orderBy(Announcements.createdAt, SortOrder.DESC).limit(100).toList()
@@ -98,7 +98,7 @@ fun ApiRegistry.communityFeature(s: Services) {
             val today = s.clock.today(tz.id)
             val from = (queryDate("from") ?: today.plus(DatePeriod(days = -30))).atStartOfDayIn(tz)
             val to = (queryDate("to") ?: today.plus(DatePeriod(days = 90))).plus(DatePeriod(days = 1)).atStartOfDayIn(tz)
-            val groups = Access.groupIds(context)
+            val groups = Access.audienceGroups(context)
             val rows = Events.selectAll()
                 .where { (Events.orgId eq user.orgId) and audience(Events.groupId, groups) and (Events.startsAt greaterEq from) and (Events.startsAt less to) }
                 .orderBy(Events.startsAt).toList()
@@ -233,7 +233,7 @@ fun ApiRegistry.communityFeature(s: Services) {
 
     handle(Api.polls) {
         dbQuery {
-            val groups = Access.groupIds(context)
+            val groups = Access.audienceGroups(context)
             val ids = Polls.select(Polls.id)
                 .where { (Polls.orgId eq user.orgId) and audience(Polls.groupId, groups) }
                 .orderBy(Polls.createdAt, SortOrder.DESC).limit(50).map { it[Polls.id] }
@@ -296,7 +296,8 @@ fun ApiRegistry.communityFeature(s: Services) {
         dbQuery {
             val poll = Polls.selectAll().where { (Polls.id eq pollId) and (Polls.orgId eq user.orgId) }.singleOrNull() ?: notFound("Anket bulunamadı")
             val groupId = poll[Polls.groupId]
-            if (groupId != null && groupId !in Access.groupIds(context)) notFound("Anket bulunamadı")
+            val groups = Access.audienceGroups(context) ?: notFound("Anket bulunamadı")
+            if (groupId != null && groupId !in groups) notFound("Anket bulunamadı")
             poll[Polls.closesAt]?.let { if (it < s.clock.now()) conflict("Anket kapandı", "poll_closed") }
             val kind = PollKind.valueOf(poll[Polls.kind])
             val comment = req.comment?.trim()?.ifBlank { null }
@@ -335,9 +336,12 @@ fun ApiRegistry.communityFeature(s: Services) {
 
 // ---------- Hedef kitle ----------
 
-/** Kuruma açık (grup yok) ya da kullanıcının erişebildiği gruplardan birine ait kayıtlar. */
-internal fun SqlExpressionBuilder.audience(column: Column<UUID?>, groups: Set<UUID>): Op<Boolean> =
-    if (groups.isEmpty()) column.isNull() else (column.isNull() or (column inList groups))
+/** Kuruma açık (grup yok) ya da kullanıcının erişebildiği gruplardan birine ait kayıtlar; kitlesi yoksa ([groups] null) hiçbiri. */
+internal fun SqlExpressionBuilder.audience(column: Column<UUID?>, groups: Set<UUID>?): Op<Boolean> = when {
+    groups == null -> Op.FALSE
+    groups.isEmpty() -> column.isNull()
+    else -> column.isNull() or (column inList groups)
+}
 
 /**
  * Duyuru, etkinlik ve anketin düzeltilip silinebilmesi: kurumdaki kayıt, kişinin kitlesine erişimi var

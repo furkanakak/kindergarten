@@ -124,6 +124,17 @@ object Guardianships : Table("guardianships") {
     override val primaryKey = PrimaryKey(userId, participantId)
 }
 
+/** Çocuktan ayrılmış veli bağlantıları (geçmiş; yeniden bağlanabilir). */
+object EndedGuardianships : Table("guardianships_ended") {
+    val userId = uuid("user_id")
+    val participantId = uuid("participant_id")
+    val relation = text("relation")
+    val endedAt = timestamp("ended_at")
+    val endedBy = uuid("ended_by").nullable()
+    val reason = text("reason").nullable()
+    override val primaryKey = PrimaryKey(userId, participantId)
+}
+
 object Invites : Table("invites") {
     val code = text("code")
     val orgId = uuid("org_id")

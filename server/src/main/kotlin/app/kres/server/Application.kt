@@ -197,6 +197,7 @@ fun Application.kresModule(s: Services) {
         authFeature(s)
         accountsFeature(s)
         settingsFeature(s)
+        guardiansFeature(s)
         dailyFeature(s)
         mediaFeature(s)
         sharingFeature(s)

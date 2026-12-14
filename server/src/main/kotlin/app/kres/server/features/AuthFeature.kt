@@ -85,6 +85,12 @@ fun ApiRegistry.authFeature(s: Services) {
                     conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
                 if (!Passwords.verify(req.password, existing[Users.passwordHash]))
                     unauthorized("Bu e-posta ile hesabınız var; mevcut şifrenizi yazın")
+                if (!existing[Users.active]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
+                val ended = !EndedGuardianships.selectAll()
+                    .where { (EndedGuardianships.userId eq existing[Users.id]) and (EndedGuardianships.participantId eq invite[Invites.participantId]) }
+                    .empty()
+                // Müdürün ayırdığı bağlantıyı yalnızca müdür yeniden kurar (davet kodu bunu aşamaz).
+                if (ended) conflict("Bu çocukla bağlantınız kurum tarafından kaldırıldı; kurumla görüşün", "guardian_unlinked")
                 existing[Users.id]
             } else {
                 UUID.randomUUID().also { id ->
@@ -200,13 +206,33 @@ fun ApiRegistry.authFeature(s: Services) {
                         displayName = it[Users.displayName],
                         relation = it[Guardianships.relation],
                         phone = if (showPhone) it[Users.phone] else null,
+                        // Hesabın kapalı olduğu yalnızca personele görünür (diğer veliye değil).
+                        active = if (showPhone) it[Users.active] else true,
                     )
                 }
+            // Ayrılmış veliler yalnızca müdüre görünür (yeniden bağlayabilir).
+            val ended = if (user.role != Role.ADMIN) emptyList() else {
+                val rows = EndedGuardianships.join(Users, JoinType.INNER, EndedGuardianships.userId, Users.id)
+                    .selectAll().where { EndedGuardianships.participantId eq id }
+                    .orderBy(EndedGuardianships.endedAt, SortOrder.DESC).toList()
+                val names = userNames(rows.map { it[EndedGuardianships.endedBy] })
+                rows.map {
+                    EndedGuardianLinkDto(
+                        userId = it[Users.id].toString(),
+                        displayName = it[Users.displayName],
+                        relation = it[EndedGuardianships.relation],
+                        endedAt = it[EndedGuardianships.endedAt],
+                        endedByName = it[EndedGuardianships.endedBy]?.let { by -> names[by] },
+                        reason = it[EndedGuardianships.reason],
+                    )
+                }
+            }
             ParticipantDetailDto(
                 participant = participantDtos(listOf(row), s.storage, context).single(),
                 groupName = groupNames(listOf(row[Participants.groupId])).values.first(),
                 guardians = guardians,
                 emergencyContacts = if (showPhone) HealthCard.emergencyContacts(id) else emptyList(),
+                endedGuardians = ended,
             )
         }
     }

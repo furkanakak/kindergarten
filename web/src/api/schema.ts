@@ -664,6 +664,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/participants/{participantId}/guardians/{userId}/unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Veliyi çocuktan ayır: o çocuğun verisine erişimi hemen kapanır, geçmiş kalır (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postParticipantsParticipantIdGuardiansUserIdUnlink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/{participantId}/guardians/{userId}/relink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ayrılmış veliyi yeniden bağla (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postParticipantsParticipantIdGuardiansUserIdRelink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guardians/{userId}/deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Veli hesabını pasife al: oturumları kapanır, bildirim almaz (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postGuardiansUserIdDeactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guardians/{userId}/reactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pasif veli hesabını yeniden aç (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postGuardiansUserIdReactivate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/invites": {
         parameters: {
             query?: never;
@@ -3371,9 +3451,9 @@ export interface components {
             error?: string | null;
         };
         /** @enum {string} */
-        AuditAction: "CREATED" | "UPDATED" | "CANCELLED" | "DELETED" | "RESTORED";
+        AuditAction: "CREATED" | "UPDATED" | "CANCELLED" | "DELETED" | "RESTORED" | "UNLINKED" | "RELINKED" | "DEACTIVATED" | "REACTIVATED";
         /** @enum {string} */
-        AuditEntity: "ATTENDANCE" | "FEE_PAYMENT" | "FEE_PLAN" | "MEDICATION" | "MEDICATION_DOSE" | "PARTICIPANT";
+        AuditEntity: "ATTENDANCE" | "FEE_PAYMENT" | "FEE_PLAN" | "MEDICATION" | "MEDICATION_DOSE" | "PARTICIPANT" | "GUARDIANSHIP" | "GUARDIAN_ACCOUNT";
         AuditEntryDto: {
             id: string;
             /** Format: date-time */
@@ -3769,6 +3849,15 @@ export interface components {
             relation: string;
             phone: string;
         };
+        EndedGuardianLinkDto: {
+            userId: string;
+            displayName: string;
+            relation: string;
+            /** Format: date-time */
+            endedAt: string;
+            endedByName?: string | null;
+            reason?: string | null;
+        };
         /** @enum {string} */
         EventCoverPreset: "CELEBRATION" | "BIRTHDAY" | "TRIP" | "NATURE" | "SPORTS" | "ART" | "MUSIC" | "THEATER" | "SCIENCE" | "MEETING" | "HOLIDAY";
         EventDto: {
@@ -3902,11 +3991,15 @@ export interface components {
             participantCount?: number;
             teacherNames?: string[];
         };
+        GuardianActionRequest: {
+            reason?: string | null;
+        };
         GuardianLinkDto: {
             userId: string;
             displayName: string;
             relation: string;
             phone?: string | null;
+            active?: boolean;
         };
         HandoverDto: {
             id: string;
@@ -4257,6 +4350,7 @@ export interface components {
             groupName: string;
             guardians: components["schemas"]["GuardianLinkDto"][];
             emergencyContacts?: components["schemas"]["EmergencyContactDto"][];
+            endedGuardians?: components["schemas"]["EndedGuardianLinkDto"][];
         };
         ParticipantDto: {
             id: string;
@@ -4970,6 +5064,7 @@ export type DocumentDto = components['schemas']['DocumentDto'];
 export type DocumentUploadTicket = components['schemas']['DocumentUploadTicket'];
 export type DownloadLinkDto = components['schemas']['DownloadLinkDto'];
 export type EmergencyContactDto = components['schemas']['EmergencyContactDto'];
+export type EndedGuardianLinkDto = components['schemas']['EndedGuardianLinkDto'];
 export type EventCoverPreset = components['schemas']['EventCoverPreset'];
 export type EventDto = components['schemas']['EventDto'];
 export type Feature = components['schemas']['Feature'];
@@ -4982,6 +5077,7 @@ export type FeePlanDto = components['schemas']['FeePlanDto'];
 export type FeeReportDto = components['schemas']['FeeReportDto'];
 export type FeeStatus = components['schemas']['FeeStatus'];
 export type GroupDto = components['schemas']['GroupDto'];
+export type GuardianActionRequest = components['schemas']['GuardianActionRequest'];
 export type GuardianLinkDto = components['schemas']['GuardianLinkDto'];
 export type HandoverDto = components['schemas']['HandoverDto'];
 export type HandoverType = components['schemas']['HandoverType'];
@@ -6342,6 +6438,148 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postParticipantsParticipantIdGuardiansUserIdUnlink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardianActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postParticipantsParticipantIdGuardiansUserIdRelink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardianActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postGuardiansUserIdDeactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardianActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postGuardiansUserIdReactivate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GuardianActionRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -11862,8 +12100,8 @@ type ReadonlyArray<T> = [
 export const allergySeverityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AllergySeverity"]> = ["MILD", "MODERATE", "SEVERE"];
 export const approvalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalKind"]> = ["TRIP", "PHOTO", "OTHER"];
 export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttendanceStatus"]> = ["PRESENT", "ABSENT", "REPORTED_ABSENT", "UNKNOWN"];
-export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED"];
-export const auditEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEntity"]> = ["ATTENDANCE", "FEE_PAYMENT", "FEE_PLAN", "MEDICATION", "MEDICATION_DOSE", "PARTICIPANT"];
+export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED", "UNLINKED", "RELINKED", "DEACTIVATED", "REACTIVATED"];
+export const auditEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEntity"]> = ["ATTENDANCE", "FEE_PAYMENT", "FEE_PLAN", "MEDICATION", "MEDICATION_DOSE", "PARTICIPANT", "GUARDIANSHIP", "GUARDIAN_ACCOUNT"];
 export const bulletinStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BulletinStatus"]> = ["DRAFT", "PUBLISHED"];
 export const composeChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ComposeChannel"]> = ["IN_APP", "SMS"];
 export const consentDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentDecision"]> = ["APPROVED", "DECLINED"];
