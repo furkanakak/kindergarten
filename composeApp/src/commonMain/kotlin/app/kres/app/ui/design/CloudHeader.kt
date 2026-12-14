@@ -39,6 +39,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -236,8 +237,10 @@ fun CloudPage(
     val top = topInset()
     val barHeight = top + 56.dp
     var headerPx by remember { mutableIntStateOf(0) }
-    var offset by remember { mutableFloatStateOf(0f) }
-    var mini by remember { mutableStateOf(false) }
+    // İçeriğin kaydırma konumu (rememberScrollState / LazyListState) sekme değişince geri yüklenir; başlığın daralması da
+    // onunla birlikte geri gelmeli, yoksa içerik başlığın altında kalır.
+    var offset by rememberSaveable { mutableFloatStateOf(0f) }
+    var mini by rememberSaveable { mutableStateOf(false) }
     val maxCollapse = max(0f, headerPx - with(density) { barHeight.toPx() })
     val limit by rememberUpdatedState(maxCollapse)
     val off = offset.coerceAtMost(maxCollapse)

@@ -269,18 +269,18 @@ fun Avatar(name: String, photoUrl: String?, size: Int = 40) {
         Modifier.size(size.dp).clip(CircleShape).background(LocalBrand.current.soft),
         contentAlignment = Alignment.Center,
     ) {
+        // Baş harfler her zaman altta: fotoğraf yüklenirken ya da yüklenemezse boş daire görünmez.
+        Text(
+            name.split(' ').mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
+            style = KresType.avatar(size),
+            color = LocalBrand.current.ink,
+        )
         if (photoUrl != null) {
             AsyncImage(
                 model = photoUrl,
                 contentDescription = name,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
-            )
-        } else {
-            Text(
-                name.split(' ').mapNotNull { it.firstOrNull()?.uppercase() }.take(2).joinToString(""),
-                style = MaterialTheme.typography.labelLarge,
-                color = LocalBrand.current.ink,
             )
         }
     }

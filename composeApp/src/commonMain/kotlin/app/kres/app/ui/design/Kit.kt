@@ -1,5 +1,8 @@
 package app.kres.app.ui.design
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -462,7 +465,14 @@ fun KTabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier
                         .padding(horizontal = 8.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(title, color = color, style = KresType.tab, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    // Uzun çevirilerde (ör. İngilizce) kırpmak yerine 11'e kadar küçülür.
+                    BasicText(
+                        title,
+                        style = KresType.tab.copy(color = color),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        autoSize = TextAutoSize.StepBased(minFontSize = 11.sp, maxFontSize = KresType.tab.fontSize, stepSize = 0.5.sp),
+                    )
                 }
             }
         }

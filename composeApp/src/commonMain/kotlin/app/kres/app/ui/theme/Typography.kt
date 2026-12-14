@@ -94,6 +94,10 @@ object KresType {
     private fun b(size: TextUnit, weight: FontWeight = FontWeight.Normal, line: Float = 1.45f) =
         TextStyle(fontFamily = body, fontWeight = weight, fontSize = size, lineHeight = (size.value * line).sp)
 
+    /** Fotoğrafsız yüzün baş harfleri (Baloo 800, dairenin ~%38'i). */
+    @Composable @ReadOnlyComposable
+    fun avatar(sizeDp: Int) = h((sizeDp * 0.38f).sp, line = 1f)
+
     /** Küçük başlık çubuğu (`.tb-t`, 19 Baloo 800). */
     val barTitle @Composable @ReadOnlyComposable get() = h(19.sp)
 

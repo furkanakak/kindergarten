@@ -51,6 +51,7 @@ import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KSheet
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.Section
@@ -120,14 +121,15 @@ class StaffViewModel(private val repository: StaffRepository) : ViewModel() {
 }
 
 /**
- * Şeker Bulut `staff`: her personel bir kart (baş harf avatarı, ad, rol ve izin rozetleri, son giriş); altında
- * değişiklik kaydı. Sistemden çıkarma gerekçesi alt sayfada sorulur.
+ * Şeker Bulut `staff`: her personel dokunulabilir bir satır (baş harf avatarı, ad, rol ve izin rozetleri, ok); ayrıntılar
+ * ve çıkarma / geri açma dokununca açılan alt sayfada. Altında değişiklik kaydı. Çıkarma gerekçesi ayrı alt sayfada sorulur.
  */
 @Composable
 fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     val vm = viewModel { StaffViewModel(container.staffRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
+    var selected by remember { mutableStateOf<StaffMemberDto?>(null) }
     var deactivating by remember { mutableStateOf<StaffMemberDto?>(null) }
     var reactivating by remember { mutableStateOf<StaffMemberDto?>(null) }
 
@@ -147,17 +149,35 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                 ) {
                     if (content.staff.isEmpty()) item { EmptyState(AppText.staffHenuzPersonelYok()) }
                     items(content.staff, key = { it.id }) { member ->
-                        StaffCard(
-                            member = member,
-                            access = access,
-                            busy = state.busyUserId == member.id,
-                            onDeactivate = { deactivating = member },
-                            onReactivate = { reactivating = member },
-                        )
+                        StaffRow(member = member, access = access, onClick = { selected = member })
                     }
                     item { AccessLog(content.log, access, Modifier.padding(top = 8.dp)) }
                 }
             }
+        }
+    }
+
+    // Kişiye dokununca (`data-sheet="role"`): ayrıntılar ve işlemler alt sayfada. Kapanırken içerik kaybolmasın
+    // diye son kişi tutulur; durum değişince listedeki güncel kaydı gösterir.
+    var detailFor by remember { mutableStateOf<StaffMemberDto?>(null) }
+    selected?.let { detailFor = it }
+    val ready = (state.content as? LoadState.Ready)?.value?.staff
+    KSheet(visible = selected != null, onDismiss = { selected = null }) {
+        detailFor?.let { shown ->
+            val member = ready?.firstOrNull { it.id == shown.id } ?: shown
+            StaffDetail(
+                member = member,
+                access = access,
+                busy = state.busyUserId == member.id,
+                onDeactivate = {
+                    selected = null
+                    deactivating = member
+                },
+                onReactivate = {
+                    selected = null
+                    reactivating = member
+                },
+            )
         }
     }
 
@@ -190,47 +210,66 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
     }
 }
 
+/** Liste satırı (`.card.row`): 48'lik yüz, ad, rol rozetleri, sağda ok; dokununca ayrıntı alt sayfası açılır. */
 @Composable
-private fun StaffCard(member: StaffMemberDto, access: Access, busy: Boolean, onDeactivate: () -> Unit, onReactivate: () -> Unit) {
+private fun StaffRow(member: StaffMemberDto, access: Access, onClick: () -> Unit) {
     val t = LocalSekerBulut.current
     val isSelf = member.id == access.me.user.id
-    val manageable = AccessRules.canManageStaff(access.role, member.role)
-    Card(padding = PaddingValues(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    Card(padding = PaddingValues(12.dp), onClick = onClick) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             Avatar(member.displayName, null, size = 48)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(member.displayName + if (isSelf) " (siz)" else "", style = MaterialTheme.typography.titleSmall, color = t.ink)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Badge(
-                        member.role.title,
-                        when (member.role) {
-                            Role.ADMIN -> BadgeKind.Ok
-                            Role.TEACHER -> BadgeKind.Info
-                            else -> BadgeKind.Warn
-                        },
-                    )
-                    if (!member.active) Badge(AppText.staffSistemdenCikarildi2(), BadgeKind.Bad)
-                    if (member.active && !member.passwordSet) Badge(AppText.staffSifreBelirlemedi(), BadgeKind.Warn)
-                    if (member.role != Role.ADMIN) member.grantedPermissions.forEach { Badge(it.title, BadgeKind.Neutral) }
-                }
+                StaffBadges(member)
             }
+            KIcon(KI.Chev, size = 20.dp)
         }
-        Note(AppText.staffSonGiris() + (member.lastLoginAt?.let { Format.dateTime(it, access.timeZone) } ?: AppText.staffHicGirmedi()))
-        member.lastStatusChange?.let { change ->
-            Note(
-                (if (change.active) AppText.staffGeriAcildi() else AppText.staffSistemdenCikarildi3()) + "${change.by} · ${Format.dateTime(change.at, access.timeZone)}" +
-                    (change.reason?.let { " — $it" } ?: ""),
-            )
+    }
+}
+
+@Composable
+private fun StaffBadges(member: StaffMemberDto) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Badge(
+            member.role.title,
+            when (member.role) {
+                Role.ADMIN -> BadgeKind.Ok
+                Role.TEACHER -> BadgeKind.Info
+                else -> BadgeKind.Warn
+            },
+        )
+        if (!member.active) Badge(AppText.staffSistemdenCikarildi2(), BadgeKind.Bad)
+        if (member.active && !member.passwordSet) Badge(AppText.staffSifreBelirlemedi(), BadgeKind.Warn)
+        if (member.role != Role.ADMIN) member.grantedPermissions.forEach { Badge(it.title, BadgeKind.Neutral) }
+    }
+}
+
+/** Ayrıntı alt sayfası (`role`): yüz ve ad, rozetler, son giriş, durum geçmişi ve çıkarma / geri açma. */
+@Composable
+private fun StaffDetail(member: StaffMemberDto, access: Access, busy: Boolean, onDeactivate: () -> Unit, onReactivate: () -> Unit) {
+    val t = LocalSekerBulut.current
+    val isSelf = member.id == access.me.user.id
+    val manageable = AccessRules.canManageStaff(access.role, member.role)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Avatar(member.displayName, null, size = 52)
+        Text(member.displayName + if (isSelf) " (siz)" else "", style = MaterialTheme.typography.headlineSmall, color = t.ink)
+    }
+    StaffBadges(member)
+    Note(AppText.staffSonGiris() + (member.lastLoginAt?.let { Format.dateTime(it, access.timeZone) } ?: AppText.staffHicGirmedi()))
+    member.lastStatusChange?.let { change ->
+        Note(
+            (if (change.active) AppText.staffGeriAcildi() else AppText.staffSistemdenCikarildi3()) + "${change.by} · ${Format.dateTime(change.at, access.timeZone)}" +
+                (change.reason?.let { " — $it" } ?: ""),
+        )
+    }
+    if (manageable && !isSelf) {
+        if (member.active) {
+            KButton(AppText.staffSistemdenCikar(), onDeactivate, kind = ButtonKind.Danger, icon = KI.Out, fill = true, enabled = !busy)
+        } else {
+            KButton(AppText.staffGeriAc(), onReactivate, kind = ButtonKind.Secondary, icon = KI.Lock, fill = true, enabled = !busy)
         }
-        if (manageable && !isSelf) {
-            if (member.active) {
-                KButton(AppText.staffSistemdenCikar(), onDeactivate, kind = ButtonKind.Danger, icon = KI.Out, small = true, enabled = !busy)
-            } else {
-                KButton(AppText.staffGeriAc(), onReactivate, kind = ButtonKind.Secondary, icon = KI.Lock, small = true, enabled = !busy)
-            }
-        } else if (!manageable) {
-            Note(AppText.staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir())
-        }
+    } else if (!manageable) {
+        Note(AppText.staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir())
     }
 }
 

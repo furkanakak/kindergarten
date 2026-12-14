@@ -42,8 +42,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
-import androidx.compose.ui.window.PopupProperties
 import app.kres.app.ui.theme.LocalSekerBulut
 import kotlinx.coroutines.launch
 
@@ -75,7 +73,7 @@ fun KSheet(
     val scope = rememberCoroutineScope()
     val drag = remember { Animatable(0f) }
     var panelHeight by remember { mutableStateOf(1) }
-    Popup(onDismissRequest = onDismiss, properties = PopupProperties(focusable = true)) {
+    SheetWindow(onDismiss) {
         Box(Modifier.fillMaxSize()) {
             Box(
                 Modifier
@@ -132,3 +130,10 @@ fun KSheet(
     }
     LaunchedEffect(visible) { if (visible) drag.snapTo(0f) }
 }
+
+/**
+ * Alt sayfanın penceresi. Karartma tüm ekranı (durum çubuğu ve hareket çubuğu dahil) kaplamalı;
+ * Android'de `Popup` sistem çubuklarının içinde kaldığı için orada kenardan kenara bir diyalog kullanılır.
+ */
+@Composable
+internal expect fun SheetWindow(onDismiss: () -> Unit, content: @Composable () -> Unit)

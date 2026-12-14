@@ -1,5 +1,7 @@
 package app.kres.app.ui.auth
 
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -115,6 +117,14 @@ fun LoginScreen(
     val notice by container.session.notice.collectAsStateWithLifecycle()
     var staffTab by rememberSaveable { mutableStateOf(false) }
     val t = LocalSekerBulut.current
+    // Gönderince klavye kapanır; yoksa giriş başarılı olunca ana ekran klavyenin altında açılır.
+    val keyboard = LocalSoftwareKeyboardController.current
+    val focus = LocalFocusManager.current
+    val submit = {
+        focus.clearFocus()
+        keyboard?.hide()
+        vm.submit()
+    }
 
     Page(
         title = AppText.authGiris(),
@@ -167,11 +177,11 @@ fun LoginScreen(
                         icon = KI.Lock,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { vm.submit() }),
+                        keyboardActions = KeyboardActions(onDone = { submit() }),
                     )
                     notice?.let { FormError(it) }
                     state.error?.let { FormError(it) }
-                    KButton(AppText.authGirisYap(), onClick = vm::submit, fill = true, enabled = state.canSubmit, loading = state.busy)
+                    KButton(AppText.authGirisYap(), onClick = submit, fill = true, enabled = state.canSubmit, loading = state.busy)
                 }
                 if (container.config.isLocalServer) {
                     Note(AppText.authGelistirmeSunucusu(container.config.apiBaseUrl), Modifier.fillMaxWidth(), center = true)
@@ -181,8 +191,8 @@ fun LoginScreen(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             KIcon(KI.Form, size = 36.dp)
                             Text(AppText.authKresinizinSizeGonderdigiDavetKodunu(), style = MaterialTheme.typography.bodyMedium, color = t.ink, modifier = Modifier.weight(1f))
-                            KButton(AppText.authDavetKodumVar(), onClick = onInvite, kind = ButtonKind.Secondary, small = true)
                         }
+                        KButton(AppText.authDavetKodumVar(), onClick = onInvite, kind = ButtonKind.Secondary, small = true, fill = true)
                     }
                 }
             }
