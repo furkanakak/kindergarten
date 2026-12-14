@@ -5798,7 +5798,8 @@
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Ödendi / ödenmedi işaretle",
+                "deprecated": true,
+                "summary": "Eski: ödendi / ödenmedi işaretle (yerine ödeme kaydı kullanın)",
                 "tags": [
                     "Aidat"
                 ],
@@ -5986,6 +5987,765 @@
                                     "items": {
                                         "$ref": "#/components/schemas/FeeChargeDto"
                                     }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/fees/charges/{chargeId}/payments": {
+            "post": {
+                "operationId": "postFeesChargesChargeIdPayments",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ödeme kaydet: tarih, yöntem, not; kısmi ödeme olur",
+                "tags": [
+                    "Aidat"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "chargeId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RecordPaymentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FeeChargeDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/fees/payments/{paymentId}": {
+            "delete": {
+                "operationId": "deleteFeesPaymentsPaymentId",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yanlış girilen ödemeyi sil",
+                "tags": [
+                    "Aidat"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "paymentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/fees/plans": {
+            "get": {
+                "operationId": "getFeesPlans",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Aktif çocukların aylık planları",
+                "tags": [
+                    "Aidat"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/FeePlanDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/fee-plan": {
+            "put": {
+                "operationId": "putParticipantsParticipantIdFeePlan",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Aylık plan: tutar ve ödeme günü",
+                "tags": [
+                    "Aidat"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveFeePlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FeePlanDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteParticipantsParticipantIdFeePlan",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Planı kaldır (yazılmış borçlar kalır)",
+                "tags": [
+                    "Aidat"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/fees/months/{month}": {
+            "get": {
+                "operationId": "getFeesMonthsMonthId",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ayın muhasebe özeti (YYYY-AA)",
+                "tags": [
+                    "Aidat"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "month",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FeeMonthSummaryDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/fees/months/{month}/generate": {
+            "post": {
+                "operationId": "postFeesMonthsMonthIdGenerate",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ayı oluştur: planı süren her çocuğa o ayın borcunu yaz (tekrar çağrılabilir)",
+                "tags": [
+                    "Aidat"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "month",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FeeMonthSummaryDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/development": {
+            "get": {
+                "operationId": "getParticipantsParticipantIdDevelopment",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "DEVELOPMENT",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Çocuğun gelişim değerlendirmeleri, yeniden eskiye",
+                "tags": [
+                    "Gelişim"
+                ],
+                "description": "Roller: ADMIN, TEACHER, GUARDIAN · Modül: DEVELOPMENT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/DevelopmentAssessmentDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putParticipantsParticipantIdDevelopment",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DEVELOPMENT",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Değerlendirmeyi kaydet (aynı gün yeniden kaydedilirse yenilenir)",
+                "tags": [
+                    "Gelişim"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: DEVELOPMENT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveDevelopmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DevelopmentAssessmentDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/development/{assessmentId}": {
+            "delete": {
+                "operationId": "deleteDevelopmentAssessmentId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "DEVELOPMENT",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Değerlendirmeyi sil",
+                "tags": [
+                    "Gelişim"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: DEVELOPMENT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "assessmentId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/reports/attendance": {
+            "get": {
+                "operationId": "getReportsAttendance",
+                "x-realm": "organization",
+                "x-kres-permission": "REPORTS",
+                "x-kres-feature": "ATTENDANCE",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Devam raporu: çocuk başına gün sayıları ve oran",
+                "tags": [
+                    "Rapor"
+                ],
+                "description": "İzin: REPORTS · Modül: ATTENDANCE",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": false,
+                        "description": "Verilmezse ayın başı",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": false,
+                        "description": "Verilmezse bugün",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "groupId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AttendanceReportDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/reports/fees": {
+            "get": {
+                "operationId": "getReportsFees",
+                "x-realm": "organization",
+                "x-kres-permission": "FEES",
+                "x-kres-feature": "FEES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Aidat raporu: aylara göre beklenen, tahsil edilen, kalan",
+                "tags": [
+                    "Rapor"
+                ],
+                "description": "İzin: FEES · Modül: FEES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": false,
+                        "description": "YYYY-AA",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": false,
+                        "description": "YYYY-AA",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/FeeReportDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/reports/development": {
+            "get": {
+                "operationId": "getReportsDevelopment",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-permission": "REPORTS",
+                "x-kres-feature": "DEVELOPMENT",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Gelişim raporu: alan ortalamaları ve çocuk başına son seviye",
+                "tags": [
+                    "Rapor"
+                ],
+                "description": "Roller: ADMIN, TEACHER · İzin: REPORTS · Modül: DEVELOPMENT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "from",
+                        "in": "query",
+                        "required": false,
+                        "description": "Verilmezse ayın başı",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "to",
+                        "in": "query",
+                        "required": false,
+                        "description": "Verilmezse bugün",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    },
+                    {
+                        "name": "groupId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/DevelopmentReportDto"
                                 }
                             }
                         }
@@ -8422,6 +9182,83 @@
                     "status"
                 ]
             },
+            "AttendanceReportDto": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AttendanceReportRowDto"
+                        }
+                    },
+                    "averageRate": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "from",
+                    "to",
+                    "rows",
+                    "averageRate"
+                ]
+            },
+            "AttendanceReportRowDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "type": "string"
+                    },
+                    "schoolDays": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "present": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "absent": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "reportedAbsent": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "attendanceRate": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "participantName",
+                    "groupId",
+                    "groupName",
+                    "schoolDays",
+                    "present",
+                    "absent",
+                    "reportedAbsent",
+                    "attendanceRate"
+                ]
+            },
             "AttendanceStatus": {
                 "type": "string",
                 "enum": [
@@ -9491,6 +10328,181 @@
                     "IMMEDIATE": "Platform yöneticisi hemen sildi"
                 }
             },
+            "DevelopmentAssessmentDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "assessedOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DevelopmentItemDto"
+                        }
+                    },
+                    "assessedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "participantId",
+                    "assessedOn",
+                    "items",
+                    "updatedAt"
+                ]
+            },
+            "DevelopmentDomain": {
+                "type": "string",
+                "enum": [
+                    "MOTOR",
+                    "LANGUAGE",
+                    "COGNITIVE",
+                    "SOCIAL_EMOTIONAL",
+                    "SELF_CARE"
+                ],
+                "x-enum-labels": {
+                    "MOTOR": "Motor gelişim",
+                    "LANGUAGE": "Dil gelişimi",
+                    "COGNITIVE": "Bilişsel gelişim",
+                    "SOCIAL_EMOTIONAL": "Sosyal-duygusal gelişim",
+                    "SELF_CARE": "Öz bakım becerileri"
+                }
+            },
+            "DevelopmentItemDto": {
+                "type": "object",
+                "properties": {
+                    "domain": {
+                        "$ref": "#/components/schemas/DevelopmentDomain"
+                    },
+                    "level": {
+                        "$ref": "#/components/schemas/DevelopmentLevel"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "domain",
+                    "level"
+                ]
+            },
+            "DevelopmentLevel": {
+                "type": "string",
+                "enum": [
+                    "EMERGING",
+                    "DEVELOPING",
+                    "ACHIEVED",
+                    "ADVANCED"
+                ],
+                "x-enum-labels": {
+                    "EMERGING": "Desteklenmeli",
+                    "DEVELOPING": "Gelişiyor",
+                    "ACHIEVED": "Kazanıldı",
+                    "ADVANCED": "Yaşının üzerinde"
+                }
+            },
+            "DevelopmentReportDto": {
+                "type": "object",
+                "properties": {
+                    "from": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "to": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "rows": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DevelopmentReportRowDto"
+                        }
+                    },
+                    "domainAverages": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "number"
+                        }
+                    },
+                    "assessedCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "notAssessedCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "from",
+                    "to",
+                    "rows",
+                    "assessedCount",
+                    "notAssessedCount"
+                ]
+            },
+            "DevelopmentReportRowDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "type": "string"
+                    },
+                    "assessedOn": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "levels": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "$ref": "#/components/schemas/DevelopmentLevel"
+                        }
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "participantName",
+                    "groupName"
+                ]
+            },
             "EmergencyContactDto": {
                 "type": "object",
                 "properties": {
@@ -9614,7 +10626,8 @@
                     "VACCINATION",
                     "HEALTH_CARD",
                     "SLEEP",
-                    "PRE_REGISTRATION"
+                    "PRE_REGISTRATION",
+                    "DEVELOPMENT"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -9631,7 +10644,8 @@
                     "VACCINATION": "Aşı takibi",
                     "HEALTH_CARD": "Sağlık kartı",
                     "SLEEP": "Uyku takibi",
-                    "PRE_REGISTRATION": "Ön kayıt"
+                    "PRE_REGISTRATION": "Ön kayıt",
+                    "DEVELOPMENT": "Gelişim takibi"
                 }
             },
             "FeatureOverrideDto": {
@@ -9718,6 +10732,30 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "paidKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "remainingKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "payments": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FeePaymentDto"
+                        }
+                    },
+                    "month": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -9730,6 +10768,133 @@
                     "amountKurus",
                     "dueDate",
                     "status"
+                ]
+            },
+            "FeeMonthSummaryDto": {
+                "type": "object",
+                "properties": {
+                    "month": {
+                        "type": "string"
+                    },
+                    "periodId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "generated": {
+                        "type": "boolean"
+                    },
+                    "chargeCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "expectedKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "collectedKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "outstandingKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "paidCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "pendingCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "overdueCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "collectedByMethod": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "integer",
+                            "format": "int64"
+                        }
+                    },
+                    "missingCharges": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "month",
+                    "generated",
+                    "chargeCount",
+                    "expectedKurus",
+                    "collectedKurus",
+                    "outstandingKurus",
+                    "paidCount",
+                    "pendingCount",
+                    "overdueCount"
+                ]
+            },
+            "FeePaymentDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "amountKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "paidOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "method": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PaymentMethod"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "recordedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "recordedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "amountKurus",
+                    "paidOn",
+                    "recordedAt"
                 ]
             },
             "FeePeriodDto": {
@@ -9772,6 +10937,96 @@
                     "overdueCount"
                 ]
             },
+            "FeePlanDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "type": "string"
+                    },
+                    "amountKurus": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "dueDay": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "startMonth": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "participantName",
+                    "groupName"
+                ]
+            },
+            "FeeReportDto": {
+                "type": "object",
+                "properties": {
+                    "months": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/FeeMonthSummaryDto"
+                        }
+                    },
+                    "expectedKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "collectedKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "outstandingKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "months",
+                    "expectedKurus",
+                    "collectedKurus",
+                    "outstandingKurus"
+                ]
+            },
             "FeeStatus": {
                 "type": "string",
                 "enum": [
@@ -9781,8 +11036,8 @@
                 ],
                 "x-enum-labels": {
                     "PAID": "Ödendi",
-                    "UNPAID": "Ödenmedi",
-                    "OVERDUE": "Gecikmiş"
+                    "UNPAID": "Bekliyor",
+                    "OVERDUE": "Gecikti"
                 }
             },
             "GroupDto": {
@@ -11299,6 +12554,19 @@
                     "RESET": "Şifre sıfırlama"
                 }
             },
+            "PaymentMethod": {
+                "type": "string",
+                "enum": [
+                    "CASH",
+                    "TRANSFER",
+                    "CARD"
+                ],
+                "x-enum-labels": {
+                    "CASH": "Nakit",
+                    "TRANSFER": "Havale / EFT",
+                    "CARD": "Kart"
+                }
+            },
             "Permission": {
                 "type": "string",
                 "enum": [
@@ -12180,6 +13448,37 @@
                     "type"
                 ]
             },
+            "RecordPaymentRequest": {
+                "type": "object",
+                "properties": {
+                    "amountKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "paidOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "method": {
+                        "$ref": "#/components/schemas/PaymentMethod"
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "amountKurus",
+                    "paidOn",
+                    "method"
+                ]
+            },
             "RedeemInviteRequest": {
                 "type": "object",
                 "properties": {
@@ -12409,6 +13708,62 @@
                 },
                 "required": [
                     "participantId"
+                ]
+            },
+            "SaveDevelopmentRequest": {
+                "type": "object",
+                "properties": {
+                    "assessedOn": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/DevelopmentItemDto"
+                        }
+                    }
+                },
+                "required": [
+                    "assessedOn",
+                    "items"
+                ]
+            },
+            "SaveFeePlanRequest": {
+                "type": "object",
+                "properties": {
+                    "amountKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "dueDay": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "startMonth": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "amountKurus",
+                    "dueDay"
                 ]
             },
             "SaveHealthCardRequest": {

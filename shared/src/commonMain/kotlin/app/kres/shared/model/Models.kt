@@ -531,10 +531,15 @@ data class SendMessageRequest(val body: String)
 // ---------- Aidat ----------
 
 @Serializable
+/**
+ * Aylık aidat kaydının durumu; ödemelerden hesaplanır, ayrıca saklanmaz.
+ * Ödenen toplam tutara ulaştıysa [PAID]; ulaşmadıysa son ödeme günü geçmişse [OVERDUE], geçmemişse [UNPAID] (bekliyor).
+ * Kısmi ödeme durumu değiştirmez; [FeeChargeDto.paidKurus] ve [FeeChargeDto.remainingKurus] gösterir.
+ */
 enum class FeeStatus(val title: String) {
     PAID("Ödendi"),
-    UNPAID("Ödenmedi"),
-    OVERDUE("Gecikmiş"),
+    UNPAID("Bekliyor"),
+    OVERDUE("Gecikti"),
 }
 
 @Serializable
@@ -563,11 +568,20 @@ data class FeeChargeDto(
     val amountKurus: Long,
     val dueDate: LocalDate,
     val status: FeeStatus,
+    /** Tamamı ödendiyse son ödemenin zamanı. */
     val paidAt: Instant? = null,
+    /** Son ödemenin notu. */
     val paymentNote: String? = null,
     val lastReminderAt: Instant? = null,
+    /** Ödenen toplam (kısmi ödemeler dahil) ve kalan. */
+    val paidKurus: Long = 0,
+    val remainingKurus: Long = 0,
+    val payments: List<FeePaymentDto> = emptyList(),
+    /** Aylık plandan üretildiyse ay (YYYY-AA); tek seferlik dönemde boş. */
+    val month: String? = null,
 )
 
+/** Eski "ödendi / ödenmedi" işareti: ödendi kalan tutarı tek ödeme olarak yazar, ödenmedi ödemeleri siler. */
 @Serializable
 data class SetPaymentRequest(val paid: Boolean, val note: String? = null)
 
@@ -576,7 +590,7 @@ data class MessageTemplateDto(val id: String, val title: String, val body: Strin
 
 /**
  * [chargeIds] boşsa tüm gecikmiş borçlara gönderilir.
- * Metindeki {veli}, {cocuk}, {donem}, {tutar}, {sonOdeme} yer tutucuları doldurulur.
+ * Metindeki {veli}, {cocuk}, {donem}, {tutar}, {kalan}, {sonOdeme} yer tutucuları doldurulur.
  */
 @Serializable
 data class SendFeeReminderRequest(

@@ -1620,7 +1620,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ödendi / ödenmedi işaretle
+         * Eski: ödendi / ödenmedi işaretle (yerine ödeme kaydı kullanın)
+         * @deprecated
          * @description İzin: FEES · Modül: FEES
          */
         post: operations["postFeesChargesChargeIdPayment"];
@@ -1682,6 +1683,234 @@ export interface paths {
          * @description Roller: GUARDIAN · Modül: FEES
          */
         get: operations["getParticipantsParticipantIdFees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fees/charges/{chargeId}/payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ödeme kaydet: tarih, yöntem, not; kısmi ödeme olur
+         * @description İzin: FEES · Modül: FEES
+         */
+        post: operations["postFeesChargesChargeIdPayments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fees/payments/{paymentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Yanlış girilen ödemeyi sil
+         * @description İzin: FEES · Modül: FEES
+         */
+        delete: operations["deleteFeesPaymentsPaymentId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fees/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aktif çocukların aylık planları
+         * @description İzin: FEES · Modül: FEES
+         */
+        get: operations["getFeesPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/{participantId}/fee-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Aylık plan: tutar ve ödeme günü
+         * @description İzin: FEES · Modül: FEES
+         */
+        put: operations["putParticipantsParticipantIdFeePlan"];
+        post?: never;
+        /**
+         * Planı kaldır (yazılmış borçlar kalır)
+         * @description İzin: FEES · Modül: FEES
+         */
+        delete: operations["deleteParticipantsParticipantIdFeePlan"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fees/months/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ayın muhasebe özeti (YYYY-AA)
+         * @description İzin: FEES · Modül: FEES
+         */
+        get: operations["getFeesMonthsMonthId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/fees/months/{month}/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ayı oluştur: planı süren her çocuğa o ayın borcunu yaz (tekrar çağrılabilir)
+         * @description İzin: FEES · Modül: FEES
+         */
+        post: operations["postFeesMonthsMonthIdGenerate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/participants/{participantId}/development": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Çocuğun gelişim değerlendirmeleri, yeniden eskiye
+         * @description Roller: ADMIN, TEACHER, GUARDIAN · Modül: DEVELOPMENT
+         */
+        get: operations["getParticipantsParticipantIdDevelopment"];
+        /**
+         * Değerlendirmeyi kaydet (aynı gün yeniden kaydedilirse yenilenir)
+         * @description Roller: ADMIN, TEACHER · Modül: DEVELOPMENT
+         */
+        put: operations["putParticipantsParticipantIdDevelopment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/development/{assessmentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Değerlendirmeyi sil
+         * @description Roller: ADMIN, TEACHER · Modül: DEVELOPMENT
+         */
+        delete: operations["deleteDevelopmentAssessmentId"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Devam raporu: çocuk başına gün sayıları ve oran
+         * @description İzin: REPORTS · Modül: ATTENDANCE
+         */
+        get: operations["getReportsAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/fees": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Aidat raporu: aylara göre beklenen, tahsil edilen, kalan
+         * @description İzin: FEES · Modül: FEES
+         */
+        get: operations["getReportsFees"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/development": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gelişim raporu: alan ortalamaları ve çocuk başına son seviye
+         * @description Roller: ADMIN, TEACHER · İzin: REPORTS · Modül: DEVELOPMENT
+         */
+        get: operations["getReportsDevelopment"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2404,6 +2633,31 @@ export interface components {
             status: components["schemas"]["AttendanceStatus"];
             note?: string | null;
         };
+        AttendanceReportDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["AttendanceReportRowDto"][];
+            /** Format: int32 */
+            averageRate: number;
+        };
+        AttendanceReportRowDto: {
+            participantId: string;
+            participantName: string;
+            groupId: string;
+            groupName: string;
+            /** Format: int32 */
+            schoolDays: number;
+            /** Format: int32 */
+            present: number;
+            /** Format: int32 */
+            absent: number;
+            /** Format: int32 */
+            reportedAbsent: number;
+            /** Format: int32 */
+            attendanceRate: number;
+        };
         /** @enum {string} */
         AttendanceStatus: "PRESENT" | "ABSENT" | "REPORTED_ABSENT" | "UNKNOWN";
         AuditEntryDto: {
@@ -2630,6 +2884,48 @@ export interface components {
         };
         /** @enum {string} */
         DeletionMode: "SCHEDULED" | "IMMEDIATE";
+        DevelopmentAssessmentDto: {
+            id: string;
+            participantId: string;
+            /** Format: date */
+            assessedOn: string;
+            items: components["schemas"]["DevelopmentItemDto"][];
+            assessedByName?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /** @enum {string} */
+        DevelopmentDomain: "MOTOR" | "LANGUAGE" | "COGNITIVE" | "SOCIAL_EMOTIONAL" | "SELF_CARE";
+        DevelopmentItemDto: {
+            domain: components["schemas"]["DevelopmentDomain"];
+            level: components["schemas"]["DevelopmentLevel"];
+            note?: string | null;
+        };
+        /** @enum {string} */
+        DevelopmentLevel: "EMERGING" | "DEVELOPING" | "ACHIEVED" | "ADVANCED";
+        DevelopmentReportDto: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            rows: components["schemas"]["DevelopmentReportRowDto"][];
+            domainAverages?: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            assessedCount: number;
+            /** Format: int32 */
+            notAssessedCount: number;
+        };
+        DevelopmentReportRowDto: {
+            participantId: string;
+            participantName: string;
+            groupName: string;
+            assessedOn?: string | null;
+            levels?: {
+                [key: string]: components["schemas"]["DevelopmentLevel"];
+            };
+        };
         EmergencyContactDto: {
             name: string;
             relation: string;
@@ -2655,7 +2951,7 @@ export interface components {
             pendingCount?: number;
         };
         /** @enum {string} */
-        Feature: "ATTENDANCE" | "DAILY_REPORT" | "MEDICATION" | "MEDIA" | "ANNOUNCEMENTS" | "EVENTS" | "MENU" | "HANDOVER" | "POLLS" | "MESSAGES" | "FEES" | "VACCINATION" | "HEALTH_CARD" | "SLEEP" | "PRE_REGISTRATION";
+        Feature: "ATTENDANCE" | "DAILY_REPORT" | "MEDICATION" | "MEDIA" | "ANNOUNCEMENTS" | "EVENTS" | "MENU" | "HANDOVER" | "POLLS" | "MESSAGES" | "FEES" | "VACCINATION" | "HEALTH_CARD" | "SLEEP" | "PRE_REGISTRATION" | "DEVELOPMENT";
         FeatureOverrideDto: {
             feature: components["schemas"]["Feature"];
             enabled?: boolean | null;
@@ -2675,6 +2971,48 @@ export interface components {
             paidAt?: string | null;
             paymentNote?: string | null;
             lastReminderAt?: string | null;
+            /** Format: int64 */
+            paidKurus?: number;
+            /** Format: int64 */
+            remainingKurus?: number;
+            payments?: components["schemas"]["FeePaymentDto"][];
+            month?: string | null;
+        };
+        FeeMonthSummaryDto: {
+            month: string;
+            periodId?: string | null;
+            generated: boolean;
+            /** Format: int32 */
+            chargeCount: number;
+            /** Format: int64 */
+            expectedKurus: number;
+            /** Format: int64 */
+            collectedKurus: number;
+            /** Format: int64 */
+            outstandingKurus: number;
+            /** Format: int32 */
+            paidCount: number;
+            /** Format: int32 */
+            pendingCount: number;
+            /** Format: int32 */
+            overdueCount: number;
+            collectedByMethod?: {
+                [key: string]: number;
+            };
+            /** Format: int32 */
+            missingCharges?: number;
+        };
+        FeePaymentDto: {
+            id: string;
+            /** Format: int64 */
+            amountKurus: number;
+            /** Format: date */
+            paidOn: string;
+            method?: components["schemas"]["PaymentMethod"] | null;
+            note?: string | null;
+            recordedByName?: string | null;
+            /** Format: date-time */
+            recordedAt: string;
         };
         FeePeriodDto: {
             id: string;
@@ -2689,6 +3027,24 @@ export interface components {
             unpaidCount: number;
             /** Format: int32 */
             overdueCount: number;
+        };
+        FeePlanDto: {
+            participantId: string;
+            participantName: string;
+            groupName: string;
+            amountKurus?: number | null;
+            dueDay?: number | null;
+            startMonth?: string | null;
+            note?: string | null;
+        };
+        FeeReportDto: {
+            months: components["schemas"]["FeeMonthSummaryDto"][];
+            /** Format: int64 */
+            expectedKurus: number;
+            /** Format: int64 */
+            collectedKurus: number;
+            /** Format: int64 */
+            outstandingKurus: number;
         };
         /** @enum {string} */
         FeeStatus: "PAID" | "UNPAID" | "OVERDUE";
@@ -3038,6 +3394,8 @@ export interface components {
         /** @enum {string} */
         PasswordTokenPurpose: "SETUP" | "RESET";
         /** @enum {string} */
+        PaymentMethod: "CASH" | "TRANSFER" | "CARD";
+        /** @enum {string} */
         Permission: "FEES" | "TRANSPORT" | "ENROLLMENT" | "ORG_BROADCAST" | "MENU" | "REPORTS" | "SETTINGS" | "STAFF";
         PickupPersonDto: {
             id: string;
@@ -3201,6 +3559,14 @@ export interface components {
             note?: string | null;
             pickupPersonId?: string | null;
         };
+        RecordPaymentRequest: {
+            /** Format: int64 */
+            amountKurus: number;
+            /** Format: date */
+            paidOn: string;
+            method: components["schemas"]["PaymentMethod"];
+            note?: string | null;
+        };
         RedeemInviteRequest: {
             code: string;
             displayName: string;
@@ -3250,6 +3616,19 @@ export interface components {
         RouteStopInput: {
             participantId: string;
             stopName?: string | null;
+        };
+        SaveDevelopmentRequest: {
+            /** Format: date */
+            assessedOn: string;
+            items: components["schemas"]["DevelopmentItemDto"][];
+        };
+        SaveFeePlanRequest: {
+            /** Format: int64 */
+            amountKurus: number;
+            /** Format: int32 */
+            dueDay: number;
+            startMonth?: string | null;
+            note?: string | null;
         };
         SaveHealthCardRequest: {
             bloodType?: string | null;
@@ -3560,6 +3939,8 @@ export type AnnouncementDto = components['schemas']['AnnouncementDto'];
 export type ApprovePreRegistrationRequest = components['schemas']['ApprovePreRegistrationRequest'];
 export type AttendanceEntryDto = components['schemas']['AttendanceEntryDto'];
 export type AttendanceMark = components['schemas']['AttendanceMark'];
+export type AttendanceReportDto = components['schemas']['AttendanceReportDto'];
+export type AttendanceReportRowDto = components['schemas']['AttendanceReportRowDto'];
 export type AttendanceStatus = components['schemas']['AttendanceStatus'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
@@ -3596,12 +3977,22 @@ export type DailyReportFields = components['schemas']['DailyReportFields'];
 export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
 export type DeleteOrganizationRequest = components['schemas']['DeleteOrganizationRequest'];
 export type DeletionMode = components['schemas']['DeletionMode'];
+export type DevelopmentAssessmentDto = components['schemas']['DevelopmentAssessmentDto'];
+export type DevelopmentDomain = components['schemas']['DevelopmentDomain'];
+export type DevelopmentItemDto = components['schemas']['DevelopmentItemDto'];
+export type DevelopmentLevel = components['schemas']['DevelopmentLevel'];
+export type DevelopmentReportDto = components['schemas']['DevelopmentReportDto'];
+export type DevelopmentReportRowDto = components['schemas']['DevelopmentReportRowDto'];
 export type EmergencyContactDto = components['schemas']['EmergencyContactDto'];
 export type EventDto = components['schemas']['EventDto'];
 export type Feature = components['schemas']['Feature'];
 export type FeatureOverrideDto = components['schemas']['FeatureOverrideDto'];
 export type FeeChargeDto = components['schemas']['FeeChargeDto'];
+export type FeeMonthSummaryDto = components['schemas']['FeeMonthSummaryDto'];
+export type FeePaymentDto = components['schemas']['FeePaymentDto'];
 export type FeePeriodDto = components['schemas']['FeePeriodDto'];
+export type FeePlanDto = components['schemas']['FeePlanDto'];
+export type FeeReportDto = components['schemas']['FeeReportDto'];
 export type FeeStatus = components['schemas']['FeeStatus'];
 export type GroupDto = components['schemas']['GroupDto'];
 export type GuardianLinkDto = components['schemas']['GuardianLinkDto'];
@@ -3651,6 +4042,7 @@ export type ParticipantFieldsOverride = components['schemas']['ParticipantFields
 export type PasswordLinkDto = components['schemas']['PasswordLinkDto'];
 export type PasswordTokenPreview = components['schemas']['PasswordTokenPreview'];
 export type PasswordTokenPurpose = components['schemas']['PasswordTokenPurpose'];
+export type PaymentMethod = components['schemas']['PaymentMethod'];
 export type Permission = components['schemas']['Permission'];
 export type PickupPersonDto = components['schemas']['PickupPersonDto'];
 export type PickupPersonKind = components['schemas']['PickupPersonKind'];
@@ -3672,6 +4064,7 @@ export type PreRegistrationStatus = components['schemas']['PreRegistrationStatus
 export type PublishLegalDocumentRequest = components['schemas']['PublishLegalDocumentRequest'];
 export type RecordDoseRequest = components['schemas']['RecordDoseRequest'];
 export type RecordHandoverRequest = components['schemas']['RecordHandoverRequest'];
+export type RecordPaymentRequest = components['schemas']['RecordPaymentRequest'];
 export type RedeemInviteRequest = components['schemas']['RedeemInviteRequest'];
 export type RegisterDeviceRequest = components['schemas']['RegisterDeviceRequest'];
 export type RejectPreRegistrationRequest = components['schemas']['RejectPreRegistrationRequest'];
@@ -3682,6 +4075,8 @@ export type RouteDayStopDto = components['schemas']['RouteDayStopDto'];
 export type RouteDriverDto = components['schemas']['RouteDriverDto'];
 export type RouteStopDto = components['schemas']['RouteStopDto'];
 export type RouteStopInput = components['schemas']['RouteStopInput'];
+export type SaveDevelopmentRequest = components['schemas']['SaveDevelopmentRequest'];
+export type SaveFeePlanRequest = components['schemas']['SaveFeePlanRequest'];
 export type SaveHealthCardRequest = components['schemas']['SaveHealthCardRequest'];
 export type SavePickupPersonRequest = components['schemas']['SavePickupPersonRequest'];
 export type SavePlanRequest = components['schemas']['SavePlanRequest'];
@@ -7259,6 +7654,434 @@ export interface operations {
             };
         };
     };
+    postFeesChargesChargeIdPayments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                chargeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeChargeDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteFeesPaymentsPaymentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                paymentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getFeesPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeePlanDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putParticipantsParticipantIdFeePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveFeePlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeePlanDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteParticipantsParticipantIdFeePlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getFeesMonthsMonthId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeMonthSummaryDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postFeesMonthsMonthIdGenerate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                month: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeMonthSummaryDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getParticipantsParticipantIdDevelopment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevelopmentAssessmentDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putParticipantsParticipantIdDevelopment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveDevelopmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevelopmentAssessmentDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    deleteDevelopmentAssessmentId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                assessmentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getReportsAttendance: {
+        parameters: {
+            query?: {
+                /** @description Verilmezse ayın başı */
+                from?: string;
+                /** @description Verilmezse bugün */
+                to?: string;
+                groupId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceReportDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getReportsFees: {
+        parameters: {
+            query?: {
+                /** @description YYYY-AA */
+                from?: string;
+                /** @description YYYY-AA */
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FeeReportDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getReportsDevelopment: {
+        parameters: {
+            query?: {
+                /** @description Verilmezse ayın başı */
+                from?: string;
+                /** @description Verilmezse bugün */
+                to?: string;
+                groupId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DevelopmentReportDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getNotifications: {
         parameters: {
             query?: never;
@@ -8590,7 +9413,9 @@ export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<compone
 export const consentDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentDecision"]> = ["APPROVED", "DECLINED"];
 export const consentPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentPurpose"]> = ["GENERAL", "MEDIA", "HEALTH"];
 export const deletionModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeletionMode"]> = ["SCHEDULED", "IMMEDIATE"];
-export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Feature"]> = ["ATTENDANCE", "DAILY_REPORT", "MEDICATION", "MEDIA", "ANNOUNCEMENTS", "EVENTS", "MENU", "HANDOVER", "POLLS", "MESSAGES", "FEES", "VACCINATION", "HEALTH_CARD", "SLEEP", "PRE_REGISTRATION"];
+export const developmentDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DevelopmentDomain"]> = ["MOTOR", "LANGUAGE", "COGNITIVE", "SOCIAL_EMOTIONAL", "SELF_CARE"];
+export const developmentLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DevelopmentLevel"]> = ["EMERGING", "DEVELOPING", "ACHIEVED", "ADVANCED"];
+export const featureValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Feature"]> = ["ATTENDANCE", "DAILY_REPORT", "MEDICATION", "MEDIA", "ANNOUNCEMENTS", "EVENTS", "MENU", "HANDOVER", "POLLS", "MESSAGES", "FEES", "VACCINATION", "HEALTH_CARD", "SLEEP", "PRE_REGISTRATION", "DEVELOPMENT"];
 export const feeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["FeeStatus"]> = ["PAID", "UNPAID", "OVERDUE"];
 export const handoverTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HandoverType"]> = ["ARRIVED", "PICKED_UP"];
 export const invoiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceStatus"]> = ["PAID", "OPEN", "OVERDUE"];
@@ -8600,6 +9425,7 @@ export const mediaKindValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const moodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Mood"]> = ["HAPPY", "CALM", "TIRED", "UPSET", "SICK"];
 export const organizationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["OrganizationStatus"]> = ["TRIAL", "ACTIVE", "SUSPENDED", "CANCELLED"];
 export const passwordTokenPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PasswordTokenPurpose"]> = ["SETUP", "RESET"];
+export const paymentMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PaymentMethod"]> = ["CASH", "TRANSFER", "CARD"];
 export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "TRANSPORT", "ENROLLMENT", "ORG_BROADCAST", "MENU", "REPORTS", "SETTINGS", "STAFF"];
 export const pickupPersonKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PickupPersonKind"]> = ["GUARDIAN", "AUTHORIZED"];
 export const platformRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformRole"]> = ["ADMIN", "SUPPORT", "FINANCE"];

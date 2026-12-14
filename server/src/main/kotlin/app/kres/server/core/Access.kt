@@ -149,10 +149,6 @@ object Access {
         requireParticipant(ctx, participantId).also(::requireActive)
 
     /**
-     * Bir kaydı düzeltme / silme yetkisi: kaydı oluşturan kişi ya da kurum yöneticisi.
-     * Öğretmen başka öğretmenin duyurusunu, veli başka velinin girdiği ilacı değiştiremez.
-     */
-    /**
      * Kaydı değiştirebilir mi? Müdür ve öğretmen kurumun kaydını (başkasının girdiği dahil) düzeltebilir; veli ve
      * paket personeli yalnızca kendi girdiğini.
      */

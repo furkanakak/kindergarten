@@ -3,6 +3,7 @@ package app.kres.server.seed
 import app.kres.server.auth.Passwords
 import app.kres.server.core.Services
 import app.kres.server.db.*
+import app.kres.server.features.FeeMonth
 import app.kres.server.storage.StorageKeys
 import app.kres.shared.model.*
 import kotlinx.datetime.*
@@ -535,26 +536,68 @@ class DemoSeeder(private val s: Services) {
                 ThreadReads.insert { it[ThreadReads.threadId] = threadId; it[userId] = guardian.id; it[lastReadAt] = t.minus(1, DateTimeUnit.MINUTE) }
             }
 
-            // ---------- Aidat ----------
-            val monthNames = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+            // ---------- Aidat: aylık plan, son dört ayın borçları ve ödemeleri ----------
+            val fees = Random(777)
+            val planOf = children.associate { c ->
+                // Kardeş indirimi ve farklı ödeme günleri, özet ekranlarında çeşitlilik olsun diye.
+                c.id to ((if (fees.nextInt(100) < 15) 1_300_000L else 1_450_000L) to listOf(5, 5, 5, 10, 15).random(fees))
+            }
+            FeePlans.batchInsert(children) { c ->
+                val (amount, dueDay) = planOf.getValue(c.id)
+                this[FeePlans.participantId] = c.id; this[FeePlans.amountKurus] = amount; this[FeePlans.dueDay] = dueDay
+                this[FeePlans.startMonth] = monthStart.minus(DatePeriod(months = 3)); this[FeePlans.updatedBy] = accountantId
+                this[FeePlans.updatedAt] = at(monthStart.minus(DatePeriod(months = 3)), 9, 0)
+            }
+            val payments = mutableListOf<Triple<UUID, Long, LocalDate>>()
             for (back in 3 downTo 0) {
-                val first = monthStart.minus(DatePeriod(months = back))
-                val due = LocalDate(first.year, first.month, if (back == 0) 20 else 5)
+                val month = monthStart.minus(DatePeriod(months = back))
                 val periodId = UUID.randomUUID()
-                val amount = 1_450_000L
                 FeePeriods.insert {
-                    it[id] = periodId; it[FeePeriods.orgId] = orgId; it[name] = "${monthNames[first.monthNumber - 1]} ${first.year}"
-                    it[amountKurus] = amount; it[dueDate] = due; it[createdAt] = at(first, 9, 0)
+                    it[id] = periodId; it[FeePeriods.orgId] = orgId; it[name] = "${FeeMonth.title(month)} aidatı"
+                    it[amountKurus] = 0; it[dueDate] = month.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+                    it[createdAt] = at(month, 9, 0); it[FeePeriods.month] = month
                 }
                 val paidRatio = when (back) { 0 -> 55; 1 -> 82; else -> 97 }
-                FeeCharges.batchInsert(children) { c ->
+                children.forEach { c ->
+                    val (amount, dueDay) = planOf.getValue(c.id)
+                    val due = LocalDate(month.year, month.month, dueDay)
+                    val chargeId = UUID.randomUUID()
+                    FeeCharges.insert {
+                        it[id] = chargeId; it[FeeCharges.periodId] = periodId; it[participantId] = c.id
+                        it[amountKurus] = amount; it[dueDate] = due
+                    }
                     val forcedUnpaid = back == 1 && c.last == "Çelik" && c.groupIndex == 2 // Veli ekranında gecikmiş aidat görünsün
-                    val paid = !forcedUnpaid && r.nextInt(100) < paidRatio
-                    this[FeeCharges.id] = UUID.randomUUID(); this[FeeCharges.periodId] = periodId; this[FeeCharges.participantId] = c.id
-                    this[FeeCharges.amountKurus] = amount
-                    this[FeeCharges.paidAt] = if (paid) at(due.minus(DatePeriod(days = r.nextInt(0, 6))), 11, r.nextInt(60)).coerceAtMost(now) else null
-                    this[FeeCharges.paymentNote] = if (paid) listOf("Havale", "Kredi kartı", "Nakit", "EFT").random(r) else null
-                    this[FeeCharges.recordedBy] = if (paid) accountantId else null
+                    val roll = fees.nextInt(100)
+                    val paidOn = due.minus(DatePeriod(days = fees.nextInt(0, 6))).coerceAtMost(today)
+                    when {
+                        forcedUnpaid -> Unit
+                        roll < paidRatio -> payments += Triple(chargeId, amount, paidOn)
+                        // Bir kısmı yarısını ödemiş olsun (kısmi ödeme).
+                        roll < paidRatio + 8 -> payments += Triple(chargeId, amount / 2, paidOn)
+                    }
+                }
+            }
+            FeePayments.batchInsert(payments) { (chargeId, amount, paidOn) ->
+                this[FeePayments.id] = UUID.randomUUID(); this[FeePayments.chargeId] = chargeId
+                this[FeePayments.amountKurus] = amount; this[FeePayments.paidOn] = paidOn
+                this[FeePayments.method] = listOf(PaymentMethod.TRANSFER, PaymentMethod.TRANSFER, PaymentMethod.CARD, PaymentMethod.CASH).random(fees).name
+                this[FeePayments.recordedBy] = accountantId; this[FeePayments.recordedAt] = at(paidOn, 11, fees.nextInt(60)).coerceAtMost(now)
+            }
+
+            // ---------- Gelişim: geçen ay her çocuk için bir değerlendirme ----------
+            val development = Random(99)
+            val assessedOn = generateSequence(monthStart.minus(DatePeriod(months = 1)).plus(DatePeriod(days = 14))) { it.plus(DatePeriod(days = 1)) }
+                .first { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }
+            children.forEach { c ->
+                val id = UUID.randomUUID()
+                DevelopmentAssessments.insert {
+                    it[DevelopmentAssessments.id] = id; it[participantId] = c.id; it[DevelopmentAssessments.assessedOn] = assessedOn
+                    it[assessedBy] = teacherIds[c.groupIndex]; it[updatedAt] = at(assessedOn, 15, 30)
+                }
+                DevelopmentItems.batchInsert(DevelopmentDomain.entries) { domain ->
+                    val level = DevelopmentLevel.entries[(development.nextInt(100)).let { r -> when { r < 10 -> 0; r < 45 -> 1; r < 90 -> 2; else -> 3 } }]
+                    this[DevelopmentItems.assessmentId] = id; this[DevelopmentItems.domain] = domain.name; this[DevelopmentItems.level] = level.name
+                    this[DevelopmentItems.note] = if (level == DevelopmentLevel.EMERGING) "Evde de birlikte çalışabiliriz" else null
                 }
             }
             MessageTemplates.batchInsert(DemoData.feeTemplates) { t ->
