@@ -51,22 +51,19 @@ import kotlinx.datetime.toLocalDateTime
 internal typealias HeaderBadges = List<Pair<String, BadgeKind>>
 
 /**
- * Personelin sınıf ekranı (Şeker Bulut `ohome` / `att`). Bulutlu başlıkta selam, "<Sınıf> bugün", sınıf çipleri,
- * gün değiştirici ve bölüm sekmeleri (yoklama, yemek, ilaç, teslim) durur; altında seçili bölümün listesi kayar.
- * Hangi bölümlerin görüneceğini [Access.classroomSections] belirler: örneğin servis görevlisi yalnızca
- * yoklamayı (salt okunur) ve teslim zincirini görür.
+ * Personelin sınıf konusu sayfası (Şeker Bulut `att`): tek konu, tek sayfa. Yoklama alt sekmedir; yemek, ilaç ve
+ * teslim Bugün kartlarından açılır. Başlıkta sınıf seçici (aramalı liste), gün değiştirici (geçmiş günler salt
+ * okunur) ve durum rozetleri; altında konunun listesi kayar.
  *
- * Her bölüm kendi ViewModel'ini sınıf + gün anahtarıyla kurar; sınıf ya da gün değişince bölüm yeniden yüklenir.
+ * Bölüm kendi ViewModel'ini sınıf + gün anahtarıyla kurar; sınıf ya da gün değişince yeniden yüklenir.
  */
 @Composable
-fun ClassroomScreen(container: AppContainer, access: Access) {
+fun ClassTopicScreen(container: AppContainer, access: Access, section: ClassroomSection, onBack: (() -> Unit)?) {
     val today = remember { access.today() }
-    val sections = access.classroomSections
-    var groupId by rememberSaveable { mutableStateOf(access.groups.first().id) }
+    val (selected, select) = rememberClassSelection(access, allowAll = false)
+    val groupId = selected ?: access.pickerGroups.first().id
     var dateText by rememberSaveable { mutableStateOf(today.toString()) } // LocalDate kaydedilemediği için metin
-    var sectionIndex by rememberSaveable { mutableStateOf(0) }
     val date = LocalDate.parse(dateText)
-    val section = sections[sectionIndex.coerceIn(sections.indices)]
     val group = access.groups.first { it.id == groupId }
 
     var message by remember { mutableStateOf<String?>(null) }
@@ -74,31 +71,17 @@ fun ClassroomScreen(container: AppContainer, access: Access) {
     var badges by remember(section, groupId, dateText) { mutableStateOf<HeaderBadges>(emptyList()) }
     val onBadges: (HeaderBadges) -> Unit = { badges = it }
 
-    val greeting = remember {
-        val hour = Clock.System.now().toLocalDateTime(access.timeZone).hour
-        val firstName = access.me.user.displayName.substringBefore(' ')
-        when {
-            hour < 12 -> AppText.todayGunaydin(firstName)
-            hour < 18 -> AppText.todayIyiGunler(firstName)
-            else -> AppText.todayIyiAksamlar(firstName)
-        }
-    }
-
     Page(
-        title = if (date == today) AppText.todayCocukBugun(group.name) else group.name,
-        subtitle = greeting,
+        title = section.pageTitle(),
+        subtitle = if (date == today) "${group.name} · ${AppText.commonBugun()}" else group.name,
+        onBack = onBack,
         headerColor = moduleColor(section.icon),
         message = message,
         onMessageShown = { message = null },
         header = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (access.groups.size > 1) {
-                    GroupPicker(access.groups, groupId, onSelect = { groupId = it })
-                }
+                ClassPickerRow(access, groupId, allowAll = false, onSelect = { id -> select(id) })
                 DateRow(date, today, onChange = { dateText = it.toString() })
-                if (sections.size > 1) {
-                    KTabs(sections.map { it.title }, sections.indexOf(section), onSelect = { sectionIndex = it })
-                }
                 if (badges.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         badges.forEach { (text, kind) -> Badge(text, kind) }
@@ -121,13 +104,21 @@ fun ClassroomScreen(container: AppContainer, access: Access) {
     }
 }
 
+/** Sayfa başlığı: Yoklama, Bugünkü yemek, İlaç, Teslim. */
+internal fun ClassroomSection.pageTitle(): String = when (this) {
+    ClassroomSection.ATTENDANCE -> AppText.classroomYoklama()
+    ClassroomSection.MEALS -> AppText.akisBugunkuYemek()
+    ClassroomSection.MEDICATION -> AppText.classroomIlac()
+    ClassroomSection.HANDOVER -> AppText.classroomTeslim()
+}
+
 /** Bölümün başlık rengi ve ikonu (artifact `SMOD`). */
-private val ClassroomSection.icon: KI
+internal val ClassroomSection.icon: KI
     get() = when (this) {
         ClassroomSection.ATTENDANCE -> KI.Att
         ClassroomSection.MEALS -> KI.Meal
         ClassroomSection.MEDICATION -> KI.Med
-        ClassroomSection.HANDOVER -> KI.Bus
+        ClassroomSection.HANDOVER -> KI.Pick
     }
 
 /** "‹ Bugün · 14 Aralık 2026 ›" gün değiştirici; başlığın içinde, kenar boşluğu olmadan. Geleceğe geçilemez. */

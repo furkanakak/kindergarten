@@ -34,6 +34,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
+import kotlinx.datetime.toLocalDateTime
+import app.kres.app.ui.design.Tile
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.data.repository.MediaRepository
 import app.kres.app.data.repository.PickedFile
@@ -176,6 +178,9 @@ internal fun MediaPart(
     onOpenMedia: (MediaDto) -> Unit,
     setFab: (FeedFab?) -> Unit,
     showMessage: (String) -> Unit,
+    albums: Boolean = false,
+    album: String? = null,
+    onAlbum: (String?) -> Unit = {},
 ) {
     val vm = viewModel { MediaFeedViewModel(container.mediaRepository, container.classroomRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -214,8 +219,32 @@ internal fun MediaPart(
                     }
                 }
             }
-            items(state.items, key = { it.id }) { item ->
-                MediaPost(item, access, onOpen = { onOpenMedia(item) })
+            // Albümler: yüklenen gönderiler aya göre gruplanır (sunucuda albüm yok; kaydırdıkça eski aylar gelir).
+            val zone = access.timeZone
+            fun MediaDto.monthKey() = createdAt.toLocalDateTime(zone).let { "${it.year}-${it.monthNumber.toString().padStart(2, '0')}" }
+            if (albums && album == null) {
+                val months = state.items.groupBy { it.monthKey() }
+                items(months.keys.toList(), key = { "album/$it" }) { key ->
+                    val list = months.getValue(key)
+                    val (y, m) = key.split("-").map { it.toInt() }
+                    Tile(
+                        Format.month(y, m),
+                        icon = KI.Gal,
+                        subtitle = AppText.akisMedyaSayisi(list.size),
+                        onClick = { onAlbum(key) },
+                    )
+                }
+            } else {
+                if (album != null) {
+                    item(key = "album-head") {
+                        val (y, m) = album.split("-").map { it.toInt() }
+                        ChipRow { KChip(Format.month(y, m), selected = true, icon = KI.Gal, onClick = { onAlbum(null) }) }
+                    }
+                }
+                val shown = if (album == null) state.items else state.items.filter { it.monthKey() == album }
+                items(shown, key = { it.id }) { item ->
+                    MediaPost(item, access, onOpen = { onOpenMedia(item) })
+                }
             }
             item {
                 when {

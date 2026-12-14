@@ -9,12 +9,36 @@ import kotlinx.serialization.Serializable
  */
 
 // ---- Alt sekmeler ----
+/** Veli: ana sayfa (seçili çocuğun bugünü). */
 @Serializable data object TodayRoute
-@Serializable data object ClassroomRoute
-@Serializable data object FeesAdminRoute
+/** Kurum: "Bugün" (sınıfın bugünü, kartlar). */
+@Serializable data object StaffTodayRoute
+/** Kurum: Yoklama sekmesi. */
+@Serializable data object AttendanceRoute
 @Serializable data object FeedRoute
-@Serializable data object CalendarRoute
 @Serializable data object MoreRoute
+
+// ---- Bugün kartlarından açılan konu sayfaları ----
+/** Personelin sınıf konusu (yemek, ilaç, teslim): [section] bir [app.kres.app.session.ClassroomSection] adıdır. */
+@Serializable data class ClassTopicRoute(val section: String)
+/** Veli: devam (bugünkü yoklama, izin bildirimi, "bugün okulda"). */
+@Serializable data object ChildAttendanceRoute
+/** Veli: günlük rapor (yemek, uyku, ruh hâli). */
+@Serializable data object ChildReportRoute
+/** Veli: teslim ("bugün kim alacak?", teslim alabilecek kişiler, son teslimler). */
+@Serializable data object ChildPickupRoute
+
+/** Etkinlik takvimi; [eventId] verilirse o etkinlik işaretli açılır. */
+@Serializable data class EventsRoute(val eventId: String? = null)
+@Serializable data object AnnouncementsRoute
+/** Personel: çocuk listesi (sınıfa göre). */
+@Serializable data object ChildrenRoute
+@Serializable data object ProfileRoute
+@Serializable data object SettingsRoute
+@Serializable data object ThemeRoute
+/** Hesaptaki çocuklar ve kurumlar; davet koduyla çocuk ekleme buradan. */
+@Serializable data object MyChildrenRoute
+@Serializable data object FeesAdminRoute
 
 // ---- "Daha" menüsünden açılan ekranlar ----
 @Serializable data object PollsRoute

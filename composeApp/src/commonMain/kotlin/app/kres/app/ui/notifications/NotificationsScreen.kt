@@ -123,7 +123,7 @@ class NotificationsViewModel(
 }
 
 @Composable
-fun NotificationsScreen(container: AppContainer, access: Access, onBack: () -> Unit, onNavigate: (Any) -> Unit) {
+fun NotificationsScreen(container: AppContainer, access: Access, onBack: (() -> Unit)?, onNavigate: (Any) -> Unit) {
     val vm = viewModel { NotificationsViewModel(container.notificationsRepository, container.session) }
     val state by vm.state.collectAsStateWithLifecycle()
     val zone = access.timeZone
