@@ -45,13 +45,14 @@ internal fun calendarListPadding(padding: PaddingValues) = PaddingValues(
  * (bkz. [MealListScreen]); başlığın üstünde gösterilen ay yazar.
  */
 @Composable
-fun CalendarScreen(container: AppContainer, access: Access) {
+fun CalendarScreen(container: AppContainer, access: Access, initialEventId: String? = null, onBack: (() -> Unit)? = null) {
     var message by remember { mutableStateOf<String?>(null) }
     val chrome = remember { CalendarChrome() }
 
     Page(
-        title = AppText.calendarTakvim(),
+        title = AppText.akisEtkinlikTakvimi(),
         subtitle = chrome.subtitle,
+        onBack = onBack,
         headerColor = moduleColor(KI.Cal),
         message = message,
         onMessageShown = { message = null },
@@ -59,7 +60,7 @@ fun CalendarScreen(container: AppContainer, access: Access) {
     ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                EventsPart(container, access, padding, chrome, showMessage = { message = it })
+                EventsPart(container, access, padding, chrome, showMessage = { message = it }, initialEventId = initialEventId)
             }
         }
     }

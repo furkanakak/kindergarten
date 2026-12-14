@@ -66,6 +66,7 @@ class AppContainer(
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
 
     val brandingCache = BrandingCache(platform.cacheStore)
+    val themePreference = app.kres.app.data.storage.ThemePreference(platform.cacheStore)
 
     /** Dil ve metinler: açılışta cihazdaki paket hemen uygulanır, sunucudan sonra tazelenir. */
     val texts = TextRepository(RemoteTextSource(api), platform.cacheStore, deviceLanguage = platform.deviceLanguage)

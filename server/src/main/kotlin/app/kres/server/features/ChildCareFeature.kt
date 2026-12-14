@@ -105,6 +105,44 @@ fun ApiRegistry.childCareFeature(s: Services) {
         OkResponse()
     }
 
+    // ---------- Velinin bugünkü teslim planı ----------
+
+    handle(Api.pickupPlan) {
+        val participantId = pathId("participantId")
+        dbQuery {
+            Access.requireParticipant(context.pickup, participantId)
+            PickupPlan.of(listOf(participantId), s.clock.today(orgTimezone(user))).singleOrNull()
+        }
+    }
+
+    handle(Api.savePickupPlan) {
+        val participantId = pathId("participantId")
+        val req = body.validated()
+        dbQuery {
+            Access.requireActiveParticipant(context, participantId)
+            val today = s.clock.today(orgTimezone(user))
+            // Gün başına tek plan: yeniden seçilince üzerine yazılır.
+            PickupPlans.upsert {
+                it[PickupPlans.participantId] = participantId
+                it[day] = today
+                it[who] = req.who.name
+                it[personName] = req.personName
+                it[relation] = req.relation
+                it[setBy] = user.userId
+                it[setAt] = s.clock.now()
+            }
+            PickupPlan.of(listOf(participantId), today).single()
+        }
+    }
+
+    handle(Api.groupPickupPlans) {
+        val groupId = pathId("groupId")
+        dbQuery {
+            Access.requireStaffGroup(context.pickup, groupId)
+            PickupPlan.of(Access.visibleChildrenOf(context.pickup, groupId).map { it[Participants.id] }, s.clock.today(orgTimezone(user)))
+        }
+    }
+
     // ---------- Uyku ----------
 
     fun ApiCall<*>.dayOrToday(): LocalDate = queryDate("date") ?: s.clock.today(orgTimezone(user))
@@ -400,6 +438,38 @@ object PickupList {
     fun resolve(participantId: UUID, personId: UUID): PickupPersonDto =
         of(participantId, showPhone = false).firstOrNull { it.id == personId.toString() }
             ?: badRequest("Seçilen kişi bu çocuğu teslim alabilecekler listesinde yok")
+}
+
+/** Anne ya da baba seçilince ad ve yakınlık tutulmaz; başka biri için ikisi de isteğe bağlı. */
+private fun PickupPlanRequest.validated(): PickupPlanRequest {
+    if (who != PickupPlanWho.OTHER) return PickupPlanRequest(who)
+    return PickupPlanRequest(
+        who = who,
+        personName = personName.clean("Ad soyad", PickupPlanRequest.MAX_TEXT),
+        relation = relation.clean("Yakınlık", PickupPlanRequest.MAX_TEXT),
+    )
+}
+
+/** Velinin teslim planları: bir günün planları, çocuk başına en çok bir tane. */
+object PickupPlan {
+    fun of(participantIds: List<UUID>, day: LocalDate): List<PickupPlanDto> {
+        if (participantIds.isEmpty()) return emptyList()
+        val rows = PickupPlans.selectAll()
+            .where { (PickupPlans.participantId inList participantIds) and (PickupPlans.day eq day) }
+            .toList()
+        val names = userNames(rows.map { it[PickupPlans.setBy] })
+        return rows.map {
+            PickupPlanDto(
+                participantId = it[PickupPlans.participantId].toString(),
+                date = it[PickupPlans.day],
+                who = PickupPlanWho.valueOf(it[PickupPlans.who]),
+                personName = it[PickupPlans.personName],
+                relation = it[PickupPlans.relation],
+                setByName = names[it[PickupPlans.setBy]].orEmpty(),
+                setAt = it[PickupPlans.setAt],
+            )
+        }
+    }
 }
 
 private fun SavePickupPersonRequest.validated() = SavePickupPersonRequest(

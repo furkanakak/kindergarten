@@ -17,7 +17,7 @@ class AccessTest {
     @Test
     fun guardianSeesTodayButNotClassroomOrFeesAdmin() {
         val access = Access(Fixtures.me(Role.GUARDIAN))
-        assertEquals(listOf(Tab.TODAY, Tab.FEED, Tab.CALENDAR, Tab.MORE), tabsFor(access))
+        assertEquals(listOf(Tab.HOME, Tab.FEED, Tab.NOTIFICATIONS, Tab.MORE), tabsFor(access))
         assertTrue(access.showOwnFees)
         assertFalse(access.showFeesAdmin)
         assertTrue(access.canVote)
@@ -27,7 +27,7 @@ class AccessTest {
     @Test
     fun teacherSeesEveryModule() {
         val access = Access(Fixtures.me(Role.TEACHER))
-        assertEquals(listOf(Tab.CLASSROOM, Tab.FEED, Tab.CALENDAR, Tab.MORE), tabsFor(access))
+        assertEquals(listOf(Tab.TODAY, Tab.ATTENDANCE, Tab.FEED, Tab.MORE), tabsFor(access))
         assertEquals(ClassroomSection.entries, access.classroomSections)
         assertTrue(access.showFeesAdmin)
         assertTrue(access.canBroadcastToOrganization)
@@ -81,10 +81,32 @@ class AccessTest {
     }
 
     @Test
-    fun accountantWithFeesPermissionGetsFeesTab() {
+    fun accountantHasNoFeedTab() {
+        // Muhasebe fotoğraf görmez (KVKK): Akış sekmesi yok; aidat Menü › Yönetim'de.
         val access = Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES)))
-        assertEquals(Tab.FEES, tabsFor(access).first())
+        assertEquals(listOf(Tab.TODAY, Tab.ATTENDANCE, Tab.MORE), tabsFor(access))
         assertTrue(access.showFeesAdmin)
+    }
+
+    @Test
+    fun driverSeesTodayAndAttendanceButNotFeed() {
+        assertEquals(listOf(Tab.TODAY, Tab.ATTENDANCE, Tab.MORE), tabsFor(Access(Fixtures.me(Role.DRIVER))))
+    }
+
+    @Test
+    fun feedTabDisappearsWhenMediaIsOff() {
+        val guardian = Access(Fixtures.me(Role.GUARDIAN, features = Feature.entries - Feature.MEDIA))
+        assertEquals(listOf(Tab.HOME, Tab.NOTIFICATIONS, Tab.MORE), tabsFor(guardian))
+        val admin = Access(Fixtures.me(Role.ADMIN, features = Feature.entries - Feature.MEDIA))
+        assertFalse(Tab.FEED in tabsFor(admin))
+    }
+
+    @Test
+    fun onlyAdminSeesAllClassesAndOnlyGuardianSetsPickupPlan() {
+        assertTrue(Access(Fixtures.me(Role.ADMIN)).canSeeAllClasses)
+        assertFalse(Access(Fixtures.me(Role.TEACHER)).canSeeAllClasses)
+        assertTrue(Access(Fixtures.me(Role.GUARDIAN)).canSetPickupPlan)
+        assertFalse(Access(Fixtures.me(Role.TEACHER)).canSetPickupPlan)
     }
 
     @Test
@@ -99,10 +121,13 @@ class AccessTest {
     }
 
     @Test
-    fun calendarTabDisappearsWhenEventsAndMenuAreOff() {
-        val features = Feature.entries - Feature.EVENTS - Feature.MENU
-        val access = Access(Fixtures.me(Role.GUARDIAN, features = features))
-        assertFalse(Tab.CALENDAR in tabsFor(access))
+    fun tabsNeverRepeatAndAlwaysEndWithMenu() {
+        for (role in Role.entries) {
+            val tabs = tabsFor(Access(Fixtures.me(role)))
+            assertEquals(tabs.distinct(), tabs, "$role")
+            assertEquals(Tab.MORE, tabs.last(), "$role")
+            assertTrue(tabs.size <= 4, "$role: $tabs")
+        }
     }
 
     @Test
@@ -110,7 +135,7 @@ class AccessTest {
         // Yemek listesi kendi ekranında: yalnız yemek listesi açık kurumda takvim sekmesi yok, Menü'den açılır.
         val access = Access(Fixtures.me(Role.GUARDIAN, features = Feature.entries - Feature.EVENTS))
         assertTrue(access.showMenu)
-        assertFalse(Tab.CALENDAR in tabsFor(access))
+        assertEquals(listOf(Tab.HOME, Tab.FEED, Tab.NOTIFICATIONS, Tab.MORE), tabsFor(access))
     }
 
     @Test

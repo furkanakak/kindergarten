@@ -393,6 +393,90 @@ object AppText {
 
     /** Bütün anahtarlar: sunucu ve Platform Yönetimi düzenleyicisi bu listeyi kullanır. */
     // ---- design ----
+    val akisAdSoyad = TextKey("akis.ad_soyad", "Ad soyad")
+    val akisAdSoyadIstegeBagli = TextKey("akis.ad_soyad_istege_bagli", "Ad soyad (isteğe bağlı)")
+    val akisAidatTakibi = TextKey("akis.aidat_takibi", "Aidat takibi")
+    val akisAlacak = TextKey("akis.alacak", "{0} alacak")
+    val akisAlacakKaydedildi = TextKey("akis.alacak_kaydedildi", "Kaydedildi: {0} alacak")
+    val akisAlbumler = TextKey("akis.albumler", "Albümler")
+    val akisAlerji = TextKey("akis.alerji", "Alerji: {0}")
+    val akisAnaSayfa = TextKey("akis.ana_sayfa", "Ana sayfa")
+    val akisAnketBaslik = TextKey("akis.anket_baslik", "Anket: {0}")
+    val akisAnneYaDaBaba = TextKey("akis.anne_ya_da_baba", "Anne ya da baba")
+    val akisAyarlar = TextKey("akis.ayarlar", "Ayarlar")
+    val akisBaskaBiri = TextKey("akis.baska_biri", "Başka biri")
+    val akisBaskaBiriAlacak = TextKey("akis.baska_biri_alacak", "Başka biri alacak")
+    val akisBekleniyor = TextKey("akis.bekleniyor", "Bekleniyor")
+    val akisBekleyenDozYok = TextKey("akis.bekleyen_doz_yok", "Bekleyen doz yok")
+    val akisBekleyenYok = TextKey("akis.bekleyen_yok", "Bekleyen bir şey yok.")
+    val akisBekleyenler = TextKey("akis.bekleyenler", "Bekleyenler")
+    val akisBildirim = TextKey("akis.bildirim", "Bildirim")
+    val akisBugunIlacYok = TextKey("akis.bugun_ilac_yok", "Bugün ilaç yok")
+    val akisBugunkuTeslimler = TextKey("akis.bugunku_teslimler", "Bugünkü teslimler")
+    val akisBugunkuYemek = TextKey("akis.bugunku_yemek", "Bugünkü yemek")
+    val akisCikislar = TextKey("akis.cikislar", "Çıkışlar")
+    val akisCocuk = TextKey("akis.cocuk", "Çocuk")
+    val akisCocukAra = TextKey("akis.cocuk_ara", "Çocuk ara")
+    val akisCocukSayisi = TextKey("akis.cocuk_sayisi", "{0} çocuk")
+    val akisCocuklar = TextKey("akis.cocuklar", "Çocuklar")
+    val akisCocuklarimVeKurumlarim = TextKey("akis.cocuklarim_ve_kurumlarim", "Çocuklarım ve kurumlarım")
+    val akisDegistir = TextKey("akis.degistir", "Değiştir")
+    val akisDevam = TextKey("akis.devam", "Devam")
+    val akisDigerYetkililer = TextKey("akis.diger_yetkililer", "Diğer yetkili kişiler")
+    val akisDozBekliyor = TextKey("akis.doz_bekliyor", "{0} doz bekliyor")
+    val akisDozlarVerildi = TextKey("akis.dozlar_verildi", "Dozlar verildi")
+    val akisDuyuruBaslik = TextKey("akis.duyuru_baslik", "Duyuru: {0}")
+    val akisDuyuruYap = TextKey("akis.duyuru_yap", "Duyuru yap")
+    val akisEposta = TextKey("akis.eposta", "E-posta")
+    val akisEtkinligiAc = TextKey("akis.etkinligi_ac", "Etkinliği aç")
+    val akisEtkinlik = TextKey("akis.etkinlik", "Etkinlik")
+    val akisEtkinlikTakvimi = TextKey("akis.etkinlik_takvimi", "Etkinlik takvimi")
+    val akisGeldiSayisi = TextKey("akis.geldi_sayisi", "{0}/{1} geldi")
+    val akisGirildiSayisi = TextKey("akis.girildi_sayisi", "{0}/{1} girildi")
+    val akisGonderiler = TextKey("akis.gonderiler", "Gönderiler")
+    val akisGunlukRapor = TextKey("akis.gunluk_rapor", "Günlük rapor")
+    val akisHenuzGelmedi = TextKey("akis.henuz_gelmedi", "{0} henüz gelmedi")
+    val akisHenuzIsaretlenmedi = TextKey("akis.henuz_isaretlenmedi", "Henüz işaretlenmedi")
+    val akisHesap = TextKey("akis.hesap", "Hesap")
+    val akisIlacTalimati = TextKey("akis.ilac_talimati", "İlaç: {0}")
+    val akisIletisim = TextKey("akis.iletisim", "İletişim")
+    val akisKaydedildi = TextKey("akis.kaydedildi", "Kaydedildi")
+    val akisKayitlar = TextKey("akis.kayitlar", "Kayıtlar")
+    val akisKimAlacak = TextKey("akis.kim_alacak", "Bugün {0}'i kim alacak?")
+    val akisKimAlacakSec = TextKey("akis.kim_alacak_sec", "Kim alacak? Seçin")
+    val akisKimNeYedi = TextKey("akis.kim_ne_yedi", "Kim ne yedi")
+    val akisKisiEkle = TextKey("akis.kisi_ekle", "Kişi ekle")
+    val akisKisiYok = TextKey("akis.kisi_yok", "Henüz kimse eklenmedi")
+    val akisListedeYok = TextKey("akis.listede_yok", "Listede yok")
+    val akisListeyiAc = TextKey("akis.listeyi_ac", "Listeyi aç")
+    val akisMedyaSayisi = TextKey("akis.medya_sayisi", "{0} fotoğraf / video")
+    val akisOgle = TextKey("akis.ogle", "Öğle: {0}")
+    val akisPlanKaydi = TextKey("akis.plan_kaydi", "{0} · {1} kaydedildi. Öğretmen görür.")
+    val akisPlanNotu = TextKey("akis.plan_notu", "Seçiminiz hemen kaydedilir ve öğretmen görür.")
+    val akisPlanlama = TextKey("akis.planlama", "Planlama")
+    val akisProfil = TextKey("akis.profil", "Profil")
+    val akisProfilFotografi = TextKey("akis.profil_fotografi", "Profil fotoğrafı")
+    val akisSinifSec = TextKey("akis.sinif_sec", "Sınıf seç")
+    val akisSinifYok = TextKey("akis.sinif_yok", "Size atanmış sınıf yok.")
+    val akisSonGun = TextKey("akis.son_gun", "Son gün: {0}")
+    val akisTelefonIstegeBagli = TextKey("akis.telefon_istege_bagli", "Telefon (isteğe bağlı)")
+    val akisTema = TextKey("akis.tema", "Tema")
+    val akisTemaAcik = TextKey("akis.tema_acik", "Açık")
+    val akisTemaKoyu = TextKey("akis.tema_koyu", "Koyu")
+    val akisTemaNotu = TextKey("akis.tema_notu", "Seçim bu cihazda saklanır.")
+    val akisTemaSistem = TextKey("akis.tema_sistem", "Sistem")
+    val akisTeslimAlabilecekler = TextKey("akis.teslim_alabilecekler", "Teslim alabilecek kişiler")
+    val akisTeslimEdildiSaat = TextKey("akis.teslim_edildi_saat", "Teslim edildi · {0}")
+    val akisTeslimSayisi = TextKey("akis.teslim_sayisi", "{0}/{1} teslim")
+    val akisVeliBildirimiYok = TextKey("akis.veli_bildirimi_yok", "Veli bugün için kimin alacağını bildirmedi.")
+    val akisVeliPlani = TextKey("akis.veli_plani", "Veli: {0}")
+    val akisYakinlik = TextKey("akis.yakinlik", "Yakınlık")
+    val akisYakinlikIstegeBagli = TextKey("akis.yakinlik_istege_bagli", "Yakınlık (isteğe bağlı)")
+    val akisYeni = TextKey("akis.yeni", "Yeni")
+    val akisYeniFotograflar = TextKey("akis.yeni_fotograflar", "Yeni fotoğraflar")
+    val akisYeniMesaj = TextKey("akis.yeni_mesaj", "Yeni mesaj: {0}")
+    val akisYoklamadaBekleniyor = TextKey("akis.yoklamada_bekleniyor", "Yoklamada işaretlenmedi")
+    val akisYoklamayiAc = TextKey("akis.yoklamayi_ac", "Yoklamayı aç")
     val v2formsSaat = TextKey("v2forms.saat", "Saat")
     val v2formsSonOdemeGunu = TextKey("v2forms.son_odeme_gunu", "Son ödeme günü")
     val v2formsKapanisIstegeBagli = TextKey("v2forms.kapanis_istege_bagli", "Kapanış (isteğe bağlı)")
@@ -481,6 +565,90 @@ object AppText {
 
     val all: List<TextKey> by lazy {
         listOf(
+            akisAdSoyad,
+            akisAdSoyadIstegeBagli,
+            akisAidatTakibi,
+            akisAlacak,
+            akisAlacakKaydedildi,
+            akisAlbumler,
+            akisAlerji,
+            akisAnaSayfa,
+            akisAnketBaslik,
+            akisAnneYaDaBaba,
+            akisAyarlar,
+            akisBaskaBiri,
+            akisBaskaBiriAlacak,
+            akisBekleniyor,
+            akisBekleyenDozYok,
+            akisBekleyenYok,
+            akisBekleyenler,
+            akisBildirim,
+            akisBugunIlacYok,
+            akisBugunkuTeslimler,
+            akisBugunkuYemek,
+            akisCikislar,
+            akisCocuk,
+            akisCocukAra,
+            akisCocukSayisi,
+            akisCocuklar,
+            akisCocuklarimVeKurumlarim,
+            akisDegistir,
+            akisDevam,
+            akisDigerYetkililer,
+            akisDozBekliyor,
+            akisDozlarVerildi,
+            akisDuyuruBaslik,
+            akisDuyuruYap,
+            akisEposta,
+            akisEtkinligiAc,
+            akisEtkinlik,
+            akisEtkinlikTakvimi,
+            akisGeldiSayisi,
+            akisGirildiSayisi,
+            akisGonderiler,
+            akisGunlukRapor,
+            akisHenuzGelmedi,
+            akisHenuzIsaretlenmedi,
+            akisHesap,
+            akisIlacTalimati,
+            akisIletisim,
+            akisKaydedildi,
+            akisKayitlar,
+            akisKimAlacak,
+            akisKimAlacakSec,
+            akisKimNeYedi,
+            akisKisiEkle,
+            akisKisiYok,
+            akisListedeYok,
+            akisListeyiAc,
+            akisMedyaSayisi,
+            akisOgle,
+            akisPlanKaydi,
+            akisPlanNotu,
+            akisPlanlama,
+            akisProfil,
+            akisProfilFotografi,
+            akisSinifSec,
+            akisSinifYok,
+            akisSonGun,
+            akisTelefonIstegeBagli,
+            akisTema,
+            akisTemaAcik,
+            akisTemaKoyu,
+            akisTemaNotu,
+            akisTemaSistem,
+            akisTeslimAlabilecekler,
+            akisTeslimEdildiSaat,
+            akisTeslimSayisi,
+            akisVeliBildirimiYok,
+            akisVeliPlani,
+            akisYakinlik,
+            akisYakinlikIstegeBagli,
+            akisYeni,
+            akisYeniFotograflar,
+            akisYeniMesaj,
+            akisYoklamadaBekleniyor,
+            akisYoklamayiAc,
             v2formsSaat,
             v2formsSonOdemeGunu,
             v2formsKapanisIstegeBagli,

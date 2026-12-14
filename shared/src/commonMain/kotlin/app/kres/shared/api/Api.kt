@@ -25,7 +25,7 @@ import kotlinx.serialization.serializer
  * Platform Yönetimi uç noktaları [PlatformApi] nesnesindedir.
  */
 
-private inline fun <reified Res : Any> get(
+private inline fun <reified Res> get(
     path: String, tag: String, summary: String,
     roles: Set<Role>? = null, permission: Permission? = null, feature: Feature? = null,
     query: List<QueryParam> = emptyList(), authenticated: Boolean = true, allowWithoutConsent: Boolean = false,
@@ -278,6 +278,11 @@ object Api {
     val updatePickupPerson = send<SavePickupPersonRequest, PickupPersonDto>(HttpVerb.PUT, "/api/pickup-people/{pickupPersonId}", "Teslim zinciri", "Yetkili kişiyi düzelt", feature = HANDOVER)
     val removePickupPerson = delete("/api/pickup-people/{pickupPersonId}", "Teslim zinciri", "Yetkili kişiyi listeden çıkar (geçmiş teslim kayıtları kalır)", feature = HANDOVER)
 
+    // ---- Velinin bugünkü teslim planı ("Bugün kim alacak?") ----
+    val pickupPlan = get<PickupPlanDto?>("/api/participants/{participantId}/pickup-plan", "Teslim zinciri", "Velinin bugün için bildirdiği teslim planı (yoksa null; veli ya da kapsamdaki personel)", feature = HANDOVER)
+    val savePickupPlan = send<PickupPlanRequest, PickupPlanDto>(HttpVerb.PUT, "/api/participants/{participantId}/pickup-plan", "Teslim zinciri", "Veli bugün çocuğu kimin alacağını bildirir (gün başına tek kayıt, üzerine yazılır)", setOf(GUARDIAN), feature = HANDOVER)
+    val groupPickupPlans = get<List<PickupPlanDto>>("/api/groups/{groupId}/pickup-plans", "Teslim zinciri", "Sınıfın bugünkü teslim planları", ALL_STAFF, feature = HANDOVER)
+
     // ---- Sağlık kartı ----
     val healthCard = get<HealthCardDto>("/api/participants/{participantId}/health-card", "Sağlık kartı", "Alerjiler, kronik durumlar, acil durum kişileri", feature = HEALTH_CARD)
     val saveHealthCard = send<SaveHealthCardRequest, HealthCardDto>(HttpVerb.PUT, "/api/participants/{participantId}/health-card", "Sağlık kartı", "Kartı kaydet (sağlık rızası gerekir)", feature = HEALTH_CARD)
@@ -443,6 +448,7 @@ object Api {
         groupHandovers, participantHandovers, recordHandover, deleteHandover,
         transportRoutes, createRoute, updateRoute, deleteRoute, routeDay,
         pickupPeople, addPickupPerson, updatePickupPerson, removePickupPerson,
+        pickupPlan, savePickupPlan, groupPickupPlans,
         healthCard, saveHealthCard,
         groupSleep, startSleep, endSleep, updateSleep, deleteSleep, participantSleep,
         preRegistrationForm, submitPreRegistration, preRegistrations, approvePreRegistration, rejectPreRegistration,
