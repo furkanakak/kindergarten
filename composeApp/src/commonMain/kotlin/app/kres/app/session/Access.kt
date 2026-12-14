@@ -1,5 +1,7 @@
 package app.kres.app.session
 
+import app.kres.shared.i18n.TextKey
+import app.kres.shared.i18n.AppText
 import app.kres.shared.api.Api
 import app.kres.shared.api.Endpoint
 import app.kres.shared.model.Feature
@@ -117,9 +119,12 @@ class Access(val me: MeResponse) {
     val timeZone: TimeZone = runCatching { TimeZone.of(me.organization.timezone) }.getOrDefault(TimeZone.currentSystemDefault())
 }
 
-enum class ClassroomSection(val title: String) {
-    ATTENDANCE("Yoklama"),
-    MEALS("Yemek"),
-    MEDICATION("İlaç"),
-    HANDOVER("Teslim"),
+enum class ClassroomSection(private val text: TextKey) {
+    ATTENDANCE(AppText.classroomYoklama),
+    MEALS(AppText.classroomYemek),
+    MEDICATION(AppText.classroomIlac),
+    HANDOVER(AppText.classroomTeslim),
+    ;
+
+    val title: String get() = text()
 }

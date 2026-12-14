@@ -1,5 +1,6 @@
 package app.kres.app.ui.common
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -85,7 +86,7 @@ fun Page(
                 navigationIcon = {
                     if (onBack != null) {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Geri")
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = AppText.commonGeri())
                         }
                     }
                 },
@@ -126,7 +127,7 @@ fun ErrorState(message: String, onRetry: () -> Unit, modifier: Modifier = Modifi
     ) {
         Text(message, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onRetry) { Text("Tekrar dene") }
+        Button(onClick = onRetry) { Text(AppText.commonTekrarDene()) }
     }
 }
 
@@ -222,11 +223,11 @@ fun DateSwitcher(
 ) {
     Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onChange(date.minus(DatePeriod(days = 1))) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Önceki gün")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = AppText.commonOncekiGun())
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                if (date == today) "Bugün" else Format.dayName(date.dayOfWeek),
+                if (date == today) AppText.commonBugun() else Format.dayName(date.dayOfWeek),
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -236,10 +237,10 @@ fun DateSwitcher(
             onClick = { onChange(date.plus(DatePeriod(days = 1))) },
             enabled = allowFuture || date < today,
         ) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Sonraki gün")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = AppText.commonSonrakiGun())
         }
         if (date != today) {
-            TextButton(onClick = { onChange(today) }) { Text("Bugün") }
+            TextButton(onClick = { onChange(today) }) { Text(AppText.commonBugun()) }
         }
     }
 }
@@ -290,6 +291,6 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
         confirmButton = {
             TextButton(onClick = onConfirm) { Text(confirm, color = MaterialTheme.colorScheme.error) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

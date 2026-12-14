@@ -1,5 +1,6 @@
 package app.kres.app.ui.notifications
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -111,16 +112,16 @@ fun NotificationsScreen(container: AppContainer, access: Access, onBack: () -> U
     val zone = access.timeZone
 
     Page(
-        title = "Bildirimler",
+        title = AppText.commonBildirimler(),
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
-        actions = { TextButton(onClick = vm::markAllRead) { Text("Tümünü okundu say") } },
+        actions = { TextButton(onClick = vm::markAllRead) { Text(AppText.notificationsTumunuOkunduSay()) } },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.items, onRetry = vm::load) { items ->
                 LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding) {
-                    if (items.isEmpty()) item { EmptyState("Bildirim yok") }
+                    if (items.isEmpty()) item { EmptyState(AppText.notificationsBildirimYok()) }
                     items(items, key = { it.id }) { item ->
                         Row(
                             Modifier.fillMaxWidth().clickable {

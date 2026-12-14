@@ -1,5 +1,6 @@
 package app.kres.app.ui.classroom
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -104,7 +105,7 @@ class AttendanceViewModel(
         _state.update { it.copy(saving = true) }
         viewModelScope.launch {
             attempt { classroom.saveAttendance(groupId, date, pending.map { (id, status) -> AttendanceMark(id, status) }) }
-                .onSuccess { saved -> _state.update { it.copy(entries = LoadState.Ready(saved), pending = emptyMap(), saving = false, message = "Yoklama kaydedildi") } }
+                .onSuccess { saved -> _state.update { it.copy(entries = LoadState.Ready(saved), pending = emptyMap(), saving = false, message = AppText.classroomYoklamaKaydedildi()) } }
                 .onFailure { e -> _state.update { it.copy(saving = false, message = e.userMessage()) } }
         }
     }
@@ -135,11 +136,11 @@ internal fun AttendanceSection(
                 item {
                     val present = entries.count { state.statusOf(it) == AttendanceStatus.PRESENT }
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("$present / ${entries.size} geldi", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-                        if (editable) TextButton(onClick = vm::markRestPresent) { Text("Kalanlar geldi") }
+                        Text(AppText.classroomGeldi(present, entries.size), style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        if (editable) TextButton(onClick = vm::markRestPresent) { Text(AppText.classroomKalanlarGeldi()) }
                     }
                 }
-                if (entries.isEmpty()) item { EmptyState("Bu sınıfta kayıtlı çocuk yok") }
+                if (entries.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
                 items(entries, key = { it.participantId }) { entry ->
                     AttendanceRow(entry, state.statusOf(entry), editable, access.timeZone, onMark = { vm.mark(entry, it) })
                     HorizontalDivider()
@@ -149,7 +150,7 @@ internal fun AttendanceSection(
                 ExtendedFloatingActionButton(
                     onClick = vm::save,
                     modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-                ) { Text(if (state.saving) "Kaydediliyor…" else "Kaydet (${state.pending.size})") }
+                ) { Text(if (state.saving) AppText.classroomKaydediliyor() else AppText.classroomKaydet(state.pending.size)) }
             }
         }
     }
@@ -168,20 +169,20 @@ private fun AttendanceRow(
             Column(Modifier.weight(1f)) {
                 Text(entry.participantName, fontWeight = FontWeight.Medium)
                 entry.checkInAt?.let {
-                    Text("Geliş ${Format.time(it, zone)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(AppText.classroomGelis(Format.time(it, zone)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             if (editable) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = status == AttendanceStatus.PRESENT, onClick = { onMark(AttendanceStatus.PRESENT) }, label = { Text("Geldi") })
-                    FilterChip(selected = status == AttendanceStatus.ABSENT, onClick = { onMark(AttendanceStatus.ABSENT) }, label = { Text("Gelmedi") })
+                    FilterChip(selected = status == AttendanceStatus.PRESENT, onClick = { onMark(AttendanceStatus.PRESENT) }, label = { Text(AppText.classroomGeldi2()) })
+                    FilterChip(selected = status == AttendanceStatus.ABSENT, onClick = { onMark(AttendanceStatus.ABSENT) }, label = { Text(AppText.classroomGelmedi()) })
                 }
             } else {
                 StatusPill(
                     when (status) {
-                        AttendanceStatus.PRESENT -> "Geldi"
-                        AttendanceStatus.ABSENT, AttendanceStatus.REPORTED_ABSENT -> "Gelmedi"
-                        AttendanceStatus.UNKNOWN -> "Bekleniyor"
+                        AttendanceStatus.PRESENT -> AppText.classroomGeldi2()
+                        AttendanceStatus.ABSENT, AttendanceStatus.REPORTED_ABSENT -> AppText.classroomGelmedi()
+                        AttendanceStatus.UNKNOWN -> AppText.classroomBekleniyor()
                     },
                     when (status) {
                         AttendanceStatus.PRESENT -> StatusColors.positive
@@ -193,7 +194,7 @@ private fun AttendanceRow(
         }
         if (entry.status == AttendanceStatus.REPORTED_ABSENT || entry.guardianNote != null) {
             Text(
-                "Veli bildirdi: gelmeyecek" + (entry.guardianNote?.let { " · $it" } ?: ""),
+                AppText.classroomVeliBildirdiGelmeyecek() + (entry.guardianNote?.let { " · $it" } ?: ""),
                 style = MaterialTheme.typography.bodySmall,
                 color = StatusColors.warning,
             )

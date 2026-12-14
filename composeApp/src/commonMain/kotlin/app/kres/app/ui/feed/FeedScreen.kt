@@ -1,5 +1,6 @@
 package app.kres.app.ui.feed
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -22,7 +23,7 @@ import app.kres.app.session.Access
 import app.kres.app.ui.common.Page
 import app.kres.shared.model.MediaDto
 
-private enum class FeedPart(val title: String) { ANNOUNCEMENTS("Duyurular"), MEDIA("Fotoğraf ve video") }
+private enum class FeedPart(val title: String) { ANNOUNCEMENTS(AppText.feedDuyurular()), MEDIA(AppText.feedFotografVeVideo()) }
 
 /** "Akış" sekmesi: duyurular ve etkinlik fotoğrafları / videoları. Kapalı modülün bölümü görünmez. */
 @OptIn(ExperimentalMaterial3Api::class) // SecondaryTabRow
@@ -36,7 +37,7 @@ fun FeedScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto) 
     val part = parts[selected.coerceIn(parts.indices)]
     var message by remember { mutableStateOf<String?>(null) }
 
-    Page(title = "Akış", message = message, onMessageShown = { message = null }) { padding ->
+    Page(title = AppText.feedAkis(), message = message, onMessageShown = { message = null }) { padding ->
         Column(Modifier.fillMaxSize().padding(padding), horizontalAlignment = Alignment.CenterHorizontally) {
             // Sekmeler ve içerik aynı genişlikte; fotoğraf ızgarası geniş ekranda daha çok sütun alsın diye 960dp.
             if (parts.size > 1) {

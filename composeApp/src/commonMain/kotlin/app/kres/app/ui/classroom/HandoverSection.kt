@@ -1,5 +1,6 @@
 package app.kres.app.ui.classroom
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -139,8 +140,8 @@ internal fun HandoverSection(
 
     LoadStateView(state.rows, onRetry = vm::load) { rows ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding) {
-            if (!isToday) item { SectionHint("Geçmiş günün kayıtları. Yeni kayıt yalnızca bugün için yapılabilir.") }
-            if (rows.isEmpty()) item { EmptyState("Bu sınıfta kayıtlı çocuk yok") }
+            if (!isToday) item { SectionHint(AppText.classroomGecmisGununKayitlariYeniKayit()) }
+            if (rows.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
             items(rows, key = { it.child.id }) { row ->
                 Column(Modifier.fillMaxWidth().padding(vertical = 10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -148,7 +149,7 @@ internal fun HandoverSection(
                             Text("${row.child.firstName} ${row.child.lastName}", fontWeight = FontWeight.Medium)
                             val last = row.last
                             Text(
-                                if (last == null) "Kayıt yok" else "${last.type.title} · ${Format.time(last.at, access.timeZone)}" +
+                                if (last == null) AppText.classroomKayitYok() else "${last.type.title} · ${Format.time(last.at, access.timeZone)}" +
                                     (last.personName?.let { " · $it" } ?: ""),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -161,8 +162,8 @@ internal fun HandoverSection(
                             OutlinedButton(
                                 onClick = { vm.record(row.child, RecordHandoverRequest(HandoverType.ARRIVED)) },
                                 enabled = !state.busy,
-                            ) { Text("Okula ulaştı") }
-                            OutlinedButton(onClick = { pickupFor = row.child }, enabled = !state.busy) { Text("Teslim edildi") }
+                            ) { Text(AppText.classroomOkulaUlasti()) }
+                            OutlinedButton(onClick = { pickupFor = row.child }, enabled = !state.busy) { Text(AppText.classroomTeslimEdildi()) }
                         }
                     }
                 }
@@ -191,17 +192,17 @@ private fun PickupDialog(childName: String, onDismiss: () -> Unit, onConfirm: (R
     var note by remember { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("$childName kime teslim edildi?") },
+        title = { Text(AppText.classroomKimeTeslimEdildi(childName)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(person, { person = it }, label = { Text("Teslim alanın adı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(person, { person = it }, label = { Text(AppText.classroomTeslimAlaninAdi()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("Anne", "Baba", "Büyükanne", "Büyükbaba", "Servis").forEach { option ->
+                    listOf(AppText.classroomAnne(), AppText.classroomBaba(), AppText.classroomBuyukanne(), AppText.classroomBuyukbaba(), AppText.classroomServis()).forEach { option ->
                         FilterChip(selected = relation == option, onClick = { relation = option }, label = { Text(option) })
                     }
                 }
-                OutlinedTextField(relation, { relation = it }, label = { Text("Yakınlığı") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(note, { note = it }, label = { Text("Not (isteğe bağlı)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(relation, { relation = it }, label = { Text(AppText.classroomYakinligi()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, { note = it }, label = { Text(AppText.commonNotIstegeBagli()) }, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -217,8 +218,8 @@ private fun PickupDialog(childName: String, onDismiss: () -> Unit, onConfirm: (R
                     )
                 },
                 enabled = person.isNotBlank(),
-            ) { Text("Kaydet") }
+            ) { Text(AppText.commonKaydet()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

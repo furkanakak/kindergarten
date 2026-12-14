@@ -1,5 +1,6 @@
 package app.kres.app.ui.auth
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -108,13 +109,13 @@ fun LoginScreen(
             }
             Text(title, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             Spacer(Modifier.height(4.dp))
-            Text("Veli Uygulaması ve Kurum Paneli", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(AppText.authVeliUygulamasiVeKurumPaneli(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(32.dp))
 
             OutlinedTextField(
                 value = state.email,
                 onValueChange = vm::onEmailChange,
-                label = { Text("E-posta") },
+                label = { Text(AppText.authEPosta()) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
                 modifier = Modifier.fillMaxWidth(),
@@ -123,7 +124,7 @@ fun LoginScreen(
             OutlinedTextField(
                 value = state.password,
                 onValueChange = vm::onPasswordChange,
-                label = { Text("Şifre") },
+                label = { Text(AppText.authSifre()) },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
@@ -142,17 +143,17 @@ fun LoginScreen(
 
             Spacer(Modifier.height(20.dp))
             Button(onClick = vm::submit, enabled = state.canSubmit, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Giriş yap")
+                if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(AppText.authGirisYap())
             }
             Spacer(Modifier.height(12.dp))
             OutlinedButton(onClick = onInvite, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                Text("Davet kodum var")
+                Text(AppText.authDavetKodumVar())
             }
 
             if (container.config.isLocalServer) {
                 Spacer(Modifier.height(24.dp))
                 Text(
-                    "Geliştirme sunucusu: ${container.config.apiBaseUrl}",
+                    AppText.authGelistirmeSunucusu(container.config.apiBaseUrl),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

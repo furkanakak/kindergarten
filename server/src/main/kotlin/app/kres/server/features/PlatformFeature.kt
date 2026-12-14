@@ -3,7 +3,6 @@ package app.kres.server.features
 import app.kres.server.auth.LoginThrottle
 import app.kres.server.auth.Passwords
 import app.kres.server.auth.PlatformPrincipal
-import app.kres.server.core.Branding
 import app.kres.server.core.*
 import app.kres.server.db.*
 import app.kres.shared.api.PlatformApi
@@ -216,6 +215,36 @@ fun ApiRegistry.platformFeature(s: Services) {
         val dto = Branding.replaceLogo(s, orgId, body.dataBase64)
         dbQuery { audit(s, platform, "organization.logo", orgId, if (body.dataBase64 == null) "Logo kaldırıldı" else "Logo değiştirildi") }
         dto
+    }
+
+    handle(PlatformApi.platformLanguages) { dbQuery { TextPacks.languages(includeDisabled = true) } }
+
+    handle(PlatformApi.createLanguage) {
+        dbQuery {
+            val dto = TextPacks.create(body, s.clock.now())
+            audit(s, platform, "language.create", null, "Dil eklendi: ${dto.name} (${dto.code})")
+            dto
+        }
+    }
+
+    handle(PlatformApi.updateLanguage) {
+        val locale = pathString("locale")
+        dbQuery {
+            val dto = TextPacks.updateLanguage(locale, body, s.clock.now())
+            audit(s, platform, "language.update", null, "${dto.name} (${dto.code}): ${if (dto.enabled) "açık" else "kapalı"}")
+            dto
+        }
+    }
+
+    handle(PlatformApi.texts) { dbQuery { TextPacks.entries(pathString("locale")) } }
+
+    handle(PlatformApi.updateTexts) {
+        val locale = pathString("locale")
+        dbQuery {
+            val (dto, count) = TextPacks.update(locale, body.changes, platform.principal.userId, s.clock.now())
+            audit(s, platform, "texts.publish", null, "$locale dil paketi sürüm ${dto.version}: $count metin")
+            dto
+        }
     }
 
     handle(PlatformApi.addNote) {

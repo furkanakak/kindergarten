@@ -1,5 +1,6 @@
 package app.kres.app.ui.health
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -108,7 +109,7 @@ class ChildVaccinationsViewModel(
                 if (existing == null) children.createVaccination(childId, request) else children.updateVaccination(existing.id, request)
             }
                 .onSuccess {
-                    _state.update { it.copy(saving = false, message = if (existing == null) "Aşı kaydı eklendi" else "Aşı kaydı güncellendi") }
+                    _state.update { it.copy(saving = false, message = if (existing == null) AppText.healthAsiKaydiEklendi() else AppText.healthAsiKaydiGuncellendi()) }
                     onDone()
                     load() // sıralama ve durum sunucuda hesaplanır
                 }
@@ -121,7 +122,7 @@ class ChildVaccinationsViewModel(
         viewModelScope.launch {
             attempt { children.deleteVaccination(vaccination.id) }
                 .onSuccess {
-                    _state.update { it.copy(saving = false, message = "${vaccination.vaccine} kaydı silindi") }
+                    _state.update { it.copy(saving = false, message = AppText.healthKaydiSilindi(vaccination.vaccine)) }
                     load()
                 }
                 .onFailure { e -> fail(e) }
@@ -145,7 +146,7 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
     var deleting by remember { mutableStateOf<VaccinationDto?>(null) }
 
     Page(
-        title = "Aşı kartı",
+        title = AppText.commonAsiKarti(),
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
@@ -154,7 +155,7 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
                 ExtendedFloatingActionButton(
                     onClick = { adding = true },
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text("Aşı ekle") },
+                    text = { Text(AppText.healthAsiEkle()) },
                 )
             }
         },
@@ -165,14 +166,14 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
             }
             if (state.needsHealthConsent) {
                 SectionCard(modifier = Modifier.widthIn(max = 720.dp).padding(horizontal = 16.dp)) {
-                    Text("Aşı ve ilaç kaydı için sağlık verisi açık rızası gerekiyor.")
-                    TextButton(onClick = onOpenPrivacy) { Text("Gizlilik ve izinler") }
+                    Text(AppText.healthAsiVeIlacKaydiIcin())
+                    TextButton(onClick = onOpenPrivacy) { Text(AppText.healthGizlilikVeIzinler()) }
                 }
             }
             Box(Modifier.weight(1f).widthIn(max = 720.dp)) {
                 LoadStateView(state.vaccinations, onRetry = vm::load) { list ->
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        if (list.isEmpty()) item { EmptyState("Aşı kaydı yok. Yapılan ya da yaklaşan aşıları ekleyerek öğretmenin de görmesini sağlayabilirsiniz.") }
+                        if (list.isEmpty()) item { EmptyState(AppText.healthAsiKaydiYokYapilanYa()) }
                         items(list, key = { it.id }) { v ->
                             VaccinationCard(
                                 vaccination = v,
@@ -198,9 +199,9 @@ fun ChildVaccinationsScreen(container: AppContainer, access: Access, onBack: () 
     }
     deleting?.let { v ->
         ConfirmDialog(
-            title = "Kayıt silinsin mi?",
-            text = "${v.vaccine}${v.doseLabel?.let { " ($it)" } ?: ""} kaydı silinecek.",
-            confirm = "Sil",
+            title = AppText.healthKayitSilinsinMi(),
+            text = AppText.healthKaydiSilinecek(v.vaccine, v.doseLabel?.let { " ($it)" } ?: ""),
+            confirm = AppText.healthSil(),
             onConfirm = { vm.delete(v); deleting = null },
             onDismiss = { deleting = null },
         )
@@ -218,14 +219,14 @@ private fun VaccinationCard(vaccination: VaccinationDto, canEdit: Boolean, busy:
         title = vaccination.vaccine + (vaccination.doseLabel?.let { " · $it" } ?: ""),
         trailing = { StatusPill(vaccination.status.title, color) },
     ) {
-        vaccination.administeredOn?.let { Text("Yapıldı: ${Format.date(it)}") }
-        if (vaccination.administeredOn == null) vaccination.dueOn?.let { Text("Son tarih: ${Format.date(it)}") }
+        vaccination.administeredOn?.let { Text(AppText.healthYapildi(Format.date(it))) }
+        if (vaccination.administeredOn == null) vaccination.dueOn?.let { Text(AppText.healthSonTarih(Format.date(it))) }
         vaccination.note?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
-        Text("Giren: ${vaccination.recordedByName}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(AppText.commonGiren(vaccination.recordedByName), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (canEdit) {
             Row {
-                TextButton(onClick = onEdit, enabled = !busy) { Text("Düzelt") }
-                TextButton(onClick = onDelete, enabled = !busy) { Text("Sil") }
+                TextButton(onClick = onEdit, enabled = !busy) { Text(AppText.healthDuzelt()) }
+                TextButton(onClick = onDelete, enabled = !busy) { Text(AppText.healthSil()) }
             }
         }
     }
@@ -248,18 +249,18 @@ private fun VaccinationDialog(existing: VaccinationDto?, busy: Boolean, onDismis
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (existing == null) "Aşı kaydı" else "Aşı kaydını düzelt") },
+        title = { Text(if (existing == null) AppText.healthAsiKaydi() else AppText.healthAsiKaydiniDuzelt()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(vaccine, { vaccine = it }, label = { Text("Aşı (ör. KKK)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(dose, { dose = it }, label = { Text("Doz (ör. 2. doz)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(vaccine, { vaccine = it }, label = { Text(AppText.healthAsiOrKkk()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(dose, { dose = it }, label = { Text(AppText.healthDozOr2Doz()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(done, { done = it }, label = { Text("Yapıldığı gün") }, placeholder = { Text("GG.AA.YYYY") }, singleLine = true, isError = !doneValid, modifier = Modifier.weight(1f))
-                    OutlinedTextField(due, { due = it }, label = { Text("Son tarih") }, placeholder = { Text("GG.AA.YYYY") }, singleLine = true, isError = !dueValid, modifier = Modifier.weight(1f))
+                    OutlinedTextField(done, { done = it }, label = { Text(AppText.healthYapildigiGun()) }, placeholder = { Text("GG.AA.YYYY") }, singleLine = true, isError = !doneValid, modifier = Modifier.weight(1f))
+                    OutlinedTextField(due, { due = it }, label = { Text(AppText.healthSonTarih2()) }, placeholder = { Text("GG.AA.YYYY") }, singleLine = true, isError = !dueValid, modifier = Modifier.weight(1f))
                 }
-                OutlinedTextField(note, { note = it }, label = { Text("Not (isteğe bağlı)") }, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(note, { note = it }, label = { Text(AppText.commonNotIstegeBagli()) }, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Yapılan aşı için yapıldığı günü, yaklaşan aşı için son tarihi yazın.",
+                    AppText.healthYapilanAsiIcinYapildigiGunu(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -279,8 +280,8 @@ private fun VaccinationDialog(existing: VaccinationDto?, busy: Boolean, onDismis
                     )
                 },
                 enabled = valid && !busy,
-            ) { Text("Kaydet") }
+            ) { Text(AppText.commonKaydet()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

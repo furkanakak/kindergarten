@@ -1,5 +1,6 @@
 package app.kres.app.ui.media
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -52,7 +53,7 @@ fun MediaThumbnail(media: MediaDto, onClick: () -> Unit, modifier: Modifier = Mo
                 Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.85f)),
                 contentAlignment = Alignment.Center,
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = "Video", tint = Color.Black)
+                Icon(Icons.Filled.PlayArrow, contentDescription = AppText.mediaVideo(), tint = Color.Black)
             }
         }
     }
@@ -61,7 +62,7 @@ fun MediaThumbnail(media: MediaDto, onClick: () -> Unit, modifier: Modifier = Mo
 /** Fotoğrafı ya da videoyu tam ekranda gösteren sayfa. */
 @Composable
 fun MediaViewerScreen(route: MediaViewerRoute, onBack: () -> Unit) {
-    Page(title = route.caption ?: if (route.isVideo) "Video" else "Fotoğraf", onBack = onBack) { padding ->
+    Page(title = route.caption ?: if (route.isVideo) AppText.mediaVideo() else AppText.mediaFotograf(), onBack = onBack) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
                 if (route.isVideo) {

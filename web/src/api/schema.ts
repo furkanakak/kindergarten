@@ -89,6 +89,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/texts/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Etkin diller ve dil paketi sürümleri */
+        get: operations["getTextsLanguages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/texts/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Dil paketi: sunucuda değiştirilen metinler. since verilirse yalnızca o sürümden sonra değişenler */
+        get: operations["getTextsLocaleId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/me": {
         parameters: {
             query?: never;
@@ -1566,6 +1600,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/languages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bütün diller (kapalılar dahil)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformLanguages"];
+        put?: never;
+        /**
+         * Yeni dil ekle (ör. de, ar); metinleri boş başlar, eksikler Türkçeye düşer
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        post: operations["postPlatformLanguages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/languages/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Dilin adını, yönünü değiştir; dili aç / kapat
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN
+         */
+        put: operations["putPlatformLanguagesLocaleId"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/texts/{locale}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bir dilin bütün metinleri: Türkçe kaynak, gömülü çeviri, sunucudaki değer
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformTextsLocaleId"];
+        /**
+         * Metinleri değiştir ve yeni paket sürümü yayınla (yer tutucular korunmalı)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        put: operations["putPlatformTextsLocaleId"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/organizations/{organizationId}/admins": {
         parameters: {
             query?: never;
@@ -1996,6 +2098,11 @@ export interface components {
             dueOn: string;
             note?: string | null;
         };
+        CreateLanguageRequest: {
+            code: string;
+            name: string;
+            rtl?: boolean;
+        };
         CreateMedicationRequest: {
             name: string;
             dosage: string;
@@ -2217,6 +2324,14 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "PAID" | "OPEN" | "OVERDUE";
+        LanguageDto: {
+            code: string;
+            name: string;
+            /** Format: int32 */
+            version: number;
+            rtl?: boolean;
+            enabled?: boolean;
+        };
         LegalDocumentDto: {
             id: string;
             kind: components["schemas"]["LegalDocumentKind"];
@@ -2640,6 +2755,22 @@ export interface components {
         StartPasswordResetRequest: {
             email: string;
         };
+        TextEntryDto: {
+            key: string;
+            source: string;
+            embedded?: string | null;
+            value?: string | null;
+        };
+        TextPackDto: {
+            locale: string;
+            /** Format: int32 */
+            version: number;
+            full: boolean;
+            entries: {
+                [key: string]: string;
+            };
+            removed?: string[];
+        };
         ThreadDto: {
             id: string;
             participantId: string;
@@ -2675,6 +2806,11 @@ export interface components {
         UpdateFeaturesRequest: {
             enabled: components["schemas"]["Feature"][];
         };
+        UpdateLanguageRequest: {
+            name: string;
+            enabled: boolean;
+            rtl?: boolean;
+        };
         UpdateLogoRequest: {
             dataBase64?: string | null;
         };
@@ -2708,6 +2844,11 @@ export interface components {
             phone?: string | null;
             permissions?: components["schemas"]["Permission"][];
             groupIds?: string[];
+        };
+        UpdateTextsRequest: {
+            changes: {
+                [key: string]: string | null;
+            };
         };
         UploadRulesDto: {
             photoContentTypes: string[];
@@ -2791,6 +2932,7 @@ export type CreateFeePeriodRequest = components['schemas']['CreateFeePeriodReque
 export type CreateInstitutionAdminRequest = components['schemas']['CreateInstitutionAdminRequest'];
 export type CreateInviteRequest = components['schemas']['CreateInviteRequest'];
 export type CreateInvoiceRequest = components['schemas']['CreateInvoiceRequest'];
+export type CreateLanguageRequest = components['schemas']['CreateLanguageRequest'];
 export type CreateMedicationRequest = components['schemas']['CreateMedicationRequest'];
 export type CreateOrganizationRequest = components['schemas']['CreateOrganizationRequest'];
 export type CreateOrganizationResponse = components['schemas']['CreateOrganizationResponse'];
@@ -2819,6 +2961,7 @@ export type InviteDto = components['schemas']['InviteDto'];
 export type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
 export type InvoiceDto = components['schemas']['InvoiceDto'];
 export type InvoiceStatus = components['schemas']['InvoiceStatus'];
+export type LanguageDto = components['schemas']['LanguageDto'];
 export type LegalDocumentDto = components['schemas']['LegalDocumentDto'];
 export type LegalDocumentKind = components['schemas']['LegalDocumentKind'];
 export type LoginRequest = components['schemas']['LoginRequest'];
@@ -2884,17 +3027,21 @@ export type StaffMemberDto = components['schemas']['StaffMemberDto'];
 export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto'];
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
+export type TextEntryDto = components['schemas']['TextEntryDto'];
+export type TextPackDto = components['schemas']['TextPackDto'];
 export type ThreadDto = components['schemas']['ThreadDto'];
 export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
 export type UpdateBrandingRequest = components['schemas']['UpdateBrandingRequest'];
 export type UpdateEventRequest = components['schemas']['UpdateEventRequest'];
 export type UpdateFeatureOverridesRequest = components['schemas']['UpdateFeatureOverridesRequest'];
 export type UpdateFeaturesRequest = components['schemas']['UpdateFeaturesRequest'];
+export type UpdateLanguageRequest = components['schemas']['UpdateLanguageRequest'];
 export type UpdateLogoRequest = components['schemas']['UpdateLogoRequest'];
 export type UpdateMedicationRequest = components['schemas']['UpdateMedicationRequest'];
 export type UpdateOrganizationRequest = components['schemas']['UpdateOrganizationRequest'];
 export type UpdateParticipantRequest = components['schemas']['UpdateParticipantRequest'];
 export type UpdateStaffRequest = components['schemas']['UpdateStaffRequest'];
+export type UpdateTextsRequest = components['schemas']['UpdateTextsRequest'];
 export type UploadRulesDto = components['schemas']['UploadRulesDto'];
 export type UploadTicket = components['schemas']['UploadTicket'];
 export type UpsertMenuRequest = components['schemas']['UpsertMenuRequest'];
@@ -3051,6 +3198,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrandingDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getTextsLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getTextsLocaleId: {
+        parameters: {
+            query?: {
+                /** @description Cihazdaki paket sürümü; 0 ya da yoksa tamamı */
+                since?: number;
+            };
+            header?: never;
+            path: {
+                locale: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextPackDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
@@ -6081,6 +6291,169 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrandingDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformLanguages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putPlatformLanguagesLocaleId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locale: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLanguageRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformTextsLocaleId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locale: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TextEntryDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putPlatformTextsLocaleId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                locale: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateTextsRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LanguageDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409) */

@@ -1,9 +1,12 @@
 package app.kres.app
 
+import androidx.compose.ui.text.intl.Locale
 import app.kres.app.config.AppConfig
 import app.kres.app.data.network.ApiClient
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.data.repository.BrandingCache
+import app.kres.app.data.repository.RemoteTextSource
+import app.kres.app.data.repository.TextRepository
 import app.kres.app.data.repository.ChildRepository
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.data.repository.CommunityRepository
@@ -58,6 +61,10 @@ class AppContainer(
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
 
     val brandingCache = BrandingCache(platform.cacheStore)
+
+    /** Dil ve metinler: açılışta cihazdaki paket hemen uygulanır, sunucudan sonra tazelenir. */
+    val texts = TextRepository(RemoteTextSource(api), platform.cacheStore, deviceLanguage = { Locale.current.toLanguageTag() })
+        .also { it.start() }
 
     val navigator = AppNavigator()
 

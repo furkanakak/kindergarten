@@ -38,6 +38,7 @@ const navigation: { href: string; label: string; endpoint: Endpoint }[] = [
   { href: "/platform/paketler", label: "Paketler", endpoint: "GET /api/platform/plans" },
   { href: "/platform/duyurular", label: "Duyurular", endpoint: "GET /api/platform/announcements" },
   { href: "/platform/faturalar", label: "Faturalar", endpoint: "GET /api/platform/invoices" },
+  { href: "/platform/metinler", label: "Diller ve metinler", endpoint: "GET /api/platform/languages" },
   { href: "/platform/kayit", label: "Değişiklik kaydı", endpoint: "GET /api/platform/audit" },
 ];
 

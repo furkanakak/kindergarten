@@ -1,5 +1,6 @@
 package app.kres.app.ui.feed
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -86,7 +87,7 @@ class AnnouncementsViewModel(private val community: CommunityRepository) : ViewM
             attempt { community.createAnnouncement(request) }
                 .onSuccess { created ->
                     val list = listOf(created) + _state.value.items.valueOrNull.orEmpty()
-                    _state.update { it.copy(items = LoadState.Ready(list), publishing = false, message = "Duyuru yayınlandı") }
+                    _state.update { it.copy(items = LoadState.Ready(list), publishing = false, message = AppText.feedDuyuruYayinlandi()) }
                     onDone()
                 }
                 .onFailure { e -> _state.update { it.copy(publishing = false, message = e.userMessage()) } }
@@ -109,11 +110,11 @@ internal fun AnnouncementsPart(container: AppContainer, access: Access, showMess
     Box(Modifier.fillMaxSize()) {
         LoadStateView(state.items, onRetry = vm::load) { items ->
             LazyColumn(Modifier.fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (items.isEmpty()) item { EmptyState("Henüz duyuru yok") }
+                if (items.isEmpty()) item { EmptyState(AppText.feedHenuzDuyuruYok()) }
                 items(items, key = { it.id }) { item ->
                     SectionCard(title = item.title) {
                         Text(
-                            listOfNotNull(item.groupName ?: "Tüm kurum", item.createdByName, Format.dateTime(item.createdAt, access.timeZone))
+                            listOfNotNull(item.groupName ?: AppText.commonTumKurum(), item.createdByName, Format.dateTime(item.createdAt, access.timeZone))
                                 .joinToString(" · "),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -128,7 +129,7 @@ internal fun AnnouncementsPart(container: AppContainer, access: Access, showMess
             ExtendedFloatingActionButton(
                 onClick = { composing = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Duyuru") },
+                text = { Text(AppText.feedDuyuru()) },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
             )
         }
@@ -156,20 +157,20 @@ private fun AnnouncementDialog(
     var groupId by remember { mutableStateOf(access.defaultAudience()) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yeni duyuru") },
+        title = { Text(AppText.feedYeniDuyuru()) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AudiencePicker(access, groupId, onChange = { groupId = it })
-                OutlinedTextField(title, { title = it }, label = { Text("Başlık") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(body, { body = it }, label = { Text("Metin") }, minLines = 4, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(title, { title = it }, label = { Text(AppText.commonBaslik()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(body, { body = it }, label = { Text(AppText.feedMetin()) }, minLines = 4, modifier = Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
             TextButton(
                 onClick = { onPublish(CreateAnnouncementRequest(title.trim(), body.trim(), groupId)) },
                 enabled = !busy && title.isNotBlank() && body.isNotBlank(),
-            ) { Text("Yayınla") }
+            ) { Text(AppText.commonYayinla()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

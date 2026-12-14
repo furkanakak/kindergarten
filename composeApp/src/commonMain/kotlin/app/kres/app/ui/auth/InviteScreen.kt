@@ -1,5 +1,6 @@
 package app.kres.app.ui.auth
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -104,14 +105,14 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
     val vm = viewModel { InviteViewModel(container.authRepository, container.session) }
     val state by vm.state.collectAsStateWithLifecycle()
 
-    Page(title = "Davet kodu", onBack = onBack) { padding ->
+    Page(title = AppText.authDavetKodu(), onBack = onBack) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(Modifier.widthIn(max = 420.dp)) {
                 Text(
-                    "Kreşinizin size gönderdiği davet kodunu girin.",
+                    AppText.authKresinizinSizeGonderdigiDavetKodunu(),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -119,7 +120,7 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
                 OutlinedTextField(
                     value = state.code,
                     onValueChange = vm::onCodeChange,
-                    label = { Text("Davet kodu") },
+                    label = { Text(AppText.authDavetKodu()) },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Characters),
                     modifier = Modifier.fillMaxWidth(),
@@ -129,18 +130,18 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
                 if (preview == null) {
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = vm::checkCode, enabled = state.canCheckCode, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Kodu kontrol et")
+                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(AppText.authKoduKontrolEt())
                     }
                 } else {
                     Spacer(Modifier.height(16.dp))
                     SectionCard(title = preview.organizationName) {
-                        Text("${preview.participantFirstName} için ${preview.relation.lowercase()} daveti", style = MaterialTheme.typography.bodyLarge)
+                        Text(AppText.authIcinDaveti(preview.participantFirstName, preview.relation.lowercase()), style = MaterialTheme.typography.bodyLarge)
                     }
                     Spacer(Modifier.height(16.dp))
                     OutlinedTextField(
                         value = state.displayName,
                         onValueChange = vm::onNameChange,
-                        label = { Text("Adınız soyadınız") },
+                        label = { Text(AppText.authAdinizSoyadiniz()) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
                         modifier = Modifier.fillMaxWidth(),
@@ -149,7 +150,7 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
                     OutlinedTextField(
                         value = state.email,
                         onValueChange = vm::onEmailChange,
-                        label = { Text("E-posta") },
+                        label = { Text(AppText.authEPosta()) },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
@@ -158,7 +159,7 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
                     OutlinedTextField(
                         value = state.password,
                         onValueChange = vm::onPasswordChange,
-                        label = { Text("Şifre (en az ${InviteViewModel.MIN_PASSWORD} karakter)") },
+                        label = { Text(AppText.authSifreEnAzKarakter(InviteViewModel.MIN_PASSWORD)) },
                         singleLine = true,
                         visualTransformation = PasswordVisualTransformation(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
@@ -166,7 +167,7 @@ fun InviteScreen(container: AppContainer, onBack: () -> Unit) {
                     )
                     Spacer(Modifier.height(16.dp))
                     Button(onClick = vm::redeem, enabled = state.canRedeem, modifier = Modifier.fillMaxWidth().height(48.dp)) {
-                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text("Hesabımı aç")
+                        if (state.busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp) else Text(AppText.authHesabimiAc())
                     }
                 }
 

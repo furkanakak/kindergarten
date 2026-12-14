@@ -70,4 +70,5 @@ Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (b
 - [KVKK: aydınlatma ve açık rıza](docs/kvkk.md)
 - [Canlıya geçiş: PostgreSQL, Cloudflare R2, FCM](docs/canliya-gecis.md)
 - Sunucu ortam değişkenleri: [`server/.env.example`](server/.env.example)
+- [Metinler, diller ve marka (sunucudan yönetim)](docs/metinler-ve-diller.md)
 - [Web: açık konular](docs/web-acik-konular.md)

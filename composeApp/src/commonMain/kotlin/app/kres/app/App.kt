@@ -1,5 +1,11 @@
 package app.kres.app
 
+import app.kres.shared.model.BrandingDto
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.runtime.key
+import androidx.compose.runtime.CompositionLocalProvider
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,29 +65,52 @@ fun KresApp(container: AppContainer) {
     }
     val branding = signedInBranding ?: loginBranding
 
+    // Dil paketi değişince (sunucudan yeni sürüm ya da kullanıcının dil seçimi) ekranlar yeniden kurulur;
+    // Android'in dil değişince ekranı yeniden oluşturması gibi. Sağdan sola dillerde yerleşim de çevrilir.
+    val textRevision by container.texts.revision.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { container.texts.refresh() }
+    val rtl = container.texts.languages().firstOrNull { it.code == container.texts.locale }?.rtl == true
+
     KresTheme(branding?.palette) {
-        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            when (val current = state) {
-                SessionState.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
+        key(textRevision) {
+            CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                    Screens(container, state, loginBranding, onLoginBranding = { loginBranding = it }, onRetry = {
+                        scope.launch { container.session.restore() }
+                    })
                 }
-
-                SessionState.SignedOut -> AuthFlow(container, cached = loginBranding, onBranding = { loginBranding = it })
-
-                is SessionState.Unreachable -> Unreachable(
-                    message = current.message,
-                    onRetry = { scope.launch { container.session.restore() } },
-                    onSignOut = container.session::signOut,
-                )
-
-                is SessionState.SignedIn ->
-                    if (current.needsConsent) {
-                        ConsentScreen(container, mandatory = true, onBack = null)
-                    } else {
-                        MainShell(container, current.access)
-                    }
             }
         }
+    }
+}
+
+@Composable
+private fun Screens(
+    container: AppContainer,
+    state: SessionState,
+    loginBranding: BrandingDto?,
+    onLoginBranding: (BrandingDto) -> Unit,
+    onRetry: () -> Unit,
+) {
+    when (state) {
+        SessionState.Starting -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+
+        SessionState.SignedOut -> AuthFlow(container, cached = loginBranding, onBranding = onLoginBranding)
+
+        is SessionState.Unreachable -> Unreachable(
+            message = state.message,
+            onRetry = onRetry,
+            onSignOut = container.session::signOut,
+        )
+
+        is SessionState.SignedIn ->
+            if (state.needsConsent) {
+                ConsentScreen(container, mandatory = true, onBack = null)
+            } else {
+                MainShell(container, state.access)
+            }
     }
 }
 
@@ -94,7 +123,7 @@ private fun Unreachable(message: String, onRetry: () -> Unit, onSignOut: () -> U
     ) {
         Text(message, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
-        Button(onClick = onRetry) { Text("Tekrar dene") }
-        TextButton(onClick = onSignOut) { Text("Çıkış yap") }
+        Button(onClick = onRetry) { Text(AppText.commonTekrarDene()) }
+        TextButton(onClick = onSignOut) { Text(AppText.commonCikisYap()) }
     }
 }

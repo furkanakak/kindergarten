@@ -147,6 +147,7 @@ fun Application.kresModule(s: Services) {
         feesFeature(s)
         notificationsFeature(s)
         vaccinationsFeature(s)
+        textsFeature(s)
         platformFeature(s)
         verifyComplete()
     }

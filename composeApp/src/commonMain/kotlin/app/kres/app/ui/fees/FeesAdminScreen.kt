@@ -1,5 +1,6 @@
 package app.kres.app.ui.fees
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,7 +90,7 @@ class FeesAdminViewModel(private val fees: FeesRepository) : ViewModel() {
             attempt { fees.createPeriod(request) }
                 .onSuccess { created ->
                     val list = listOf(created) + _state.value.periods.valueOrNull.orEmpty()
-                    _state.update { it.copy(periods = LoadState.Ready(list), saving = false, message = "Dönem açıldı, borçlar yazıldı") }
+                    _state.update { it.copy(periods = LoadState.Ready(list), saving = false, message = AppText.feesDonemAcildiBorclarYazildi()) }
                     onDone()
                 }
                 .onFailure { e -> _state.update { it.copy(saving = false, message = e.userMessage()) } }
@@ -106,7 +107,7 @@ fun FeesAdminScreen(container: AppContainer, onBack: (() -> Unit)?, onOpenPeriod
     var creating by remember { mutableStateOf(false) }
 
     Page(
-        title = "Aidat yönetimi",
+        title = AppText.commonAidatYonetimi(),
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
@@ -114,21 +115,21 @@ fun FeesAdminScreen(container: AppContainer, onBack: (() -> Unit)?, onOpenPeriod
             ExtendedFloatingActionButton(
                 onClick = { creating = true },
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                text = { Text("Dönem aç") },
+                text = { Text(AppText.feesDonemAc()) },
             )
         },
     ) { padding ->
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.periods, onRetry = vm::load) { periods ->
                 LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (periods.isEmpty()) item { EmptyState("Henüz aidat dönemi açılmadı") }
+                    if (periods.isEmpty()) item { EmptyState(AppText.feesHenuzAidatDonemiAcilmadi()) }
                     items(periods, key = { it.id }) { period ->
                         SectionCard(title = period.name, modifier = Modifier.clickable { onOpenPeriod(period) }) {
-                            Text("${Format.money(period.amountKurus)} · son ödeme ${Format.date(period.dueDate)}", style = MaterialTheme.typography.bodyMedium)
+                            Text(AppText.feesSonOdeme(Format.money(period.amountKurus), Format.date(period.dueDate)), style = MaterialTheme.typography.bodyMedium)
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 8.dp)) {
-                                StatusPill("${period.paidCount} ödendi", StatusColors.positive)
-                                StatusPill("${period.unpaidCount} ödenmedi", StatusColors.neutral)
-                                if (period.overdueCount > 0) StatusPill("${period.overdueCount} gecikmiş", StatusColors.negative)
+                                StatusPill(AppText.feesOdendi4(period.paidCount), StatusColors.positive)
+                                StatusPill(AppText.feesOdenmedi(period.unpaidCount), StatusColors.neutral)
+                                if (period.overdueCount > 0) StatusPill(AppText.feesGecikmis(period.overdueCount), StatusColors.negative)
                             }
                         }
                     }
@@ -152,14 +153,14 @@ private fun PeriodDialog(busy: Boolean, onDismiss: () -> Unit, onCreate: (Create
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Yeni aidat dönemi") },
+        title = { Text(AppText.feesYeniAidatDonemi()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Ad (ör. Ocak 2027)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(amount, { amount = it }, label = { Text("Tutar (₺, ör. 12.500,00)") }, singleLine = true, isError = amount.isNotBlank() && kurus == null, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(name, { name = it }, label = { Text(AppText.feesAdOrOcak2027()) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(amount, { amount = it }, label = { Text(AppText.feesTutarOr1250000()) }, singleLine = true, isError = amount.isNotBlank() && kurus == null, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(due, { due = it }, label = { Text("Son ödeme (GG.AA.YYYY)") }, singleLine = true, isError = due.isNotBlank() && dueDate == null, modifier = Modifier.fillMaxWidth())
                 Text(
-                    "Dönem açılınca tüm aktif çocuklara bu tutarda borç yazılır.",
+                    AppText.feesDonemAcilincaTumAktifCocuklara(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -169,9 +170,9 @@ private fun PeriodDialog(busy: Boolean, onDismiss: () -> Unit, onCreate: (Create
             TextButton(
                 onClick = { onCreate(CreateFeePeriodRequest(name.trim(), kurus!!, dueDate!!)) },
                 enabled = !busy && name.isNotBlank() && kurus != null && kurus > 0 && dueDate != null,
-            ) { Text("Aç") }
+            ) { Text(AppText.feesAc()) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }
 

@@ -1,5 +1,6 @@
 package app.kres.app.ui.consent
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -123,12 +124,12 @@ fun ConsentScreen(container: AppContainer, mandatory: Boolean, onBack: (() -> Un
     val message by vm.message.collectAsStateWithLifecycle()
 
     Page(
-        title = "KVKK ve gizlilik",
+        title = AppText.commonKvkkVeGizlilik(),
         onBack = onBack,
         message = message,
         onMessageShown = vm::messageShown,
         actions = {
-            if (mandatory) TextButton(onClick = container.session::signOut) { Text("Çıkış") }
+            if (mandatory) TextButton(onClick = container.session::signOut) { Text(AppText.consentCikis()) }
         },
     ) { padding ->
         LoadStateView(documents, onRetry = vm::load, modifier = Modifier.padding(padding)) { docs ->
@@ -141,10 +142,10 @@ fun ConsentScreen(container: AppContainer, mandatory: Boolean, onBack: (() -> Un
                     item {
                         Text(
                             if (mandatory) {
-                                "Devam etmeden önce kişisel verilerinizin nasıl işlendiğini okuyun. " +
-                                    "Açık rıza metinlerini onaylamak zorunda değilsiniz; onaylamazsanız yalnızca o işlem yapılmaz."
+                                AppText.consentDevamEtmedenOnceKisiselVerilerinizin() +
+                                    AppText.consentAcikRizaMetinleriniOnaylamakZorunda()
                             } else {
-                                "Açık rıza kararlarınızı istediğiniz zaman değiştirebilirsiniz."
+                                AppText.consentAcikRizaKararlariniziIstediginizZaman()
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -162,7 +163,7 @@ fun ConsentScreen(container: AppContainer, mandatory: Boolean, onBack: (() -> Un
                             enabled = allDecided,
                             modifier = Modifier.fillMaxWidth().padding(16.dp).height(48.dp),
                         ) {
-                            Text(if (allDecided) "Devam et" else "Devam etmek için her metne karar verin")
+                            Text(if (allDecided) AppText.consentDevamEt() else AppText.consentDevamEtmekIcinHerMetne())
                         }
                     }
                 }
@@ -180,17 +181,17 @@ private fun LegalDocumentCard(doc: LegalDocumentDto, busy: Boolean, onDecide: (B
         title = doc.title,
         trailing = {
             when {
-                decision == null -> StatusPill("Karar bekleniyor", StatusColors.warning)
-                doc.kind == LegalDocumentKind.PRIVACY_NOTICE -> StatusPill("Okundu", StatusColors.positive)
-                decision.accepted -> StatusPill("Onaylandı", StatusColors.positive)
-                else -> StatusPill("Onaylanmadı", StatusColors.neutral)
+                decision == null -> StatusPill(AppText.consentKararBekleniyor(), StatusColors.warning)
+                doc.kind == LegalDocumentKind.PRIVACY_NOTICE -> StatusPill(AppText.consentOkundu(), StatusColors.positive)
+                decision.accepted -> StatusPill(AppText.consentOnaylandi(), StatusColors.positive)
+                else -> StatusPill(AppText.consentOnaylanmadi(), StatusColors.neutral)
             }
         },
     ) {
         Text(
             when (doc.kind) {
-                LegalDocumentKind.PRIVACY_NOTICE -> "Aydınlatma metni · sürüm ${doc.version}"
-                LegalDocumentKind.EXPLICIT_CONSENT -> "Açık rıza: ${doc.purpose.title} · sürüm ${doc.version}"
+                LegalDocumentKind.PRIVACY_NOTICE -> AppText.consentAydinlatmaMetniSurum(doc.version)
+                LegalDocumentKind.EXPLICIT_CONSENT -> AppText.consentAcikRizaSurum(doc.purpose.title, doc.version)
             },
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,11 +202,11 @@ private fun LegalDocumentCard(doc: LegalDocumentDto, busy: Boolean, onDecide: (B
             style = MaterialTheme.typography.bodyMedium,
         )
         if (doc.body.length > PREVIEW_LENGTH) {
-            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "Daha az göster" else "Tamamını oku") }
+            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) AppText.consentDahaAzGoster() else AppText.consentTamaminiOku()) }
         }
         decision?.let {
             Text(
-                "Karar tarihi: ${Format.dateTime(it.decidedAt, TimeZone.currentSystemDefault())}",
+                AppText.consentKararTarihi(Format.dateTime(it.decidedAt, TimeZone.currentSystemDefault())),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -215,15 +216,15 @@ private fun LegalDocumentCard(doc: LegalDocumentDto, busy: Boolean, onDecide: (B
             when (doc.kind) {
                 LegalDocumentKind.PRIVACY_NOTICE ->
                     if (decision?.accepted != true) {
-                        Button(onClick = { onDecide(true) }, enabled = !busy) { Text("Okudum, anladım") }
+                        Button(onClick = { onDecide(true) }, enabled = !busy) { Text(AppText.consentOkudumAnladim()) }
                     }
                 LegalDocumentKind.EXPLICIT_CONSENT -> {
                     if (decision?.accepted != true) {
-                        Button(onClick = { onDecide(true) }, enabled = !busy) { Text("Onaylıyorum") }
+                        Button(onClick = { onDecide(true) }, enabled = !busy) { Text(AppText.consentOnayliyorum()) }
                     }
                     if (decision == null || decision.accepted) {
                         OutlinedButton(onClick = { onDecide(false) }, enabled = !busy) {
-                            Text(if (decision == null) "Onaylamıyorum" else "Rızamı geri al")
+                            Text(if (decision == null) AppText.consentOnaylamiyorum() else AppText.consentRizamiGeriAl())
                         }
                     }
                 }

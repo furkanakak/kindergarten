@@ -1,5 +1,6 @@
 package app.kres.app.ui.messages
 
+import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -142,7 +143,7 @@ fun ThreadsScreen(container: AppContainer, access: Access, onBack: () -> Unit, o
     }
 
     Page(
-        title = "Mesajlar",
+        title = AppText.commonMesajlar(),
         onBack = onBack,
         message = state.message,
         onMessageShown = vm::messageShown,
@@ -151,7 +152,7 @@ fun ThreadsScreen(container: AppContainer, access: Access, onBack: () -> Unit, o
                 ExtendedFloatingActionButton(
                     onClick = vm::startNew,
                     icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(if (access.isGuardian) "Öğretmene yaz" else "Veliye yaz") },
+                    text = { Text(if (access.isGuardian) AppText.messagesOgretmeneYaz() else AppText.messagesVeliyeYaz()) },
                 )
             }
         },
@@ -159,7 +160,7 @@ fun ThreadsScreen(container: AppContainer, access: Access, onBack: () -> Unit, o
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state.threads, onRetry = vm::load) { threads ->
                 LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), contentPadding = ContentPadding) {
-                    if (threads.isEmpty()) item { EmptyState("Henüz mesaj yok") }
+                    if (threads.isEmpty()) item { EmptyState(AppText.messagesHenuzMesajYok()) }
                     items(threads, key = { it.id }) { thread ->
                         ThreadRow(thread, access) { onOpenThread(thread) }
                         HorizontalDivider()
@@ -172,17 +173,17 @@ fun ThreadsScreen(container: AppContainer, access: Access, onBack: () -> Unit, o
     when (val picker = state.picker) {
         ThreadsViewModel.Picker.Closed -> Unit
         is ThreadsViewModel.Picker.Child -> ChoiceDialog(
-            title = "Hangi çocuk için?",
+            title = AppText.messagesHangiCocukIcin(),
             options = picker.children,
             label = { "${it.firstName} ${it.lastName}" },
             onChoose = vm::childChosen,
             onDismiss = vm::closePicker,
         )
         is ThreadsViewModel.Picker.Guardian -> ChoiceDialog(
-            title = "${picker.child.firstName} · hangi veli?",
+            title = AppText.messagesHangiVeli(picker.child.firstName),
             options = picker.guardians,
             label = { "${it.displayName} (${it.relation})" },
-            empty = "Bu çocuğun kayıtlı velisi yok",
+            empty = AppText.messagesBuCocugunKayitliVelisiYok(),
             onChoose = { vm.guardianChosen(picker.child, it) },
             onDismiss = vm::closePicker,
         )
@@ -218,7 +219,7 @@ private fun <T> ChoiceDialog(
     label: (T) -> String,
     onChoose: (T) -> Unit,
     onDismiss: () -> Unit,
-    empty: String = "Seçilecek kimse yok",
+    empty: String = AppText.messagesSecilecekKimseYok(),
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -237,6 +238,6 @@ private fun <T> ChoiceDialog(
             }
         },
         confirmButton = {},
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Vazgeç") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(AppText.commonVazgec()) } },
     )
 }

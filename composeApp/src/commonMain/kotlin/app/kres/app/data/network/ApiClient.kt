@@ -1,5 +1,6 @@
 package app.kres.app.data.network
 
+import app.kres.shared.i18n.AppText
 import app.kres.app.data.storage.TokenStore
 import app.kres.shared.api.Endpoint
 import app.kres.shared.api.HttpVerb
@@ -100,7 +101,7 @@ class ApiClient(
             }
         }
         if (!response.status.isSuccess()) {
-            throw ApiException(response.status.value, "upload_failed", "Dosya yüklenemedi (${response.status.value})")
+            throw ApiException(response.status.value, "upload_failed", AppText.commonDosyaYuklenemedi(response.status.value))
         }
     }
 
@@ -130,7 +131,7 @@ class ApiClient(
             return try {
                 json.decodeFromString(endpoint.response, text)
             } catch (e: SerializationException) {
-                throw ApiException(response.status.value, ApiException.BAD_RESPONSE, "Sunucudan beklenmeyen bir yanıt geldi")
+                throw ApiException(response.status.value, ApiException.BAD_RESPONSE, AppText.commonSunucudanBeklenmeyenBirYanitGeldi())
             }
         }
         throw errorFrom(response, text, endpoint)
@@ -148,7 +149,7 @@ class ApiClient(
         return ApiException(
             status = status,
             code = error?.code ?: "http_$status",
-            message = error?.message ?: "İstek başarısız oldu ($status)",
+            message = error?.message ?: AppText.commonIstekBasarisizOldu(status),
         )
     }
 
@@ -160,7 +161,7 @@ class ApiClient(
     } catch (e: ApiException) {
         throw e
     } catch (e: Exception) {
-        throw ApiException(0, ApiException.NETWORK, "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.")
+        throw ApiException(0, ApiException.NETWORK, AppText.commonSunucuyaUlasilamadiInternetBaglantiniziKontrol())
     }
 
     private fun HttpVerb.toKtor(): HttpMethod = when (this) {
