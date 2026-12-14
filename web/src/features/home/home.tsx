@@ -9,7 +9,10 @@ import { formatWeekday } from "@/lib/format";
 import { ChildToday } from "@/features/today/child-today";
 import { Empty } from "@/components/ui/feedback";
 import { Card, PageHeader } from "@/components/ui/layout";
+import type { CSSProperties } from "react";
 
+/** Kısayol kartlarının yumuşak pastel tonları (Şeker Bulut modül renkleri). */
+const PASTELS = ["#4fcfae", "#ffc54d", "#a68bff", "#5dbbff", "#ff8a65"];
 export function Home() {
   const { viewer } = useSession();
   return isGuardian(viewer) ? <GuardianHome /> : <StaffHome />;
@@ -58,9 +61,13 @@ function StaffHome() {
       <section>
         <h2 className="mb-3 font-semibold">Kısayollar</h2>
         <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          {shortcuts.map((item) => (
+          {shortcuts.map((item, index) => (
             <li key={item.href}>
-              <Link href={item.href} className="block rounded-xl border border-stone-200 bg-white p-4 font-medium shadow-sm hover:border-brand">
+              <Link
+                href={item.href}
+                style={{ "--tint": PASTELS[index % PASTELS.length] } as CSSProperties}
+                className="block rounded-[22px] bg-[color-mix(in_srgb,var(--tint)_14%,#fff)] p-4 font-semibold text-stone-800 transition hover:bg-[color-mix(in_srgb,var(--tint)_24%,#fff)]"
+              >
                 {item.label}
               </Link>
             </li>

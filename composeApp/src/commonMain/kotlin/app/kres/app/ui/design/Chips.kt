@@ -7,6 +7,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -48,8 +49,8 @@ import app.kres.app.ui.theme.darken
 internal fun candyFill(brand: Color) = Brush.verticalGradient(listOf(brand.copy(alpha = 0.78f).compositeOver(Color.White), brand))
 
 /**
- * Şeker çip: seçilince marka renginde dolar, alttan gölgeli olur ve yaylanarak hafifçe yükselir; seçili değilken
- * çerçevesiz, açık zeminli. Material `FilterChip` ile aynı kullanım (selected, onClick, label).
+ * Şeker çip: seçilince düz, baskın marka rengine dolar; seçili değilken markanın çok açık tonunda. Dokununca balon
+ * gibi içe çöker, bırakınca yaylanarak hafifçe taşıp yerine oturur. Material `FilterChip` ile aynı kullanım.
  */
 @Composable
 fun FilterChip(
@@ -61,24 +62,31 @@ fun FilterChip(
 ) {
     val brand = MaterialTheme.colorScheme.primary
     val tokens = LocalSekerBulut.current
-    val lift by animateFloatAsState(if (selected) 1f else 0f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMediumLow))
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val bubble by animateFloatAsState(
+        targetValue = if (pressed) 0.9f else 1f,
+        animationSpec = spring(dampingRatio = 0.35f, stiffness = Spring.StiffnessMedium),
+    )
+    val fill by animateColorAsState(if (selected) brand else brand.copy(alpha = 0.1f).compositeOver(tokens.surface2))
     val content by animateColorAsState(if (selected) MaterialTheme.colorScheme.onPrimary else tokens.ink)
-    val fill = candyFill(brand)
-    val ledge = brand.darken(0.38f)
-    val idle = brand.copy(alpha = 0.06f).compositeOver(tokens.surface2)
     Box(
         modifier
-            .padding(bottom = 4.dp)
-            .graphicsLayer { translationY = -2.dp.toPx() * lift }
-            .alpha(if (enabled) 1f else 0.5f)
-            .drawBehind {
-                val r = CornerRadius(size.height / 2)
-                if (lift > 0.01f) drawRoundRect(ledge.copy(alpha = lift), topLeft = Offset(0f, 4.dp.toPx() * lift), size = size, cornerRadius = r)
-                drawRoundRect(idle, size = size, cornerRadius = r)
-                if (lift > 0.01f) drawRoundRect(fill, size = size, cornerRadius = r, alpha = lift)
+            .graphicsLayer {
+                scaleX = bubble
+                scaleY = bubble
             }
+            .alpha(if (enabled) 1f else 0.5f)
             .clip(RoundedCornerShape(percent = 50))
-            .selectable(selected = selected, enabled = enabled, role = Role.Checkbox, onClick = onClick)
+            .background(fill)
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.Checkbox,
+                interactionSource = interaction,
+                indication = null,
+                onClick = onClick,
+            )
             .height(36.dp)
             .padding(horizontal = 16.dp),
         contentAlignment = Alignment.Center,

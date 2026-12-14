@@ -160,21 +160,25 @@ function Frame({ unread, children }: { unread: number; children: ReactNode }) {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col md:flex-row">
-      <nav aria-label="Ana menü" className="md:w-60 md:shrink-0 md:pt-4">
-        <ul className="flex gap-1 overflow-x-auto p-2 md:flex-col md:overflow-visible">
+      {/* Telefonda altta yüzen ince cam menü; geniş ekranda soldaki sütun. */}
+      <nav
+        aria-label="Ana menü"
+        className="glass fixed inset-x-4 bottom-3 z-30 rounded-[26px] md:static md:w-60 md:shrink-0 md:self-start md:mt-4 md:ml-2"
+      >
+        <ul className="flex gap-1 overflow-x-auto p-1.5 md:flex-col md:overflow-visible md:p-2">
           {items.map((item) => (
             <li key={item.href} className="shrink-0">
               <Link
                 href={item.href}
                 aria-current={isActive(item.href) ? "page" : undefined}
                 className={`flex items-center justify-between gap-2 rounded-full px-4 py-2 text-sm font-semibold whitespace-nowrap transition ${
-                  isActive(item.href) ? "candy bg-brand text-brand-contrast" : "text-stone-700 hover:bg-white"
+                  isActive(item.href) ? "glass-pick" : "text-stone-700 hover:bg-white/70"
                 }`}
               >
                 {item.label}
                 {item.href === "/bildirimler" && unread > 0 && (
                   <span
-                    className={`rounded-full px-1.5 text-xs ${isActive(item.href) ? "bg-white text-brand" : "bg-brand text-brand-contrast"}`}
+                    className="rounded-full bg-brand px-1.5 text-xs text-brand-contrast"
                     aria-label={`${unread} okunmamış`}
                   >
                     {unread}
@@ -185,7 +189,7 @@ function Frame({ unread, children }: { unread: number; children: ReactNode }) {
           ))}
         </ul>
       </nav>
-      <main className="min-w-0 flex-1 p-4 sm:p-6">
+      <main className="min-w-0 flex-1 p-4 pb-28 sm:p-6 sm:pb-28 md:pb-6">
         {isRouteVisible(pathname, viewer) ? children : <Empty>Bu ekran hesabınıza ya da kurumunuzda açık değil.</Empty>}
       </main>
     </div>

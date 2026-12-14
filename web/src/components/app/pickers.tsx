@@ -62,7 +62,7 @@ export function ChildTabs({ items, value, onChange }: { items: ParticipantDto[];
           type="button"
           aria-selected={c.id === value}
           onClick={() => onChange(c.id)}
-          className={`rounded-full px-4 py-1.5 text-sm ${c.id === value ? "bg-brand text-brand-contrast" : "bg-white text-stone-700 ring-1 ring-stone-300"}`}
+          className="chip px-4 py-1.5 text-sm font-semibold"
         >
           {fullName(c)}
         </button>

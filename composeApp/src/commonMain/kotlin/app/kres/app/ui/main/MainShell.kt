@@ -1,14 +1,18 @@
 package app.kres.app.ui.main
 
-import androidx.compose.foundation.background
-import androidx.compose.material3.MaterialTheme
 import app.kres.app.ui.design.NavItem
 import app.kres.app.ui.design.FloatingNavBar
+import app.kres.app.ui.design.FloatingNavBarHeight
+import app.kres.app.ui.design.LocalBottomBarInset
 import app.kres.app.ui.more.LanguageScreen
 import app.kres.shared.i18n.TextKey
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -215,14 +219,22 @@ fun MainShell(container: AppContainer, access: Access) {
                     pickedContent(Modifier.weight(1f))
                 }
             } else {
-                Column(Modifier.fillMaxSize()) {
-                    pickedContent(Modifier.weight(1f))
+                // Cam alt menü içeriğin üstünde yüzer; sayfalar LocalBottomBarInset kadar alttan boşluk bırakır.
+                Box(Modifier.fillMaxSize()) {
+                    val inset = if (showNavigation) {
+                        FloatingNavBarHeight + WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+                    } else {
+                        0.dp
+                    }
+                    CompositionLocalProvider(LocalBottomBarInset provides inset) {
+                        pickedContent(Modifier.fillMaxSize())
+                    }
                     if (showNavigation) {
                         FloatingNavBar(
                             items = tabs.map { NavItem(it.icon, it.title) },
                             selected = tabs.indexOf(currentTab).coerceAtLeast(0),
                             onSelect = { onTabSelected(tabs[it]) },
-                            modifier = Modifier.background(MaterialTheme.colorScheme.background),
+                            modifier = Modifier.align(Alignment.BottomCenter),
                         )
                     }
                 }

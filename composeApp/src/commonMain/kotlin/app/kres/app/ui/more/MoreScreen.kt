@@ -1,5 +1,13 @@
 package app.kres.app.ui.more
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.app.ui.theme.compositeOver
+import app.kres.app.ui.theme.darken
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -27,7 +35,6 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Badge
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -99,6 +106,10 @@ fun MoreScreen(access: Access, onNavigate: (Any) -> Unit, onSignOut: () -> Unit)
     }
 }
 
+/**
+ * Daha menüsünde bir satır: simge kendi pastel balonunda, satırın zemini o rengin çok açık tonu; ayırıcı çizgi yok.
+ * Renk, modül renklerinden ([SekerBulutTokens.c1]–[SekerBulutTokens.c5]) başlığa göre sabit seçilir.
+ */
 @Composable
 private fun MenuItem(
     icon: ImageVector,
@@ -107,17 +118,29 @@ private fun MenuItem(
     showArrow: Boolean = true,
     onClick: () -> Unit,
 ) {
-    Column {
-        Row(
-            Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val tokens = LocalSekerBulut.current
+    val palette = listOf(tokens.c1, tokens.c2, tokens.c3, tokens.c4, tokens.c5)
+    val tint = palette[title.hashCode().mod(palette.size)]
+    val shape = RoundedCornerShape(20.dp)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .clip(shape)
+            .background(tint.copy(alpha = 0.1f).compositeOver(tokens.surface), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(38.dp).background(tint.copy(alpha = 0.24f).compositeOver(tokens.surface), CircleShape),
+            contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(14.dp))
-            Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            if (badge > 0) Badge { Text("$badge") }
-            if (showArrow) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
+            Icon(icon, contentDescription = null, tint = tint.darken(0.35f), modifier = Modifier.size(20.dp))
         }
-        HorizontalDivider()
+        Spacer(Modifier.width(12.dp))
+        Text(title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, color = tokens.ink)
+        if (badge > 0) Badge { Text("$badge") }
+        if (showArrow) Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = tokens.muted)
     }
 }
