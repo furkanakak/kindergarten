@@ -1,6 +1,7 @@
 package app.kres.server
 
 import app.kres.server.db.Invites
+import app.kres.server.db.InviteChildren
 import app.kres.server.db.PhoneCodesTable
 import app.kres.server.db.dbQuery
 import kotlinx.datetime.Clock
@@ -77,19 +78,20 @@ class GuardianInvitesTest {
         val child = newChild(admin, System.nanoTime(), "Tek")
         val phone = ApiClient.nextPhone()
         val first = invite(admin, child, "Anne", phone)
-        // Aynı numaraya yeni davet açılınca öncekisi iptal olur: velinin tek geçerli linki vardır.
+        // Aynı numara yeniden eklenince yeni link açılmaz: velinin kurumda tek geçerli linki vardır.
         val second = invite(admin, child, "Anne", phone)
-        assertEquals("invite_canceled", json(get("/api/auth/invites/$first", "")).str("code"))
+        assertEquals(first, second)
         val list = json(get("/api/participants/$child/invites", admin)).arr
         assertEquals(1, list.count { it.str("status") == "OPEN" })
 
-        // Süresi dolan link kabul edilmez.
+        // Süresi dolan link kabul edilmez; yeniden göndermek yeni link üretir, eskisi iptal olur.
         dbQuery { Invites.update({ Invites.code eq second }) { it[expiresAt] = Clock.System.now() - 1.days } }
         assertEquals("invite_expired", json(get("/api/auth/invites/$second", "")).str("code"))
         assertEquals("EXPIRED", json(get("/api/participants/$child/invites", admin)).arr.first { it.str("code") == second }.str("status"))
+        val third = json(send("POST", "/api/invites/$second/resend", admin, "{}")).str("code")
+        assertEquals("invite_canceled", json(get("/api/auth/invites/$second", "")).str("code"))
 
         // Tek kullanım: kabul edilen link ikinci kez çalışmaz.
-        val third = invite(admin, child, "Anne", phone)
         assertEquals(200, redeem(third, phoneCode(third), "tek.${System.nanoTime()}@ornek.test").status.value)
         assertEquals("invite_used", json(get("/api/auth/invites/$third", "")).str("code"))
         assertEquals(409, redeem(third, "123456", "baska.${System.nanoTime()}@ornek.test").status.value)
@@ -153,10 +155,10 @@ class GuardianInvitesTest {
         dbQuery {
             Invites.insert {
                 it[Invites.code] = legacy; it[orgId] = Invites.select(Invites.orgId).where { Invites.code eq fresh }.single()[Invites.orgId]
-                it[participantId] = java.util.UUID.fromString(child); it[relation] = "Baba"
                 it[createdBy] = adminUser
                 it[createdAt] = Clock.System.now(); it[expiresAt] = Clock.System.now() + 1.days
             }
+            InviteChildren.insert { it[InviteChildren.code] = legacy; it[InviteChildren.participantId] = java.util.UUID.fromString(child); it[InviteChildren.relation] = "Baba" }
         }
         assertFalse(json(get("/api/participants/$child/invites", admin)).arr.first { it.str("code") == legacy }.jsonObject.getValue("requiresPhoneCode").jsonPrimitive.boolean)
         assertEquals(400, send("POST", "/api/invites/$legacy/resend", admin, "{}").status.value)

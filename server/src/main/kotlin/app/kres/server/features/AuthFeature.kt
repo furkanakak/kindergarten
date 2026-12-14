@@ -5,6 +5,7 @@ import app.kres.server.auth.LoginThrottle
 import app.kres.server.auth.Passwords
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.core.*
+import app.kres.server.notify.SmsText
 import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
@@ -12,6 +13,7 @@ import io.ktor.server.request.userAgent
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import java.util.UUID
 import kotlin.time.Duration.Companion.days
 
@@ -57,9 +59,10 @@ fun ApiRegistry.authFeature(s: Services) {
             // Kullanılmış, iptal edilmiş, süresi dolmuş ya da çocuğu silinmiş davet hata döner (çocuğun adı da gösterilmez).
             val invite = Invitations.requireUsable(code, s.clock.now())
             val org = Organizations.selectAll().where { Organizations.id eq invite[Invites.orgId] }.single()
-            val child = Participants.selectAll().where { Participants.id eq invite[Invites.participantId] }.single()
             InvitePreviewResponse(
-                org[Organizations.name], child[Participants.firstName], invite[Invites.relation], invite[Invites.expiresAt],
+                org[Organizations.name],
+                GuardianInvites.children(listOf(code))[code].orEmpty().map { InvitedChild(it.firstName, it.relation) },
+                invite[Invites.expiresAt],
                 phoneVerification = Invitations.needsPhoneCode(s, invite),
                 maskedPhone = invite[Invites.phone]?.let(PhoneCodes::mask),
             )
@@ -207,7 +210,15 @@ fun ApiRegistry.authFeature(s: Services) {
         if (!req.allergies.isNullOrBlank()) {
             conflict("Alerji bilgisi, veli sağlık rızası verdikten sonra çocuğun sağlık kartına girilir", "health_consent_missing")
         }
-        dbQuery {
+        // Kayıtla birlikte girilen veliler: numaralar önceden denetlenir; davetler kayıtla aynı işlemde açılır.
+        val guardians = req.guardians.map { g ->
+            ensure(g.relation.isNotBlank()) { "Velinin yakınlığını yazın (ör. Anne, Baba)" }
+            val phone = SmsText.normalizeTurkishMobile(g.phone)
+                ?: badRequest("Velinin cep numarasını yazın (ör. 0532 111 22 33)", "invalid_phone")
+            Triple(g.relation.trim(), phone, g.name?.trim()?.ifBlank { null })
+        }
+        ensure(guardians.map { it.second }.toSet().size == guardians.size) { "Aynı numara iki kez yazılmış" }
+        val (dto, invites) = dbQuery {
             Access.requireStaffGroup(context, parseUuid(req.groupId, "groupId"))
             val id = UUID.randomUUID()
             Participants.insert {
@@ -221,8 +232,15 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[active] = true
                 it[createdAt] = s.clock.now()
             }
-            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single()
+            val invites = guardians.map { (relation, phone, name) ->
+                GuardianInvites.addGuardian(s, user.orgId, id, relation, phone, name, createdBy = user.userId)
+            }
+            participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single() to invites
         }
+        // Kayıt kaydedildi: davet linkleri SMS ile kendiliğinden gider (veli kurumda bağlıysa uygulamada onay ister).
+        // Kayıt tamamlandı; gönderim hatası kaydı geri almaz (müdür linki çocuğun sayfasından yeniden gönderebilir).
+        invites.forEach { runCatching { GuardianInvites.deliver(s, it, sms = true) } }
+        dto
     }
 
     /*
@@ -241,8 +259,16 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[activeBeforeDelete] = row[Participants.active]
                 it[active] = false
             }
-            // Kullanılmamış davetler kapanır: silinen çocuğa yeni veli bağlanamaz.
-            Invites.deleteWhere { (Invites.participantId eq id) and (Invites.usedAt.isNull()) }
+            // Kullanılmamış davetlerden çocuk çıkarılır (silinen çocuğa yeni veli bağlanamaz); çocuksuz kalan davet silinir.
+            val open = InviteChildren.join(Invites, JoinType.INNER, InviteChildren.code, Invites.code)
+                .select(InviteChildren.code).where { (InviteChildren.participantId eq id) and Invites.usedAt.isNull() }
+                .map { it[InviteChildren.code] }
+            if (open.isNotEmpty()) {
+                InviteChildren.deleteWhere { (participantId eq id) and (code inList open) }
+                Invites.deleteWhere {
+                    (code inList open) and notExists(InviteChildren.selectAll().where { InviteChildren.code eq Invites.code })
+                }
+            }
             RecordAuditLog.write(context, AuditEntity.PARTICIPANT, id, AuditAction.DELETED, now, id, row.participantName)
         }
         OkResponse()
