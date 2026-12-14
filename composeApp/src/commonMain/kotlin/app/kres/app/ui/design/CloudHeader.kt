@@ -24,7 +24,7 @@ import app.kres.app.ui.theme.compositeOver
 @Composable
 fun CloudBackdrop(modifier: Modifier = Modifier, content: @Composable BoxScope.() -> Unit) {
     val brand = MaterialTheme.colorScheme.primary
-    val tint = brand.copy(alpha = 0.16f).compositeOver(MaterialTheme.colorScheme.background)
+    val tint = brand.copy(alpha = 0.2f).compositeOver(Color.White)
     val tokens = LocalSekerBulut.current
     Box(modifier.clip(RoundedCornerShape(bottomStart = 34.dp, bottomEnd = 34.dp)).background(tint)) {
         Canvas(Modifier.matchParentSize()) {
