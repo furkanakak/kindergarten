@@ -13,8 +13,8 @@ Kreş ve anaokulları için üç yüzlü ürün:
 | `shared/` | Ortak modeller, API sözleşmesi (`Api.kt`), izin kuralları. Kotlin Multiplatform | ilk sürüm |
 | `server/` | Ktor sunucusu: PostgreSQL + Flyway, S3 uyumlu medya, FCM bildirim, demo verisi | ilk sürüm |
 | `api/` | Üretilmiş OpenAPI şeması (`openapi.json`) ve istemci kuralları | ilk sürüm |
-| `composeApp/`, `iosApp/` | Compose Multiplatform uygulaması (Android, iOS, masaüstü). Bkz. [composeApp/README.md](composeApp/README.md) | ilk sürüm (iOS denenmedi) |
-| `web/` | Next.js + TypeScript + Tailwind yönetim ve veli paneli | ayrı branch |
+| `composeApp/`, `iosApp/` | Compose Multiplatform uygulaması (Android, iOS, masaüstü). Bkz. [composeApp/README.md](composeApp/README.md) | ilk sürüm (iOS ve macOS yalnızca CI'da denendi) |
+| `web/` | Next.js + TypeScript + Tailwind veli ve kurum paneli (bkz. [web/README.md](web/README.md)) | ilk sürüm |
 | `docs/` | KVKK, canlıya geçiş | |
 
 ## Yerelde çalıştırma
@@ -70,3 +70,4 @@ Demo verisi yalnızca yerelde yüklenir. Canlıda `SEED_DEMO_DATA` açılamaz (b
 - [KVKK: aydınlatma ve açık rıza](docs/kvkk.md)
 - [Canlıya geçiş: PostgreSQL, Cloudflare R2, FCM](docs/canliya-gecis.md)
 - Sunucu ortam değişkenleri: [`server/.env.example`](server/.env.example)
+- [Web: açık konular](docs/web-acik-konular.md)

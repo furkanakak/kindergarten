@@ -1,0 +1,45 @@
+import { endpointAccess, type Endpoint } from "@/api/access.generated";
+import type { Feature, MeResponse, Permission, PlatformRole, Role } from "@/api/schema";
+
+/**
+ * Arayüzün "bunu göstermeli miyim?" sorusu. Kurallar sunucu sözleşmesinden üretilen tablodan gelir;
+ * burada yeni kural yazılmaz. Gizlemek yalnızca kolaylıktır: yetkiyi her zaman sunucu denetler.
+ */
+export interface Viewer {
+  role: Role;
+  permissions: readonly Permission[];
+  features: readonly Feature[];
+}
+
+export function viewerOf(me: MeResponse): Viewer {
+  return { role: me.user.role, permissions: me.user.permissions ?? [], features: me.enabledFeatures };
+}
+
+/** Kullanıcı bu uç noktayı çağırabilir mi (rol, izin ve kurumun açtığı modül)? */
+export function can(viewer: Viewer, endpoint: Endpoint): boolean {
+  const rule = endpointAccess[endpoint];
+  if (rule.realm !== "organization") return false; // Platform uçları kurum oturumuyla çağrılamaz.
+  if (rule.roles && !(rule.roles as readonly Role[]).includes(viewer.role)) return false;
+  if (rule.permission && !viewer.permissions.includes(rule.permission)) return false;
+  if (rule.feature && !viewer.features.includes(rule.feature)) return false;
+  return true;
+}
+
+export function isGuardian(viewer: Viewer): boolean {
+  return viewer.role === "GUARDIAN";
+}
+
+export function hasFeature(viewer: Viewer, feature: Feature): boolean {
+  return viewer.features.includes(feature);
+}
+
+export function hasPermission(viewer: Viewer, permission: Permission): boolean {
+  return viewer.permissions.includes(permission);
+}
+
+/** Platform Yönetimi: bu platform rolü uç noktayı çağırabilir mi? Kurum uçları her zaman hayır. */
+export function canPlatform(role: PlatformRole, endpoint: Endpoint): boolean {
+  const rule = endpointAccess[endpoint];
+  if (rule.realm !== "platform") return false;
+  return !rule.platformRoles || (rule.platformRoles as readonly PlatformRole[]).includes(role);
+}

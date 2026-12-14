@@ -70,12 +70,18 @@ fun ApiRegistry.mediaFeature(s: Services) {
 
     handle(Api.completeUpload) {
         val mediaId = pathId("mediaId")
-        val (key, groupId) = dbQuery {
+        val (row, groupId) = dbQuery {
             val row = Media.selectAll().where { (Media.id eq mediaId) and (Media.orgId eq user.orgId) }.singleOrNull() ?: notFound("Medya bulunamadı")
             Access.requireStaffGroup(user, row[Media.groupId])
-            row[Media.storageKey] to row[Media.groupId]
+            row to row[Media.groupId]
         }
-        if (!s.storage.exists(key)) badRequest("Dosya henüz yüklenmemiş", "upload_missing")
+        val key = row[Media.storageKey]
+        val actualSize = s.storage.sizeOf(key) ?: badRequest("Dosya henüz yüklenmemiş", "upload_missing")
+        // Süreli link boyutu sınırlamaz: bildirilenden farklı (ör. çok daha büyük) dosya kabul edilmez ve silinir.
+        if (actualSize != row[Media.sizeBytes]) {
+            runCatching { s.storage.delete(key) }
+            badRequest("Yüklenen dosyanın boyutu bildirilenle aynı değil; yeniden yükleyin", "upload_size_mismatch")
+        }
         val (dto, tagged, wasPending) = dbQuery {
             val wasPending = Media.update({ (Media.id eq mediaId) and (Media.status eq "PENDING") }) { it[status] = "READY" } > 0
             val dto = mediaDtos(s, Media.selectAll().where { Media.id eq mediaId }.toList()).single()

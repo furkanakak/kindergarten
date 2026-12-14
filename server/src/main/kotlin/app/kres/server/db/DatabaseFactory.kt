@@ -59,6 +59,8 @@ class DatabaseFactory(private val config: DatabaseConfig) : Closeable {
         val result = Flyway.configure()
             .dataSource(dataSource)
             .locations("classpath:db/migration")
+            // Canlı veritabanında "clean" (tüm tabloları silme) hiçbir koşulda çalışmasın.
+            .cleanDisabled(true)
             .load()
             .migrate()
         log.info("Veritabanı şeması güncel: {} göç uygulandı", result.migrationsExecuted)

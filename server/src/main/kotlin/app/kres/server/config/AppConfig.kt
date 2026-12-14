@@ -151,6 +151,9 @@ data class AppConfig(
                 if (storage.driver == StorageDriver.LOCAL) add("Canlıda STORAGE_DRIVER=s3 olmalı (ör. Cloudflare R2)")
                 if (!publicBaseUrl.startsWith("https://")) add("Canlıda PUBLIC_BASE_URL https:// ile başlamalı")
                 if (push == PushDriver.LOG) add("Canlıda PUSH_DRIVER=fcm olmalı")
+                if (!webBaseUrl.startsWith("https://")) add("Canlıda WEB_BASE_URL https:// ile başlamalı (davet ve şifre linkleri buraya gider)")
+                if (corsOrigins.isEmpty()) add("Canlıda CORS_ORIGINS web adresini içermeli (web'den doğrudan medya yükleme)")
+                if (corsOrigins.any { !it.startsWith("https://") }) add("Canlıda CORS_ORIGINS adresleri https:// ile başlamalı")
             }
         }
         require(problems.isEmpty()) { "Yapılandırma hatalı:\n - " + problems.joinToString("\n - ") }

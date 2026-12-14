@@ -1,0 +1,26 @@
+@import "tailwindcss";
+
+/*
+ * Tema. `--brand` kurumun ana rengidir (BrandingDto.primaryColor); oturum açılınca AppShell onu
+ * kurumun rengiyle değiştirir. Kuruma özel (white label) derlemede yalnızca bu değişkenler değişir.
+ */
+:root {
+  --brand: #2f7d6d;
+  --brand-contrast: #ffffff;
+}
+
+@theme inline {
+  --color-brand: var(--brand);
+  --color-brand-contrast: var(--brand-contrast);
+  --color-brand-soft: color-mix(in srgb, var(--brand) 12%, white);
+  --font-sans: var(--font-sans-family), ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-stone-50 text-stone-900 antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}

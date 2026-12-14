@@ -6,6 +6,7 @@ import app.kres.server.config.PushDriver
 import app.kres.server.config.StorageDriver
 import app.kres.server.core.*
 import app.kres.server.db.DatabaseFactory
+import app.kres.server.db.dbQuery
 import app.kres.server.features.*
 import app.kres.server.notify.FcmPushSender
 import app.kres.server.notify.LogPushSender
@@ -31,6 +32,7 @@ import io.ktor.server.plugins.cors.routing.CORS
 import io.ktor.server.plugins.defaultheaders.DefaultHeaders
 import io.ktor.server.plugins.partialcontent.PartialContent
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.httpMethod
 import io.ktor.server.request.path
 import io.ktor.server.response.respondText
 import io.ktor.server.routing.get
@@ -93,6 +95,8 @@ fun Application.kresModule(s: Services) {
     install(CallLogging) {
         level = Level.INFO
         filter { it.request.path().startsWith("/api") }
+        // Adresteki şifre linki token'ı ve davet kodu günlüğe yazılmaz (bkz. LogRedaction).
+        format { call -> "${call.response.status()}: ${call.request.httpMethod.value} - ${LogRedaction.path(call.request.path())}" }
     }
     install(PartialContent)   // Video oynatıcıların ileri sarabilmesi için (yerel depolama)
     install(AutoHeadResponse)
@@ -149,7 +153,15 @@ fun Application.kresModule(s: Services) {
 
     val openApi = ApiJson.encodeToString(kotlinx.serialization.json.JsonObject.serializer(), OpenApi.document(s.config.publicBaseUrl))
     routing {
-        get("/health") { call.respondText("""{"status":"ok"}""", ContentType.Application.Json) }
+        // Yük dengeleyici ve konteyner sağlık denetimi: veritabanına ulaşılamıyorsa 503 döner.
+        get("/health") {
+            val databaseUp = runCatching { dbQuery { exec("SELECT 1") { it.next() } } }.getOrNull() == true
+            call.respondText(
+                if (databaseUp) """{"status":"ok"}""" else """{"status":"database_unavailable"}""",
+                ContentType.Application.Json,
+                if (databaseUp) HttpStatusCode.OK else HttpStatusCode.ServiceUnavailable,
+            )
+        }
         get("/openapi.json") { call.respondText(openApi, ContentType.Application.Json) }
         (s.storage as? LocalObjectStorage)?.routes(this)
         registry.install(this, AUTH_JWT)
