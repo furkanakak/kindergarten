@@ -83,6 +83,7 @@ object EmbeddedTexts {
             "classroom.bugun_gelen_herkese_uygulandi" to "Applied to everyone present today",
             "classroom.buyukanne" to "Grandmother",
             "classroom.buyukbaba" to "Grandfather",
+            "classroom.gecmis_gunler_degistirilemez" to "Past days can't be changed",
             "classroom.gecmis_gunun_kayitlari_yeni_kayit_yalnizca" to "Records of a past day. New records can only be made for today.",
             "classroom.geldi" to "{0} / {1} present",
             "classroom.geldi_2" to "Present",

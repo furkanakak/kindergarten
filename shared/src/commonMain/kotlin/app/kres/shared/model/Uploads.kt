@@ -70,7 +70,8 @@ data class SetEventCoverRequest(val preset: EventCoverPreset)
  * Bağlantı yokken alınan yoklama, cihazda sırayla bekletilir ve bağlantı gelince tek istekte gönderilir.
  * [opId] cihazın ürettiği benzersiz kimliktir: aynı işlem yeniden gönderilirse ikinci kez uygulanmaz.
  * [recordedAt] yoklamanın cihazda alındığı an; sunucudaki kayıt bundan sonra değiştiyse o çocuğun işareti
- * uygulanmaz (çakışma), diğerleri uygulanır.
+ * uygulanmaz (çakışma), diğerleri uygulanır. Yalnızca kurumun bugünü eşitlenir: gece yarısı geçtiyse önceki günün
+ * işlemi [DayLock.PAST_DAY_LOCKED] ile reddedilir (geçmiş günler değiştirilemez).
  */
 @Serializable
 data class AttendanceSyncOp(
@@ -85,8 +86,6 @@ data class AttendanceSyncOp(
 data class AttendanceSyncRequest(val ops: List<AttendanceSyncOp>) {
     companion object {
         const val MAX_OPS = 50
-        /** Bu kadar günden eski yoklama eşitlenmez. */
-        const val MAX_AGE_DAYS = 7
     }
 }
 
@@ -108,4 +107,9 @@ data class AttendanceSyncResultDto(
     val conflicts: List<String> = emptyList(),
     /** Reddedildiyse nedeni. */
     val error: String? = null,
+    /**
+     * Reddedildiyse hata kodu (ör. [DayLock.PAST_DAY_LOCKED]: cihaz dün kuyruğa aldı, bugün eşitledi). Reddedilen
+     * işlem kalıcıdır; cihaz kuyruktan çıkarır, kullanıcıya bildirir ve yeniden denemez.
+     */
+    val errorCode: String? = null,
 )

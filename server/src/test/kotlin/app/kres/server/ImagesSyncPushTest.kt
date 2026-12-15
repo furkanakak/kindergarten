@@ -1,5 +1,6 @@
 package app.kres.server
 
+import app.kres.server.core.FixedClock
 import app.kres.server.core.SystemClock
 import app.kres.server.db.*
 import app.kres.server.notify.*
@@ -135,13 +136,19 @@ class ImagesSyncPushTest {
     // ---------- Çevrimdışı yoklama ----------
 
     @Test
-    fun `cevrimdisi yoklama bir kez uygulanir, sonradan degisen kayit ezilmez`() = TestServer.run {
+    fun `cevrimdisi yoklama bir kez uygulanir, sonradan degisen kayit ezilmez`() {
+        // Sunucu saati birkaç gün önceye sabitlenir: eşitleme yalnızca kurumun bugününü kabul eder (geçmiş gün kilidi)
+        // ve testin gerçek bugünün demo yoklamasını değiştirmemesi gerekir.
+        val istanbul = TimeZone.of("Europe/Istanbul")
+        val day = Clock.System.now().toLocalDateTime(istanbul).date.minus(DatePeriod(days = 7))
+        val clock = FixedClock(LocalDateTime(day.year, day.month, day.dayOfMonth, 11, 0).toInstant(istanbul))
+        TestServer.runAt(clock) { offlineSync(day, recordedAt = clock.instant - 30.minutes) }
+    }
+
+    private suspend fun ApiClient.offlineSync(day: LocalDate, recordedAt: Instant) {
         val elif = login("elif@papatya.test")
         val group = json(get("/api/me", login("veli@papatya.test"))).jsonObject.getValue("children").arr.first().str("groupId")
         val children = json(get("/api/groups/$group/participants", elif)).arr.map { it.str("id") }
-        val today = Clock.System.now().toLocalDateTime(TimeZone.of("Europe/Istanbul")).date
-        val day = today.minus(DatePeriod(days = 1))
-        val recordedAt = Clock.System.now() - 30.minutes
 
         // Cihaz çevrimdışıyken başka bir öğretmen ilk çocuğu çevrimiçi işaretledi (cihazdakinden sonra).
         send("PUT", "/api/groups/$group/attendance", elif, """{"date":"$day","marks":[{"participantId":"${children[0]}","status":"ABSENT","note":"çevrimiçi"}]}""")
@@ -150,14 +157,16 @@ class ImagesSyncPushTest {
         val ops = """{"ops":[
             {"opId":"$opId","groupId":"$group","date":"$day","recordedAt":"$recordedAt",
              "marks":[{"participantId":"${children[0]}","status":"PRESENT"},{"participantId":"${children[1]}","status":"PRESENT"}]},
-            {"opId":"$opId-future","groupId":"$group","date":"${today.plus(DatePeriod(days = 1))}","recordedAt":"$recordedAt","marks":[]},
-            {"opId":"$opId-old","groupId":"$group","date":"${today.minus(DatePeriod(days = 30))}","recordedAt":"$recordedAt","marks":[]}
+            {"opId":"$opId-future","groupId":"$group","date":"${day.plus(DatePeriod(days = 1))}","recordedAt":"$recordedAt","marks":[]},
+            {"opId":"$opId-old","groupId":"$group","date":"${day.minus(DatePeriod(days = 1))}","recordedAt":"$recordedAt","marks":[]}
         ]}"""
         val results = json(send("POST", "/api/sync/attendance", elif, ops)).arr
         assertEquals("PARTIAL", results[0].str("status"))
         assertEquals(listOf(children[0]), results[0].jsonObject.getValue("conflicts").arr.map { it.jsonPrimitive.content })
         assertEquals("REJECTED", results[1].str("status"))
+        assertEquals("future_day", results[1].str("errorCode"))
         assertEquals("REJECTED", results[2].str("status"))
+        assertEquals("past_day_locked", results[2].str("errorCode"))
 
         val attendance = json(get("/api/groups/$group/attendance?date=$day", elif)).arr
         assertEquals("ABSENT", attendance.first { it.str("participantId") == children[0] }.str("status"), "Sonraki çevrimiçi kayıt ezilmez")

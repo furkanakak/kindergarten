@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -141,6 +142,7 @@ internal fun AttendanceSection(
     access: Access,
     groupId: String,
     date: LocalDate,
+    dayEditable: Boolean,
     key: String,
     padding: PaddingValues,
     showMessage: (String) -> Unit,
@@ -148,7 +150,9 @@ internal fun AttendanceSection(
 ) {
     val vm = viewModel(key = "attendance/$key") { AttendanceViewModel(container.classroomRepository, groupId, date) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val editable = access.can(Api.saveAttendance) // servis görevlisi yalnızca görür
+    val canMark = access.can(Api.saveAttendance) // servis görevlisi yalnızca görür
+    // Geçmiş günde düğmeler görünür ama kapalıdır (gece yarısı geçince açık ekranda da kapanır).
+    val editable = canMark && dayEditable
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
@@ -175,6 +179,7 @@ internal fun AttendanceSection(
                 contentPadding = listPadding(padding, extraBottom = if (saveShown) 64.dp else 0.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
+                if (!dayEditable) item { PastDayNote() }
                 item {
                     val present = entries.count { state.statusOf(it) == AttendanceStatus.PRESENT }
                     val allHere = entries.isNotEmpty() && present == entries.size
@@ -190,12 +195,14 @@ internal fun AttendanceSection(
                             ) { n, all -> AppText.classroomGeldi(n, all) }
                             CloudHop(allHere, size = 34.dp)
                         }
-                        if (editable) KButton(AppText.classroomKalanlarGeldi(), vm::markRestPresent, kind = ButtonKind.Secondary, icon = KI.Check, small = true)
+                        if (canMark) {
+                            KButton(AppText.classroomKalanlarGeldi(), vm::markRestPresent, kind = ButtonKind.Secondary, icon = KI.Check, small = true, enabled = editable)
+                        }
                     }
                 }
                 if (entries.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
                 items(entries, key = { it.participantId }) { entry ->
-                    AttendanceRow(entry, state.statusOf(entry), editable, access.timeZone, onMark = { vm.mark(entry, it) })
+                    AttendanceRow(entry, state.statusOf(entry), canMark, editable, access.timeZone, onMark = { vm.mark(entry, it) })
                 }
             }
             if (saveShown) {
@@ -220,6 +227,7 @@ internal fun AttendanceSection(
 private fun AttendanceRow(
     entry: AttendanceEntryDto,
     status: AttendanceStatus,
+    canMark: Boolean,
     editable: Boolean,
     zone: TimeZone,
     onMark: (AttendanceStatus) -> Unit,
@@ -252,14 +260,14 @@ private fun AttendanceRow(
                     maxLines = 1,
                 )
             }
-            if (editable) {
+            if (canMark) {
                 // Veli "gelmeyecek" bildirdiyse üçüncü seçenek "İzinli"dir; seçmek veli bildirimine geri döndürür.
                 val options = buildList {
                     add(AttendanceStatus.PRESENT)
                     add(AttendanceStatus.ABSENT)
                     if (entry.status == AttendanceStatus.REPORTED_ABSENT) add(AttendanceStatus.REPORTED_ABSENT)
                 }
-                StatusSegments(options, status, onMark)
+                StatusSegments(options, status, enabled = editable, onSelect = onMark)
             } else {
                 Badge(
                     when (status) {
@@ -295,12 +303,13 @@ private fun AttendanceRow(
  * (Geldi yeşil, Gelmedi kırmızı, İzinli sarı).
  */
 @Composable
-private fun StatusSegments(options: List<AttendanceStatus>, selected: AttendanceStatus, onSelect: (AttendanceStatus) -> Unit) {
+private fun StatusSegments(options: List<AttendanceStatus>, selected: AttendanceStatus, enabled: Boolean, onSelect: (AttendanceStatus) -> Unit) {
     val t = LocalSekerBulut.current
     // Kap beyaz ve ince kenarlı; seçili düğme dolu durum renginde ve tikli. Önceden kap da açık renkliydi, seçili
     // düğmeyle aynı tona karışıp hangisinin seçili olduğu seçilemiyordu.
     Row(
-        Modifier.background(t.surface, RoundedCornerShape(12.dp)).border(1.5.dp, t.line, RoundedCornerShape(12.dp)).padding(3.dp),
+        Modifier.alpha(if (enabled) 1f else 0.5f)
+            .background(t.surface, RoundedCornerShape(12.dp)).border(1.5.dp, t.line, RoundedCornerShape(12.dp)).padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         options.forEach { option ->
@@ -317,7 +326,7 @@ private fun StatusSegments(options: List<AttendanceStatus>, selected: Attendance
                     .heightIn(min = 38.dp)
                     .clip(RoundedCornerShape(9.dp))
                     .background(bg)
-                    .selectable(on, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onSelect(option) }
+                    .selectable(on, enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, role = Role.RadioButton) { onSelect(option) }
                     .padding(horizontal = 10.dp),
                 contentAlignment = Alignment.Center,
             ) {

@@ -2,6 +2,7 @@ package app.kres.app.ui.common
 
 import app.kres.shared.i18n.AppText
 import app.kres.app.data.network.ApiException
+import app.kres.shared.model.DayLock
 import kotlinx.coroutines.CancellationException
 
 /**
@@ -17,9 +18,12 @@ sealed interface LoadState<out T> {
 /** Yüklenmiş değer; yükleniyorsa ya da hata varsa null. */
 val <T> LoadState<T>.valueOrNull: T? get() = (this as? LoadState.Ready<T>)?.value
 
-/** Hatayı kullanıcıya gösterilecek Türkçe metne çevirir. Sunucu mesajları zaten Türkçedir. */
+/**
+ * Hatayı kullanıcıya gösterilecek metne çevirir. Sunucu mesajları Türkçedir; uygulamanın bildiği kodlar (ör. geçmiş
+ * gün kilidi) kullanıcının dilinde gösterilir.
+ */
 fun Throwable.userMessage(): String = when (this) {
-    is ApiException -> message
+    is ApiException -> if (code == DayLock.PAST_DAY_LOCKED) AppText.classroomGecmisGunlerDegistirilemez() else message
     else -> AppText.commonBeklenmeyenBirHataOlustu()
 }
 

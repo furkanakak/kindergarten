@@ -40,6 +40,9 @@ import app.kres.app.ui.theme.KresType
 import app.kres.app.ui.theme.LocalBrand
 import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.i18n.AppText
+import app.kres.shared.model.DayLock
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
 import kotlinx.datetime.Clock
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -59,7 +62,8 @@ internal typealias HeaderBadges = List<Pair<String, BadgeKind>>
  */
 @Composable
 fun ClassTopicScreen(container: AppContainer, access: Access, section: ClassroomSection, onBack: (() -> Unit)?) {
-    val today = remember { access.today() }
+    // Gece yarısı ekran açıkken geçerse bugün değişir: gösterilen gün geçmişe düşer ve düzenleme kilitlenir.
+    val today = rememberOrgToday(access::today)
     val (selected, select) = rememberClassSelection(access, allowAll = false)
     val groupId = selected ?: access.pickerGroups.first().id
     var dateText by rememberSaveable { mutableStateOf(today.toString()) } // LocalDate kaydedilemediği için metin
@@ -93,11 +97,13 @@ fun ClassTopicScreen(container: AppContainer, access: Access, section: Classroom
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
                 val key = "$groupId/$date"
+                // Geçmiş günler salt okunur (sunucu da reddeder); bugün düzenlenebilir.
+                val dayEditable = DayLock.isEditable(date, today)
                 when (section) {
-                    ClassroomSection.ATTENDANCE -> AttendanceSection(container, access, groupId, date, key, padding, showMessage, onBadges)
-                    ClassroomSection.MEALS -> MealsSection(container, groupId, date, key, padding, showMessage)
-                    ClassroomSection.MEDICATION -> DosesSection(container, access, groupId, date, key, padding, showMessage, onBadges)
-                    ClassroomSection.HANDOVER -> HandoverSection(container, access, groupId, date, isToday = date == today, key, padding, showMessage, onBadges)
+                    ClassroomSection.ATTENDANCE -> AttendanceSection(container, access, groupId, date, dayEditable, key, padding, showMessage, onBadges)
+                    ClassroomSection.MEALS -> MealsSection(container, groupId, date, dayEditable, key, padding, showMessage)
+                    ClassroomSection.MEDICATION -> DosesSection(container, access, groupId, date, dayEditable, key, padding, showMessage, onBadges)
+                    ClassroomSection.HANDOVER -> HandoverSection(container, access, groupId, date, isToday = dayEditable, key, padding, showMessage, onBadges)
                 }
             }
         }
@@ -163,6 +169,34 @@ internal fun belowHeader(padding: PaddingValues): Modifier = Modifier.padding(to
 @Composable
 internal fun ReportBadges(badges: HeaderBadges, onBadges: (HeaderBadges) -> Unit) {
     LaunchedEffect(badges) { onBadges(badges) }
+}
+
+/**
+ * Kurumun bugünü; ekran açıkken gece yarısı geçerse kendiliğinden yenilenir (yarım dakikada bir ve uygulama öne
+ * gelince bakılır). Yeniden başlatmadan geçmiş güne düşen kayıtların düzenlemesi kapanır.
+ */
+@Composable
+internal fun rememberOrgToday(today: () -> LocalDate): LocalDate {
+    var value by remember { mutableStateOf(today()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(TODAY_TICK_MILLIS)
+            value = today()
+        }
+    }
+    LifecycleResumeEffect(Unit) {
+        value = today()
+        onPauseOrDispose { }
+    }
+    return value
+}
+
+internal const val TODAY_TICK_MILLIS = 30_000L
+
+/** Geçmiş gün bölümlerinin üstündeki uyarı: "Geçmiş günler değiştirilemez". */
+@Composable
+internal fun PastDayNote() {
+    SectionHint(AppText.classroomGecmisGunlerDegistirilemez())
 }
 
 /** Bölümlerin üstündeki açıklama satırı (`.note`). */

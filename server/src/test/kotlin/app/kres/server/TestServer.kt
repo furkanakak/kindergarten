@@ -2,6 +2,7 @@ package app.kres.server
 
 import app.kres.server.config.AppConfig
 import app.kres.server.core.ApiJson
+import app.kres.server.core.AppClock
 import app.kres.server.core.Services
 import app.kres.server.db.DatabaseFactory
 import app.kres.server.seed.DemoData
@@ -70,6 +71,20 @@ object TestServer {
         val services = services
         testApplication {
             application { kresModule(services) }
+            ApiClient(client).block()
+        }
+    }
+
+    /**
+     * [run] gibi; ama sunucu saati [clock]'tan okunur (ör. gün sınırı testleri). Veritabanı ve diğer servisler
+     * paylaşılır. Giriş tokenı gerçek saatle doğrulandığı için saat son birkaç güne kurulmalıdır.
+     */
+    fun runAt(clock: AppClock, block: suspend ApiClient.() -> Unit) {
+        // Veritabanı kurulumu testin bir dakikalık süresine sayılmasın diye önce yapılır.
+        val base = services
+        val timed = Services(base.config, clock, base.storage, base.notifier, base.jwt, base.loginThrottle, base.mail, base.rateLimiter, base.sms)
+        testApplication {
+            application { kresModule(timed) }
             ApiClient(client).block()
         }
     }

@@ -117,6 +117,7 @@ internal fun MealsSection(
     container: AppContainer,
     groupId: String,
     date: LocalDate,
+    dayEditable: Boolean,
     key: String,
     padding: PaddingValues,
     showMessage: (String) -> Unit,
@@ -134,6 +135,8 @@ internal fun MealsSection(
 
     LoadStateView(state.reports, onRetry = vm::load, modifier = belowHeader(padding)) { reports ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Geçmiş günde yemek değişmez (sunucu da reddeder); uyku, ruh hâli ve not düzeltilebilir.
+            if (!dayEditable) item { PastDayNote() }
             // Hızlı kayıt kartı (artifact `log`): seçilen değerler bugün gelen herkese yazılır.
             item {
                 // Alttaki boşlukla kartlar arası 18 olur (`.pad` gap).
@@ -145,7 +148,7 @@ internal fun MealsSection(
                         modifier = Modifier.semantics { heading() },
                     )
                     Note(AppText.classroomYalnizcaBugunGeldiIsaretliCocuklara())
-                    ReportFieldsEditor(bulk, onChange = { bulk = it }, showNote = false)
+                    ReportFieldsEditor(bulk, onChange = { bulk = it }, showNote = false, mealsEditable = dayEditable)
                     KButton(
                         AppText.classroomHerkeseUygula(),
                         { vm.applyToAll(bulk) },
@@ -170,6 +173,7 @@ internal fun MealsSection(
         sheetReport?.let { report ->
             ChildReportForm(
                 report = report,
+                mealsEditable = dayEditable,
                 onDismiss = { editing = null },
                 onSave = {
                     editing = null
@@ -182,20 +186,24 @@ internal fun MealsSection(
 
 /** Tek çocuğun kaydı: alt sayfada düzenleyici, altında Kaydet / Vazgeç. */
 @Composable
-private fun ChildReportForm(report: DailyReportDto, onDismiss: () -> Unit, onSave: (DailyReportFields) -> Unit) {
+private fun ChildReportForm(report: DailyReportDto, mealsEditable: Boolean, onDismiss: () -> Unit, onSave: (DailyReportFields) -> Unit) {
     var fields by remember(report) { mutableStateOf(report.fields) }
-    ReportFieldsEditor(fields, onChange = { fields = it }, showNote = true)
+    if (!mealsEditable) PastDayNote()
+    ReportFieldsEditor(fields, onChange = { fields = it }, showNote = true, mealsEditable = mealsEditable)
     KButton(AppText.commonKaydet(), { onSave(fields) }, icon = KI.Check, fill = true)
     KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Text, fill = true)
 }
 
-/** Yemek miktarları, uyku süresi, ruh hâli ve not. Seçili seçeneğe tekrar basınca seçim kalkar. */
+/**
+ * Yemek miktarları, uyku süresi, ruh hâli ve not. Seçili seçeneğe tekrar basınca seçim kalkar.
+ * [mealsEditable] `false` ise (geçmiş gün) yemek çipleri kapalıdır.
+ */
 @Composable
-private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReportFields) -> Unit, showNote: Boolean) {
+private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReportFields) -> Unit, showNote: Boolean, mealsEditable: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        MealRow(AppText.commonKahvalti2(), fields.breakfast) { onChange(fields.copy(breakfast = it)) }
-        MealRow(AppText.commonOgle2(), fields.lunch) { onChange(fields.copy(lunch = it)) }
-        MealRow(AppText.commonIkindi2(), fields.snack) { onChange(fields.copy(snack = it)) }
+        MealRow(AppText.commonKahvalti2(), fields.breakfast, mealsEditable) { onChange(fields.copy(breakfast = it)) }
+        MealRow(AppText.commonOgle2(), fields.lunch, mealsEditable) { onChange(fields.copy(lunch = it)) }
+        MealRow(AppText.commonIkindi2(), fields.snack, mealsEditable) { onChange(fields.copy(snack = it)) }
 
         var napText by remember(fields.napMinutes) { mutableStateOf(fields.napMinutes?.toString() ?: "") }
         KField(
@@ -234,7 +242,7 @@ private fun ReportFieldsEditor(fields: DailyReportFields, onChange: (DailyReport
 
 /** Öğün adı (`.lbl`) ve "ne kadar yedi?" çipleri. */
 @Composable
-private fun MealRow(title: String, selected: MealAmount?, onSelect: (MealAmount?) -> Unit) {
+private fun MealRow(title: String, selected: MealAmount?, enabled: Boolean, onSelect: (MealAmount?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         FieldLabel(title)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,6 +251,7 @@ private fun MealRow(title: String, selected: MealAmount?, onSelect: (MealAmount?
                     amount.shortLabel,
                     selected = selected == amount,
                     onClick = { onSelect(if (selected == amount) null else amount) },
+                    enabled = enabled,
                     role = Role.RadioButton,
                 )
             }

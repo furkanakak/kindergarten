@@ -10,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -90,6 +91,7 @@ internal fun DosesSection(
     access: Access,
     groupId: String,
     date: LocalDate,
+    dayEditable: Boolean,
     key: String,
     padding: PaddingValues,
     showMessage: (String) -> Unit,
@@ -113,6 +115,7 @@ internal fun DosesSection(
 
     LoadStateView(state.doses, onRetry = vm::load, modifier = belowHeader(padding)) { doses ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (!dayEditable) item { PastDayNote() }
             if (doses.isEmpty()) item { EmptyState(AppText.classroomBuGunVerilecekIlacYok()) }
             // İlaç kutucuğu (artifact `ohome` › Yapılacaklar): "12:00 · Elif", ilaç ve doz; sağda "Verildi".
             // Verilmeyenler üstte; verilen ilaç düğmesi tike döner, satır yeşil şeritle kapanır ve listede aşağı kayar.
@@ -134,7 +137,9 @@ internal fun DosesSection(
                             AppText.classroomVerildi(),
                             done = givenAt != null,
                             onClick = { vm.markGiven(dose) },
-                            enabled = state.recordingId == null,
+                            // Geçmiş günün dozu işaretlenemez: düğme soluk ve kapalı.
+                            modifier = Modifier.alpha(if (dayEditable || givenAt != null) 1f else 0.45f),
+                            enabled = dayEditable && state.recordingId == null,
                         )
                     },
                 )
