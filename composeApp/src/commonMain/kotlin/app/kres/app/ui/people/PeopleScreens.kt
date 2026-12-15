@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,9 +38,7 @@ import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.design.Badge
 import app.kres.app.ui.design.BadgeKind
-import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.Card
-import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KeyValues
@@ -58,6 +55,7 @@ import app.kres.shared.i18n.AppText
 import app.kres.shared.model.GuardianChildDto
 import app.kres.shared.model.GuardianSummaryDto
 import app.kres.shared.model.ParticipantDetailDto
+import app.kres.shared.model.ThreadDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -105,14 +103,27 @@ private fun fold(text: String): String = text.lowercase()
 
 private fun GuardianChildDto.fullName() = "$firstName $lastName"
 
+/** Personel veliye yazabilir mi: yetki, hesabı açık veli ve kayıtlı (ayrılmamış) en az bir çocuk. */
+private fun canMessage(access: Access, active: Boolean, children: List<GuardianChildDto>) =
+    access.canMessageGuardians && active && children.any { it.active }
+
 @Composable
-fun ParentsScreen(container: AppContainer, onBack: () -> Unit, onOpen: (GuardianSummaryDto) -> Unit) {
+fun ParentsScreen(
+    container: AppContainer,
+    access: Access,
+    onBack: () -> Unit,
+    onOpen: (GuardianSummaryDto) -> Unit,
+    onOpenThread: (ThreadDto) -> Unit = {},
+) {
     val vm = viewModel { LoadViewModel { container.peopleRepository.guardians() } }
     val state by vm.state.collectAsStateWithLifecycle()
     var query by remember { mutableStateOf("") }
+    val contacts = rememberContactController(container.messagesRepository, onOpenThread)
     Page(
         title = AppText.v2peopleVeliler(),
         onBack = onBack,
+        message = contacts.message,
+        onMessageShown = contacts::messageShown,
         headerColor = moduleColor(KI.Users),
         header = { KField(query, { query = it }, label = AppText.v2peopleVeliAra(), icon = KI.Search) },
     ) { padding ->
@@ -134,7 +145,17 @@ fun ParentsScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Guardian
                             title = g.displayName,
                             subtitle = g.children.joinToString(" · ") { "${it.fullName()} (${it.relation})" },
                             leading = { Avatar(g.displayName, g.photoUrl, size = 46) },
-                            end = if (g.active) null else ({ Badge(AppText.v2peopleHesapKapali(), BadgeKind.Bad) }),
+                            end = {
+                                if (!g.active) Badge(AppText.v2peopleHesapKapali(), BadgeKind.Bad)
+                                ContactButtons(
+                                    name = g.displayName,
+                                    phone = g.phone,
+                                    onCall = contacts::call,
+                                    onMessage = if (canMessage(access, g.active, g.children)) ({ contacts.messageGuardian(g.userId, g.displayName, g.children) }) else null,
+                                    compact = true,
+                                    busy = contacts.opening,
+                                )
+                            },
                             onClick = { onOpen(g) },
                         )
                     }
@@ -142,16 +163,31 @@ fun ParentsScreen(container: AppContainer, onBack: () -> Unit, onOpen: (Guardian
             }
         }
     }
+    GuardianChoiceSheet(contacts)
 }
 
-/** Veli ayrıntısı: yüz, ad, telefon (ara düğmesiyle) ve personelin görebildiği çocukları. */
+/** Veli ayrıntısı: yüz, ad, telefon ("Ara" ve "Mesaj gönder" düğmeleriyle) ve personelin görebildiği çocukları. */
 @Composable
-fun ParentDetailScreen(container: AppContainer, access: Access, userId: String, name: String, onBack: () -> Unit, onOpenChild: (GuardianChildDto) -> Unit) {
+fun ParentDetailScreen(
+    container: AppContainer,
+    access: Access,
+    userId: String,
+    name: String,
+    onBack: () -> Unit,
+    onOpenChild: (GuardianChildDto) -> Unit,
+    onOpenThread: (ThreadDto) -> Unit = {},
+) {
     val vm = viewModel(key = "parent/$userId") { LoadViewModel { container.peopleRepository.guardian(userId) } }
     val state by vm.state.collectAsStateWithLifecycle()
-    val uri = LocalUriHandler.current
     val t = LocalSekerBulut.current
-    Page(title = name, onBack = onBack, headerColor = moduleColor(KI.Users)) { padding ->
+    val contacts = rememberContactController(container.messagesRepository, onOpenThread)
+    Page(
+        title = name,
+        onBack = onBack,
+        message = contacts.message,
+        onMessageShown = contacts::messageShown,
+        headerColor = moduleColor(KI.Users),
+    ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state, onRetry = vm::reload, modifier = Modifier.padding(padding)) { g ->
                 DetailColumn(padding) {
@@ -166,16 +202,14 @@ fun ParentDetailScreen(container: AppContainer, access: Access, userId: String, 
                                 }
                             }
                         }
-                        g.phone?.let { phone ->
-                            KeyValues(listOf(AppText.v2peopleTelefon() to phone))
-                            KButton(
-                                AppText.v2peopleAra(),
-                                { runCatching { uri.openUri("tel:" + phone.filter { it.isDigit() || it == '+' }) } },
-                                kind = ButtonKind.Secondary,
-                                icon = KI.Phone,
-                                fill = true,
-                            )
-                        }
+                        g.phone?.let { phone -> KeyValues(listOf(AppText.v2peopleTelefon() to phone)) }
+                        ContactButtons(
+                            name = g.displayName,
+                            phone = g.phone,
+                            onCall = contacts::call,
+                            onMessage = if (canMessage(access, g.active, g.children)) ({ contacts.messageGuardian(g.userId, g.displayName, g.children) }) else null,
+                            busy = contacts.opening,
+                        )
                     }
                     Section(AppText.v2peopleCocuklari()) {
                         g.children.forEach { c ->
@@ -193,18 +227,35 @@ fun ParentDetailScreen(container: AppContainer, access: Access, userId: String, 
             }
         }
     }
+    GuardianChoiceSheet(contacts)
 }
 
 /**
  * Çocuk ayrıntısı (personel): sınıf, doğum tarihi, alerji (görebilene) ve velileri; veliye dokununca veli ayrıntısı.
  * Velilerin telefonu yalnızca personele gelir; çocuğun ayrıntılı kaydı (davet, sağlık kartı) Kurum Paneli'ndedir.
+ * Veli satırında "Ara" ve "Mesaj gönder": mesaj bu çocuğun o veliyle konuşmasını açar.
  */
 @Composable
-fun ChildDetailScreen(container: AppContainer, access: Access, participantId: String, name: String, onBack: () -> Unit, onOpenParent: (userId: String, name: String) -> Unit) {
+fun ChildDetailScreen(
+    container: AppContainer,
+    access: Access,
+    participantId: String,
+    name: String,
+    onBack: () -> Unit,
+    onOpenParent: (userId: String, name: String) -> Unit,
+    onOpenThread: (ThreadDto) -> Unit = {},
+) {
     val vm = viewModel(key = "child/$participantId") { LoadViewModel { container.peopleRepository.child(participantId) } }
     val state by vm.state.collectAsStateWithLifecycle()
     val t = LocalSekerBulut.current
-    Page(title = name, onBack = onBack, headerColor = moduleColor(KI.Child)) { padding ->
+    val contacts = rememberContactController(container.messagesRepository, onOpenThread)
+    Page(
+        title = name,
+        onBack = onBack,
+        message = contacts.message,
+        onMessageShown = contacts::messageShown,
+        headerColor = moduleColor(KI.Child),
+    ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             LoadStateView(state, onRetry = vm::reload, modifier = Modifier.padding(padding)) { detail: ParticipantDetailDto ->
                 val p = detail.participant
@@ -236,7 +287,17 @@ fun ChildDetailScreen(container: AppContainer, access: Access, participantId: St
                                 title = g.displayName,
                                 subtitle = listOfNotNull(g.relation, g.phone).joinToString(" · "),
                                 leading = { Avatar(g.displayName, null, size = 46) },
-                                end = if (g.active) null else ({ Badge(AppText.v2peopleHesapKapali(), BadgeKind.Bad) }),
+                                end = {
+                                    if (!g.active) Badge(AppText.v2peopleHesapKapali(), BadgeKind.Bad)
+                                    ContactButtons(
+                                        name = g.displayName,
+                                        phone = g.phone,
+                                        onCall = contacts::call,
+                                        onMessage = if (access.canMessageGuardians && g.active && p.active) ({ contacts.messageGuardianAbout(p.id, g.userId) }) else null,
+                                        compact = true,
+                                        busy = contacts.opening,
+                                    )
+                                },
                                 onClick = if (access.showParents) ({ onOpenParent(g.userId, g.displayName) }) else null,
                             )
                         }

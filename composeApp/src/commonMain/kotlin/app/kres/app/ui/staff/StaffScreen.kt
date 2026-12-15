@@ -65,12 +65,17 @@ import app.kres.app.ui.design.KeyValues
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.Section
 import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.people.ContactButtons
+import app.kres.app.ui.people.ContactController
+import app.kres.app.ui.people.rememberContactController
 import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.AccessRules
 import app.kres.shared.model.Role
 import app.kres.shared.model.StaffAccessEventDto
 import app.kres.shared.model.StaffMemberDto
+import app.kres.shared.model.StaffModule
 import app.kres.shared.model.StaffStatusRequest
+import app.kres.shared.model.ThreadDto
 import app.kres.shared.model.UpdateStaffRequest
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -182,16 +187,23 @@ class StaffViewModel(private val repository: StaffRepository) : ViewModel() {
  * düğmesi yoktur; dokununca kişinin ayrıntı ekranı ([StaffDetailScreen]) açılır. Altında değişiklik kaydı.
  */
 @Composable
-fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit, onOpen: (StaffMemberDto) -> Unit) {
+fun StaffScreen(
+    container: AppContainer,
+    access: Access,
+    onBack: () -> Unit,
+    onOpen: (StaffMemberDto) -> Unit,
+    onOpenThread: (ThreadDto) -> Unit = {},
+) {
     val vm = viewModel { StaffViewModel(container.staffRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
+    val contacts = rememberContactController(container.messagesRepository, onOpenThread)
 
     Page(
         title = AppText.commonPersonel(),
         onBack = onBack,
-        message = state.message,
-        onMessageShown = vm::messageShown,
+        message = state.message ?: contacts.message,
+        onMessageShown = { vm.messageShown(); contacts.messageShown() },
         headerColor = moduleColor(KI.Users),
     ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -203,7 +215,7 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit, onO
                 ) {
                     if (content.staff.isEmpty()) item { EmptyState(AppText.staffHenuzPersonelYok()) }
                     items(content.staff, key = { it.id }) { member ->
-                        StaffRow(member = member, access = access, onClick = { onOpen(member) })
+                        StaffRow(member = member, access = access, contacts = contacts, onClick = { onOpen(member) })
                     }
                     item { AccessLog(content.log, access, Modifier.padding(top = 8.dp)) }
                 }
@@ -218,10 +230,18 @@ fun StaffScreen(container: AppContainer, access: Access, onBack: () -> Unit, onO
  * sorulur; gerekçe isteğe bağlı. Düzenleme penceresi ad, e-posta, telefon ve (öğretmense) sınıfları değiştirir.
  */
 @Composable
-fun StaffDetailScreen(container: AppContainer, access: Access, userId: String, name: String, onBack: () -> Unit) {
+fun StaffDetailScreen(
+    container: AppContainer,
+    access: Access,
+    userId: String,
+    name: String,
+    onBack: () -> Unit,
+    onOpenThread: (ThreadDto) -> Unit = {},
+) {
     val vm = viewModel(key = "staff/$userId") { StaffViewModel(container.staffRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.load() }
+    val contacts = rememberContactController(container.messagesRepository, onOpenThread)
     var deactivating by remember { mutableStateOf(false) }
     var reactivating by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
@@ -232,8 +252,8 @@ fun StaffDetailScreen(container: AppContainer, access: Access, userId: String, n
     Page(
         title = member?.displayName ?: name,
         onBack = onBack,
-        message = state.message,
-        onMessageShown = vm::messageShown,
+        message = state.message ?: contacts.message,
+        onMessageShown = { vm.messageShown(); contacts.messageShown() },
         headerColor = moduleColor(KI.Users),
     ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -246,7 +266,7 @@ fun StaffDetailScreen(container: AppContainer, access: Access, userId: String, n
                     if (member == null) {
                         item { EmptyState(AppText.v2peopleKisiBulunamadi()) }
                     } else {
-                        item { StaffInfo(member, access) }
+                        item { StaffInfo(member, access, contacts) }
                         item { AccessLog(content.log.filter { it.userId == member.id }, access) }
                         item {
                             StaffActions(
@@ -301,9 +321,30 @@ fun StaffDetailScreen(container: AppContainer, access: Access, userId: String, n
     }
 }
 
-/** Liste satırı (`.card.row`): 48'lik yüz, ad, rol rozetleri, sağda ok; dokununca ayrıntı ekranı açılır. */
+/**
+ * Personel arasında mesaj: yazan da karşıdaki de mesaj modülü açık, karşıdaki hesabı açık; kişi kendine yazmaz.
+ * Sunucu aynı kuralı denetler (POST /api/threads/direct).
+ */
+private fun canMessageStaff(member: StaffMemberDto, access: Access): Boolean =
+    access.canMessageStaff && member.id != access.me.user.id && member.active && StaffModule.MESSAGES in member.modules
+
+/** "Ara" ve "Mesaj gönder" (kişinin kendi satırında yok). */
 @Composable
-private fun StaffRow(member: StaffMemberDto, access: Access, onClick: () -> Unit) {
+private fun StaffContact(member: StaffMemberDto, access: Access, contacts: ContactController, compact: Boolean) {
+    if (member.id == access.me.user.id) return
+    ContactButtons(
+        name = member.displayName,
+        phone = member.phone,
+        onCall = contacts::call,
+        onMessage = if (canMessageStaff(member, access)) ({ contacts.messageStaff(member.id) }) else null,
+        compact = compact,
+        busy = contacts.opening,
+    )
+}
+
+/** Liste satırı (`.card.row`): 48'lik yüz, ad, rol rozetleri, ara / mesaj, sağda ok; dokununca ayrıntı ekranı açılır. */
+@Composable
+private fun StaffRow(member: StaffMemberDto, access: Access, contacts: ContactController, onClick: () -> Unit) {
     val t = LocalSekerBulut.current
     val isSelf = member.id == access.me.user.id
     Card(padding = PaddingValues(12.dp), onClick = onClick) {
@@ -313,6 +354,7 @@ private fun StaffRow(member: StaffMemberDto, access: Access, onClick: () -> Unit
                 Text(member.displayName + if (isSelf) " ${AppText.v2peopleSiz()}" else "", style = MaterialTheme.typography.titleSmall, color = t.ink)
                 StaffBadges(member)
             }
+            StaffContact(member, access, contacts, compact = true)
             KIcon(KI.Chev, size = 20.dp)
         }
     }
@@ -337,7 +379,7 @@ private fun StaffBadges(member: StaffMemberDto) {
 
 /** Kişinin kartı: yüz ve ad, rozetler, e-posta, telefon, sınıflar, son giriş ve son durum değişikliği. */
 @Composable
-private fun StaffInfo(member: StaffMemberDto, access: Access) {
+private fun StaffInfo(member: StaffMemberDto, access: Access, contacts: ContactController) {
     val t = LocalSekerBulut.current
     val isSelf = member.id == access.me.user.id
     val groupNames = access.groups.filter { it.id in member.groupIds }.joinToString(", ") { it.name }
@@ -356,6 +398,7 @@ private fun StaffInfo(member: StaffMemberDto, access: Access) {
                 if (groupNames.isNotEmpty()) add(AppText.v2peopleSiniflari() to groupNames)
             },
         )
+        StaffContact(member, access, contacts, compact = false)
         Note(AppText.staffSonGiris() + (member.lastLoginAt?.let { Format.dateTime(it, access.timeZone) } ?: AppText.staffHicGirmedi()))
         member.lastStatusChange?.let { change ->
             Note(

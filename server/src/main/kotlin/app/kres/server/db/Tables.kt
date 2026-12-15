@@ -392,11 +392,18 @@ object PollVotes : Table("poll_votes") {
 object Threads : Table("threads") {
     val id = uuid("id")
     val orgId = uuid("org_id")
-    val participantId = uuid("participant_id")
-    val guardianId = uuid("guardian_id")
+    /** Personel ↔ personel birebir konuşmada boş. */
+    val participantId = uuid("participant_id").nullable()
+    /** Personel ↔ personel birebir konuşmada boş. */
+    val guardianId = uuid("guardian_id").nullable()
     val createdAt = timestamp("created_at")
-    /** Boşsa sınıf konuşması; doluysa o personelle veli arasında birebir (muhasebe, servis). */
+    /**
+     * Çocuk konuşmasında: boşsa sınıf konuşması; doluysa o personelle veli arasında birebir (muhasebe, servis).
+     * Personel ↔ personel konuşmasında çiftin küçük kimlikli tarafı.
+     */
     val staffUserId = uuid("staff_user_id").nullable()
+    /** Personel ↔ personel birebir konuşmada çiftin büyük kimlikli tarafı; çocuk konuşmasında boş. */
+    val peerUserId = uuid("peer_user_id").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 

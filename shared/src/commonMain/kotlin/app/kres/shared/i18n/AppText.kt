@@ -570,6 +570,12 @@ object AppText {
     val v2peopleCocuklari = TextKey("v2people.cocuklari", "Çocukları")
     val v2peopleTelefon = TextKey("v2people.telefon", "Telefon")
     val v2peopleAra = TextKey("v2people.ara", "Ara")
+    val v2peopleMesajGonder = TextKey("v2people.mesaj_gonder", "Mesaj gönder")
+    val v2peopleAraKisi = TextKey("v2people.ara_kisi", "Ara: {0}")
+    val v2peopleMesajGonderKisi = TextKey("v2people.mesaj_gonder_kisi", "Mesaj gönder: {0}")
+    val v2peopleNumaraKopyalandi = TextKey("v2people.numara_kopyalandi", "Bu cihaz arama yapamıyor; numara kopyalandı: {0}")
+    val v2peopleAramaAcilamadi = TextKey("v2people.arama_acilamadi", "Arama açılamadı: {0}")
+    val v2peopleHangiCocukIcin = TextKey("v2people.hangi_cocuk_icin", "Hangi çocuk için yazıyorsunuz?")
     val v2peopleHesapKapali = TextKey("v2people.hesap_kapali", "Hesap kapalı")
     val v2peopleAyrildi = TextKey("v2people.ayrildi", "Ayrıldı")
     val v2peopleCocuk = TextKey("v2people.cocuk", "Çocuk")
@@ -749,6 +755,12 @@ object AppText {
             v2peopleCocuklari,
             v2peopleTelefon,
             v2peopleAra,
+            v2peopleMesajGonder,
+            v2peopleAraKisi,
+            v2peopleMesajGonderKisi,
+            v2peopleNumaraKopyalandi,
+            v2peopleAramaAcilamadi,
+            v2peopleHangiCocukIcin,
             v2peopleHesapKapali,
             v2peopleAyrildi,
             v2peopleCocuk,
