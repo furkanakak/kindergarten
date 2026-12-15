@@ -37,8 +37,16 @@ import kotlin.time.Duration.Companion.seconds
  */
 object OrganizationExport {
 
-    /** Bir tablonun hangi satırlarının bu kuruma ait olduğu. */
-    private class Part(val table: Table, val rows: (UUID) -> Op<Boolean>)
+    /**
+     * Bir tablonun hangi satırlarının bu kuruma ait olduğu. [anonymousPoll] verilirse anonim anketlere ait satırlarda
+     * kişi sütunu ([voter]) boş yazılır: anonim ankette kimin neye oy verdiği dışa aktarımda da görünmez.
+     */
+    private class Part(
+        val table: Table,
+        val anonymousPoll: Column<UUID>? = null,
+        val voter: Column<UUID>? = null,
+        val rows: (UUID) -> Op<Boolean>,
+    )
 
     private fun users(orgId: UUID) = Users.select(Users.id).where { Users.orgId eq orgId }
     private fun participants(orgId: UUID) = Participants.select(Participants.id).where { Participants.orgId eq orgId }
@@ -83,8 +91,8 @@ object OrganizationExport {
         Part(MenuDays) { MenuDays.orgId eq it },
         Part(Polls) { Polls.orgId eq it },
         Part(PollOptions) { org -> PollOptions.pollId inSubQuery Polls.select(Polls.id).where { Polls.orgId eq org } },
-        Part(PollVotes) { PollVotes.userId inSubQuery users(it) },
-        Part(PollComments) { PollComments.userId inSubQuery users(it) },
+        Part(PollVotes, PollVotes.pollId, PollVotes.userId) { PollVotes.userId inSubQuery users(it) },
+        Part(PollComments, PollComments.pollId, PollComments.userId) { PollComments.userId inSubQuery users(it) },
         Part(Bulletins) { Bulletins.orgId eq it },
         Part(Documents) { Documents.orgId eq it },
         Part(ApprovalRequests) { ApprovalRequests.orgId eq it },
@@ -154,11 +162,17 @@ object OrganizationExport {
         }
     }
 
+    /** Tek bir tablonun dışa aktarılacak satırları (ZIP'e yazılanla aynı); testler için. */
+    internal fun tableRows(tableName: String, orgId: UUID): JsonArray = rowsOf(parts.single { it.table.tableName == tableName }, orgId)
+
     private fun rowsOf(part: Part, orgId: UUID): JsonArray {
         val columns = part.table.columns.filter { it.name !in SECRET_COLUMNS }
+        val anonymous = if (part.anonymousPoll == null) emptySet()
+        else Polls.select(Polls.id).where { (Polls.orgId eq orgId) and (Polls.anonymous eq true) }.map { it[Polls.id] }.toSet()
         return JsonArray(
             part.table.selectAll().where { part.rows(orgId) }.map { row ->
-                JsonObject(columns.associate { column -> column.name to json(row[column]) })
+                val hideVoter = part.anonymousPoll != null && row[part.anonymousPoll] in anonymous
+                JsonObject(columns.associate { column -> column.name to if (hideVoter && column == part.voter) JsonNull else json(row[column]) })
             },
         )
     }

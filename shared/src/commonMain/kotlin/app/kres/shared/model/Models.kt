@@ -772,6 +772,31 @@ data class CreatePollRequest(
     }
 }
 
+/** Oy veren velinin, anketin kitlesindeki çocuğu ([relation]: "Anne", "Baba" ...). */
+@Serializable
+data class PollVoterChildDto(val participantId: String, val name: String, val groupName: String? = null, val relation: String? = null)
+
+@Serializable
+data class PollVoterDto(val userId: String, val name: String, val children: List<PollVoterChildDto>, val votedAt: Instant)
+
+/**
+ * Bir seçeneğe oy veren veliler. [votes] sonuçtaki sayıdır; personelin çocuk kapsamı dışında kalan veliler listede
+ * yer almaz, yalnızca [hiddenVoters] olarak sayılır ([voters].size + [hiddenVoters] == [votes]).
+ * Çok seçmeli ankette bir veli seçtiği her seçeneğin altında görünür.
+ */
+@Serializable
+data class PollOptionVotersDto(
+    val optionId: String,
+    val text: String,
+    val votes: Int,
+    val voters: List<PollVoterDto>,
+    val hiddenVoters: Int = 0,
+)
+
+/** Anket sonuçlarında kim neye oy verdi (yalnızca personel; anonim ankette hiç verilmez). Yazılı ankette [options] boştur. */
+@Serializable
+data class PollVotersDto(val pollId: String, val question: String, val options: List<PollOptionVotersDto>)
+
 /** Seçmeli ankette [optionIds]; yazılı ankette [comment] yanıtın kendisidir. Yeniden gönderilirse önceki yanıt değişir. */
 @Serializable
 data class VoteRequest(val optionIds: List<String> = emptyList(), val comment: String? = null)

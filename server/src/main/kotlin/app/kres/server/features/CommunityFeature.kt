@@ -14,6 +14,7 @@ import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.less
+import io.ktor.http.HttpStatusCode
 import java.util.UUID
 
 fun ApiRegistry.communityFeature(s: Services) {
@@ -332,6 +333,20 @@ fun ApiRegistry.communityFeature(s: Services) {
             pollDtos(user, listOf(pollId)).single()
         }
     }
+
+    handle(Api.pollVoters) {
+        val pollId = pathId("pollId")
+        dbQuery {
+            // Sonuçları görebilen personel: anket kurumda ve kişinin kitlesinde (anket listesiyle aynı kural).
+            val poll = Polls.selectAll().where { (Polls.id eq pollId) and (Polls.orgId eq user.orgId) }.singleOrNull() ?: notFound("Anket bulunamadı")
+            val groups = Access.audienceGroups(context) ?: notFound("Anket bulunamadı")
+            val groupId = poll[Polls.groupId]
+            if (groupId != null && groupId !in groups) notFound("Anket bulunamadı")
+            // Anonim ankette kimin neye oy verdiği kimseye (müdür dahil) gösterilmez.
+            if (poll[Polls.anonymous]) throw ApiException(HttpStatusCode.Forbidden, "poll_anonymous", "Anonim ankette oy verenler gösterilmez")
+            pollVoters(context, poll)
+        }
+    }
 }
 
 // ---------- Hedef kitle ----------
@@ -473,4 +488,52 @@ private fun pollDtos(user: UserPrincipal, ids: List<UUID>): List<PollDto> {
             createdAt = p[Polls.createdAt],
         )
     }
+}
+
+/**
+ * Seçenek başına oy veren veliler ve onları anketin kitlesine bağlayan çocukları. Personelin çocuk kapsamı
+ * dararsa (ör. yalnızca kendi sınıfı) kapsamı dışındaki çocukların velileri yalnızca sayı olarak döner.
+ */
+private fun pollVoters(context: UserContext, poll: ResultRow): PollVotersDto {
+    val pollId = poll[Polls.id]
+    val orgId = poll[Polls.orgId]
+    val groupId = poll[Polls.groupId]
+    val options = PollOptions.selectAll().where { PollOptions.pollId eq pollId }.orderBy(PollOptions.position).toList()
+    val votes = PollVotes.selectAll().where { PollVotes.pollId eq pollId }.toList()
+    val voterIds = votes.map { it[PollVotes.userId] }.toSet()
+    val names = userNames(voterIds)
+    val links = if (voterIds.isEmpty()) emptyList()
+    else Guardianships.join(Participants, JoinType.INNER, Guardianships.participantId, Participants.id)
+        .selectAll()
+        .where { (Guardianships.userId inList voterIds) and (Participants.orgId eq orgId) and Participants.deletedAt.isNull() }
+        .toList()
+    val groupNames = groupNames(links.map { it[Participants.groupId] })
+    val scope = Access.staffChildScope(context)
+    val childrenOf: Map<UUID, List<PollVoterChildDto>> = links.groupBy { it[Guardianships.userId] }.mapValues { (_, rows) ->
+        // Önce anketin kitlesindeki (sınıfı ya da kurum geneli için kaydı süren) çocuklar; yoksa (çocuk sonradan
+        // ayrıldı / sınıf değişti) velinin kurumdaki bütün çocukları.
+        val inAudience = rows.filter { it[Participants.active] && (groupId == null || it[Participants.groupId] == groupId) }
+        (inAudience.ifEmpty { rows })
+            .filter { scope == null || it[Participants.id] in scope }
+            .sortedBy { it[Participants.firstName] }
+            .map {
+                PollVoterChildDto(
+                    it[Participants.id].toString(), it.participantName,
+                    groupNames[it[Participants.groupId]], it[Guardianships.relation].ifBlank { null },
+                )
+            }
+    }
+    return PollVotersDto(
+        pollId = pollId.toString(),
+        question = poll[Polls.question],
+        options = options.map { o ->
+            val optionVotes = votes.filter { it[PollVotes.optionId] == o[PollOptions.id] }
+            val voters = optionVotes.mapNotNull { v ->
+                val children = childrenOf[v[PollVotes.userId]].orEmpty()
+                if (scope != null && children.isEmpty()) return@mapNotNull null
+                PollVoterDto(v[PollVotes.userId].toString(), names[v[PollVotes.userId]].orEmpty(), children, v[PollVotes.votedAt])
+            }.sortedBy { it.name.lowercase() }
+            PollOptionVotersDto(o[PollOptions.id].toString(), o[PollOptions.text], optionVotes.size, voters, optionVotes.size - voters.size)
+        },
+    )
 }

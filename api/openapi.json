@@ -7588,6 +7588,63 @@
                 }
             }
         },
+        "/api/polls/{pollId}/voters": {
+            "get": {
+                "operationId": "getPollsPollIdVoters",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "POLLS",
+                "x-kres-module": "POLLS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Seçenek başına oy veren veliler ve çocukları; anonim ankette 403 poll_anonymous",
+                "tags": [
+                    "Anket"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: POLLS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "pollId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PollVotersDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/threads": {
             "get": {
                 "operationId": "getThreads",
@@ -18983,6 +19040,121 @@
                     "id",
                     "text",
                     "votes"
+                ]
+            },
+            "PollOptionVotersDto": {
+                "type": "object",
+                "properties": {
+                    "optionId": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "votes": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "voters": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PollVoterDto"
+                        }
+                    },
+                    "hiddenVoters": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "optionId",
+                    "text",
+                    "votes",
+                    "voters"
+                ]
+            },
+            "PollVoterChildDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "relation": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "name"
+                ]
+            },
+            "PollVoterDto": {
+                "type": "object",
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PollVoterChildDto"
+                        }
+                    },
+                    "votedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "userId",
+                    "name",
+                    "children",
+                    "votedAt"
+                ]
+            },
+            "PollVotersDto": {
+                "type": "object",
+                "properties": {
+                    "pollId": {
+                        "type": "string"
+                    },
+                    "question": {
+                        "type": "string"
+                    },
+                    "options": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PollOptionVotersDto"
+                        }
+                    }
+                },
+                "required": [
+                    "pollId",
+                    "question",
+                    "options"
                 ]
             },
             "PreRegistrationDto": {
