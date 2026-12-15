@@ -138,8 +138,9 @@ a.lp-store:hover { transform: translateY(-2px); }
 .lp-two { display: grid; gap: 40px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); align-items: center; }
 .lp-two.top { align-items: start; }
 .lp-hero .lp-w { position: relative; z-index: 1; }
-.lp-note {
-  display: inline-flex; align-items: center; gap: 8px; margin-top: 18px; padding: 8px 14px; border-radius: 16px;
+/* `.lp p` kuralı (0 0 .8em) `.lp-note`'u ezip kartı indirme düğmelerine yapıştırıyordu; seçici bu yüzden `.lp p.lp-note`. */
+.lp p.lp-note {
+  display: inline-flex; align-items: center; gap: 8px; margin: 28px 0 0; padding: 8px 14px; border-radius: 16px;
   background: var(--lp-surface); font-weight: 700; font-size: 15px; color: var(--lp-ink);
 }
 
