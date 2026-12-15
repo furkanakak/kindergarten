@@ -7,4 +7,4 @@ import androidx.compose.runtime.Composable
  * açık simgeler, açık temada koyu simgeler. Tema ayarı değişince hemen uygulanır.
  */
 @Composable
-internal expect fun SystemBarAppearance(dark: Boolean)
+internal expect fun SystemBarAppearance(dark: Boolean, followSystem: Boolean)

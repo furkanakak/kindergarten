@@ -83,7 +83,10 @@ fun KresApp(container: AppContainer) {
         app.kres.app.data.storage.ThemeMode.DARK -> true
     }
 
-    app.kres.app.ui.theme.SystemBarAppearance(dark)
+    app.kres.app.ui.theme.SystemBarAppearance(
+        dark,
+        followSystem = app.kres.app.ui.theme.ForcedDarkTheme == null && themeMode == app.kres.app.data.storage.ThemeMode.SYSTEM,
+    )
     KresTheme(branding?.palette, dark = dark) {
         key(textRevision) {
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
