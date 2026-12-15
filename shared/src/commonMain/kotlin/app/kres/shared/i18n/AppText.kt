@@ -563,6 +563,20 @@ object AppText {
     val designYeniIslem = TextKey("design.yeni_islem", "Yeni işlem")
     val designEkle = TextKey("design.ekle", "Ekle")
 
+    // ---- duyuru okundu ----
+    val feedGorduSayisi = TextKey("feed.gordu_sayisi", "{0}/{1} gördü")
+    val feedGorduAciklama = TextKey("feed.gordu_aciklama", "{1} veliden {0} kişi gördü. Listeyi aç")
+    val feedKimlerGordu = TextKey("feed.kimler_gordu", "Kimler gördü?")
+    val feedGorduSekme = TextKey("feed.gordu_sekme", "Gördü ({0})")
+    val feedHenuzGormediSekme = TextKey("feed.henuz_gormedi_sekme", "Henüz görmedi ({0})")
+    val feedOkurAra = TextKey("feed.okur_ara", "Veli, çocuk ya da sınıf ara")
+    val feedHenuzKimseGormedi = TextKey("feed.henuz_kimse_gormedi", "Henüz kimse görmedi")
+    val feedHerkesGordu = TextKey("feed.herkes_gordu", "Herkes gördü")
+    val feedAramaylaEslesenVeliYok = TextKey("feed.aramayla_eslesen_veli_yok", "Aramayla eşleşen veli yok")
+    val feedKitledeVeliYok = TextKey("feed.kitlede_veli_yok", "Bu duyurunun gittiği sınıflarda hesabı açık veli yok")
+    val feedGorduSaat = TextKey("feed.gordu_saat", "Gördü · {0}")
+    val feedOkunduKurali = TextKey("feed.okundu_kurali", "Duyurunun gittiği sınıflardaki çocukların velileri; birden çok çocuğu olan veli bir kez sayılır.")
+
     val all: List<TextKey> by lazy {
         listOf(
             akisAdSoyad,
@@ -1081,6 +1095,18 @@ object AppText {
             todayVerildi,
             todayYemekVeUyku,
             todayYoklama,
+            feedGorduSayisi,
+            feedGorduAciklama,
+            feedKimlerGordu,
+            feedGorduSekme,
+            feedHenuzGormediSekme,
+            feedOkurAra,
+            feedHenuzKimseGormedi,
+            feedHerkesGordu,
+            feedAramaylaEslesenVeliYok,
+            feedKitledeVeliYok,
+            feedGorduSaat,
+            feedOkunduKurali,
         )
     }
 }
