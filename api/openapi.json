@@ -8101,6 +8101,24 @@
                         "schema": {
                             "type": "string"
                         }
+                    },
+                    {
+                        "name": "month",
+                        "in": "query",
+                        "required": false,
+                        "description": "YYYY-AA: o ayın aylık aidatları ve son ödeme günü o aya düşen tek seferlik borçlar",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "participantId",
+                        "in": "query",
+                        "required": false,
+                        "description": "Bir çocuğun bütün borçları (aidat geçmişi)",
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -8636,7 +8654,7 @@
                 "x-kres-feature": "FEES",
                 "x-kres-module": "FEES",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Ayın muhasebe özeti (YYYY-AA)",
+                "summary": "Ayın muhasebe özeti (YYYY-AA); aylık borçları sunucu kendisi yazar",
                 "tags": [
                     "Aidat"
                 ],
@@ -8680,15 +8698,15 @@
                 }
             }
         },
-        "/api/fees/months/{month}/generate": {
+        "/api/fees/months/{month}/reminders": {
             "post": {
-                "operationId": "postFeesMonthsMonthIdGenerate",
+                "operationId": "postFeesMonthsMonthIdReminders",
                 "x-realm": "organization",
                 "x-kres-permission": "FEES",
                 "x-kres-feature": "FEES",
                 "x-kres-module": "FEES",
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Ayı oluştur: planı süren her çocuğa o ayın borcunu yaz (tekrar çağrılabilir)",
+                "x-kres-rate-limit": "BULK",
+                "summary": "Hepsine hatırlat: ayın ödenmemiş borçları için her veliye kişisel tek mesaj (aynı borç 24 saatte bir kez)",
                 "tags": [
                     "Aidat"
                 ],
@@ -8724,7 +8742,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/FeeMonthSummaryDto"
+                                    "$ref": "#/components/schemas/RemindUnpaidResponse"
                                 }
                             }
                         }
@@ -13989,6 +14007,45 @@
                     "reason"
                 ]
             },
+            "ChildFeeDto": {
+                "type": "object",
+                "properties": {
+                    "monthlyFeeKurus": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "dueDay": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "unpaidMonths": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "overdueCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "outstandingKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                }
+            },
             "ChildTodayDto": {
                 "type": "object",
                 "properties": {
@@ -15054,6 +15111,28 @@
                         "items": {
                             "$ref": "#/components/schemas/NewGuardianRequest"
                         }
+                    },
+                    "monthlyFeeKurus": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "feeDueDay": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -16105,6 +16184,10 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "overdueDays": {
+                        "type": "integer",
+                        "format": "int32"
                     }
                 },
                 "required": [
@@ -16510,6 +16593,16 @@
                     },
                     "active": {
                         "type": "boolean"
+                    },
+                    "fee": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ChildFeeDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -18279,6 +18372,16 @@
                         "items": {
                             "$ref": "#/components/schemas/EndedGuardianLinkDto"
                         }
+                    },
+                    "fee": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/ChildFeeDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -19783,6 +19886,27 @@
                         ]
                     }
                 }
+            },
+            "RemindUnpaidResponse": {
+                "type": "object",
+                "properties": {
+                    "messages": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "charges": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "skippedRecent": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "messages",
+                    "charges"
+                ]
             },
             "ReportAbsenceRequest": {
                 "type": "object",
@@ -21513,6 +21637,28 @@
                     },
                     "active": {
                         "type": "boolean"
+                    },
+                    "monthlyFeeKurus": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int64"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "feeDueDay": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
