@@ -34,6 +34,9 @@ import kotlin.time.Duration.Companion.minutes
  *  - veli2@papatya.test     Veli: KVKK onayı bekliyor (onay ekranını görmek için)
  *
  * Platform Yönetimi (aynı şifre): platform@kres.test (yönetici), destek@kres.test, finans@kres.test.
+ *
+ * Her çocuğun 1–2 velisi vardır (bazılarında ikinci veli bir yakın); eski demo veritabanlarında velisiz kalan
+ * çocuklar açılışta [DemoGuardians.topUp] ile tamamlanır.
  */
 class DemoSeeder(private val s: Services) {
     private val log = LoggerFactory.getLogger(DemoSeeder::class.java)
@@ -56,6 +59,8 @@ class DemoSeeder(private val s: Services) {
             seedPlatform()
             log.info("Platform Yönetimi demo hesabı: platform@kres.test, şifre: {}", DemoData.PASSWORD)
         }
+        // Daha önce kurulmuş demo veritabanlarında velisi olmayan çocuklar tamamlanır (tekrar çalışınca bir şey eklemez).
+        DemoGuardians.topUp(s)
     }
 
     /** Paketler, ikinci (deneme) kurum, faturalar ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */
@@ -357,6 +362,33 @@ class DemoSeeder(private val s: Services) {
                 this[ConsentDecisions.id] = UUID.randomUUID(); this[ConsentDecisions.documentId] = d.doc; this[ConsentDecisions.userId] = d.user
                 this[ConsentDecisions.accepted] = d.accepted; this[ConsentDecisions.decidedAt] = published.plus(r.nextInt(1, 72), DateTimeUnit.HOUR)
                 this[ConsentDecisions.userAgent] = "demo"
+            }
+
+            // ---------- Yakın veliler ----------
+            // Yalnızca annesi bağlı çocukların bir kısmında ikinci veli bir büyükanne/büyükbaba ya da başka bir yakın
+            // (uygulama hesabıyla). Ayrı rastgele kaynak: yukarıdaki demo verisinin sırası bozulmasın.
+            val kin = Random(1907)
+            val consentDocs = listOf(privacyId, healthDocId, mediaDocId)
+            children.filter { it.guardians.size == 1 && it.last != "Çelik" && it.last != "Arslan" }.forEach { c ->
+                if (kin.nextInt(100) >= 40) return@forEach
+                val p = DemoGuardians.relative(c.last, kin)
+                val relative = newGuardian(p.first, p.last, p.relation, usedEmails)
+                val phone = DemoGuardians.phone(kin)
+                user(relative.id, Role.GUARDIAN, relative.name, relative.email, phone)
+                Guardianships.insert { it[Guardianships.userId] = relative.id; it[Guardianships.participantId] = c.id; it[Guardianships.relation] = relative.relation }
+                EmergencyContacts.insert {
+                    it[EmergencyContacts.id] = UUID.randomUUID(); it[EmergencyContacts.participantId] = c.id; it[EmergencyContacts.position] = 1
+                    it[EmergencyContacts.name] = relative.name; it[EmergencyContacts.relation] = relative.relation; it[EmergencyContacts.phone] = phone
+                }
+                // Fotoğraf rızası vermeyen ailenin yakını da vermez (aile kararı).
+                val familyDeclinedMedia = c.guardians.any { it.id in mediaDeclined }
+                consentDocs.forEach { doc ->
+                    ConsentDecisions.insert {
+                        it[ConsentDecisions.id] = UUID.randomUUID(); it[ConsentDecisions.documentId] = doc; it[ConsentDecisions.userId] = relative.id
+                        it[ConsentDecisions.accepted] = !(doc == mediaDocId && familyDeclinedMedia)
+                        it[ConsentDecisions.decidedAt] = published.plus(kin.nextInt(1, 72), DateTimeUnit.HOUR); it[ConsentDecisions.userAgent] = "demo"
+                    }
+                }
             }
 
             // ---------- Yoklama, rapor, teslim ----------
