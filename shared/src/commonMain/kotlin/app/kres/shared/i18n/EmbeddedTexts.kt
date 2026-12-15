@@ -605,7 +605,6 @@ object EmbeddedTexts {
             "feed.kitlede_veli_yok" to "No parents with an account in this announcement's audience",
             "feed.gordu_saat" to "Seen · {0}",
             "feed.okundu_kurali" to "Parents of the children in the announcement's classes; a parent with several children counts once.",
-        )
         ) + HomeworkText.english
     }
 }

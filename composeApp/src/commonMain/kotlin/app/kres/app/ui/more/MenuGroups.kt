@@ -24,8 +24,6 @@ import app.kres.app.ui.homework.showHomework
 /** Menüdeki öğeler. Her modül tek bir grupta, bir kez durur (bkz. [menuGroupsFor]). */
 enum class MenuItem {
     ANNOUNCEMENTS, MESSAGES, POLLS,
-    MEAL_LIST, EVENTS,
-    ANNOUNCEMENTS, MESSAGES, POLLS, NOTIFICATIONS,
     MEAL_LIST, EVENTS, HOMEWORK,
     CHILDREN, PARENTS,
     VACCINATIONS, OWN_FEES,
