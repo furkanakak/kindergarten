@@ -21,8 +21,8 @@ import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
 import java.util.UUID
 import kotlin.time.Duration.Companion.days
 
-/** Platform ekibinin "bugün"ü (fatura vadesi, deneme süresi). */
-private val PLATFORM_TIMEZONE = TimeZone.of("Europe/Istanbul")
+/** Platform ekibinin "bugün"ü (ödeme dönemi, deneme süresi). */
+private val PLATFORM_TIMEZONE = PlatformBilling.TZ
 private val PLAN_CODE = Regex("^[a-z0-9-]{2,32}$")
 
 /**
@@ -73,13 +73,17 @@ fun ApiRegistry.platformFeature(s: Services) {
             val rows = Organizations.selectAll()
                 .where { if (status != null) Organizations.status eq status.name else Op.TRUE }
                 .orderBy(Organizations.name).toList()
+            PlatformBilling.ensurePeriods(s.clock.now(), rows.map { it[Organizations.id] })
             platformOrganizationDtos(rows, s.clock.now(), today())
         }
     }
 
     handle(PlatformApi.organization) {
         val orgId = pathId("organizationId")
-        dbQuery { organizationDetail(orgId, s.clock.now(), today()) }
+        dbQuery {
+            PlatformBilling.ensurePeriods(s.clock.now(), listOf(orgId))
+            organizationDetail(orgId, s.clock.now(), today())
+        }
     }
 
     handle(PlatformApi.createOrganization) {
@@ -105,6 +109,8 @@ fun ApiRegistry.platformFeature(s: Services) {
                 it[status] = if (req.trialDays > 0) OrganizationStatus.TRIAL.name else OrganizationStatus.ACTIVE.name
                 it[Organizations.planId] = planId
                 it[trialEndsAt] = if (req.trialDays > 0) today().plus(DatePeriod(days = req.trialDays)) else null
+                it[billingPeriod] = req.billingPeriod.name
+                it[billingStartsOn] = PlatformBilling.startFor(if (req.trialDays > 0) today().plus(DatePeriod(days = req.trialDays)) else null, today())
             }
             // Varsayılan modüller: paketin modülleri (paket yoksa hepsi).
             val defaults = planId?.let { Policy.planFeatures(it) } ?: Feature.entries.toSet()
@@ -115,7 +121,8 @@ fun ApiRegistry.platformFeature(s: Services) {
             val adminId = insertInstitutionAdmin(s, orgId, req.adminName, email)
             // Şifre belirleme linki yalnızca yöneticinin e-postasına gider; platform ekibi linki görmez.
             val mail = PasswordLinks.mailToOwner(s, adminId, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
-            audit(s, platform, "organization.create", orgId, "Kurum açıldı: ${req.name.trim()}; şifre belirleme linki yöneticinin e-postasına gönderildi")
+            audit(s, platform, "organization.create", orgId, "Kurum açıldı: ${req.name.trim()} (${req.billingPeriod.title.lowercase()} ücretlendirme); şifre belirleme linki yöneticinin e-postasına gönderildi")
+            PlatformBilling.ensurePeriods(now, listOf(orgId))
             val org = platformOrganizationDtos(Organizations.selectAll().where { Organizations.id eq orgId }.toList(), now, today()).single()
             CreateOrganizationResponse(org, mail)
         }
@@ -140,10 +147,14 @@ fun ApiRegistry.platformFeature(s: Services) {
                 if (before[Organizations.planId] != planId) add("paket")
                 if (before[Organizations.trialEndsAt] != req.trialEndsAt) add("deneme bitişi: ${req.trialEndsAt ?: "-"}")
                 if (before[Organizations.paidUntil] != req.paidUntil) add("abonelik bitişi: ${req.paidUntil ?: "-"}")
+                val period = req.billingPeriod
+                if (period != null && before[Organizations.billingPeriod] != period.name) {
+                    add("ücretlendirme: ${BillingPeriod.valueOf(before[Organizations.billingPeriod]).title} → ${period.title}")
+                }
             }
             // Görev ayrımı: kurum bilgisi ve durumunu destek, ticari tarihleri ve paketi finans değiştirir.
             val touchesAccount = changes.any { it == "ad" || it == "şehir" || it.startsWith("durum") }
-            val touchesBilling = changes.any { it == "paket" || it.startsWith("deneme") || it.startsWith("abonelik") }
+            val touchesBilling = changes.any { it == "paket" || it.startsWith("deneme") || it.startsWith("abonelik") || it.startsWith("ücretlendirme") }
             if (touchesAccount && role == PlatformRole.FINANCE) forbidden("Kurum bilgisi ve durumu destek ekibindedir")
             if (touchesBilling && role == PlatformRole.SUPPORT) forbidden("Paket ve abonelik tarihleri finans ekibindedir")
 
@@ -155,6 +166,13 @@ fun ApiRegistry.platformFeature(s: Services) {
                 it[trialEndsAt] = req.trialEndsAt
                 it[paidUntil] = req.paidUntil
             }
+            val now = s.clock.now()
+            if (before[Organizations.trialEndsAt] != req.trialEndsAt) PlatformBilling.trialChanged(orgId, req.trialEndsAt, now)
+            req.billingPeriod?.let { PlatformBilling.changePeriod(orgId, it, now) }
+            if (before[Organizations.planId] != planId) {
+                PlatformBilling.planChanged(orgId, planId?.let { p -> Plans.select(Plans.monthlyPriceKurus).where { Plans.id eq p }.single()[Plans.monthlyPriceKurus] }, now)
+            }
+            PlatformBilling.ensurePeriods(now, listOf(orgId))
             val closing = req.status == OrganizationStatus.SUSPENDED || req.status == OrganizationStatus.CANCELLED
             if (closing && before[Organizations.status] != req.status.name) Sessions.revokeAllForOrganization(orgId, s.clock.now())
             if (changes.isNotEmpty()) {
@@ -446,56 +464,54 @@ fun ApiRegistry.platformFeature(s: Services) {
         }
     }
 
-    // ---------- Faturalar ----------
+    // ---------- Ödemeler ----------
+    // Fatura kesilmez, ödeme entegrasyonu yoktur: kurum havale / EFT yapar, finans dönemi elle işaretler.
 
-    handle(PlatformApi.invoices) {
+    handle(PlatformApi.payments) {
         val orgId = queryId("organizationId")
-        val status = query("status")?.let { v -> InvoiceStatus.entries.firstOrNull { it.name == v } ?: badRequest("Bilinmeyen durum: $v") }
+        val status = query("status")?.let { v -> PlatformPaymentStatus.entries.firstOrNull { it.name == v } ?: badRequest("Bilinmeyen durum: $v") }
+        val year = queryInt("year")
+        val month = queryInt("month")
+        ensure(month == null || (month in 1..12 && year != null)) { "Ay 1-12 olmalı ve yılla birlikte verilmeli" }
         dbQuery {
-            val rows = PlatformInvoices.selectAll()
-                .where { if (orgId != null) PlatformInvoices.orgId eq orgId else Op.TRUE }
-                .orderBy(PlatformInvoices.issuedOn, SortOrder.DESC).toList()
-            invoiceDtos(rows, today()).filter { status == null || it.status == status }
+            PlatformBilling.ensurePeriods(s.clock.now(), orgId?.let(::listOf))
+            val rows = PlatformPayments.selectAll().where {
+                var op: Op<Boolean> = Op.TRUE
+                if (orgId != null) op = op and (PlatformPayments.orgId eq orgId)
+                when (status) {
+                    PlatformPaymentStatus.PAID -> op = op and PlatformPayments.paidAt.isNotNull()
+                    PlatformPaymentStatus.UNPAID -> op = op and PlatformPayments.paidAt.isNull()
+                    null -> {}
+                }
+                if (year != null) {
+                    val from = LocalDate(year, month ?: 1, 1)
+                    val until = if (month != null) from.plus(DatePeriod(months = 1)) else from.plus(DatePeriod(years = 1))
+                    op = op and (PlatformPayments.periodStart greaterEq from) and (PlatformPayments.periodStart less until)
+                }
+                op
+            }.orderBy(PlatformPayments.periodStart to SortOrder.DESC, PlatformPayments.orgName to SortOrder.ASC).toList()
+            paymentDtos(rows, today())
         }
     }
 
-    handle(PlatformApi.createInvoice) {
+    handle(PlatformApi.setPaymentStatus) {
+        val id = pathId("paymentId")
         val req = body
-        ensure(req.number.isNotBlank() && req.periodLabel.isNotBlank()) { "Fatura numarası ve dönem gerekli" }
-        ensure(req.amountKurus >= 0) { "Tutar negatif olamaz" }
-        ensure(req.dueOn >= req.issuedOn) { "Vade, fatura tarihinden önce olamaz" }
+        val note = req.note?.trim()
+        ensure(note == null || note.length <= 500) { "Not en çok 500 karakter olabilir" }
         dbQuery {
-            val orgId = requireOrganization(parseUuid(req.organizationId, "organizationId"))
-            if (!PlatformInvoices.selectAll().where { PlatformInvoices.number eq req.number.trim() }.empty()) conflict("Bu numarayla bir fatura var", "invoice_number_taken")
-            val id = UUID.randomUUID()
-            PlatformInvoices.insert {
-                it[PlatformInvoices.id] = id
-                it[PlatformInvoices.orgId] = orgId
-                it[PlatformInvoices.orgName] = Organizations.select(Organizations.name).where { Organizations.id eq orgId }.single()[Organizations.name]
-                it[number] = req.number.trim()
-                it[periodLabel] = req.periodLabel.trim()
-                it[amountKurus] = req.amountKurus
-                it[issuedOn] = req.issuedOn
-                it[dueOn] = req.dueOn
-                it[note] = req.note?.trim()?.ifBlank { null }
-                it[createdAt] = s.clock.now()
+            val row = PlatformPayments.selectAll().where { PlatformPayments.id eq id }.singleOrNull() ?: notFound("Ödeme dönemi bulunamadı")
+            PlatformPayments.update({ PlatformPayments.id eq id }) {
+                it[paidAt] = if (req.paid) (row[PlatformPayments.paidAt] ?: s.clock.now()) else null
+                it[markedBy] = platform.principal.userId
+                if (note != null) it[PlatformPayments.note] = note.ifBlank { null }
             }
-            audit(s, platform, "invoice.create", orgId, "Fatura eklendi: ${req.number.trim()}")
-            invoiceDtos(PlatformInvoices.selectAll().where { PlatformInvoices.id eq id }.toList(), today()).single()
-        }
-    }
-
-    handle(PlatformApi.setInvoicePayment) {
-        val id = pathId("invoiceId")
-        val req = body
-        dbQuery {
-            val row = PlatformInvoices.selectAll().where { PlatformInvoices.id eq id }.singleOrNull() ?: notFound("Fatura bulunamadı")
-            PlatformInvoices.update({ PlatformInvoices.id eq id }) {
-                it[paidAt] = if (req.paid) (row[PlatformInvoices.paidAt] ?: s.clock.now()) else null
-                if (req.note != null) it[note] = req.note!!.trim().ifBlank { null }
-            }
-            audit(s, platform, "invoice.payment", row[PlatformInvoices.orgId], "Fatura ${row[PlatformInvoices.number]}: ${if (req.paid) "ödendi" else "ödenmedi"} işaretlendi")
-            invoiceDtos(PlatformInvoices.selectAll().where { PlatformInvoices.id eq id }.toList(), today()).single()
+            val label = periodLabel(BillingPeriod.valueOf(row[PlatformPayments.billingPeriod]), row[PlatformPayments.periodStart])
+            audit(
+                s, platform, if (req.paid) "payment.paid" else "payment.unpaid", row[PlatformPayments.orgId],
+                "Ödeme dönemi $label: ${if (req.paid) "ödendi" else "ödenmedi"} işaretlendi",
+            )
+            paymentDtos(PlatformPayments.selectAll().where { PlatformPayments.id eq id }.toList(), today()).single()
         }
     }
 
@@ -601,26 +617,35 @@ private fun ResultRow.toAnnouncementDto(orgs: Map<UUID, String>, authors: Map<UU
     authorName = authors[this[PlatformAnnouncements.authorId]].orEmpty(),
 )
 
-private fun invoiceDtos(rows: List<ResultRow>, today: LocalDate): List<InvoiceDto> {
-    val orgs = organizationNames(rows.mapNotNull { it[PlatformInvoices.orgId] })
+private val MONTH_NAMES = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
+
+/** Değişiklik kaydındaki dönem adı: "Aralık 2026" ya da "Aralık 2026 (yıllık)". */
+private fun periodLabel(period: BillingPeriod, start: LocalDate): String =
+    "${MONTH_NAMES[start.monthNumber - 1]} ${start.year}" + if (period == BillingPeriod.YEARLY) " (yıllık)" else ""
+
+private fun paymentDtos(rows: List<ResultRow>, today: LocalDate): List<PlatformPaymentDto> {
+    val orgIds = rows.mapNotNull { it[PlatformPayments.orgId] }.toSet()
+    val orgs = if (orgIds.isEmpty()) emptyMap() else Organizations.select(Organizations.id, Organizations.name, Organizations.status)
+        .where { Organizations.id inList orgIds }
+        .associate { it[Organizations.id] to (it[Organizations.name] to OrganizationStatus.valueOf(it[Organizations.status])) }
+    val markers = platformUserNames(rows.mapNotNull { it[PlatformPayments.markedBy] })
     return rows.map {
-        val paidAt = it[PlatformInvoices.paidAt]
-        InvoiceDto(
-            id = it[PlatformInvoices.id].toString(),
-            organizationId = it[PlatformInvoices.orgId]?.toString(),
-            organizationName = it[PlatformInvoices.orgId]?.let(orgs::get) ?: it[PlatformInvoices.orgName].orEmpty(),
-            number = it[PlatformInvoices.number],
-            periodLabel = it[PlatformInvoices.periodLabel],
-            amountKurus = it[PlatformInvoices.amountKurus],
-            issuedOn = it[PlatformInvoices.issuedOn],
-            dueOn = it[PlatformInvoices.dueOn],
-            status = when {
-                paidAt != null -> InvoiceStatus.PAID
-                it[PlatformInvoices.dueOn] < today -> InvoiceStatus.OVERDUE
-                else -> InvoiceStatus.OPEN
-            },
+        val paidAt = it[PlatformPayments.paidAt]
+        val org = it[PlatformPayments.orgId]?.let(orgs::get)
+        PlatformPaymentDto(
+            id = it[PlatformPayments.id].toString(),
+            organizationId = it[PlatformPayments.orgId]?.toString(),
+            organizationName = org?.first ?: it[PlatformPayments.orgName],
+            organizationStatus = org?.second,
+            billingPeriod = BillingPeriod.valueOf(it[PlatformPayments.billingPeriod]),
+            periodStart = it[PlatformPayments.periodStart],
+            periodEnd = it[PlatformPayments.periodEnd],
+            amountKurus = it[PlatformPayments.amountKurus],
+            status = if (paidAt != null) PlatformPaymentStatus.PAID else PlatformPaymentStatus.UNPAID,
             paidAt = paidAt,
-            note = it[PlatformInvoices.note],
+            markedByName = it[PlatformPayments.markedBy]?.let(markers::get),
+            note = it[PlatformPayments.note],
+            upcoming = it[PlatformPayments.periodStart] > today,
         )
     }
 }
@@ -653,10 +678,11 @@ private fun platformOrganizationDtos(rows: List<ResultRow>, now: kotlinx.datetim
     val storage = Media.select(Media.orgId, sizeSum).where { (Media.orgId inList ids) and (Media.status eq "READY") }.groupBy(Media.orgId)
         .associate { it[Media.orgId] to (it[sizeSum] ?: 0L) }
 
-    val overdueCount = PlatformInvoices.id.count()
-    val overdue = PlatformInvoices.select(PlatformInvoices.orgId, overdueCount)
-        .where { (PlatformInvoices.orgId inList ids) and PlatformInvoices.paidAt.isNull() and (PlatformInvoices.dueOn less today) }
-        .groupBy(PlatformInvoices.orgId).associate { it[PlatformInvoices.orgId] to it[overdueCount].toInt() }
+    // Başlamış ama ödendi işaretlenmemiş dönemler (deneme sürerken açılan ilk dönem sayılmaz).
+    val unpaidCount = PlatformPayments.id.count()
+    val unpaid = PlatformPayments.select(PlatformPayments.orgId, unpaidCount)
+        .where { (PlatformPayments.orgId inList ids) and PlatformPayments.paidAt.isNull() and (PlatformPayments.periodStart lessEq today) }
+        .groupBy(PlatformPayments.orgId).associate { it[PlatformPayments.orgId] to it[unpaidCount].toInt() }
 
     val planNames = Plans.select(Plans.id, Plans.name).where { Plans.id inList rows.mapNotNull { it[Organizations.planId] } }
         .associate { it[Plans.id] to it[Plans.name] }
@@ -681,7 +707,9 @@ private fun platformOrganizationDtos(rows: List<ResultRow>, now: kotlinx.datetim
                 storageBytes = storage[id] ?: 0L,
                 lastLoginAt = lastLogin[id],
             ),
-            overdueInvoices = overdue[id] ?: 0,
+            billingPeriod = BillingPeriod.valueOf(it[Organizations.billingPeriod]),
+            billingStartsOn = it[Organizations.billingStartsOn],
+            unpaidPeriods = unpaid[id] ?: 0,
             closedAt = it[Organizations.closedAt],
             closedReason = it[Organizations.closedReason],
             deletionDueAt = it[Organizations.deletionDueAt],

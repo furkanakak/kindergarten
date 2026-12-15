@@ -46,7 +46,7 @@ object PlatformApi {
     )
     val organization = pget<PlatformOrganizationDetailDto>("/api/platform/organizations/{organizationId}", "Kurum ayrıntısı: modüller, notlar, yöneticiler")
     val createOrganization = psend<CreateOrganizationRequest, CreateOrganizationResponse>(HttpVerb.POST, "/api/platform/organizations", "Kurum aç; yönetici hesabı açılır, şifre belirleme linki yalnızca yöneticinin e-postasına gider", SUPPORT_DESK)
-    val updateOrganization = psend<UpdateOrganizationRequest, PlatformOrganizationDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}", "Durum (askıya al / aç), paket, deneme ve abonelik tarihleri")
+    val updateOrganization = psend<UpdateOrganizationRequest, PlatformOrganizationDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}", "Durum (askıya al / aç), paket, ücretlendirme dönemi, deneme ve abonelik tarihleri")
     val closeOrganization = psend<CloseOrganizationRequest, PlatformOrganizationDto>(
         HttpVerb.POST, "/api/platform/organizations/{organizationId}/close",
         "Kurumu kapat: giriş kapanır, ${LifecycleRules.GRACE_DAYS} gün sonra veriler kalıcı silinir (o sürede yönetici dışa aktarabilir)", setOf(ADMIN),
@@ -91,13 +91,20 @@ object PlatformApi {
     val announcements = pget<List<PlatformAnnouncementDto>>("/api/platform/announcements", "Kurumlara yapılan duyurular")
     val createAnnouncement = psend<CreatePlatformAnnouncementRequest, PlatformAnnouncementDto>(HttpVerb.POST, "/api/platform/announcements", "Kurum yöneticilerine duyuru", SUPPORT_DESK)
 
-    // ---- Faturalar ----
-    val invoices = pget<List<InvoiceDto>>(
-        "/api/platform/invoices", "Faturalar", BILLING,
-        query = listOf(QueryParam("organizationId"), QueryParam("status", description = "PAID, OPEN veya OVERDUE")),
+    // ---- Ödemeler ----
+    // Fatura kesilmez, ödeme entegrasyonu yoktur: kurum havale / EFT yapar, platform ekibi dönemi elle işaretler.
+    val payments = pget<List<PlatformPaymentDto>>(
+        "/api/platform/payments", "Ödeme dönemleri (aylık kurumda her ay, yıllık kurumda her yıl); eksik dönemler okurken üretilir", BILLING,
+        query = listOf(
+            QueryParam("organizationId"),
+            QueryParam("status", description = "PAID veya UNPAID"),
+            QueryParam("year", ParamType.INT, description = "Dönem başlangıç yılı"),
+            QueryParam("month", ParamType.INT, description = "Dönem başlangıç ayı (1-12); year ile birlikte"),
+        ),
     )
-    val createInvoice = psend<CreateInvoiceRequest, InvoiceDto>(HttpVerb.POST, "/api/platform/invoices", "Fatura kaydı ekle (fatura kesmez; muhasebe sistemindeki faturayı takip eder)", BILLING)
-    val setInvoicePayment = psend<SetInvoicePaymentRequest, InvoiceDto>(HttpVerb.POST, "/api/platform/invoices/{invoiceId}/payment", "Ödendi / ödenmedi işaretle", BILLING)
+    val setPaymentStatus = psend<SetPlatformPaymentStatusRequest, PlatformPaymentDto>(
+        HttpVerb.POST, "/api/platform/payments/{paymentId}/status", "Dönemi ödendi / ödenmedi işaretle (isteğe bağlı not)", BILLING,
+    )
 
     // ---- Talepler / İletişim ----
     /** Tanıtım sitesindeki iletişim formu: oturumsuz, istemci adresi başına ayrıca saatlik sınırlı. */
@@ -127,7 +134,7 @@ object PlatformApi {
         createInstitutionAdmin, organizationStaff, deactivateStaff, reactivateStaff, updateStaffAccess, organizationStaffLog, startPasswordReset,
         plans, createPlan, updatePlan,
         announcements, createAnnouncement,
-        invoices, createInvoice, setInvoicePayment,
+        payments, setPaymentStatus,
         submitContactRequest, contactRequests, updateContactRequestStatus,
         audit,
     )

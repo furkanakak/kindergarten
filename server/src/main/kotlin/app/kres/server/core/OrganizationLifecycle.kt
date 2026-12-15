@@ -74,7 +74,7 @@ object OrganizationLifecycle {
 
     /**
      * Kurumu kalıcı siler: önce depolamadaki bütün dosyaları (`org/{kurum}/`), sonra veritabanındaki bütün
-     * kayıtları (kurum satırına bağlı tablolar ON DELETE CASCADE). Faturalar yasal saklama için kalır, kurum
+     * kayıtları (kurum satırına bağlı tablolar ON DELETE CASCADE). Platformun ödeme takibi kayıtları kalır, kurum
      * bağı boşalır. Silme kaydı ve değişiklik kaydı yazılır.
      *
      * Silme kaydı en başta yazılır ve silmeyi "üstlenir" (kurum başına tek kayıt): aynı anda çalışan ikinci bir

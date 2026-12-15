@@ -23,6 +23,10 @@ object Organizations : Table("organizations") {
     val planId = uuid("plan_id").nullable()
     val trialEndsAt = date("trial_ends_at").nullable()
     val paidUntil = date("paid_until").nullable()
+    /** BillingPeriod: MONTHLY / YEARLY. */
+    val billingPeriod = text("billing_period").default("MONTHLY")
+    /** Ödeme dönemlerinin hesaplandığı başlangıç (deneme bitişinin ertesi günü; dönem değişince yeni sınır). */
+    val billingStartsOn = date("billing_starts_on")
     val closedAt = timestamp("closed_at").nullable()
     val closedReason = text("closed_reason").nullable()
     /** Kapatılan kurumun verilerinin kalıcı silineceği an. */
@@ -599,17 +603,18 @@ object PlatformAnnouncements : Table("platform_announcements") {
     override val primaryKey = PrimaryKey(id)
 }
 
-object PlatformInvoices : Table("platform_invoices") {
+/** Kurumun platforma ödeme dönemleri (fatura değil; havale / EFT elle işaretlenir). */
+object PlatformPayments : Table("platform_payments") {
     val id = uuid("id")
-    /** Kurum silinince boşalır; fatura yasal saklama için kalır. */
+    /** Kurum silinince boşalır; kayıt kurum adıyla kalır. */
     val orgId = uuid("org_id").nullable()
-    val orgName = text("org_name").nullable()
-    val number = text("number")
-    val periodLabel = text("period_label")
+    val orgName = text("org_name")
+    val billingPeriod = text("billing_period")
+    val periodStart = date("period_start")
+    val periodEnd = date("period_end")
     val amountKurus = long("amount_kurus")
-    val issuedOn = date("issued_on")
-    val dueOn = date("due_on")
     val paidAt = timestamp("paid_at").nullable()
+    val markedBy = uuid("marked_by").nullable()
     val note = text("note").nullable()
     val createdAt = timestamp("created_at")
     override val primaryKey = PrimaryKey(id)

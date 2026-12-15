@@ -2,6 +2,7 @@ package app.kres.server.seed
 
 import app.kres.server.auth.Passwords
 import app.kres.server.core.AccountStore
+import app.kres.server.core.PlatformBilling
 import app.kres.server.core.Services
 import app.kres.server.db.*
 import app.kres.server.features.FeeMonth
@@ -69,7 +70,7 @@ class DemoSeeder(private val s: Services) {
         DemoEventConsents.topUp(s) // İzin listesi: ileride, kararları karışık kurum geneli izinli bir etkinlik.
     }
 
-    /** Paketler, ikinci (deneme) kurum, faturalar ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */
+    /** Paketler, ikinci (deneme) kurum, ödeme dönemleri ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */
     private suspend fun seedPlatform() {
         val now = s.clock.now()
         val today = now.toLocalDateTime(tz).date
@@ -104,16 +105,22 @@ class DemoSeeder(private val s: Services) {
             val demoOrg = Organizations.selectAll().where { Organizations.name eq DemoData.ORG_NAME }.singleOrNull()?.get(Organizations.id)
             if (demoOrg != null) {
                 val monthEnd = LocalDate(today.year, today.monthNumber, 1).plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+                // Aylık ücretlendirme, 5 ay önce başladı: geçmiş aylar ödendi, geçen ay ve bu ay ödenmedi.
+                val anchor = LocalDate(today.year, today.monthNumber, 1).minus(DatePeriod(months = 5))
                 Organizations.update({ Organizations.id eq demoOrg }) {
                     it[status] = OrganizationStatus.ACTIVE.name; it[planId] = full; it[paidUntil] = monthEnd
+                    it[billingPeriod] = BillingPeriod.MONTHLY.name; it[billingStartsOn] = anchor
                 }
-                val months = (0..2).map { LocalDate(today.year, today.monthNumber, 1).minus(DatePeriod(months = it)) }
-                months.forEachIndexed { i, first ->
-                    PlatformInvoices.insert {
-                        it[id] = UUID.randomUUID(); it[orgId] = demoOrg; it[number] = "KRS-${first.year}-${first.monthNumber.toString().padStart(2, '0')}-001"
-                        it[periodLabel] = "${DemoData.monthNames[first.monthNumber - 1]} ${first.year}"; it[amountKurus] = 450_000
-                        it[issuedOn] = first; it[dueOn] = first.plus(DatePeriod(days = 10))
-                        it[paidAt] = if (i == 0) null else first.plus(DatePeriod(days = 5)).atStartOfDayIn(tz); it[createdAt] = now
+                (0..5).forEach { i ->
+                    val start = PlatformBilling.periodStart(anchor, BillingPeriod.MONTHLY, i)
+                    PlatformPayments.insert {
+                        it[id] = UUID.randomUUID(); it[orgId] = demoOrg; it[orgName] = DemoData.ORG_NAME; it[billingPeriod] = BillingPeriod.MONTHLY.name
+                        it[periodStart] = start; it[periodEnd] = PlatformBilling.periodEnd(anchor, BillingPeriod.MONTHLY, i); it[amountKurus] = 450_000
+                        if (i < 4) {
+                            it[paidAt] = start.plus(DatePeriod(days = 5)).atStartOfDayIn(tz); it[markedBy] = platformAdmin
+                            if (i == 0) it[note] = "İlk ay; havale açıklamasında kurum adı yazıyordu."
+                        }
+                        it[createdAt] = now
                     }
                 }
                 OrganizationNotes.insert {
@@ -128,6 +135,8 @@ class DemoSeeder(private val s: Services) {
                 it[id] = trialOrg; it[name] = "Lale Anaokulu"; it[kind] = "kindergarten"; it[timezone] = tz.id; it[city] = "İzmir, Bornova"
                 it[slug] = "lale"; it[createdAt] = now; it[status] = OrganizationStatus.TRIAL.name; it[planId] = starter
                 it[trialEndsAt] = today.plus(DatePeriod(days = 9))
+                // Yıllık ücretlendirme: ilk dönem deneme bitince başlar (Ödemeler'de "deneme" satırı).
+                it[billingPeriod] = BillingPeriod.YEARLY.name; it[billingStartsOn] = today.plus(DatePeriod(days = 10))
             }
             OrganizationFeatures.batchInsert(starterFeatures) { f -> this[OrganizationFeatures.orgId] = trialOrg; this[OrganizationFeatures.feature] = f.name }
             AccountStore.createWithMembership(trialOrg, Role.ADMIN, "Burcu Tan", "mudur@lale.test", null, hash, now)
@@ -148,6 +157,7 @@ class DemoSeeder(private val s: Services) {
                 it[id] = UUID.randomUUID(); it[title] = "Aşı takibi modülü yayında"; it[authorId] = platformAdmin; it[publishedAt] = now
                 it[body] = "Veliler çocuklarının aşı kartını uygulamadan girebilir. Modülü Ayarlar › Modüller bölümünden açıp kapatabilirsiniz."
             }
+            PlatformBilling.ensurePeriods(now)
         }
     }
 
@@ -224,6 +234,7 @@ class DemoSeeder(private val s: Services) {
             Organizations.insert {
                 it[id] = orgId; it[name] = DemoData.ORG_NAME; it[kind] = "kindergarten"; it[timezone] = tz.id
                 it[city] = DemoData.ORG_CITY; it[slug] = DemoData.ORG_SLUG; it[createdAt] = now
+                it[billingStartsOn] = now.toLocalDateTime(tz).date
             }
             OrganizationFeatures.batchInsert(Feature.entries) { f -> this[OrganizationFeatures.orgId] = orgId; this[OrganizationFeatures.feature] = f.name }
             DemoData.groups.forEachIndexed { i, g ->

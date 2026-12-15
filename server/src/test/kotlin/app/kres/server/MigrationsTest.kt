@@ -161,6 +161,32 @@ class MigrationsTest {
         }
     }
 
+    @Test
+    fun `platform faturalari odeme donemlerine tasinir, ucretlendirme denemeden sonra baslar`() = withFreshDatabase { url ->
+        migrate(url, target = "33")
+        val trial = UUID.randomUUID(); val billed = UUID.randomUUID(); val paid = UUID.randomUUID(); val open = UUID.randomUUID()
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            c.exec("INSERT INTO organizations (id, name, timezone, status, trial_ends_at) VALUES ('$trial', 'Deneme Kreş', 'Europe/Istanbul', 'TRIAL', '2027-01-10')")
+            c.exec("INSERT INTO organizations (id, name, timezone, status, created_at) VALUES ('$billed', 'Eski Kreş', 'Europe/Istanbul', 'ACTIVE', '2026-09-30T22:00:00Z')")
+            c.exec(
+                """INSERT INTO platform_invoices (id, org_id, org_name, number, period_label, amount_kurus, issued_on, due_on, paid_at, note) VALUES
+                   ('$paid', '$billed', 'Eski Kreş', 'F-1', 'Kasım 2026', 150000, '2026-11-01', '2026-11-10', '2026-11-05T09:00:00Z', 'havale'),
+                   ('$open', '$billed', 'Eski Kreş', 'F-2', 'Aralık 2026', 150000, '2026-12-01', '2026-12-10', NULL, NULL)""",
+            )
+        }
+        migrate(url)
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            val starts = c.rows("SELECT id::text, billing_period, billing_starts_on::text FROM organizations").associate { it[0] to (it[1] to it[2]) }
+            assertEquals("MONTHLY" to "2027-01-11", starts[trial.toString()], "deneme bitişinin ertesi günü")
+            assertEquals("MONTHLY" to "2027-01-01", starts[billed.toString()], "taşınan son dönemden sonra")
+            val payments = c.rows("SELECT id::text, period_start::text, period_end::text, amount_kurus, paid_at IS NOT NULL, note FROM platform_payments")
+                .associateBy { it[0] }
+            assertEquals(listOf<Any?>(paid.toString(), "2026-11-01", "2026-11-30", 150000L, true, "havale"), payments[paid.toString()])
+            assertEquals(listOf<Any?>(open.toString(), "2026-12-01", "2026-12-31", 150000L, false, null), payments[open.toString()])
+            assertTrue(c.rows("SELECT to_regclass('platform_invoices')").single()[0] == null, "fatura tablosu kalktı")
+        }
+    }
+
     private operator fun <T> List<T>.component6() = this[5]
     private operator fun <T> List<T>.component7() = this[6]
 }

@@ -3,18 +3,19 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import type { OrganizationStatus, PasswordMailDto, PlatformOrganizationDto } from "@/api/schema";
+import type { BillingPeriod, OrganizationStatus, PasswordMailDto, PlatformOrganizationDto } from "@/api/schema";
 import { organizationStatusValues } from "@/api/schema";
 import { PasswordMailNotice } from "@/components/app/password-mail-notice";
 import { api, unwrap } from "@/lib/api/client";
 import { dateIn, formatDate, formatDateTime, todayIn } from "@/lib/format";
-import { organizationStatusLabel } from "@/lib/labels";
+import { billingPeriodLabel, organizationStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { Field, Input, Select } from "@/components/ui/form";
 import { moduleColor } from "@/components/ui/icon";
 import { Badge, Card, PageHeader } from "@/components/ui/layout";
 import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
+import { BillingPeriodSelect } from "./billing-period";
 import { RENEWAL_WARNING_DAYS, renewalAlerts } from "./renewals";
 
 export const statusTone: Record<OrganizationStatus, "success" | "warning" | "danger" | "neutral"> = {
@@ -133,9 +134,12 @@ function OrganizationTable({ organizations }: { organizations: PlatformOrganizat
                 {o.status === "CANCELLED" && o.deletionDueAt && (
                   <p className="note text-[var(--danger-ink)]">silinecek {formatDate(dateIn(o.deletionDueAt, PLATFORM_TIME_ZONE))}</p>
                 )}
-                {(o.overdueInvoices ?? 0) > 0 && <p className="note text-[var(--danger-ink)]">{o.overdueInvoices} geciken fatura</p>}
+                {(o.unpaidPeriods ?? 0) > 0 && <p className="note text-[var(--danger-ink)]">{o.unpaidPeriods} ödenmemiş dönem</p>}
               </td>
-              <td className="px-4 py-2.5">{o.planName ?? <span className="muted">Paketsiz</span>}</td>
+              <td className="px-4 py-2.5">
+                {o.planName ?? <span className="muted">Paketsiz</span>}
+                <p className="note">{billingPeriodLabel[o.billingPeriod ?? "MONTHLY"]}</p>
+              </td>
               <td className="px-4 py-2.5 text-right tabular-nums">{o.usage.participants}</td>
               <td className="px-4 py-2.5 text-right tabular-nums">
                 {o.usage.activeGuardians30d} / {o.usage.guardians}
@@ -157,6 +161,7 @@ function NewOrganization({ onCreated }: { onCreated: (mail: PasswordMailDto, nam
   const [city, setCity] = useState("");
   const [planId, setPlanId] = useState("");
   const [trialDays, setTrialDays] = useState("14");
+  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>("MONTHLY");
   const [adminName, setAdminName] = useState("");
   const [adminEmail, setAdminEmail] = useState("");
 
@@ -169,6 +174,7 @@ function NewOrganization({ onCreated }: { onCreated: (mail: PasswordMailDto, nam
             city: city.trim() || null,
             planId: planId || null,
             trialDays: Number(trialDays),
+            billingPeriod,
             adminName: adminName.trim(),
             adminEmail: adminEmail.trim(),
           },
@@ -180,6 +186,7 @@ function NewOrganization({ onCreated }: { onCreated: (mail: PasswordMailDto, nam
       setCity("");
       setAdminName("");
       setAdminEmail("");
+      setBillingPeriod("MONTHLY");
       void queryClient.invalidateQueries({ queryKey: organizationsKey });
     },
   });
@@ -210,6 +217,9 @@ function NewOrganization({ onCreated }: { onCreated: (mail: PasswordMailDto, nam
           </Field>
           <Field label="Deneme süresi (gün)" hint="0: denemesiz, hemen aktif.">
             {(id) => <Input id={id} type="number" min={0} max={90} required value={trialDays} onChange={(e) => setTrialDays(e.target.value)} />}
+          </Field>
+          <Field label="Ücretlendirme" hint="Ödeme dönemleri deneme bittikten sonra başlar.">
+            {(id) => <BillingPeriodSelect id={id} value={billingPeriod} onChange={setBillingPeriod} />}
           </Field>
           <Field label="Yöneticinin adı">{(id) => <Input id={id} required value={adminName} onChange={(e) => setAdminName(e.target.value)} />}</Field>
           <Field label="Yöneticinin e-postası" hint="Şifre belirleme bağlantısı yalnızca bu adrese e-postayla gider.">

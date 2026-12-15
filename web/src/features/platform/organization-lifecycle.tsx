@@ -130,7 +130,7 @@ function DeleteNow({ organization: o }: { organization: PlatformOrganizationDto 
       }}
     >
       <p style={{ color: "var(--danger-ink)" }}>
-        Bu işlem <strong>geri alınamaz</strong>. Kurumun bütün kayıtları, fotoğrafları ve videoları silinir; faturalar yasal saklama için kalır. Onaylamak için kurumun adını
+        Bu işlem <strong>geri alınamaz</strong>. Kurumun bütün kayıtları, fotoğrafları ve videoları silinir; ödeme kayıtları platformda kalır. Onaylamak için kurumun adını
         aynen yazın: <strong>{o.name}</strong>
       </p>
       <Field label="Kurum adı">{(id) => <Input id={id} autoComplete="off" value={confirmName} onChange={(e) => setConfirmName(e.target.value)} />}</Field>

@@ -58,8 +58,8 @@ Deneme ──(süre biter)──▶ Pasif ◀──(elle)──▶ Aktif
   dosya olarak; şifre özetleri, oturumlar ve davet kodları hariç). Bu sürede kurum geri açılabilir.
 - **Kalıcı silme:** süre dolunca sistem siler; silmeye 3 gün kala platform yöneticilerine e-posta gider. Platform
   yöneticisi beklemeden de silebilir; geri alınamadığı için kurumun adını aynen yazması istenir. Silinen: kurumun
-  veritabanındaki bütün kayıtları ve depolamadaki bütün dosyaları (`org/<kurum>/`). Kalan: faturalar (vergi
-  mevzuatı gereği saklama; kurum adıyla, kurum bağı olmadan) ve değişiklik kaydı.
+  veritabanındaki bütün kayıtları ve depolamadaki bütün dosyaları (`org/<kurum>/`). Kalan: platformun ödeme
+  takibi kayıtları (kurum adıyla, kurum bağı olmadan; kişi verisi içermez) ve değişiklik kaydı.
 - **Belge:** her silme Platform Yönetimi → *Silme kayıtları*'nda durur: kurum adı, kapatma tarihi ve nedeni, silme
   zamanı, kimin kararı (ya da "Sistem"), zamanlı mı hemen mi ve silinen kayıt/dosya sayıları. Kişisel veri içermez.
   Kapatma, geri açma, deneme bitişi ve silme ayrıca değişiklik kaydına (kim, ne, ne zaman) düşer.

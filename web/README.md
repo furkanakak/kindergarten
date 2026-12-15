@@ -5,7 +5,7 @@
 - **Veli Uygulaması** ve **Kurum Paneli** (yönetici, öğretmen, personel, servis): aynı uygulama, `/` altında. Kim neyi görür
   sorusunu rol, izin ve kurumun açtığı modüller belirler; kurallar sunucu sözleşmesinden üretilir.
 - **Platform Yönetimi** (bizim ekip): `/platform` altında, ayrı giriş (`/platform/giris`) ve ayrı oturum çerezi. Kurumlar,
-  paketler, kullanım, destek, duyurular, faturalar, değişiklik kaydı. Çocuk ve veli verisi görünmez.
+  paketler, kullanım, destek, duyurular, ödeme takibi, değişiklik kaydı. Çocuk ve veli verisi görünmez.
 
 ## Çalıştırma
 

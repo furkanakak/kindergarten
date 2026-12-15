@@ -6,7 +6,7 @@ import kotlinx.serialization.Serializable
 
 /*
  * Platform Yönetimi: bizim ekibin kurumları, paketleri, kullanımı, destek işlemlerini ve
- * faturaları yönettiği panel.
+ * kurumlardan gelen ödemeleri takip ettiği panel.
  *
  * Platform kullanıcıları kurum kullanıcılarından ayrı bir tabloda tutulur ve ayrı bir oturumla girer.
  * Kurum uç noktaları platform oturumunu hiç tanımaz: bu yüzden platform ekibi çocukların fotoğrafını,
@@ -16,11 +16,11 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 enum class PlatformRole(val title: String) {
-    /** Her şey: kurum, paket, fatura, destek. */
+    /** Her şey: kurum, paket, ödeme takibi, destek. */
     ADMIN("Platform yöneticisi"),
-    /** Kurum durumu, notlar, destek işlemleri, duyurular. Paket fiyatı ve fatura değiştiremez. */
+    /** Kurum durumu, notlar, destek işlemleri, duyurular. Paket fiyatı ve ödeme durumu değiştiremez. */
     SUPPORT("Destek"),
-    /** Faturalar ve abonelik tarihleri. Destek işlemi yapamaz. */
+    /** Ödeme takibi, ücretlendirme dönemi ve abonelik tarihleri. Destek işlemi yapamaz. */
     FINANCE("Finans"),
 }
 
@@ -55,6 +55,16 @@ object LifecycleRules {
     const val TRIAL_WARNING_DAYS = 3
     /** Kalıcı silmeden bu kadar gün önce platform yöneticilerine uyarı gider. */
     const val DELETION_WARNING_DAYS = 3
+}
+
+/**
+ * Kurumun platforma ödeme dönemi. Fatura kesilmez, ödeme entegrasyonu yoktur: kurum tutarı havale / EFT ile
+ * gönderir, platform ekibi Ödemeler ekranında dönemi "Ödendi" diye işaretler.
+ */
+@Serializable
+enum class BillingPeriod(val title: String) {
+    MONTHLY("Aylık"),
+    YEARLY("Yıllık"),
 }
 
 @Serializable
@@ -118,8 +128,11 @@ data class PlatformOrganizationDto(
     val paidUntil: LocalDate? = null,
     val createdAt: Instant,
     val usage: OrganizationUsageDto,
-    /** Ödenmemiş ve vadesi geçmiş fatura sayısı. */
-    val overdueInvoices: Int = 0,
+    val billingPeriod: BillingPeriod = BillingPeriod.MONTHLY,
+    /** İlk ödeme döneminin başladığı gün: deneme bitişinin ertesi günü (deneme yoksa açılış günü). */
+    val billingStartsOn: LocalDate? = null,
+    /** Başlamış ama ödendi işaretlenmemiş dönem sayısı. */
+    val unpaidPeriods: Int = 0,
     /** Kapatıldıysa: ne zaman, neden ve verilerin kalıcı silineceği an. */
     val closedAt: Instant? = null,
     val closedReason: String? = null,
@@ -164,6 +177,7 @@ data class CreateOrganizationRequest(
     val planId: String? = null,
     /** 0 ise deneme yok, kurum doğrudan aktif açılır. */
     val trialDays: Int = 14,
+    val billingPeriod: BillingPeriod = BillingPeriod.MONTHLY,
     val adminName: String,
     val adminEmail: String,
 )
@@ -186,6 +200,8 @@ data class UpdateOrganizationRequest(
     val planId: String? = null,
     val trialEndsAt: LocalDate? = null,
     val paidUntil: LocalDate? = null,
+    /** null: değişmez. Değişince ödenmemiş gelecek dönemler bir sonraki dönem sınırından yeniden kurulur. */
+    val billingPeriod: BillingPeriod? = null,
 )
 
 /** Kurumu kapatır: giriş kapanır, 30 günlük bekleme başlar. */
@@ -270,45 +286,42 @@ data class PlatformAnnouncementDto(
 @Serializable
 data class CreatePlatformAnnouncementRequest(val title: String, val body: String, val organizationId: String? = null)
 
-// ---------- Faturalar ----------
+// ---------- Ödemeler ----------
 
 @Serializable
-enum class InvoiceStatus(val title: String) {
+enum class PlatformPaymentStatus(val title: String) {
     PAID("Ödendi"),
-    OPEN("Bekliyor"),
-    OVERDUE("Gecikti"),
+    UNPAID("Ödenmedi"),
 }
 
+/**
+ * Bir kurumun bir ödeme dönemi (aylık kurumda her ay, yıllık kurumda her yıl bir kayıt). Dönemleri sunucu
+ * kendisi üretir: deneme bitişinden başlayıp bugünü içeren döneme kadar; deneme sürerken ilk dönem de
+ * listede görünür ([upcoming]).
+ */
 @Serializable
-data class InvoiceDto(
+data class PlatformPaymentDto(
     val id: String,
-    /** Kurum silindiyse boş; fatura yasal saklama için kalır, adı [organizationName]'de durur. */
+    /** Kurum silindiyse boş; ödeme kaydı kalır, adı [organizationName]'de durur. */
     val organizationId: String? = null,
     val organizationName: String,
-    val number: String,
-    /** ör. "Aralık 2026". */
-    val periodLabel: String,
+    val organizationStatus: OrganizationStatus? = null,
+    val billingPeriod: BillingPeriod,
+    val periodStart: LocalDate,
+    /** Dönemin son günü (dahil). */
+    val periodEnd: LocalDate,
+    /** Dönem başındaki paket fiyatı (yıllıkta 12 ay), kuruş. Paket yoksa 0. */
     val amountKurus: Long,
-    val issuedOn: LocalDate,
-    val dueOn: LocalDate,
-    val status: InvoiceStatus,
+    val status: PlatformPaymentStatus,
     val paidAt: Instant? = null,
+    val markedByName: String? = null,
     val note: String? = null,
+    /** Dönem henüz başlamadı (ör. deneme sürüyor). */
+    val upcoming: Boolean = false,
 )
 
 @Serializable
-data class CreateInvoiceRequest(
-    val organizationId: String,
-    val number: String,
-    val periodLabel: String,
-    val amountKurus: Long,
-    val issuedOn: LocalDate,
-    val dueOn: LocalDate,
-    val note: String? = null,
-)
-
-@Serializable
-data class SetInvoicePaymentRequest(val paid: Boolean, val note: String? = null)
+data class SetPlatformPaymentStatusRequest(val paid: Boolean, val note: String? = null)
 
 // ---------- Değişiklik kaydı ----------
 

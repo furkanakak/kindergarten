@@ -53,7 +53,7 @@ velinin telefonunu görmez; platform ekibi hiçbir çocuk verisini görmez.
   Bilinen kodlar: `unauthorized`, `forbidden`, `not_found`, `bad_request`, `conflict`, `feature_disabled`,
   `consent_required`, `media_consent_missing`, `health_consent_missing`, `organization_suspended`, `upload_missing`,
   `invite_used`, `invite_expired`, `email_taken`, `poll_closed`, `token_used`, `token_expired`, `account_inactive`,
-  `medication_has_doses`, `last_admin`, `self_demotion`, `plan_code_taken`, `invoice_number_taken`,
+  `medication_has_doses`, `last_admin`, `self_demotion`, `plan_code_taken`,
   `wrong_login_tab` (403: şifre doğru ama hesapta giriş sekmesine (`LoginRequest.audience`) uyan üyelik yok; mesaj
   doğru sekmeyi söyler), `past_day_locked` (409: yoklama, yemek, ilaç dozu ve teslim kayıtları yalnızca kendi gününde, kurumun saat diliminde
   gece yarısına kadar değişir), `future_day` (400: henüz gelmemiş gün için yoklama, yemek ya da doz).

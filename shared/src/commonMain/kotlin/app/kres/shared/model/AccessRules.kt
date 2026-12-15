@@ -92,7 +92,7 @@ enum class AppSurface(val title: String) {
     PARENT("Veli Uygulaması"),
     /** Kurum yöneticisi, öğretmen, personel ve servisin kullandığı panel. */
     INSTITUTION("Kurum Paneli"),
-    /** Bizim ekibimizin kurumları, paketleri ve faturaları yönettiği panel. */
+    /** Bizim ekibimizin kurumları, paketleri ve ödeme takibini yönettiği panel. */
     PLATFORM("Platform Yönetimi"),
 }
 

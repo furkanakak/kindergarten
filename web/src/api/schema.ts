@@ -3759,7 +3759,7 @@ export interface paths {
          */
         get: operations["getPlatformOrganizationsOrganizationId"];
         /**
-         * Durum (askıya al / aç), paket, deneme ve abonelik tarihleri
+         * Durum (askıya al / aç), paket, ücretlendirme dönemi, deneme ve abonelik tarihleri
          * @description Platform Yönetimi oturumu gerekir
          */
         put: operations["putPlatformOrganizationsOrganizationId"];
@@ -4210,7 +4210,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/platform/invoices": {
+    "/api/platform/payments": {
         parameters: {
             query?: never;
             header?: never;
@@ -4218,23 +4218,19 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Faturalar
+         * Ödeme dönemleri (aylık kurumda her ay, yıllık kurumda her yıl); eksik dönemler okurken üretilir
          * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, FINANCE
          */
-        get: operations["getPlatformInvoices"];
+        get: operations["getPlatformPayments"];
         put?: never;
-        /**
-         * Fatura kaydı ekle (fatura kesmez; muhasebe sistemindeki faturayı takip eder)
-         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, FINANCE
-         */
-        post: operations["postPlatformInvoices"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/platform/invoices/{invoiceId}/payment": {
+    "/api/platform/payments/{paymentId}/status": {
         parameters: {
             query?: never;
             header?: never;
@@ -4244,10 +4240,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Ödendi / ödenmedi işaretle
+         * Dönemi ödendi / ödenmedi işaretle (isteğe bağlı not)
          * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, FINANCE
          */
-        post: operations["postPlatformInvoicesInvoiceIdPayment"];
+        post: operations["postPlatformPaymentsPaymentIdStatus"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4483,6 +4479,8 @@ export interface components {
             expiresAt: string;
             user: components["schemas"]["UserDto"];
         };
+        /** @enum {string} */
+        BillingPeriod: "MONTHLY" | "YEARLY";
         BrandingDto: {
             displayName: string;
             logoUrl?: string | null;
@@ -4727,18 +4725,6 @@ export interface components {
             guardianName?: string | null;
             sendSms?: boolean;
         };
-        CreateInvoiceRequest: {
-            organizationId: string;
-            number: string;
-            periodLabel: string;
-            /** Format: int64 */
-            amountKurus: number;
-            /** Format: date */
-            issuedOn: string;
-            /** Format: date */
-            dueOn: string;
-            note?: string | null;
-        };
         CreateLanguageRequest: {
             code: string;
             name: string;
@@ -4770,6 +4756,7 @@ export interface components {
             planId?: string | null;
             /** Format: int32 */
             trialDays?: number;
+            billingPeriod?: components["schemas"]["BillingPeriod"];
             adminName: string;
             adminEmail: string;
         };
@@ -5256,24 +5243,6 @@ export interface components {
             firstName: string;
             relation: string;
         };
-        InvoiceDto: {
-            id: string;
-            organizationId?: string | null;
-            organizationName: string;
-            number: string;
-            periodLabel: string;
-            /** Format: int64 */
-            amountKurus: number;
-            /** Format: date */
-            issuedOn: string;
-            /** Format: date */
-            dueOn: string;
-            status: components["schemas"]["InvoiceStatus"];
-            paidAt?: string | null;
-            note?: string | null;
-        };
-        /** @enum {string} */
-        InvoiceStatus: "PAID" | "OPEN" | "OVERDUE";
         LanguageDto: {
             code: string;
             name: string;
@@ -5757,12 +5726,34 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             usage: components["schemas"]["OrganizationUsageDto"];
+            billingPeriod?: components["schemas"]["BillingPeriod"];
+            billingStartsOn?: string | null;
             /** Format: int32 */
-            overdueInvoices?: number;
+            unpaidPeriods?: number;
             closedAt?: string | null;
             closedReason?: string | null;
             deletionDueAt?: string | null;
         };
+        PlatformPaymentDto: {
+            id: string;
+            organizationId?: string | null;
+            organizationName: string;
+            organizationStatus?: components["schemas"]["OrganizationStatus"] | null;
+            billingPeriod: components["schemas"]["BillingPeriod"];
+            /** Format: date */
+            periodStart: string;
+            /** Format: date */
+            periodEnd: string;
+            /** Format: int64 */
+            amountKurus: number;
+            status: components["schemas"]["PlatformPaymentStatus"];
+            paidAt?: string | null;
+            markedByName?: string | null;
+            note?: string | null;
+            upcoming?: boolean;
+        };
+        /** @enum {string} */
+        PlatformPaymentStatus: "PAID" | "UNPAID";
         /** @enum {string} */
         PlatformRole: "ADMIN" | "SUPPORT" | "FINANCE";
         PlatformStaffMemberDto: {
@@ -6110,11 +6101,11 @@ export interface components {
             done: boolean;
             meetingId?: string | null;
         };
-        SetInvoicePaymentRequest: {
+        SetPaymentRequest: {
             paid: boolean;
             note?: string | null;
         };
-        SetPaymentRequest: {
+        SetPlatformPaymentStatusRequest: {
             paid: boolean;
             note?: string | null;
         };
@@ -6307,6 +6298,7 @@ export interface components {
             planId?: string | null;
             trialEndsAt?: string | null;
             paidUntil?: string | null;
+            billingPeriod?: components["schemas"]["BillingPeriod"] | null;
         };
         UpdateParticipantRequest: {
             groupId: string;
@@ -6424,6 +6416,7 @@ export type AuditAction = components['schemas']['AuditAction'];
 export type AuditEntity = components['schemas']['AuditEntity'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
+export type BillingPeriod = components['schemas']['BillingPeriod'];
 export type BrandingDto = components['schemas']['BrandingDto'];
 export type BulkAttendanceRequest = components['schemas']['BulkAttendanceRequest'];
 export type BulkDailyReportRequest = components['schemas']['BulkDailyReportRequest'];
@@ -6463,7 +6456,6 @@ export type CreateFeePeriodRequest = components['schemas']['CreateFeePeriodReque
 export type CreateHomeworkRequest = components['schemas']['CreateHomeworkRequest'];
 export type CreateInstitutionAdminRequest = components['schemas']['CreateInstitutionAdminRequest'];
 export type CreateInviteRequest = components['schemas']['CreateInviteRequest'];
-export type CreateInvoiceRequest = components['schemas']['CreateInvoiceRequest'];
 export type CreateLanguageRequest = components['schemas']['CreateLanguageRequest'];
 export type CreateMedicationRequest = components['schemas']['CreateMedicationRequest'];
 export type CreateMeetingRequest = components['schemas']['CreateMeetingRequest'];
@@ -6527,8 +6519,6 @@ export type InviteDto = components['schemas']['InviteDto'];
 export type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
 export type InviteStatus = components['schemas']['InviteStatus'];
 export type InvitedChild = components['schemas']['InvitedChild'];
-export type InvoiceDto = components['schemas']['InvoiceDto'];
-export type InvoiceStatus = components['schemas']['InvoiceStatus'];
 export type LanguageDto = components['schemas']['LanguageDto'];
 export type LegalDocumentDto = components['schemas']['LegalDocumentDto'];
 export type LegalDocumentKind = components['schemas']['LegalDocumentKind'];
@@ -6600,6 +6590,8 @@ export type PlatformAnnouncementDto = components['schemas']['PlatformAnnouncemen
 export type PlatformAuthResponse = components['schemas']['PlatformAuthResponse'];
 export type PlatformOrganizationDetailDto = components['schemas']['PlatformOrganizationDetailDto'];
 export type PlatformOrganizationDto = components['schemas']['PlatformOrganizationDto'];
+export type PlatformPaymentDto = components['schemas']['PlatformPaymentDto'];
+export type PlatformPaymentStatus = components['schemas']['PlatformPaymentStatus'];
 export type PlatformRole = components['schemas']['PlatformRole'];
 export type PlatformStaffMemberDto = components['schemas']['PlatformStaffMemberDto'];
 export type PlatformUserDto = components['schemas']['PlatformUserDto'];
@@ -6655,8 +6647,8 @@ export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResp
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
 export type SetEventCoverRequest = components['schemas']['SetEventCoverRequest'];
 export type SetFollowUpDoneRequest = components['schemas']['SetFollowUpDoneRequest'];
-export type SetInvoicePaymentRequest = components['schemas']['SetInvoicePaymentRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
+export type SetPlatformPaymentStatusRequest = components['schemas']['SetPlatformPaymentStatusRequest'];
 export type SleepBulkRequest = components['schemas']['SleepBulkRequest'];
 export type SleepRecordDto = components['schemas']['SleepRecordDto'];
 export type StaffAccessAction = components['schemas']['StaffAccessAction'];
@@ -15202,12 +15194,16 @@ export interface operations {
             };
         };
     };
-    getPlatformInvoices: {
+    getPlatformPayments: {
         parameters: {
             query?: {
                 organizationId?: string;
-                /** @description PAID, OPEN veya OVERDUE */
+                /** @description PAID veya UNPAID */
                 status?: string;
+                /** @description Dönem başlangıç yılı */
+                year?: number;
+                /** @description Dönem başlangıç ayı (1-12); year ile birlikte */
+                month?: number;
             };
             header?: never;
             path?: never;
@@ -15221,7 +15217,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoiceDto"][];
+                    "application/json": components["schemas"]["PlatformPaymentDto"][];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -15235,51 +15231,18 @@ export interface operations {
             };
         };
     };
-    postPlatformInvoices: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateInvoiceRequest"];
-            };
-        };
-        responses: {
-            /** @description Başarılı */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InvoiceDto"];
-                };
-            };
-            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    postPlatformInvoicesInvoiceIdPayment: {
+    postPlatformPaymentsPaymentIdStatus: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                invoiceId: string;
+                paymentId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SetInvoicePaymentRequest"];
+                "application/json": components["schemas"]["SetPlatformPaymentStatusRequest"];
             };
         };
         responses: {
@@ -15289,7 +15252,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoiceDto"];
+                    "application/json": components["schemas"]["PlatformPaymentDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -15449,6 +15412,7 @@ export const approvalKindValues: ReadonlyArray<FlattenedDeepRequired<components>
 export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttendanceStatus"]> = ["PRESENT", "ABSENT", "REPORTED_ABSENT", "UNKNOWN"];
 export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED", "UNLINKED", "RELINKED", "DEACTIVATED", "REACTIVATED", "REQUESTED", "APPROVED", "PROPOSED", "ACCEPTED", "REJECTED", "HELD", "SHARED"];
 export const auditEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEntity"]> = ["ATTENDANCE", "FEE_PAYMENT", "FEE_PLAN", "MEDICATION", "MEDICATION_DOSE", "PARTICIPANT", "GUARDIANSHIP", "GUARDIAN_ACCOUNT", "MEETING"];
+export const billingPeriodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BillingPeriod"]> = ["MONTHLY", "YEARLY"];
 export const bulletinStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BulletinStatus"]> = ["DRAFT", "PUBLISHED"];
 export const composeChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ComposeChannel"]> = ["IN_APP", "SMS"];
 export const consentDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentDecision"]> = ["APPROVED", "DECLINED"];
@@ -15463,7 +15427,6 @@ export const feeStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["s
 export const handoverTypeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["HandoverType"]> = ["ARRIVED", "PICKED_UP"];
 export const imageUploadPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ImageUploadPurpose"]> = ["USER_PHOTO", "PARTICIPANT_PHOTO", "EVENT_COVER", "VIDEO_THUMBNAIL"];
 export const inviteStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InviteStatus"]> = ["OPEN", "USED", "EXPIRED", "CANCELED"];
-export const invoiceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["InvoiceStatus"]> = ["PAID", "OPEN", "OVERDUE"];
 export const legalDocumentKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LegalDocumentKind"]> = ["PRIVACY_NOTICE", "EXPLICIT_CONSENT"];
 export const lessonAreaValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LessonArea"]> = ["LANGUAGE", "ART", "MUSIC", "PLAY", "SCIENCE", "MATH", "MOVEMENT", "DRAMA", "VALUES", "OTHER"];
 export const lessonPlanStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["LessonPlanStatus"]> = ["DRAFT", "PUBLISHED"];
@@ -15480,6 +15443,7 @@ export const paymentMethodValues: ReadonlyArray<FlattenedDeepRequired<components
 export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "TRANSPORT", "ENROLLMENT", "ORG_BROADCAST", "MENU", "LESSON_PLAN", "REPORTS", "SETTINGS", "STAFF"];
 export const pickupPersonKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PickupPersonKind"]> = ["GUARDIAN", "AUTHORIZED"];
 export const pickupPlanWhoValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PickupPlanWho"]> = ["MOTHER", "FATHER", "OTHER"];
+export const platformPaymentStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformPaymentStatus"]> = ["PAID", "UNPAID"];
 export const platformRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformRole"]> = ["ADMIN", "SUPPORT", "FINANCE"];
 export const pollKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PollKind"]> = ["SINGLE", "MULTIPLE", "TEXT"];
 export const preRegistrationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreRegistrationStatus"]> = ["PENDING", "APPROVED", "REJECTED"];

@@ -13159,7 +13159,7 @@
                 "operationId": "putPlatformOrganizationsOrganizationId",
                 "x-realm": "platform",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Durum (askıya al / aç), paket, deneme ve abonelik tarihleri",
+                "summary": "Durum (askıya al / aç), paket, ücretlendirme dönemi, deneme ve abonelik tarihleri",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -14714,16 +14714,16 @@
                 }
             }
         },
-        "/api/platform/invoices": {
+        "/api/platform/payments": {
             "get": {
-                "operationId": "getPlatformInvoices",
+                "operationId": "getPlatformPayments",
                 "x-realm": "platform",
                 "x-kres-platform-roles": [
                     "ADMIN",
                     "FINANCE"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Faturalar",
+                "summary": "Ödeme dönemleri (aylık kurumda her ay, yıllık kurumda her yıl); eksik dönemler okurken üretilir",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -14746,9 +14746,27 @@
                         "name": "status",
                         "in": "query",
                         "required": false,
-                        "description": "PAID, OPEN veya OVERDUE",
+                        "description": "PAID veya UNPAID",
                         "schema": {
                             "type": "string"
+                        }
+                    },
+                    {
+                        "name": "year",
+                        "in": "query",
+                        "required": false,
+                        "description": "Dönem başlangıç yılı",
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "month",
+                        "in": "query",
+                        "required": false,
+                        "description": "Dönem başlangıç ayı (1-12); year ile birlikte",
+                        "schema": {
+                            "type": "integer"
                         }
                     }
                 ],
@@ -14760,59 +14778,8 @@
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/components/schemas/InvoiceDto"
+                                        "$ref": "#/components/schemas/PlatformPaymentDto"
                                     }
-                                }
-                            }
-                        }
-                    },
-                    "default": {
-                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            "post": {
-                "operationId": "postPlatformInvoices",
-                "x-realm": "platform",
-                "x-kres-platform-roles": [
-                    "ADMIN",
-                    "FINANCE"
-                ],
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Fatura kaydı ekle (fatura kesmez; muhasebe sistemindeki faturayı takip eder)",
-                "tags": [
-                    "Platform Yönetimi"
-                ],
-                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, FINANCE",
-                "security": [
-                    {
-                        "bearer": []
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/CreateInvoiceRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Başarılı",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/InvoiceDto"
                                 }
                             }
                         }
@@ -14830,16 +14797,16 @@
                 }
             }
         },
-        "/api/platform/invoices/{invoiceId}/payment": {
+        "/api/platform/payments/{paymentId}/status": {
             "post": {
-                "operationId": "postPlatformInvoicesInvoiceIdPayment",
+                "operationId": "postPlatformPaymentsPaymentIdStatus",
                 "x-realm": "platform",
                 "x-kres-platform-roles": [
                     "ADMIN",
                     "FINANCE"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Ödendi / ödenmedi işaretle",
+                "summary": "Dönemi ödendi / ödenmedi işaretle (isteğe bağlı not)",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -14851,7 +14818,7 @@
                 ],
                 "parameters": [
                     {
-                        "name": "invoiceId",
+                        "name": "paymentId",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -14864,7 +14831,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/SetInvoicePaymentRequest"
+                                "$ref": "#/components/schemas/SetPlatformPaymentStatusRequest"
                             }
                         }
                     }
@@ -14875,7 +14842,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/InvoiceDto"
+                                    "$ref": "#/components/schemas/PlatformPaymentDto"
                                 }
                             }
                         }
@@ -15937,6 +15904,17 @@
                     "expiresAt",
                     "user"
                 ]
+            },
+            "BillingPeriod": {
+                "type": "string",
+                "enum": [
+                    "MONTHLY",
+                    "YEARLY"
+                ],
+                "x-enum-labels": {
+                    "MONTHLY": "Aylık",
+                    "YEARLY": "Yıllık"
+                }
             },
             "BrandingDto": {
                 "type": "object",
@@ -17091,50 +17069,6 @@
                     "relation"
                 ]
             },
-            "CreateInvoiceRequest": {
-                "type": "object",
-                "properties": {
-                    "organizationId": {
-                        "type": "string"
-                    },
-                    "number": {
-                        "type": "string"
-                    },
-                    "periodLabel": {
-                        "type": "string"
-                    },
-                    "amountKurus": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "issuedOn": {
-                        "type": "string",
-                        "format": "date"
-                    },
-                    "dueOn": {
-                        "type": "string",
-                        "format": "date"
-                    },
-                    "note": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    }
-                },
-                "required": [
-                    "organizationId",
-                    "number",
-                    "periodLabel",
-                    "amountKurus",
-                    "issuedOn",
-                    "dueOn"
-                ]
-            },
             "CreateLanguageRequest": {
                 "type": "object",
                 "properties": {
@@ -17259,6 +17193,9 @@
                     "trialDays": {
                         "type": "integer",
                         "format": "int32"
+                    },
+                    "billingPeriod": {
+                        "$ref": "#/components/schemas/BillingPeriod"
                     },
                     "adminName": {
                         "type": "string"
@@ -19585,92 +19522,6 @@
                     "relation"
                 ]
             },
-            "InvoiceDto": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "organizationId": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "organizationName": {
-                        "type": "string"
-                    },
-                    "number": {
-                        "type": "string"
-                    },
-                    "periodLabel": {
-                        "type": "string"
-                    },
-                    "amountKurus": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "issuedOn": {
-                        "type": "string",
-                        "format": "date"
-                    },
-                    "dueOn": {
-                        "type": "string",
-                        "format": "date"
-                    },
-                    "status": {
-                        "$ref": "#/components/schemas/InvoiceStatus"
-                    },
-                    "paidAt": {
-                        "anyOf": [
-                            {
-                                "type": "string",
-                                "format": "date-time"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "note": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    }
-                },
-                "required": [
-                    "id",
-                    "organizationName",
-                    "number",
-                    "periodLabel",
-                    "amountKurus",
-                    "issuedOn",
-                    "dueOn",
-                    "status"
-                ]
-            },
-            "InvoiceStatus": {
-                "type": "string",
-                "enum": [
-                    "PAID",
-                    "OPEN",
-                    "OVERDUE"
-                ],
-                "x-enum-labels": {
-                    "PAID": "Ödendi",
-                    "OPEN": "Bekliyor",
-                    "OVERDUE": "Gecikti"
-                }
-            },
             "LanguageDto": {
                 "type": "object",
                 "properties": {
@@ -21994,7 +21845,21 @@
                     "usage": {
                         "$ref": "#/components/schemas/OrganizationUsageDto"
                     },
-                    "overdueInvoices": {
+                    "billingPeriod": {
+                        "$ref": "#/components/schemas/BillingPeriod"
+                    },
+                    "billingStartsOn": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "unpaidPeriods": {
                         "type": "integer",
                         "format": "int32"
                     },
@@ -22038,6 +21903,109 @@
                     "createdAt",
                     "usage"
                 ]
+            },
+            "PlatformPaymentDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "organizationId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "organizationName": {
+                        "type": "string"
+                    },
+                    "organizationStatus": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/OrganizationStatus"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "billingPeriod": {
+                        "$ref": "#/components/schemas/BillingPeriod"
+                    },
+                    "periodStart": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "periodEnd": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "amountKurus": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/PlatformPaymentStatus"
+                    },
+                    "paidAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "markedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "upcoming": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "id",
+                    "organizationName",
+                    "billingPeriod",
+                    "periodStart",
+                    "periodEnd",
+                    "amountKurus",
+                    "status"
+                ]
+            },
+            "PlatformPaymentStatus": {
+                "type": "string",
+                "enum": [
+                    "PAID",
+                    "UNPAID"
+                ],
+                "x-enum-labels": {
+                    "PAID": "Ödendi",
+                    "UNPAID": "Ödenmedi"
+                }
             },
             "PlatformRole": {
                 "type": "string",
@@ -23746,7 +23714,7 @@
                     "done"
                 ]
             },
-            "SetInvoicePaymentRequest": {
+            "SetPaymentRequest": {
                 "type": "object",
                 "properties": {
                     "paid": {
@@ -23767,7 +23735,7 @@
                     "paid"
                 ]
             },
-            "SetPaymentRequest": {
+            "SetPlatformPaymentStatusRequest": {
                 "type": "object",
                 "properties": {
                     "paid": {
@@ -24792,6 +24760,16 @@
                             {
                                 "type": "string",
                                 "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "billingPeriod": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/BillingPeriod"
                             },
                             {
                                 "type": "null"
