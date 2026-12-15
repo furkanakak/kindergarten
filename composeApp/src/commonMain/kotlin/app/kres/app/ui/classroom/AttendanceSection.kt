@@ -39,7 +39,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
+import app.kres.app.data.repository.AttendanceSaver
 import app.kres.app.data.repository.ClassroomRepository
+import app.kres.app.data.repository.MarkKey
+import app.kres.app.data.repository.MarkState
+import app.kres.app.data.repository.RowMark
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import app.kres.app.session.Access
 import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
@@ -56,6 +64,9 @@ import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KI
+import androidx.compose.ui.semantics.heading
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.motion.CloudHop
 import app.kres.app.ui.design.motion.CountUpText
@@ -77,60 +88,71 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 
 /**
- * Yoklama. Öğretmen her çocuğu "Geldi" / "Gelmedi" olarak işaretler; değişiklikler yerelde tutulur ve
- * "Kaydet" ile tek istekte gönderilir. Velinin "gelmeyecek" bildirimi ve notu satırda görünür.
+ * Yoklama. Öğretmen her çocuğu "Geldi" / "Gelmedi" olarak işaretler; her dokunuş anında kaydedilir ([AttendanceSaver]:
+ * çocuk başına sırayla, son seçim kazanır; bağlantı yoksa kuyruğa alınır). Velinin "gelmeyecek" bildirimi ve notu
+ * satırda görünür. [groupId] null ise "Tüm öğrenciler": yetkili olunan bütün sınıfların çocukları tek listede
+ * (sunucu süzer), sınıf başlıklarıyla; her işaret çocuğun kendi sınıfına yazılır.
  */
 class AttendanceViewModel(
     private val classroom: ClassroomRepository,
-    private val groupId: String,
+    private val saver: AttendanceSaver,
+    private val groupId: String?,
     private val date: LocalDate,
 ) : ViewModel() {
     data class UiState(
         val entries: LoadState<List<AttendanceEntryDto>> = LoadState.Loading,
-        /** Kaydedilmemiş değişiklikler: çocuk → yeni durum. */
-        val pending: Map<String, AttendanceStatus> = emptyMap(),
-        val saving: Boolean = false,
+        /** Dokunulan satırların seçimi ve kayıt durumu. */
+        val marks: Map<MarkKey, RowMark> = emptyMap(),
+        /** Ada göre süzme (tüm liste boyunca). */
+        val query: String = "",
         val message: String? = null,
-    ) {
-        fun statusOf(entry: AttendanceEntryDto): AttendanceStatus = pending[entry.participantId] ?: entry.status
-    }
+    )
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     init {
+        viewModelScope.launch { saver.marks.collect { m -> _state.update { it.copy(marks = m) } } }
+        viewModelScope.launch { saver.notices.collect { text -> _state.update { it.copy(message = text) } } }
+        viewModelScope.launch { saver.reload.collect { key -> if (key.date == date) load() } }
         load()
     }
 
     fun load() {
-        _state.update { it.copy(entries = LoadState.Loading, pending = emptyMap()) }
+        _state.update { it.copy(entries = LoadState.Loading) }
         viewModelScope.launch {
-            val result = loadState { classroom.attendance(groupId, date) }
+            val result = loadState { if (groupId == null) classroom.allAttendance(date) else classroom.attendance(groupId, date) }
+            saver.forgetSaved(groupId?.let(::setOf), date)
             _state.update { it.copy(entries = result) }
         }
     }
 
-    fun mark(entry: AttendanceEntryDto, status: AttendanceStatus) = _state.update { s ->
-        val pending = if (status == entry.status) s.pending - entry.participantId else s.pending + (entry.participantId to status)
-        s.copy(pending = pending)
+    fun keyOf(entry: AttendanceEntryDto) = MarkKey(entry.groupId ?: groupId.orEmpty(), date, entry.participantId)
+
+    fun rowOf(entry: AttendanceEntryDto): RowMark? = _state.value.marks[keyOf(entry)]
+
+    fun statusOf(entry: AttendanceEntryDto): AttendanceStatus = rowOf(entry)?.status ?: entry.status
+
+    /** Arama süzgecinden geçen satırlar (toplu işlem de yalnızca bunlara uygulanır). */
+    fun visible(entries: List<AttendanceEntryDto>, query: String = _state.value.query): List<AttendanceEntryDto> {
+        val q = query.trim()
+        return if (q.isEmpty()) entries else entries.filter { it.participantName.contains(q, ignoreCase = true) }
     }
 
-    /** Henüz işaretlenmemiş herkesi "geldi" yapar; veli bildirimi olanlara dokunmaz. */
+    fun setQuery(text: String) = _state.update { it.copy(query = text) }
+
+    /** Dokunuş: anında kaydedilir. Aynı duruma yeniden dokunmak bir şey göndermez. */
+    fun mark(entry: AttendanceEntryDto, status: AttendanceStatus) {
+        if (status == statusOf(entry) && rowOf(entry)?.state !is MarkState.Failed) return
+        saver.submit(keyOf(entry), status)
+    }
+
+    fun retry(entry: AttendanceEntryDto) = saver.retry(keyOf(entry))
+
+    /** Görünen listede henüz işaretlenmemiş herkesi "geldi" yapar (her satır anında kaydedilir); veli bildirimine dokunmaz. */
     fun markRestPresent() {
         val entries = _state.value.entries.valueOrNull ?: return
-        entries.filter { _state.value.statusOf(it) == AttendanceStatus.UNKNOWN }
-            .forEach { mark(it, AttendanceStatus.PRESENT) }
-    }
-
-    fun save() {
-        val pending = _state.value.pending
-        if (pending.isEmpty()) return
-        _state.update { it.copy(saving = true) }
-        viewModelScope.launch {
-            attempt { classroom.saveAttendance(groupId, date, pending.map { (id, status) -> AttendanceMark(id, status) }) }
-                .onSuccess { saved -> _state.update { it.copy(entries = LoadState.Ready(saved), pending = emptyMap(), saving = false, message = AppText.classroomYoklamaKaydedildi()) } }
-                .onFailure { e -> _state.update { it.copy(saving = false, message = e.userMessage()) } }
-        }
+        visible(entries).filter { statusOf(it) == AttendanceStatus.UNKNOWN }.forEach { saver.submit(keyOf(it), AttendanceStatus.PRESENT) }
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
@@ -140,7 +162,7 @@ class AttendanceViewModel(
 internal fun AttendanceSection(
     container: AppContainer,
     access: Access,
-    groupId: String,
+    groupId: String?,
     date: LocalDate,
     dayEditable: Boolean,
     key: String,
@@ -148,7 +170,7 @@ internal fun AttendanceSection(
     showMessage: (String) -> Unit,
     onBadges: (HeaderBadges) -> Unit,
 ) {
-    val vm = viewModel(key = "attendance/$key") { AttendanceViewModel(container.classroomRepository, groupId, date) }
+    val vm = viewModel(key = "attendance/$key") { AttendanceViewModel(container.classroomRepository, container.attendanceSaver, groupId, date) }
     val state by vm.state.collectAsStateWithLifecycle()
     val canMark = access.can(Api.saveAttendance) // servis görevlisi yalnızca görür
     // Geçmiş günde düğmeler görünür ama kapalıdır (gece yarısı geçince açık ekranda da kapanır).
@@ -160,7 +182,7 @@ internal fun AttendanceSection(
 
     // Başlıktaki sayılar (artifact `att` › x): Geldi / Gelmedi / İzinli (veli bildirdi) / Bekleyen.
     val entries = state.entries.valueOrNull
-    val counts = entries.orEmpty().groupingBy { state.statusOf(it) }.eachCount()
+    val counts = entries.orEmpty().groupingBy { vm.statusOf(it) }.eachCount()
     ReportBadges(
         if (entries == null) emptyList() else buildList {
             add("${AppText.classroomGeldi2()} ${counts[AttendanceStatus.PRESENT] ?: 0}" to BadgeKind.Ok)
@@ -172,53 +194,83 @@ internal fun AttendanceSection(
     )
 
     LoadStateView(state.entries, onRetry = vm::load, modifier = belowHeader(padding)) { entries ->
-        val saveShown = editable && state.pending.isNotEmpty()
-        Box(Modifier.fillMaxSize()) {
-            LazyColumn(
-                Modifier.fillMaxSize(),
-                contentPadding = listPadding(padding, extraBottom = if (saveShown) 64.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (!dayEditable) item { PastDayNote() }
-                item {
-                    val present = entries.count { state.statusOf(it) == AttendanceStatus.PRESENT }
-                    val allHere = entries.isNotEmpty() && present == entries.size
-                    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        // Sayaç sayarak artar; herkes gelince bir kez seker ve yanında küçük bulut belirir.
-                        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            CountUpText(
-                                present,
-                                entries.size,
-                                Modifier.bounceOnce(allHere),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = LocalSekerBulut.current.ink,
-                            ) { n, all -> AppText.classroomGeldi(n, all) }
-                            CloudHop(allHere, size = 34.dp)
-                        }
-                        if (canMark) {
-                            KButton(AppText.classroomKalanlarGeldi(), vm::markRestPresent, kind = ButtonKind.Secondary, icon = KI.Check, small = true, enabled = editable)
-                        }
+        val shown = vm.visible(entries, state.query)
+        LazyColumn(
+            Modifier.fillMaxSize(),
+            contentPadding = listPadding(padding),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (!dayEditable) item { PastDayNote() }
+            item {
+                val present = entries.count { vm.statusOf(it) == AttendanceStatus.PRESENT }
+                val allHere = entries.isNotEmpty() && present == entries.size
+                Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    // Sayaç sayarak artar; herkes gelince bir kez seker ve yanında küçük bulut belirir.
+                    Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CountUpText(
+                            present,
+                            entries.size,
+                            Modifier.bounceOnce(allHere),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = LocalSekerBulut.current.ink,
+                        ) { n, all -> AppText.classroomGeldi(n, all) }
+                        CloudHop(allHere, size = 34.dp)
+                    }
+                    // Görünen (aramaya uyan) listede bekleyenleri "geldi" yapar; her satır anında kaydedilir.
+                    if (canMark) {
+                        KButton(AppText.classroomKalanlarGeldi(), vm::markRestPresent, kind = ButtonKind.Secondary, icon = KI.Check, small = true, enabled = editable)
                     }
                 }
-                if (entries.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
-                items(entries, key = { it.participantId }) { entry ->
-                    AttendanceRow(entry, state.statusOf(entry), canMark, editable, access.timeZone, onMark = { vm.mark(entry, it) })
-                }
             }
-            if (saveShown) {
-                Box(
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                        .padding(start = 18.dp, end = 18.dp, bottom = padding.calculateBottomPadding() + 12.dp),
-                ) {
-                    KButton(
-                        if (state.saving) AppText.classroomKaydediliyor() else AppText.classroomKaydet(state.pending.size),
-                        vm::save,
-                        icon = KI.Check,
-                        fill = true,
-                    )
+            // Ada göre arama: "Tüm öğrenciler"de bütün sınıflar boyunca.
+            if (entries.isNotEmpty()) item {
+                KField(state.query, vm::setQuery, label = AppText.akisCocukAra(), icon = KI.Search)
+            }
+            if (entries.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
+            else if (shown.isEmpty()) item { Note(AppText.classroomCocukBulunamadi()) }
+            // "Tüm öğrenciler": sınıf başlıklarıyla bölümler (sunucu sınıf sırasıyla gönderir).
+            val sections = if (groupId == null) shown.groupBy { it.groupId.orEmpty() } else mapOf("" to shown)
+            sections.forEach { (sectionGroup, rows) ->
+                if (groupId == null) item(key = "header/$sectionGroup") {
+                    ClassHeader(access.groups.firstOrNull { it.id == sectionGroup }?.name ?: sectionGroup, rows.size)
                 }
+                classRows(rows, vm, state, canMark, editable, access)
             }
         }
+    }
+}
+
+/** "Tüm öğrenciler" bölüm başlığı: sınıf adı ve çocuk sayısı. */
+@Composable
+private fun ClassHeader(name: String, count: Int) {
+    Text(
+        "$name · ${AppText.akisCocukSayisi(count)}",
+        style = MaterialTheme.typography.titleSmall,
+        color = LocalSekerBulut.current.ink,
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp).semantics { heading() },
+    )
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.classRows(
+    shown: List<AttendanceEntryDto>,
+    vm: AttendanceViewModel,
+    state: AttendanceViewModel.UiState,
+    canMark: Boolean,
+    editable: Boolean,
+    access: Access,
+) {
+    items(shown, key = { "${it.groupId}/${it.participantId}" }) { entry ->
+        val row = state.marks[vm.keyOf(entry)]
+        AttendanceRow(
+            entry = row?.entry ?: entry,
+            status = row?.status ?: entry.status,
+            saveState = row?.state,
+            canMark = canMark,
+            editable = editable,
+            zone = access.timeZone,
+            onMark = { vm.mark(entry, it) },
+            onRetry = { vm.retry(entry) },
+        )
     }
 }
 
@@ -227,13 +279,19 @@ internal fun AttendanceSection(
 private fun AttendanceRow(
     entry: AttendanceEntryDto,
     status: AttendanceStatus,
+    saveState: MarkState?,
     canMark: Boolean,
     editable: Boolean,
     zone: TimeZone,
     onMark: (AttendanceStatus) -> Unit,
+    onRetry: () -> Unit,
 ) {
     val t = LocalSekerBulut.current
-    Card(padding = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp), spacing = 8.dp) {
+    Card(
+        Modifier.testTag("attendance-row-${entry.participantId}"),
+        padding = PaddingValues(start = 12.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+        spacing = 8.dp,
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             // "Geldi" işaretlenince yüzün köşesinde tik patlar.
             Box {
@@ -293,6 +351,34 @@ private fun AttendanceRow(
                     style = KresType.note,
                     color = mix(t.c2, 0.35f, t.ink),
                 )
+            }
+        }
+        if (saveState != null) SaveIndicator(saveState, onRetry)
+    }
+}
+
+/** Satırın kayıt göstergesi: kaydediliyor, kaydedildi, bağlantı bekleniyor ya da hata ve "Tekrar dene". */
+@Composable
+private fun SaveIndicator(state: MarkState, onRetry: () -> Unit) {
+    val t = LocalSekerBulut.current
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = false) { liveRegion = LiveRegionMode.Polite },
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        when (state) {
+            MarkState.Saving -> Text(AppText.classroomKaydediliyor(), style = KresType.note, color = t.muted)
+            MarkState.Saved -> {
+                KIcon(KI.Check, size = 16.dp, tint = t.ok)
+                Text(AppText.classroomKaydedildi(), style = KresType.note, color = t.ok)
+            }
+            MarkState.Queued -> {
+                KIcon(KI.Cal, size = 16.dp, tint = t.muted)
+                Text(AppText.classroomBaglantiGelinceGonderilecek(), style = KresType.note, color = t.muted)
+            }
+            is MarkState.Failed -> {
+                Text(state.message, style = KresType.note, color = t.danger, modifier = Modifier.weight(1f))
+                if (state.retryable) KButton(AppText.commonTekrarDene(), onRetry, kind = ButtonKind.Text, small = true)
             }
         }
     }

@@ -91,6 +91,9 @@ object AppText {
     val classroomBuyukanne = TextKey("classroom.buyukanne", "Büyükanne")
     val classroomBuyukbaba = TextKey("classroom.buyukbaba", "Büyükbaba")
     val classroomGecmisGununKayitlariYeniKayit = TextKey("classroom.gecmis_gunun_kayitlari_yeni_kayit_yalnizca", "Geçmiş günün kayıtları. Yeni kayıt yalnızca bugün için yapılabilir.")
+    val classroomBaglantiGelinceGonderilecek = TextKey("classroom.baglanti_gelince_gonderilecek", "Bağlantı gelince gönderilecek")
+    val classroomTumOgrenciler = TextKey("classroom.tum_ogrenciler", "Tüm öğrenciler")
+    val classroomCocukBulunamadi = TextKey("classroom.cocuk_bulunamadi", "Çocuk bulunamadı")
     val classroomGecmisGunlerDegistirilemez = TextKey("classroom.gecmis_gunler_degistirilemez", "Geçmiş günler değiştirilemez")
     val classroomGeldi = TextKey("classroom.geldi", "{0} / {1} geldi")
     val classroomGeldi2 = TextKey("classroom.geldi_2", "Geldi")
@@ -917,12 +920,14 @@ object AppText {
             calendarYerIstegeBagli,
             classroomAnne,
             classroomBaba,
+            classroomBaglantiGelinceGonderilecek,
             classroomBekleniyor,
             classroomBuGunVerilecekIlacYok,
             classroomBuSiniftaKayitliCocukYok,
             classroomBugunGelenHerkeseUygulandi,
             classroomBuyukanne,
             classroomBuyukbaba,
+            classroomCocukBulunamadi,
             classroomGecmisGunlerDegistirilemez,
             classroomGecmisGununKayitlariYeniKayit,
             classroomGeldi,
@@ -943,6 +948,7 @@ object AppText {
             classroomTeslim,
             classroomTeslimAlaninAdi,
             classroomTeslimEdildi,
+            classroomTumOgrenciler,
             classroomUyku,
             classroomUykuDakika,
             classroomVeliBildirdiGelmeyecek,

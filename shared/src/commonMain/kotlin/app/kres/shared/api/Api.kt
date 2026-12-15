@@ -213,6 +213,11 @@ object Api {
     // ---- Yoklama ----
     val groupAttendance = get<List<AttendanceEntryDto>>("/api/groups/{groupId}/attendance", "Yoklama", "Grubun günlük yoklaması", ALL_STAFF, feature = ATTENDANCE, query = listOf(date()))
     val saveAttendance = send<BulkAttendanceRequest, List<AttendanceEntryDto>>(HttpVerb.PUT, "/api/groups/{groupId}/attendance", "Yoklama", "Toplu yoklama kaydı (yalnızca bugün; geçmiş gün 409 past_day_locked)", ALL_STAFF, feature = ATTENDANCE)
+    val allAttendance = get<List<AttendanceEntryDto>>(
+        "/api/attendance", "Yoklama",
+        "Tüm öğrenciler: yetkili olunan bütün sınıfların yoklaması, sınıf adına göre sıralı (öğretmen yalnız atandığı sınıflar)",
+        ALL_STAFF, feature = ATTENDANCE, query = listOf(date()),
+    )
     val syncAttendance = send<AttendanceSyncRequest, List<AttendanceSyncResultDto>>(
         HttpVerb.POST, "/api/sync/attendance", "Yoklama", "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli; önceki günün işlemi errorCode past_day_locked ile reddedilir)", ALL_STAFF, feature = ATTENDANCE,
     )
@@ -496,7 +501,7 @@ object Api {
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
         groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, guardians, guardian, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites, pendingInvites, declineInvite,
         childToday,
-        groupAttendance, saveAttendance, syncAttendance, reportAbsence,
+        groupAttendance, allAttendance, saveAttendance, syncAttendance, reportAbsence,
         uploadMyPhoto, deleteMyPhoto, uploadParticipantPhoto, deleteParticipantPhoto, uploadEventCover, setEventCoverPreset,
         deleteEventCover, uploadVideoThumbnail, completeImageUpload,
         groupReports, saveGroupReports, participantReports,

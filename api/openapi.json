@@ -3237,6 +3237,68 @@
                 }
             }
         },
+        "/api/attendance": {
+            "get": {
+                "operationId": "getAttendance",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "ATTENDANCE",
+                "x-kres-module": "ATTENDANCE",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Tüm öğrenciler: yetkili olunan bütün sınıfların yoklaması, sınıf adına göre sıralı (öğretmen yalnız atandığı sınıflar)",
+                "tags": [
+                    "Yoklama"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ATTENDANCE",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "date",
+                        "in": "query",
+                        "required": false,
+                        "description": "YYYY-AA-GG; verilmezse kurumun bugünü",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/AttendanceEntryDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/sync/attendance": {
             "post": {
                 "operationId": "postSyncAttendance",
@@ -15513,6 +15575,16 @@
                         ]
                     },
                     "guardianNote": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "groupId": {
                         "anyOf": [
                             {
                                 "type": "string"

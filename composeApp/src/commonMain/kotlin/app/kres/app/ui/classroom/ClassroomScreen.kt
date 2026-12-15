@@ -64,11 +64,14 @@ internal typealias HeaderBadges = List<Pair<String, BadgeKind>>
 fun ClassTopicScreen(container: AppContainer, access: Access, section: ClassroomSection, onBack: (() -> Unit)?) {
     // Gece yarısı ekran açıkken geçerse bugün değişir: gösterilen gün geçmişe düşer ve düzenleme kilitlenir.
     val today = rememberOrgToday(access::today)
-    val (selected, select) = rememberClassSelection(access, allowAll = false)
-    val groupId = selected ?: access.pickerGroups.first().id
+    // Yoklamada sınıf seçicinin başında "Tüm öğrenciler" durur: yetkili olunan bütün sınıflar tek listede.
+    val allChildren = section == ClassroomSection.ATTENDANCE
+    val (selected, select) = rememberClassSelection(access, allowAll = false, allChildrenOption = allChildren)
+    val showAll = allChildren && selected == ALL_CHILDREN
+    val groupId = selected?.takeIf { !showAll } ?: access.pickerGroups.first().id
     var dateText by rememberSaveable { mutableStateOf(today.toString()) } // LocalDate kaydedilemediği için metin
     val date = LocalDate.parse(dateText)
-    val group = access.groups.first { it.id == groupId }
+    val placeName = if (showAll) AppText.classroomTumOgrenciler() else access.groups.first { it.id == groupId }.name
 
     var message by remember { mutableStateOf<String?>(null) }
     val showMessage: (String) -> Unit = { message = it }
@@ -77,14 +80,17 @@ fun ClassTopicScreen(container: AppContainer, access: Access, section: Classroom
 
     Page(
         title = section.pageTitle(),
-        subtitle = if (date == today) "${group.name} · ${AppText.commonBugun()}" else group.name,
+        subtitle = if (date == today) "$placeName · ${AppText.commonBugun()}" else placeName,
         onBack = onBack,
         headerColor = moduleColor(section.icon),
         message = message,
         onMessageShown = { message = null },
         header = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClassPickerRow(access, groupId, allowAll = false, onSelect = { id -> select(id) })
+                ClassPickerRow(
+                    access, if (showAll) null else groupId, allowAll = allChildren, onSelect = { id -> select(id) },
+                    allLabel = AppText.classroomTumOgrenciler().takeIf { allChildren },
+                )
                 DateRow(date, today, onChange = { dateText = it.toString() })
                 if (badges.isNotEmpty()) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,11 +102,11 @@ fun ClassTopicScreen(container: AppContainer, access: Access, section: Classroom
     ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
-                val key = "$groupId/$date"
+                val key = "${if (showAll) "all" else groupId}/$date"
                 // Geçmiş günler salt okunur (sunucu da reddeder); bugün düzenlenebilir.
                 val dayEditable = DayLock.isEditable(date, today)
                 when (section) {
-                    ClassroomSection.ATTENDANCE -> AttendanceSection(container, access, groupId, date, dayEditable, key, padding, showMessage, onBadges)
+                    ClassroomSection.ATTENDANCE -> AttendanceSection(container, access, groupId.takeIf { !showAll }, date, dayEditable, key, padding, showMessage, onBadges)
                     ClassroomSection.MEALS -> MealsSection(container, groupId, date, dayEditable, key, padding, showMessage)
                     ClassroomSection.MEDICATION -> DosesSection(container, access, groupId, date, dayEditable, key, padding, showMessage, onBadges)
                     ClassroomSection.HANDOVER -> HandoverSection(container, access, groupId, date, isToday = dayEditable, key, padding, showMessage, onBadges)

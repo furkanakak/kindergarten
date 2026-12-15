@@ -29,6 +29,9 @@ class ClassChoice(initial: String?) {
     var groupId by mutableStateOf(initial)
 }
 
+/** Yoklamada "Tüm öğrenciler" seçimi (yetkili olunan bütün sınıflar); diğer sayfalarda ilk sınıf sayılır. */
+const val ALL_CHILDREN = "*all-children*"
+
 /** Kabuğun verdiği ortak seçim; kabuk dışında (önizleme, test) yoktur ve sayfa kendi seçimini tutar. */
 val LocalClassChoice = staticCompositionLocalOf<ClassChoice?> { null }
 
@@ -37,11 +40,13 @@ val LocalClassChoice = staticCompositionLocalOf<ClassChoice?> { null }
  * Dönen ikinci değer seçimi değiştirir.
  */
 @Composable
-fun rememberClassSelection(access: Access, allowAll: Boolean): Pair<String?, (String?) -> Unit> {
+fun rememberClassSelection(access: Access, allowAll: Boolean, allChildrenOption: Boolean = false): Pair<String?, (String?) -> Unit> {
     val shared = LocalClassChoice.current
     val local = remember { ClassChoice(null) }
     val choice = shared ?: local
     val groups = access.pickerGroups
+    // Yoklamanın "Tüm öğrenciler" seçimi ayrı bir değerle tutulur: varsayılan (seçim yok) yine ilk sınıftır.
+    if (allChildrenOption && choice.groupId == ALL_CHILDREN) return ALL_CHILDREN to { id: String? -> choice.groupId = id }
     val current = choice.groupId?.takeIf { id -> groups.any { it.id == id } }
     val effective = when {
         current != null -> current
@@ -54,16 +59,25 @@ fun rememberClassSelection(access: Access, allowAll: Boolean): Pair<String?, (St
 /**
  * Sınıf seçici satırı ("Papatya Sınıfı · 8 çocuk · Değiştir"). Dokununca alttan aramalı ve kayan liste açılır;
  * 8–10 sınıflı kurumlara göre. Müdür listede önce "Tüm sınıflar"ı görür ([allowAll]); öğretmen yalnız kendi sınıflarını.
+ * [allLabel] verilirse (yoklamada "Tüm öğrenciler") bu seçenek her personele, kendi sınıflarının hepsi için çıkar.
  */
 @Composable
-fun ClassPickerRow(access: Access, selectedId: String?, allowAll: Boolean, onSelect: (String?) -> Unit, modifier: Modifier = Modifier) {
+fun ClassPickerRow(
+    access: Access,
+    selectedId: String?,
+    allowAll: Boolean,
+    onSelect: (String?) -> Unit,
+    modifier: Modifier = Modifier,
+    allLabel: String? = null,
+) {
     val groups = access.pickerGroups
-    val showAll = allowAll && access.canSeeAllClasses
+    val showAll = allowAll && (allLabel != null || access.canSeeAllClasses)
+    val allTitle = allLabel ?: AppText.v2homeTumSiniflar()
     var open by remember { mutableStateOf(false) }
     val selected = groups.firstOrNull { it.id == selectedId }
     val canChange = groups.size > 1 || showAll
     Tile(
-        title = selected?.name ?: AppText.v2homeTumSiniflar(),
+        title = selected?.name ?: allTitle,
         modifier = modifier,
         icon = KI.Users,
         subtitle = if (selected != null) groupLine(selected) else AppText.akisCocukSayisi(groups.sumOf { it.participantCount }),
@@ -71,8 +85,8 @@ fun ClassPickerRow(access: Access, selectedId: String?, allowAll: Boolean, onSel
         end = if (canChange) ({ KLink(AppText.akisDegistir(), { open = true }) }) else null,
         onClick = if (canChange) ({ open = true }) else null,
     )
-    ClassPickerSheet(groups, selectedId, showAll, visible = open, onDismiss = { open = false }, onSelect = {
-        onSelect(it)
+    ClassPickerSheet(groups, selectedId, showAll, visible = open, allTitle = allTitle, onDismiss = { open = false }, onSelect = {
+        onSelect(if (it == null && allLabel != null) ALL_CHILDREN else it)
         open = false
     })
 }
@@ -86,6 +100,7 @@ internal fun ClassPickerSheet(
     visible: Boolean,
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
+    allTitle: String = AppText.v2homeTumSiniflar(),
 ) {
     var query by remember(visible) { mutableStateOf("") }
     KSheet(visible = visible, onDismiss = onDismiss, title = AppText.akisSinifSec()) {
@@ -93,7 +108,7 @@ internal fun ClassPickerSheet(
         val shown = filterGroups(groups, query)
         if (showAll && query.isBlank()) {
             Tile(
-                title = AppText.v2homeTumSiniflar(),
+                title = allTitle,
                 icon = KI.Users,
                 subtitle = AppText.akisCocukSayisi(groups.sumOf { it.participantCount }),
                 showChevron = false,
