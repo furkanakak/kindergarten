@@ -43,6 +43,9 @@ class LogPushSender : PushSender {
 /**
  * Bildirimlerin tek çıkış noktası: önce uygulama içi bildirim kutusuna yazar (her zaman görünür),
  * sonra kayıtlı cihazlara anlık bildirim gönderir. Asıl işlem tamamlandıktan SONRA çağrılmalıdır.
+ *
+ * Bildirim tek yönlüdür: kurum gönderir, veli alır. Kurum tarafının (müdür, öğretmen, bütün personel) bildirim
+ * alanı yoktur; alıcılar arasındaki personel üyelikleri burada elenir. Aynı hesabın veli üyeliği bildirimini alır.
  */
 class Notifier(private val push: PushSender, private val clock: AppClock) {
     private val log = LoggerFactory.getLogger(Notifier::class.java)
@@ -52,10 +55,11 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
     suspend fun notify(userIds: Collection<UUID>, type: NotificationType, title: String, body: String, data: Map<String, String> = emptyMap()) {
         val missing = type.dataKeys - data.keys
         check(missing.isEmpty()) { "${type.wire} bildirimi şu anahtarları taşımalı: $missing" }
-        val recipients = userIds.toSet()
-        if (recipients.isEmpty()) return
+        if (userIds.isEmpty()) return
         val now = clock.now()
         val tokens = dbQuery {
+            val recipients = guardiansAmong(userIds.toSet())
+            if (recipients.isEmpty()) return@dbQuery emptyList()
             Notifications.batchInsert(recipients) { userId ->
                 this[Notifications.id] = UUID.randomUUID()
                 this[Notifications.userId] = userId
@@ -95,6 +99,12 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
             log.warn("Anlık bildirim gönderilemedi: {}", e.message)
         }
     }
+
+    /** Yalnızca veli üyelikleri bildirim alır. */
+    private fun guardiansAmong(userIds: Set<UUID>): Set<UUID> =
+        if (userIds.isEmpty()) emptySet()
+        else Users.select(Users.id).where { (Users.id inList userIds) and (Users.role eq Role.GUARDIAN.name) }
+            .map { it[Users.id] }.toSet()
 
     fun decodeData(raw: String): Map<String, String> =
         runCatching { Json.decodeFromString(dataSerializer, raw) }.getOrDefault(emptyMap())

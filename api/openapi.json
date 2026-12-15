@@ -8957,12 +8957,15 @@
             "get": {
                 "operationId": "getNotifications",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Uygulama içi bildirimler, yeniden eskiye (sayfalı)",
                 "tags": [
                     "Bildirim"
                 ],
-                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "description": "Roller: GUARDIAN · KVKK onayı beklenirken de çağrılabilir",
                 "security": [
                     {
                         "bearer": []
@@ -9037,12 +9040,15 @@
             "post": {
                 "operationId": "postNotificationsRead",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Okundu işaretle",
                 "tags": [
                     "Bildirim"
                 ],
-                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "description": "Roller: GUARDIAN · KVKK onayı beklenirken de çağrılabilir",
                 "security": [
                     {
                         "bearer": []
@@ -9086,12 +9092,15 @@
             "get": {
                 "operationId": "getNotificationsSummary",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Okunmamış sayısı, kategorilere göre",
                 "tags": [
                     "Bildirim"
                 ],
-                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "description": "Roller: GUARDIAN · KVKK onayı beklenirken de çağrılabilir",
                 "security": [
                     {
                         "bearer": []
@@ -9125,12 +9134,15 @@
             "delete": {
                 "operationId": "deleteNotificationsNotificationId",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Bildirimi sil",
                 "tags": [
                     "Bildirim"
                 ],
-                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "description": "Roller: GUARDIAN · KVKK onayı beklenirken de çağrılabilir",
                 "security": [
                     {
                         "bearer": []
@@ -9174,12 +9186,15 @@
             "post": {
                 "operationId": "postNotificationsClear",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Okunmuş bildirimlerin hepsini sil",
                 "tags": [
                     "Bildirim"
                 ],
-                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "description": "Roller: GUARDIAN · KVKK onayı beklenirken de çağrılabilir",
                 "security": [
                     {
                         "bearer": []
@@ -9223,12 +9238,15 @@
             "get": {
                 "operationId": "getMeNotificationPreferences",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Kategori başına anlık bildirim tercihi",
                 "tags": [
                     "Bildirim"
                 ],
-                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "description": "Roller: GUARDIAN · KVKK onayı beklenirken de çağrılabilir",
                 "security": [
                     {
                         "bearer": []
@@ -9263,12 +9281,15 @@
             "put": {
                 "operationId": "putMeNotificationPreferences",
                 "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
                 "x-kres-rate-limit": "STANDARD",
                 "summary": "Anlık bildirim tercihini kaydet",
                 "tags": [
                     "Bildirim"
                 ],
-                "description": "KVKK onayı beklenirken de çağrılabilir",
+                "description": "Roller: GUARDIAN · KVKK onayı beklenirken de çağrılabilir",
                 "security": [
                     {
                         "bearer": []

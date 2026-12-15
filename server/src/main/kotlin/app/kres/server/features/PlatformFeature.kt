@@ -428,7 +428,7 @@ fun ApiRegistry.platformFeature(s: Services) {
     handle(PlatformApi.createAnnouncement) {
         val req = body
         ensure(req.title.isNotBlank() && req.body.isNotBlank()) { "Başlık ve metin gerekli" }
-        val (dto, recipients) = dbQuery {
+        dbQuery {
             val orgId = req.organizationId?.let { requireOrganization(parseUuid(it, "organizationId")) }
             val id = UUID.randomUUID()
             PlatformAnnouncements.insert {
@@ -440,16 +440,10 @@ fun ApiRegistry.platformFeature(s: Services) {
                 it[publishedAt] = s.clock.now()
             }
             audit(s, platform, "announcement.create", orgId, "Duyuru: ${req.title.trim()}")
-            // Yalnızca kurum yöneticilerine gider; veli ve öğretmen platform duyurusu almaz.
-            val admins = Users.select(Users.id).where {
-                val base = (Users.role eq Role.ADMIN.name) and (Users.active eq true)
-                if (orgId != null) base and (Users.orgId eq orgId) else base
-            }.map { it[Users.id] }
+            // Kuruma bildirim gitmez: kurum tarafının bildirim alanı yok (platform kurumla uygulama içi mesajlaşmayla konuşur).
             val row = PlatformAnnouncements.selectAll().where { PlatformAnnouncements.id eq id }.single()
-            row.toAnnouncementDto(organizationNames(listOfNotNull(orgId)), mapOf(platform.principal.userId to platform.displayName)) to admins
+            row.toAnnouncementDto(organizationNames(listOfNotNull(orgId)), mapOf(platform.principal.userId to platform.displayName))
         }
-        s.notifier.notify(recipients, NotificationType.INSTITUTION_NOTICE, dto.title, dto.body.take(140), mapOf("noticeId" to dto.id))
-        dto
     }
 
     // ---------- Faturalar ----------

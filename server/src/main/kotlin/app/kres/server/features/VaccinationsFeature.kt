@@ -28,7 +28,7 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
     handle(Api.createVaccination) {
         val participantId = pathId("participantId")
         val req = body.validated()
-        val (dto, groupId, name) = dbQuery {
+        val dto = dbQuery {
             val child = Access.requireHealthScope(context, participantId).also(Access::requireActive)
             Access.requireHealthConsent(user.orgId, participantId, child.participantName)
             val id = UUID.randomUUID()
@@ -46,13 +46,9 @@ fun ApiRegistry.vaccinationsFeature(s: Services) {
                 it[updatedAt] = now
             }
             val today = s.clock.today(orgTimezone(user))
-            Triple(vaccinationDtos(Vaccinations.selectAll().where { Vaccinations.id eq id }.toList(), today).single(), child[Participants.groupId], child.participantName)
+            vaccinationDtos(Vaccinations.selectAll().where { Vaccinations.id eq id }.toList(), today).single()
         }
-        // Veli girdiyse sınıf öğretmeni bilgilensin (ör. aşı sonrası ateş takibi).
-        if (user.isGuardian) {
-            val teachers = dbQuery { Access.teacherIdsOf(groupId) }
-            s.notifier.notify(teachers, NotificationType.VACCINATION_ADDED, "Aşı kaydı: $name", "${dto.vaccine}${dto.doseLabel?.let { " ($it)" } ?: ""}", mapOf("participantId" to dto.participantId))
-        }
+        // Personele bildirim gitmez (kurum tarafının bildirim alanı yok); öğretmen aşı kartında görür.
         dto
     }
 

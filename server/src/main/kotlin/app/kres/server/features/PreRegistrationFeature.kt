@@ -38,7 +38,7 @@ fun ApiRegistry.preRegistrationFeature(s: Services) {
     handle(Api.submitPreRegistration) {
         val slug = pathString("slug").lowercase()
         val req = body.validated()
-        val (receipt, admins) = dbQuery {
+        dbQuery {
             val org = PreRegistrationGate.requireOpenOrganization(slug)
             val orgId = org[Organizations.id]
             val group = req.desiredGroupId?.let { parseUuid(it, "desiredGroupId") }
@@ -64,14 +64,9 @@ fun ApiRegistry.preRegistrationFeature(s: Services) {
                 it[privacyAcceptedAt] = now
                 it[createdAt] = now
             }
-            val admins = Users.select(Users.id)
-                .where { (Users.orgId eq orgId) and (Users.role eq Role.ADMIN.name) and (Users.active eq true) }
-                .map { it[Users.id] }
-            PreRegistrationReceiptDto(id.toString(), now) to admins
+            // Müdüre bildirim gitmez (kurum tarafının bildirim alanı yok); başvuru ön kayıt listesinde görülür.
+            PreRegistrationReceiptDto(id.toString(), now)
         }
-        // Bildirimde çocuğun adı yazmaz: başvuru henüz kurumun kaydı değildir, ayrıntı panelde görülür.
-        s.notifier.notify(admins, NotificationType.PRE_REGISTRATION, "Yeni ön kayıt başvurusu", "Ön kayıt listesinde onayınızı bekliyor.", mapOf("preRegistrationId" to receipt.id))
-        receipt
     }
 
     handle(Api.preRegistrations) {
