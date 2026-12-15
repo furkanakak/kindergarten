@@ -168,13 +168,25 @@ class ScrollUiTest {
 
     private fun DesktopComposeUiTest.lastByText(text: String) = { onAllNodes(hasText(text, substring = true)).let { all -> all[all.fetchSemanticsNodes().size - 1] } }
 
+    /**
+     * Personelin Bugün sayfası kartlarla biter: "Bekleyenler" bölümü (yoklamada işaretlenmemiş çocuklar, bekleyen
+     * dozlar, okunmamış mesajlar) yoktur. 30 çocuğun hiçbiri işaretlenmemiş olsa da adları listelenmez.
+     */
     @Test
-    fun staffTodayScrollsToTheLastWaitingChild() = runDesktopComposeUiTest(400, 720) {
+    fun staffTodayHasNoWaitingSection() = runDesktopComposeUiTest(400, 720) {
         val c = container()
         setContent { TestHost { StaffTodayScreen(c, staff, onNavigate = {}) } }
-        waitForText("Çocuk1 ")
-        // En uzun ekran (kartlar + 30 bekleyen): macOS'ta tekerlek adımı daha kısa olduğundan sınır geniş tutulur.
-        wheelUntilVisible(lastByText("Çocuk30"), max = 250)
+        waitForText(AppText.akisYoklamayiAc())
+        repeat(20) {
+            onNode(isRoot()).performMouseInput {
+                moveTo(Offset(width / 2f, height * 0.75f))
+                scroll(3f, ScrollWheel.Vertical)
+            }
+            waitForIdle()
+        }
+        for (gone in listOf("Bekleyenler", "Bekleyen bir şey yok", "henüz gelmedi", "Yoklamada işaretlenmedi", "Bekleniyor", "Çocuk")) {
+            assertTrue(onAllNodes(hasText(gone, substring = true)).fetchSemanticsNodes().isEmpty(), "Bugün sayfasında \"$gone\" kaldı")
+        }
     }
 
     @Test

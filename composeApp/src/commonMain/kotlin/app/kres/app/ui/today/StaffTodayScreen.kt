@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -21,7 +20,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.data.repository.CommunityRepository
-import app.kres.app.data.repository.MessagesRepository
 import app.kres.app.session.Access
 import app.kres.app.session.ClassroomSection
 import app.kres.app.ui.classroom.ClassPickerRow
@@ -31,21 +29,14 @@ import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.loadState
-import app.kres.app.ui.design.Badge
-import app.kres.app.ui.design.BadgeKind
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Note
-import app.kres.app.ui.design.Section
-import app.kres.app.ui.design.Tile
 import app.kres.app.ui.design.motion.CloudRefreshBox
-import app.kres.app.ui.design.motion.motionItem
 import app.kres.app.ui.design.topInset
 import app.kres.app.ui.main.AttendanceRoute
 import app.kres.app.ui.main.ClassTopicRoute
-import app.kres.app.ui.main.ConversationRoute
 import app.kres.app.ui.main.EventsRoute
-import app.kres.app.ui.messages.titleFor
 import app.kres.shared.api.Api
 import app.kres.shared.i18n.AppText
 import app.kres.shared.model.AttendanceEntryDto
@@ -55,7 +46,6 @@ import app.kres.shared.model.EventDto
 import app.kres.shared.model.HandoverDto
 import app.kres.shared.model.HandoverType
 import app.kres.shared.model.MedicationDoseDto
-import app.kres.shared.model.ThreadDto
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -71,12 +61,11 @@ import kotlinx.datetime.plus
 
 /**
  * Kurumun "Bugün" verisi: seçili sınıfların (müdürde "Tüm sınıflar") bugünkü yoklaması, yemek girişi, ilaç dozları ve
- * teslimleri; en yakın etkinlik ve okunmamış mesajlar. Modülü kapalı bölüm istenmez ([Parts]).
+ * teslimleri; en yakın etkinlik. Modülü kapalı bölüm istenmez ([Parts]).
  */
 class StaffTodayViewModel(
     private val classroom: ClassroomRepository,
     private val community: CommunityRepository,
-    private val messages: MessagesRepository,
     private val groupIds: List<String>,
     private val today: LocalDate,
     private val parts: Parts,
@@ -88,7 +77,6 @@ class StaffTodayViewModel(
         val doses: Boolean,
         val handovers: Boolean,
         val events: Boolean,
-        val messages: Boolean,
     )
 
     data class Summary(
@@ -98,7 +86,6 @@ class StaffTodayViewModel(
         val doses: List<MedicationDoseDto>?,
         val handovers: List<HandoverDto>?,
         val nextEvent: EventDto?,
-        val unread: List<ThreadDto>,
     )
 
     private val _state = MutableStateFlow<LoadState<Summary>>(LoadState.Loading)
@@ -138,25 +125,21 @@ class StaffTodayViewModel(
                     val reports = async { perGroup(parts.meals) { classroom.reports(it, today) } }
                     val doses = async { perGroup(parts.doses) { classroom.doses(it, today) } }
                     val handovers = async { perGroup(parts.handovers) { classroom.handovers(it, today) } }
-                    // Etkinlik ve mesaj yalnız ek bilgi: yüklenemezse kart / satır görünmez.
+                    // Etkinlik yalnız ek bilgi: yüklenemezse kart boş görünür.
                     val event = async {
                         if (!parts.events) null
                         else runCatching { community.events(today, today.plus(DatePeriod(days = 60))) }.getOrNull()
                             ?.filter { (it.endsAt ?: it.startsAt) >= Clock.System.now() }?.minByOrNull { it.startsAt }
                     }
-                    val unread = async {
-                        if (!parts.messages) emptyList()
-                        else runCatching { messages.threads() }.getOrNull().orEmpty().filter { it.unreadCount > 0 }
-                    }
-                    Summary(children.await(), attendance.await(), reports.await(), doses.await(), handovers.await(), event.await(), unread.await())
+                    Summary(children.await(), attendance.await(), reports.await(), doses.await(), handovers.await(), event.await())
                 }
             }
 }
 
 /**
  * Kurumun "Bugün" sayfası: yalnız bugün (tarih seçici yok). Üstte sınıf seçici (müdür "Tüm sınıflar"ı da seçer),
- * altında konu kartları (Yoklama → Yoklama sekmesi, Bugünkü yemek, İlaç, Teslim, Etkinlik), sonra "Bekleyenler"
- * (gelmeyen çocuklar, bekleyen ilaç dozları, okunmamış mesajlar). Her kart kendi sayfasını açar.
+ * altında konu kartları (Yoklama → Yoklama sekmesi, Bugünkü yemek, İlaç, Teslim, Etkinlik); sayfa kartlarla biter.
+ * Her kart kendi sayfasını açar.
  */
 @Composable
 fun StaffTodayScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Unit) {
@@ -169,10 +152,9 @@ fun StaffTodayScreen(container: AppContainer, access: Access, onNavigate: (Any) 
         doses = access.can(Api.groupDoses),
         handovers = access.can(Api.groupHandovers),
         events = access.showEvents,
-        messages = access.showMessages,
     )
     val vm = viewModel(key = "staff-today/${groupIds.joinToString()}") {
-        StaffTodayViewModel(container.classroomRepository, container.communityRepository, container.messagesRepository, groupIds, today, parts)
+        StaffTodayViewModel(container.classroomRepository, container.communityRepository, groupIds, today, parts)
     }
     val state by vm.state.collectAsStateWithLifecycle()
     val refreshing by vm.refreshing.collectAsStateWithLifecycle()
@@ -194,7 +176,6 @@ fun StaffTodayScreen(container: AppContainer, access: Access, onNavigate: (Any) 
                 }
                 LoadStateView(state, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { s ->
                     val cards = staffCards(access, s)
-                    val waiting = staffWaiting(access, s)
                     LazyColumn(
                         Modifier.widthIn(max = 720.dp).fillMaxSize(),
                         contentPadding = PaddingValues(
@@ -206,21 +187,6 @@ fun StaffTodayScreen(container: AppContainer, access: Access, onNavigate: (Any) 
                         verticalArrangement = Arrangement.spacedBy(KresDims.gap),
                     ) {
                         item { HomeCardGrid(cards, onNavigate) }
-                        item {
-                            Section(AppText.akisBekleyenler()) {
-                                if (waiting.isEmpty()) Note(AppText.akisBekleyenYok())
-                            }
-                        }
-                        items(waiting, key = { it.key }) { w ->
-                            Tile(
-                                w.title,
-                                motionItem(),
-                                icon = w.icon,
-                                subtitle = w.subtitle,
-                                end = w.badge?.let { b -> { Badge(b, BadgeKind.Warn) } },
-                                onClick = { onNavigate(w.route) },
-                            )
-                        }
                     }
                 }
             }
@@ -273,21 +239,5 @@ internal fun staffCards(access: Access, s: StaffTodayViewModel.Summary): List<Ho
                 e?.let { Format.dateTime(it.startsAt, access.timeZone) + (it.location?.let { l -> " · $l" } ?: "") }, EventsRoute(e?.id),
             ),
         )
-    }
-}
-
-/** "Bekleyenler" satırı. */
-internal data class WaitingRow(val key: String, val icon: KI, val title: String, val subtitle: String?, val badge: String?, val route: Any)
-
-internal fun staffWaiting(access: Access, s: StaffTodayViewModel.Summary): List<WaitingRow> = buildList {
-    s.attendance.orEmpty().filter { it.status == AttendanceStatus.UNKNOWN }.forEach {
-        add(WaitingRow("att/${it.participantId}", KI.Att, AppText.akisHenuzGelmedi(it.participantName), AppText.akisYoklamadaBekleniyor(), AppText.akisBekleniyor(), AttendanceRoute))
-    }
-    s.doses.orEmpty().filter { it.givenAt == null && it.medication.cancelledAt == null }.forEach {
-        val m = it.medication
-        add(WaitingRow("dose/${m.id}", KI.Med, AppText.akisIlacTalimati(m.participantName), "${m.name} ${m.dosage} · ${m.timeOfDay}", AppText.commonBekliyor(), ClassTopicRoute(ClassroomSection.MEDICATION.name)))
-    }
-    s.unread.forEach {
-        add(WaitingRow("msg/${it.id}", KI.Msg, AppText.akisYeniMesaj(it.titleFor(access)), it.lastMessage, null, ConversationRoute(it.id, it.titleFor(access))))
     }
 }
