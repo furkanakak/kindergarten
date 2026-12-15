@@ -180,6 +180,13 @@ object AppText {
     val commonYarisi = TextKey("common.yarisi", "Yarısı")
     val commonYayinla = TextKey("common.yayinla", "Yayınla")
 
+    // ---- pencereler (alt sayfa, onay penceresi, kaydedilmemiş değişiklik) ----
+    val dialogKapat = TextKey("dialog.kapat", "Kapat")
+    val dialogDegisikliklerSilinsinMi = TextKey("dialog.degisiklikler_silinsin_mi", "Değişiklikler silinsin mi?")
+    val dialogKaydedilmemisDegisiklikler = TextKey("dialog.kaydedilmemis_degisiklikler", "Kaydetmediğiniz bilgiler kaybolacak.")
+    val dialogKaydetmedenCik = TextKey("dialog.kaydetmeden_cik", "Kaydetmeden çık")
+    val dialogDuzenlemeyeDevamEt = TextKey("dialog.duzenlemeye_devam_et", "Düzenlemeye devam et")
+
     // ---- consent ----
     val consentAcikRizaKararlariniziIstediginizZaman = TextKey("consent.acik_riza_kararlarinizi_istediginiz_zaman_degistirebilirsiniz", "Açık rıza kararlarınızı istediğiniz zaman değiştirebilirsiniz.")
     val consentAcikRizaMetinleriniOnaylamakZorunda = TextKey("consent.acik_riza_metinlerini_onaylamak_zorunda_degilsiniz", "Açık rıza metinlerini onaylamak zorunda değilsiniz; onaylamazsanız yalnızca o işlem yapılmaz.")
@@ -914,6 +921,11 @@ object AppText {
             commonVazgec,
             commonYarisi,
             commonYayinla,
+            dialogKapat,
+            dialogDegisikliklerSilinsinMi,
+            dialogKaydedilmemisDegisiklikler,
+            dialogKaydetmedenCik,
+            dialogDuzenlemeyeDevamEt,
             consentAcikRizaKararlariniziIstediginizZaman,
             consentAcikRizaMetinleriniOnaylamakZorunda,
             consentAcikRizaSurum,

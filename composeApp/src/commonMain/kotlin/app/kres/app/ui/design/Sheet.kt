@@ -8,6 +8,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
@@ -51,6 +53,8 @@ import kotlinx.coroutines.launch
  * Şeker Bulut alt sayfası (`#sheet`): ekranın altından 10'luk boşlukla yüzen, 34 köşeli yüzey panel; arkada bulanık
  * koyu perde, üstte tutamak. Aşağı 110'dan fazla sürüklenince ya da perdeye dokununca kapanır.
  * [visible] false olunca kayarak çıkar, sonra kaldırılır.
+ * Başlık satırının sağında her zaman kapatma düğmesi ([KCloseButton]) durur; sistem geri hareketi ve masaüstünde Esc de
+ * [onDismiss] çağırır. Uygulamada alt sayfa ve pencere yalnız [KSheet] / [KDialog] ile açılır (bkz. RawDialogUsageTest).
  */
 @Composable
 fun KSheet(
@@ -100,7 +104,8 @@ fun KSheet(
                     .boxShadow(RoundedCornerShape(34.dp), Color(0x59000000), blur = 40.dp, offsetY = 20.dp, spread = (-10).dp)
                     .clip(RoundedCornerShape(34.dp))
                     .background(t.surface)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {},
+                    // Panelin boş yerine dokunmak perdeye geçmez (sayfa kapanmaz); yazı alanının odağını bırakır.
+                    .clearFocusOnTap(),
             ) {
                 // Tutamak: 30 yüksek alan, ortada 44×5 çizgi. Aşağı sürüklenebilir.
                 Box(
@@ -121,13 +126,27 @@ fun KSheet(
                 ) {
                     Box(Modifier.size(44.dp, 5.dp).clip(RoundedCornerShape(99.dp)).background(t.line))
                 }
+                // Başlık satırı kaymaz: sağında her zaman kapatma düğmesi durur.
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, bottom = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (title != null) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = t.ink,
+                            modifier = Modifier.weight(1f).semantics { heading() },
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    KCloseButton(onDismiss)
+                }
                 Column(
                     Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 26.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    if (title != null) {
-                        Text(title, style = MaterialTheme.typography.headlineSmall, color = t.ink, modifier = Modifier.semantics { heading() })
-                    }
                     content()
                 }
             }

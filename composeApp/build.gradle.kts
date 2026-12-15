@@ -100,6 +100,8 @@ kotlin {
                 implementation(compose.ui)
                 implementation(compose.components.resources)
                 implementation(libs.compose.material.icons.core)
+                // Sistem geri hareketi (Android geri, iOS kenardan kaydırma, masaüstü Esc) için ortak BackHandler.
+                implementation(libs.compose.ui.backhandler)
 
                 implementation(libs.androidx.lifecycle.viewmodel.compose)
                 implementation(libs.androidx.lifecycle.runtime.compose)

@@ -43,6 +43,7 @@ internal val ScrimColor = Color(0x40141028)
 /**
  * Ortada açılan kısa pencere: onay ve uyarılar için. Seçenek listeleri ve formlar [KSheet] ile alttan açılır.
  * Arkada alt sayfayla aynı bulanıklık ve karartma vardır; dışarı dokununca kapanır. Açılırken hafifçe büyüyerek gelir.
+ * Sağ üstte her zaman kapatma düğmesi ([KCloseButton]) durur; sistem geri hareketi ve masaüstünde Esc de [onDismiss] çağırır.
  */
 @Composable
 fun KDialog(
@@ -76,7 +77,7 @@ fun KDialog(
                     .background(ScrimColor)
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDismiss),
             )
-            Column(
+            Box(
                 Modifier
                     .padding(28.dp)
                     .widthIn(max = 400.dp)
@@ -90,27 +91,33 @@ fun KDialog(
                     .boxShadow(RoundedCornerShape(30.dp), Color(0x40000000), blur = 40.dp, offsetY = 16.dp, spread = (-10).dp)
                     .clip(RoundedCornerShape(30.dp))
                     .background(t.surface)
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
-                    .padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                    // Pencerenin boş yerine dokunmak perdeye geçmez (pencere kapanmaz); yazı alanının odağını bırakır.
+                    .clearFocusOnTap(),
             ) {
-                if (icon != null) {
-                    val c = iconColor ?: moduleColor(icon)
-                    Box(Modifier.size(56.dp).background(mix(c, 0.16f, t.surface), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
-                        KIcon(icon, size = 30.dp, color = iconColor, tint = iconColor ?: t.ink)
+                Column(
+                    Modifier.fillMaxWidth().padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (icon != null) {
+                        val c = iconColor ?: moduleColor(icon)
+                        Box(Modifier.size(56.dp).background(mix(c, 0.16f, t.surface), RoundedCornerShape(18.dp)), contentAlignment = Alignment.Center) {
+                            KIcon(icon, size = 30.dp, color = iconColor, tint = iconColor ?: t.ink)
+                        }
                     }
+                    if (title != null) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = t.ink,
+                            textAlign = TextAlign.Center,
+                            // Simge yoksa başlık en üstte, sağdaki kapatma düğmesiyle çakışmasın.
+                            modifier = Modifier.padding(horizontal = if (icon == null) 30.dp else 0.dp).semantics { heading() },
+                        )
+                    }
+                    content()
                 }
-                if (title != null) {
-                    Text(
-                        title,
-                        style = MaterialTheme.typography.titleLarge,
-                        color = t.ink,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.semantics { heading() },
-                    )
-                }
-                content()
+                KCloseButton(onDismiss, Modifier.align(Alignment.TopEnd).padding(4.dp))
             }
         }
     }
