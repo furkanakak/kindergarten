@@ -47,7 +47,7 @@ actual fun VideoPlayer(url: String, modifier: Modifier) {
 }
 
 @Composable
-actual fun rememberMediaPicker(onPicked: (PickedFile) -> Unit, onError: (String) -> Unit): MediaPickerLauncher {
+actual fun rememberMediaPicker(onPicked: (List<PickedFile>) -> Unit, onError: (String) -> Unit): MediaPickerLauncher {
     val currentOnPicked by rememberUpdatedState(onPicked)
     val currentOnError by rememberUpdatedState(onError)
     // Temsilci (delegate) nesnesi seçici açıkken yaşamalı; remember ile ekran boyunca tutulur.
@@ -55,7 +55,7 @@ actual fun rememberMediaPicker(onPicked: (PickedFile) -> Unit, onError: (String)
     return remember {
         MediaPickerLauncher {
             val configuration = PHPickerConfiguration().apply {
-                selectionLimit = 1
+                selectionLimit = MAX_PICK.toLong()
                 filter = PHPickerFilter.anyFilterMatchingSubfilters(listOf(PHPickerFilter.imagesFilter, PHPickerFilter.videosFilter))
             }
             val picker = PHPickerViewController(configuration).apply { this.delegate = delegate }
@@ -70,27 +70,39 @@ actual fun rememberMediaPicker(onPicked: (PickedFile) -> Unit, onError: (String)
  */
 @OptIn(ExperimentalForeignApi::class)
 private class PickerDelegate(
-    private val onPicked: (PickedFile) -> Unit,
+    private val onPicked: (List<PickedFile>) -> Unit,
     private val onError: (String) -> Unit,
 ) : NSObject(), PHPickerViewControllerDelegateProtocol {
 
     override fun picker(picker: PHPickerViewController, didFinishPicking: List<*>) {
         picker.dismissViewControllerAnimated(true, completion = null)
-        val provider = (didFinishPicking.firstOrNull() as? PHPickerResult)?.itemProvider ?: return // vazgeçildi
-        val isVideo = provider.hasItemConformingToTypeIdentifier(UTTypeMovie.identifier)
-        val typeId = if (isVideo) UTTypeMovie.identifier else UTTypeImage.identifier
-
-        provider.loadDataRepresentationForTypeIdentifier(typeId) { data, _ ->
-            val file = data?.let { if (isVideo) PickedFile("video.mov", "video/quicktime", it.toByteArray()) else it.asJpeg() }
-            dispatch_async(dispatch_get_main_queue()) {
-                if (file != null) onPicked(file) else onError("Dosya okunamadı")
+        val providers = didFinishPicking.mapNotNull { (it as? PHPickerResult)?.itemProvider }
+        if (providers.isEmpty()) return // vazgeçildi
+        // Her dosya ayrı yüklenir; hepsi bitince seçim sırasıyla tek seferde verilir (sonuçlar ana kuyrukta toplanır).
+        val results = arrayOfNulls<PickedFile>(providers.size)
+        var remaining = providers.size
+        var failed = false
+        providers.forEachIndexed { index, provider ->
+            val isVideo = provider.hasItemConformingToTypeIdentifier(UTTypeMovie.identifier)
+            val typeId = if (isVideo) UTTypeMovie.identifier else UTTypeImage.identifier
+            provider.loadDataRepresentationForTypeIdentifier(typeId) { data, _ ->
+                val file = data?.let { if (isVideo) PickedFile("video-${index + 1}.mov", "video/quicktime", it.toByteArray()) else it.asJpeg(index) }
+                dispatch_async(dispatch_get_main_queue()) {
+                    if (file == null) failed = true else results[index] = file
+                    remaining -= 1
+                    if (remaining == 0) {
+                        if (failed) onError("Dosya okunamadı")
+                        val picked = results.filterNotNull()
+                        if (picked.isNotEmpty()) onPicked(picked)
+                    }
+                }
             }
         }
     }
 
-    private fun NSData.asJpeg(): PickedFile? {
+    private fun NSData.asJpeg(index: Int): PickedFile? {
         val jpeg = UIImage.imageWithData(this)?.let { UIImageJPEGRepresentation(it, 0.85) } ?: return null
-        return PickedFile("foto.jpg", "image/jpeg", jpeg.toByteArray())
+        return PickedFile("foto-${index + 1}.jpg", "image/jpeg", jpeg.toByteArray())
     }
 }
 

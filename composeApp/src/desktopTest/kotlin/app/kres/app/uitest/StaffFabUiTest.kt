@@ -56,7 +56,7 @@ class StaffFabUiTest {
         val engine = MockEngine { request ->
             val path = request.url.encodedPath
             if (path.startsWith("/api/")) {
-                respond(if (path == "/api/media") """{"items":[]}""" else "[]", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
+                respond(if (path == "/api/media" || path == "/api/posts") """{"items":[]}""" else "[]", HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             } else {
                 respond(json.encodeToString(ErrorResponse.serializer(), ErrorResponse("not_found", "Bulunamadı")), HttpStatusCode.NotFound, headersOf(HttpHeaders.ContentType, "application/json"))
             }

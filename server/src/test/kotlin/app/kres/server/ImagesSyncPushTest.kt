@@ -117,10 +117,16 @@ class ImagesSyncPushTest {
         val (videoId, photoId) = dbQuery {
             val org = Groups.selectAll().where { Groups.id eq UUID.fromString(group) }.single()[Groups.orgId]
             val adminId = Users.selectAll().where { Users.email eq "mudur@papatya.test" }.single()[Users.id]
+            val post = UUID.randomUUID()
+            Posts.insert {
+                it[id] = post; it[orgId] = org; it[wholeSchool] = false; it[status] = "READY"; it[uploadedBy] = adminId; it[createdAt] = Clock.System.now()
+            }
+            PostGroups.insert { it[postId] = post; it[groupId] = UUID.fromString(group) }
             listOf(MediaKind.VIDEO, MediaKind.PHOTO).map { kind ->
                 UUID.randomUUID().also { id ->
                     Media.insert {
-                        it[Media.id] = id; it[orgId] = org; it[groupId] = UUID.fromString(group); it[Media.kind] = kind.name
+                        it[Media.id] = id; it[orgId] = org; it[postId] = post; it[position] = 0
+                        it[groupId] = UUID.fromString(group); it[Media.kind] = kind.name
                         it[storageKey] = "org/$org/media/test/$id.bin"; it[contentType] = if (kind == MediaKind.VIDEO) "video/mp4" else "image/jpeg"
                         it[sizeBytes] = 10; it[status] = "READY"; it[uploadedBy] = adminId; it[createdAt] = Clock.System.now()
                     }
@@ -130,7 +136,10 @@ class ImagesSyncPushTest {
         assertEquals("VIDEO_THUMBNAIL", uploadImage("/api/media/$videoId/thumbnail", admin).str("purpose"))
         assertNotNull(dbQuery { Media.selectAll().where { Media.id eq videoId }.single()[Media.thumbnailKey] })
         assertEquals(400, send("POST", "/api/media/$photoId/thumbnail", admin, """{"contentType":"image/png","sizeBytes":10}""").status.value)
-        dbQuery { Media.deleteWhere { id inList listOf(videoId, photoId) } }
+        dbQuery {
+            val post = Media.selectAll().where { Media.id eq videoId }.single()[Media.postId]
+            Posts.deleteWhere { id eq post }
+        }
     }
 
     // ---------- Çevrimdışı yoklama ----------

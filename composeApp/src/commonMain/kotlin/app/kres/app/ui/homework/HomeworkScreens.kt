@@ -338,9 +338,11 @@ private fun CreateHomeworkSheet(
         if (visible && !wholeClass && id != null) onLoadChildren(id)
     }
     val picker = rememberMediaPicker(
-        onPicked = { file ->
-            val problem = imageProblem(file)
-            if (problem != null) onMessage(problem) else photos = (photos + file).take(CreateHomeworkRequest.MAX_PHOTOS)
+        onPicked = { files ->
+            files.forEach { file ->
+                val problem = imageProblem(file)
+                if (problem != null) onMessage(problem) else photos = (photos + file).take(CreateHomeworkRequest.MAX_PHOTOS)
+            }
         },
         onError = onMessage,
     )
@@ -645,7 +647,7 @@ private fun GuardianChildCard(
 ) {
     val t = LocalSekerBulut.current
     val name = "${child.firstName} ${child.lastName}"
-    val picker = rememberMediaPicker(onPicked = onAttach, onError = onError)
+    val picker = rememberMediaPicker(onPicked = { it.firstOrNull()?.let(onAttach) }, onError = onError)
     Card(modifier = Modifier.testTag("homework-child-${child.participantId}")) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Avatar(name, null, size = 40)

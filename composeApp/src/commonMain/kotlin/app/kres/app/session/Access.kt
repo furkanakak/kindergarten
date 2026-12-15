@@ -110,7 +110,7 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
     val canSetPickupPlan: Boolean get() = isGuardian && can(Api.savePickupPlan)
 
     val showAnnouncements: Boolean get() = can(Api.announcements)
-    val showMedia: Boolean get() = can(Api.media)
+    val showMedia: Boolean get() = can(Api.posts)
     val showFeed: Boolean get() = showAnnouncements || showMedia
 
     val showEvents: Boolean get() = can(Api.events)
@@ -169,7 +169,7 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
     /** Duyuru, etkinlik ve anketi "tüm kurum" hedefiyle paylaşabilir mi? Yoksa yalnızca kendi sınıfları. */
     val canBroadcastToOrganization: Boolean get() = has(Permission.ORG_BROADCAST)
 
-    val canUploadMedia: Boolean get() = can(Api.createUpload)
+    val canUploadMedia: Boolean get() = can(Api.createPost)
     val canEditMenu: Boolean get() = can(Api.upsertMenus)
     val canVote: Boolean get() = can(Api.vote)
 

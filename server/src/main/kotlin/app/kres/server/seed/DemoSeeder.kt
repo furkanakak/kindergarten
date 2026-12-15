@@ -211,17 +211,25 @@ class DemoSeeder(private val s: Services) {
             s.storage.put(key, DemoImages.avatar("${c.first.first()}${c.last.first()}", DemoData.groups[c.groupIndex].color), "image/png")
             c.id to key
         }
-        data class PhotoPlan(val id: UUID, val key: String, val groupIndex: Int, val caption: String, val day: LocalDate, val tagged: List<Child>)
+        // Gönderiler: bazıları birden fazla fotoğraflı; sonuncusu müdürden tüm okula. (Demo video yok: geçerli bir
+        // video dosyası üretmek için ek kütüphane gerekir; video akışı testlerde denenir.)
+        data class PostPhoto(val id: UUID, val key: String)
+        data class PostPlan(val id: UUID, val photos: List<PostPhoto>, val groupIndex: Int, val caption: String, val day: LocalDate, val wholeSchool: Boolean)
         val photoDays = schoolDays.takeLast(8) + listOfNotNull(today.takeIf { todayIsSchoolDay })
         val photos = DemoData.photoCaptions.mapIndexed { i, caption ->
             val groupIndex = i % DemoData.groups.size
             val day = photoDays[(i * photoDays.size) / DemoData.photoCaptions.size]
             val eligible = children.filter { it.groupIndex == groupIndex && it.guardians.none { g -> g.id in mediaDeclined } }
-            val id = UUID.randomUUID()
-            val key = StorageKeys.media(orgId.toString(), id.toString(), "image/jpeg", day.year, day.monthNumber)
-            val bytes = DemoImages.activityPhoto(caption, seed = i * 7 + 3)
-            s.storage.put(key, bytes, "image/jpeg")
-            PhotoPlan(id, key, groupIndex, caption, day, eligible.shuffled(r).take(2 + r.nextInt(4)))
+            // Eski etiket seçimi artık kullanılmıyor; rastgele dizisi (sonraki demo verisi) değişmesin diye çekilir.
+            eligible.shuffled(r).take(2 + r.nextInt(4))
+            val count = when (i % 4) { 0 -> 3; 2 -> 2; else -> 1 }
+            val items = (0 until count).map { k ->
+                val id = UUID.randomUUID()
+                val key = StorageKeys.media(orgId.toString(), id.toString(), "image/jpeg", day.year, day.monthNumber)
+                s.storage.put(key, DemoImages.activityPhoto(caption, seed = i * 7 + 3 + k * 101), "image/jpeg")
+                PostPhoto(id, key)
+            }
+            PostPlan(UUID.randomUUID(), items, groupIndex, caption, day, wholeSchool = i == DemoData.photoCaptions.lastIndex)
         }
 
         val documentId = UUID.randomUUID()
@@ -510,13 +518,21 @@ class DemoSeeder(private val s: Services) {
 
             // ---------- Fotoğraflar ----------
             photos.forEach { p ->
-                Media.insert {
-                    it[id] = p.id; it[Media.orgId] = orgId; it[groupId] = groupIds[p.groupIndex]; it[kind] = MediaKind.PHOTO.name
-                    it[storageKey] = p.key; it[contentType] = "image/jpeg"; it[sizeBytes] = 250_000; it[caption] = p.caption
-                    it[status] = "READY"; it[uploadedBy] = teacherIds[p.groupIndex]
-                    it[createdAt] = at(p.day, 10 + r.nextInt(6), r.nextInt(60))
+                val created = at(p.day, 10 + r.nextInt(6), r.nextInt(60))
+                val author = if (p.wholeSchool) adminId else teacherIds[p.groupIndex]
+                Posts.insert {
+                    it[id] = p.id; it[Posts.orgId] = orgId; it[caption] = p.caption; it[wholeSchool] = p.wholeSchool
+                    it[status] = "READY"; it[uploadedBy] = author; it[createdAt] = created
                 }
-                MediaTags.batchInsert(p.tagged) { c -> this[MediaTags.mediaId] = p.id; this[MediaTags.participantId] = c.id }
+                if (!p.wholeSchool) PostGroups.insert { it[postId] = p.id; it[groupId] = groupIds[p.groupIndex] }
+                p.photos.forEachIndexed { index, photo ->
+                    Media.insert {
+                        it[id] = photo.id; it[Media.orgId] = orgId; it[postId] = p.id; it[position] = index
+                        it[groupId] = if (p.wholeSchool) null else groupIds[p.groupIndex]; it[kind] = MediaKind.PHOTO.name
+                        it[storageKey] = photo.key; it[contentType] = "image/jpeg"; it[sizeBytes] = 250_000
+                        it[status] = "READY"; it[uploadedBy] = author; it[createdAt] = created
+                    }
+                }
             }
 
             // ---------- Duyuru, etkinlik, yemek, anket ----------

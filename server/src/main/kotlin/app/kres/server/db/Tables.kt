@@ -259,10 +259,33 @@ object MedicationDoses : Table("medication_doses") {
     override val primaryKey = PrimaryKey(medicationId, day)
 }
 
+/** Gönderi: bir ya da birden fazla medya, açıklama ve kitle ([PostGroups] ya da [wholeSchool]). */
+object Posts : Table("posts") {
+    val id = uuid("id")
+    val orgId = uuid("org_id")
+    val caption = text("caption").nullable()
+    val wholeSchool = bool("whole_school")
+    /** Eski (V35 öncesi) paylaşım: veliye yalnızca etiketli çocuğunun velisi olarak görünür. */
+    val taggedOnly = bool("tagged_only").default(false)
+    val status = text("status")
+    val uploadedBy = uuid("uploaded_by")
+    val createdAt = timestamp("created_at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object PostGroups : Table("post_groups") {
+    val postId = uuid("post_id")
+    val groupId = uuid("group_id")
+    override val primaryKey = PrimaryKey(postId, groupId)
+}
+
 object Media : Table("media") {
     val id = uuid("id")
     val orgId = uuid("org_id")
-    val groupId = uuid("group_id")
+    val postId = uuid("post_id")
+    val position = integer("position")
+    /** Eski (V35 öncesi) tek sınıflı medyada dolu; gönderinin kitlesi [PostGroups]'tadır. */
+    val groupId = uuid("group_id").nullable()
     val kind = text("kind")
     val storageKey = text("storage_key")
     val thumbnailKey = text("thumbnail_key").nullable()

@@ -32,7 +32,6 @@ import javafx.scene.media.MediaPlayer
 import javafx.scene.media.MediaView
 import java.awt.FileDialog
 import java.awt.Frame
-import java.io.File
 
 /**
  * Masaüstü video oynatıcı: JavaFX MediaPlayer, Swing üzerinden Compose'a gömülür.
@@ -87,26 +86,26 @@ actual fun VideoPlayer(url: String, modifier: Modifier) {
 }
 
 @Composable
-actual fun rememberMediaPicker(onPicked: (PickedFile) -> Unit, onError: (String) -> Unit): MediaPickerLauncher {
+actual fun rememberMediaPicker(onPicked: (List<PickedFile>) -> Unit, onError: (String) -> Unit): MediaPickerLauncher {
     val currentOnPicked by rememberUpdatedState(onPicked)
     val currentOnError by rememberUpdatedState(onError)
     return remember {
         MediaPickerLauncher {
-            // FileDialog işletim sisteminin kendi dosya seçme penceresidir; kapanana kadar bekler.
-            val dialog = FileDialog(null as Frame?, "Fotoğraf ya da video seçin", FileDialog.LOAD).apply {
+            // FileDialog işletim sisteminin kendi dosya seçme penceresidir; kapanana kadar bekler. Çoklu seçim açık.
+            val dialog = FileDialog(null as Frame?, "Fotoğraf ve video seçin", FileDialog.LOAD).apply {
+                isMultipleMode = true
                 setFilenameFilter { _, name -> contentTypeForFileName(name) != null }
                 isVisible = true
             }
-            val name = dialog.file ?: return@MediaPickerLauncher // vazgeçildi
-            val file = File(dialog.directory, name)
-            val type = contentTypeForFileName(name)
-            if (type == null) {
-                currentOnError("Desteklenmeyen dosya türü")
-                return@MediaPickerLauncher
+            val chosen = dialog.files.orEmpty().toList()
+            if (chosen.isEmpty()) return@MediaPickerLauncher // vazgeçildi
+            val files = chosen.take(MAX_PICK).map { file ->
+                val type = contentTypeForFileName(file.name) ?: return@map null
+                runCatching { PickedFile(file.name, type, file.readBytes()) }.getOrNull()
             }
-            runCatching { file.readBytes() }
-                .onSuccess { currentOnPicked(PickedFile(name, type, it)) }
-                .onFailure { currentOnError("Dosya okunamadı") }
+            val read = files.filterNotNull()
+            if (read.size < files.size) currentOnError("Bazı dosyalar okunamadı ya da desteklenmiyor")
+            if (read.isNotEmpty()) currentOnPicked(read)
         }
     }
 }

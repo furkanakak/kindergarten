@@ -43,8 +43,8 @@ internal fun feedListPadding(padding: PaddingValues) = PaddingValues(
 )
 
 /**
- * "Akış" sekmesi (Şeker Bulut `feed`): yalnız fotoğraf ve videolar. Başlıkta "Gönderiler / Albümler" çipleri;
- * albümler aya göre gruplanır. Duyurular kendi sayfasındadır (Menü › Duyurular, bkz. [AnnouncementsScreen]).
+ * "Gönderi" sekmesi (Şeker Bulut `feed`): fotoğraflı ve videolu gönderiler. Başlıkta "Gönderiler / Albümler"
+ * çipleri; albümler aya göre gruplanır. Duyurular kendi sayfasındadır (Menü › Duyurular, bkz. [AnnouncementsScreen]).
  */
 @Composable
 fun FeedScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto) -> Unit) {

@@ -187,6 +187,41 @@ class MigrationsTest {
         }
     }
 
+    @Test
+    fun `eski tek medyali paylasimlar gonderiye donusur, kitlesi genislemez`() = withFreshDatabase { url ->
+        migrate(url, target = "33")
+        val org = UUID.randomUUID(); val papatya = UUID.randomUUID(); val lale = UUID.randomUUID(); val teacher = UUID.randomUUID()
+        val defne = UUID.randomUUID(); val can = UUID.randomUUID(); val photo = UUID.randomUUID(); val video = UUID.randomUUID()
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            c.exec("INSERT INTO organizations (id, name, timezone) VALUES ('$org', 'Eski Kreş', 'Europe/Istanbul')")
+            c.exec("INSERT INTO groups (id, org_id, name) VALUES ('$papatya', '$org', 'Papatyalar'), ('$lale', '$org', 'Laleler')")
+            c.exec("INSERT INTO accounts (id, display_name, email, password_hash) VALUES ('$teacher', 'Öğretmen', 'ogretmen@eski.test', 'h')")
+            c.exec("INSERT INTO users (id, org_id, account_id, role, display_name, email) VALUES ('$teacher', '$org', '$teacher', 'TEACHER', 'Öğretmen', 'ogretmen@eski.test')")
+            // Defne sonradan Laleler'e geçmiş: eski fotoğraf yine de Laleler'e açılmaz (kitle genişlemez).
+            c.exec("INSERT INTO participants (id, org_id, group_id, first_name, last_name) VALUES ('$defne', '$org', '$lale', 'Defne', 'A'), ('$can', '$org', '$papatya', 'Can', 'B')")
+            c.exec(
+                """INSERT INTO media (id, org_id, group_id, kind, storage_key, content_type, size_bytes, caption, status, uploaded_by) VALUES
+                   ('$photo', '$org', '$papatya', 'PHOTO', 'k/$photo.jpg', 'image/jpeg', 10, 'Bahçe', 'READY', '$teacher'),
+                   ('$video', '$org', '$papatya', 'VIDEO', 'k/$video.mp4', 'video/mp4', 10, NULL, 'PENDING', '$teacher')""",
+            )
+            c.exec("INSERT INTO media_tags (media_id, participant_id) VALUES ('$photo', '$defne'), ('$photo', '$can'), ('$video', '$can')")
+        }
+
+        migrate(url)
+
+        DriverManager.getConnection(url, config.user, config.password).use { c ->
+            // KVKK: eski paylaşım veliye yine yalnızca etiketli çocuğunun velisi olarak görünür (tagged_only).
+            val posts = c.rows("SELECT id, caption, whole_school, tagged_only, status FROM posts").associate { it[0] to it.drop(1) }
+            assertEquals(listOf<Any?>("Bahçe", false, true, "READY"), posts[photo])
+            assertEquals(listOf<Any?>(null, false, true, "PENDING"), posts[video])
+            val groups = c.rows("SELECT post_id, group_id FROM post_groups").groupBy({ it[0] }, { it[1] })
+            assertEquals(listOf<Any?>(papatya), groups.getValue(photo))
+            assertEquals(listOf<Any?>(papatya), groups.getValue(video))
+            assertEquals(setOf(listOf<Any?>(photo, photo, 0), listOf<Any?>(video, video, 0)), c.rows("SELECT id, post_id, position FROM media").toSet())
+            assertEquals(3, c.rows("SELECT 1 FROM media_tags").size, "Etiketler korunur")
+        }
+    }
+
     private operator fun <T> List<T>.component6() = this[5]
     private operator fun <T> List<T>.component7() = this[6]
 }

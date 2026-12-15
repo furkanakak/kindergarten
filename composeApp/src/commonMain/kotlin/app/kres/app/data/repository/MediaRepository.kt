@@ -2,27 +2,32 @@ package app.kres.app.data.repository
 
 import app.kres.app.data.network.ApiClient
 import app.kres.shared.api.Api
-import app.kres.shared.model.CreateUploadRequest
-import app.kres.shared.model.MediaDto
+import app.kres.shared.model.CreatePostRequest
 import app.kres.shared.model.MediaKind
-import app.kres.shared.model.MediaPage
 import app.kres.shared.model.OkResponse
+import app.kres.shared.model.PostDto
+import app.kres.shared.model.PostItemRequest
+import app.kres.shared.model.PostPage
 
-/** Etkinlik fotoğrafları ve videoları. */
+/** Gönderiler: fotoğraflar ve videolar, sınıflara ya da tüm okula. */
 interface MediaRepository {
-    /** Sayfalı akış. Veli yalnızca kendi çocuğunun etiketli olduğu medyayı alır (sunucu süzer). */
-    suspend fun page(groupId: String?, cursor: String?, limit: Int = 24): MediaPage
+    /** Sayfalı gönderiler. Veli yalnızca çocuğunun sınıfına ve tüm okula gidenleri alır (sunucu süzer). */
+    suspend fun page(groupId: String?, cursor: String?, limit: Int = 20): PostPage
 
-    /** Üç adımlı yükleme: bilet al → dosyayı gönder → tamamlandı bildir. */
+    /**
+     * Üç adımlı yükleme: gönderiyi aç (her dosya için bilet al) → dosyaları sırayla gönder → yayınla.
+     * [onProgress] her dosya bittiğinde (bitenSayısı, toplam) ile çağrılır.
+     */
     suspend fun upload(
-        groupId: String,
-        file: PickedFile,
+        groupIds: List<String>,
+        wholeSchool: Boolean,
+        files: List<PickedFile>,
         caption: String?,
-        participantIds: List<String>,
-    ): MediaDto
+        onProgress: (done: Int, total: Int) -> Unit = { _, _ -> },
+    ): PostDto
 }
 
-/** Kullanıcının seçtiği dosya (platforma özgü seçiciden gelir, bkz. ui/media/MediaPicker.kt). */
+/** Kullanıcının seçtiği dosya (platforma özgü seçiciden gelir, bkz. ui/media/PlatformMedia.kt). */
 class PickedFile(
     val name: String,
     val contentType: String,
@@ -33,26 +38,28 @@ class PickedFile(
 
 class RemoteMediaRepository(private val api: ApiClient) : MediaRepository {
     override suspend fun page(groupId: String?, cursor: String?, limit: Int) =
-        api.get(Api.media, query = mapOf("groupId" to groupId, "cursor" to cursor, "limit" to limit))
+        api.get(Api.posts, query = mapOf("groupId" to groupId, "cursor" to cursor, "limit" to limit))
 
     override suspend fun upload(
-        groupId: String,
-        file: PickedFile,
+        groupIds: List<String>,
+        wholeSchool: Boolean,
+        files: List<PickedFile>,
         caption: String?,
-        participantIds: List<String>,
-    ): MediaDto {
+        onProgress: (done: Int, total: Int) -> Unit,
+    ): PostDto {
         val ticket = api.send(
-            Api.createUpload,
-            CreateUploadRequest(
-                groupId = groupId,
-                kind = file.kind,
-                contentType = file.contentType,
-                sizeBytes = file.bytes.size.toLong(),
+            Api.createPost,
+            CreatePostRequest(
+                groupIds = if (wholeSchool) emptyList() else groupIds,
+                wholeSchool = wholeSchool,
                 caption = caption,
-                participantIds = participantIds,
+                items = files.map { PostItemRequest(it.kind, it.contentType, it.bytes.size.toLong()) },
             ),
         )
-        api.upload(ticket, file.bytes, file.contentType)
-        return api.send(Api.completeUpload, OkResponse(), path = mapOf("mediaId" to ticket.mediaId))
+        ticket.uploads.zip(files).forEachIndexed { index, (upload, file) ->
+            api.upload(upload, file.bytes, file.contentType)
+            onProgress(index + 1, files.size)
+        }
+        return api.send(Api.completePost, OkResponse(), path = mapOf("postId" to ticket.postId))
     }
 }

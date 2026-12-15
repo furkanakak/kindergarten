@@ -4906,9 +4906,9 @@
                 }
             }
         },
-        "/api/media/uploads": {
+        "/api/posts": {
             "post": {
-                "operationId": "postMediaUploads",
+                "operationId": "postPosts",
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
@@ -4919,9 +4919,9 @@
                 "x-kres-feature": "MEDIA",
                 "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Yükleme için süreli link alır",
+                "summary": "Gönderi aç: her fotoğraf / video için süreli yükleme linki (sınıflar ya da tüm okul; tüm okul için ORG_BROADCAST izni; video en fazla 100 MB)",
                 "tags": [
-                    "Medya"
+                    "Gönderi"
                 ],
                 "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA",
                 "security": [
@@ -4934,7 +4934,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/CreateUploadRequest"
+                                "$ref": "#/components/schemas/CreatePostRequest"
                             }
                         }
                     }
@@ -4945,7 +4945,73 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/UploadTicket"
+                                    "$ref": "#/components/schemas/PostUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "get": {
+                "operationId": "getPosts",
+                "x-realm": "organization",
+                "x-kres-feature": "MEDIA",
+                "x-kres-module": "MEDIA",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Gönderiler (veli: çocuğunun sınıfına ve tüm okula gidenler)",
+                "tags": [
+                    "Gönderi"
+                ],
+                "description": "Modül: MEDIA",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "cursor",
+                        "in": "query",
+                        "required": false,
+                        "description": "Önceki sayfanın nextCursor değeri",
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "limit",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PostPage"
                                 }
                             }
                         }
@@ -4963,9 +5029,9 @@
                 }
             }
         },
-        "/api/media/{mediaId}/complete": {
+        "/api/posts/{postId}/complete": {
             "post": {
-                "operationId": "postMediaMediaIdComplete",
+                "operationId": "postPostsPostIdComplete",
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
@@ -4976,9 +5042,9 @@
                 "x-kres-feature": "MEDIA",
                 "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Yükleme bitti; etiketli çocukların velilerine bildirim",
+                "summary": "Dosyalar yüklendi; gönderi yayınlanır, kitledeki velilere bildirim gider",
                 "tags": [
-                    "Medya"
+                    "Gönderi"
                 ],
                 "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA",
                 "security": [
@@ -4988,7 +5054,7 @@
                 ],
                 "parameters": [
                     {
-                        "name": "mediaId",
+                        "name": "postId",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -5012,7 +5078,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/MediaDto"
+                                    "$ref": "#/components/schemas/PostDto"
                                 }
                             }
                         }
@@ -5030,9 +5096,9 @@
                 }
             }
         },
-        "/api/media/{mediaId}": {
+        "/api/posts/{postId}": {
             "delete": {
-                "operationId": "deleteMediaMediaId",
+                "operationId": "deletePostsPostId",
                 "x-realm": "organization",
                 "x-kres-roles": [
                     "ADMIN",
@@ -5043,9 +5109,9 @@
                 "x-kres-feature": "MEDIA",
                 "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir",
+                "summary": "Gönderiyi kaldır (paylaşan ya da sınıf personeli); dosyaları da silinir",
                 "tags": [
-                    "Medya"
+                    "Gönderi"
                 ],
                 "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA",
                 "security": [
@@ -5055,7 +5121,7 @@
                 ],
                 "parameters": [
                     {
-                        "name": "mediaId",
+                        "name": "postId",
                         "in": "path",
                         "required": true,
                         "schema": {
@@ -5094,7 +5160,7 @@
                 "x-kres-feature": "MEDIA",
                 "x-kres-module": "MEDIA",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)",
+                "summary": "Gönderilerdeki fotoğraf ve videolar tek tek (participantId: o çocuğun sınıfına giden gönderiler)",
                 "tags": [
                     "Medya"
                 ],
@@ -17556,6 +17622,45 @@
                     "question"
                 ]
             },
+            "CreatePostRequest": {
+                "type": "object",
+                "properties": {
+                    "groupIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "wholeSchool": {
+                        "type": "boolean"
+                    },
+                    "caption": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PostItemRequest"
+                        }
+                    },
+                    "participantIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "items"
+                ]
+            },
             "CreateStaffRequest": {
                 "type": "object",
                 "properties": {
@@ -17595,47 +17700,6 @@
                     "displayName",
                     "email",
                     "role"
-                ]
-            },
-            "CreateUploadRequest": {
-                "type": "object",
-                "properties": {
-                    "groupId": {
-                        "type": "string"
-                    },
-                    "kind": {
-                        "$ref": "#/components/schemas/MediaKind"
-                    },
-                    "contentType": {
-                        "type": "string"
-                    },
-                    "sizeBytes": {
-                        "type": "integer",
-                        "format": "int64"
-                    },
-                    "caption": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "participantIds": {
-                        "type": "array",
-                        "items": {
-                            "type": "string"
-                        }
-                    }
-                },
-                "required": [
-                    "groupId",
-                    "kind",
-                    "contentType",
-                    "sizeBytes",
-                    "participantIds"
                 ]
             },
             "DailyReportDto": {
@@ -20097,7 +20161,14 @@
                         "type": "string"
                     },
                     "groupId": {
-                        "type": "string"
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "kind": {
                         "$ref": "#/components/schemas/MediaKind"
@@ -20146,18 +20217,25 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "postId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
                     "id",
-                    "groupId",
                     "kind",
                     "url",
                     "contentType",
                     "createdAt",
-                    "uploadedByName",
-                    "taggedParticipantIds",
-                    "taggedNames"
+                    "uploadedByName"
                 ]
             },
             "MediaKind": {
@@ -22560,6 +22638,120 @@
                     "pollId",
                     "question",
                     "options"
+                ]
+            },
+            "PostDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "caption": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "uploadedByName": {
+                        "type": "string"
+                    },
+                    "wholeSchool": {
+                        "type": "boolean"
+                    },
+                    "groupIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "groupNames": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "media": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MediaDto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "createdAt",
+                    "uploadedByName",
+                    "media"
+                ]
+            },
+            "PostItemRequest": {
+                "type": "object",
+                "properties": {
+                    "kind": {
+                        "$ref": "#/components/schemas/MediaKind"
+                    },
+                    "contentType": {
+                        "type": "string"
+                    },
+                    "sizeBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    }
+                },
+                "required": [
+                    "kind",
+                    "contentType",
+                    "sizeBytes"
+                ]
+            },
+            "PostPage": {
+                "type": "object",
+                "properties": {
+                    "items": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PostDto"
+                        }
+                    },
+                    "nextCursor": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "items"
+                ]
+            },
+            "PostUploadTicket": {
+                "type": "object",
+                "properties": {
+                    "postId": {
+                        "type": "string"
+                    },
+                    "uploads": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/UploadTicket"
+                        }
+                    }
+                },
+                "required": [
+                    "postId",
+                    "uploads"
                 ]
             },
             "PreRegistrationDto": {
@@ -25175,6 +25367,14 @@
                         "format": "int64"
                     },
                     "captionMaxLength": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "videoMaxBytes": {
+                        "type": "integer",
+                        "format": "int64"
+                    },
+                    "maxItems": {
                         "type": "integer",
                         "format": "int32"
                     }

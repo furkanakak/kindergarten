@@ -262,11 +262,19 @@ object Api {
     val deleteVaccination = delete("/api/vaccinations/{vaccinationId}", "Aşı", "Aşı kaydını sil", feature = VACCINATION)
 
     // ---- Medya ----
-    val createUpload = send<CreateUploadRequest, UploadTicket>(HttpVerb.POST, "/api/media/uploads", "Medya", "Yükleme için süreli link alır", ALL_STAFF, feature = MEDIA)
-    val completeUpload = send<OkResponse, MediaDto>(HttpVerb.POST, "/api/media/{mediaId}/complete", "Medya", "Yükleme bitti; etiketli çocukların velilerine bildirim", ALL_STAFF, feature = MEDIA)
-    val deleteMedia = delete("/api/media/{mediaId}", "Medya", "Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir", ALL_STAFF, feature = MEDIA)
+    val createPost = send<CreatePostRequest, PostUploadTicket>(HttpVerb.POST, "/api/posts", "Gönderi", "Gönderi aç: her fotoğraf / video için süreli yükleme linki (sınıflar ya da tüm okul; tüm okul için ORG_BROADCAST izni; video en fazla 100 MB)", ALL_STAFF, feature = MEDIA)
+    val completePost = send<OkResponse, PostDto>(HttpVerb.POST, "/api/posts/{postId}/complete", "Gönderi", "Dosyalar yüklendi; gönderi yayınlanır, kitledeki velilere bildirim gider", ALL_STAFF, feature = MEDIA)
+    val deletePost = delete("/api/posts/{postId}", "Gönderi", "Gönderiyi kaldır (paylaşan ya da sınıf personeli); dosyaları da silinir", ALL_STAFF, feature = MEDIA)
+    val posts = get<PostPage>(
+        "/api/posts", "Gönderi", "Gönderiler (veli: çocuğunun sınıfına ve tüm okula gidenler)", feature = MEDIA,
+        query = listOf(
+            QueryParam("groupId"),
+            QueryParam("cursor", description = "Önceki sayfanın nextCursor değeri"),
+            QueryParam("limit", ParamType.INT),
+        ),
+    )
     val media = get<MediaPage>(
-        "/api/media", "Medya", "Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)", feature = MEDIA,
+        "/api/media", "Medya", "Gönderilerdeki fotoğraf ve videolar tek tek (participantId: o çocuğun sınıfına giden gönderiler)", feature = MEDIA,
         query = listOf(
             QueryParam("groupId"), QueryParam("participantId"),
             QueryParam("cursor", description = "Önceki sayfanın nextCursor değeri"),
@@ -523,7 +531,7 @@ object Api {
         groupReports, saveGroupReports, participantReports,
         participantMedications, createMedication, updateMedication, cancelMedication, groupDoses, recordDose,
         participantVaccinations, createVaccination, updateVaccination, deleteVaccination,
-        createUpload, completeUpload, deleteMedia, media,
+        createPost, completePost, deletePost, posts, media,
         announcements, createAnnouncement, updateAnnouncement, deleteAnnouncement, markAnnouncementSeen, announcementReads,
         events, createEvent, updateEvent, deleteEvent, eventConsents, giveConsent,
         menus, upsertMenus,

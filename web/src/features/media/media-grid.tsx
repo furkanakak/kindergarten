@@ -77,7 +77,7 @@ function MediaViewer({ item, onClose, onPrevious, onNext }: { item: MediaDto; on
           </p>
           <small style={{ opacity: 0.75 }}>
             {item.uploadedByName} · {formatDateTime(item.createdAt, timeZone)}
-            {item.taggedNames.length > 0 && ` · ${item.taggedNames.join(", ")}`}
+            {(item.taggedNames?.length ?? 0) > 0 && ` · ${item.taggedNames?.join(", ")}`}
           </small>
         </div>
         <Button variant="neutral" size="sm" icon="x" onClick={onClose} autoFocus>

@@ -110,7 +110,7 @@ fun CloudRefreshIndicator(
  * yenileme çekilir; başlığın iç içe kaydırması bozulmaz. Göstergeyi [indicatorTop] kadar aşağıda (durum çubuğunun
  * altında) gösterir. Fareyle kullanılan masaüstünde kapalıdır (tekerlek adımları yenileme çekmez).
  *
- * Bağlanacağı yer: Bugün (veli/personel), Duyurular, Akış.
+ * Bağlanacağı yer: Bugün (veli/personel), Duyurular, Gönderi.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

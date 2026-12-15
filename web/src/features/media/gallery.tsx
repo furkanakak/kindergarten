@@ -54,7 +54,7 @@ function StaffGallery() {
   const { viewer } = useSession();
   const { groups, group, setGroupId } = useSelectedGroup();
   const [uploading, setUploading] = useState(false);
-  const canUpload = can(viewer, "POST /api/media/uploads");
+  const canUpload = can(viewer, "POST /api/posts");
   // Ekranın kendi ekleme düğmesi var: kabuğun hızlı işlem düğmesi gizlenir (bir ekranda iki "+" olmaz).
   useOwnAddAction(canUpload);
   return (
