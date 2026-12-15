@@ -107,6 +107,9 @@ fun ApiRegistry.accountsFeature(s: Services) {
         val id = pathId("userId")
         val req = body
         ensure(req.displayName.isNotBlank()) { "Ad gerekli" }
+        // E-posta girişteki gibi normalize edilir; null değiştirmez (eski istemciler alanı göndermez).
+        val email = req.email?.trim()?.lowercase()
+        ensure(email == null || EMAIL.matches(email)) { "Geçerli bir e-posta adresi yazın" }
         dbQuery {
             val actor = institutionActor(context)
             StaffAccess.requireManageable(actor, user.orgId, id)
@@ -117,6 +120,8 @@ fun ApiRegistry.accountsFeature(s: Services) {
                 it[phone] = req.phone?.trim()?.ifBlank { null }
             }
             writeGroups(id, req.role, groups)
+            // En sonda: e-posta bildirimleri ancak öbür denetimler geçtikten sonra kuyruğa girer.
+            if (email != null) StaffAccess.changeEmail(s, user.orgId, id, actor, email, createdByUser = user.userId)
             staffDtos(Users.selectAll().where { Users.id eq id }.toList()).single()
         }
     }

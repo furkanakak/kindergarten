@@ -124,6 +124,11 @@ data class UpdateStaffRequest(
     val phone: String? = null,
     val permissions: List<Permission> = emptyList(),
     val groupIds: List<String> = emptyList(),
+    /**
+     * Yeni giriş e-postası. Null (ya da eski istemcilerde hiç gönderilmemesi) değiştirmez. Yalnız bu kurumda
+     * kullanılan hesapta değişir; hesap başka kurumda da kullanılıyorsa kişi kendi profilinden değiştirir.
+     */
+    val email: String? = null,
 )
 
 /**
@@ -172,6 +177,7 @@ enum class StaffAccessAction(val title: String) {
     MODULE_REVOKED("Modül kapatıldı"),
     DEACTIVATED("Sistemden çıkarıldı"),
     REACTIVATED("Hesap geri açıldı"),
+    EMAIL_CHANGED("E-posta değişti"),
 }
 
 /** Değişiklik kaydı satırı: kim, kimin, neyini, ne zaman değiştirdi. */

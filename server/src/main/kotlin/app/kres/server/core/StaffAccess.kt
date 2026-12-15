@@ -1,12 +1,14 @@
 package app.kres.server.core
 
 import app.kres.server.db.*
+import app.kres.server.notify.Emails
 import app.kres.shared.model.*
 import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
 import java.util.UUID
 
 /** Personelin yetkisini değiştiren kişi. */
@@ -148,6 +150,51 @@ object StaffAccess {
         }
         (wanted - current).sorted().forEach { log(orgId, userId, StaffAccessAction.MODULE_GRANTED, it.title, actor, reason, now) }
         (current - wanted).sorted().forEach { log(orgId, userId, StaffAccessAction.MODULE_REVOKED, it.title, actor, reason, now) }
+    }
+
+    /**
+     * Müdürün personelin giriş e-postasını değiştirmesi ([newEmail] normalize edilmiş, biçimi denetlenmiş olarak gelir).
+     * Kurallar:
+     *  - Aynı adres (büyük/küçük harf farkı dahil) değişiklik sayılmaz.
+     *  - Hesap başka kurumda da kullanılıyorsa değiştirilemez: giriş kimliği kişinindir, bir kurum öbür kurumdaki
+     *    hesabın girişini değiştiremez (şifre linki kuralıyla aynı). Kişi kendi profilinden değiştirir.
+     *  - Adres başka bir hesapta (herhangi bir kurumda) ya da Platform Yönetimi hesabında kullanılıyorsa 409.
+     *  - Giriş hemen yeni adresle olur. Açık oturumlar kalır (şifre değişmedi); eski adrese gitmiş, kullanılmamış
+     *    şifre linkleri iptal olur. Şifresini henüz belirlememiş kişiye yeni adrese yeni kurulum linki gider; şifresi
+     *    olan kişiye iki adrese de bilgi e-postası gider.
+     *  - Kayda eski → yeni adres maskeli yazılır.
+     */
+    fun changeEmail(s: Services, orgId: UUID, userId: UUID, actor: AccessActor, newEmail: String, createdByUser: UUID?) {
+        val member = requireManageable(actor, orgId, userId)
+        val accountId = member[Users.accountId]
+        val account = Accounts.selectAll().where { Accounts.id eq accountId }.single()
+        val oldEmail = account[Accounts.email]
+        if (oldEmail?.trim()?.lowercase() == newEmail) return
+        if (!AccountStore.orgMayManagePassword(userId)) {
+            conflict("Bu kişi e-postasını kendi profilinden değiştirebilir", "email_profile_only")
+        }
+        val owner = AccountStore.byEmail(newEmail)
+        val platformTaken = !PlatformUsers.select(PlatformUsers.id).where { PlatformUsers.email.lowerCase() eq newEmail }.empty()
+        if ((owner != null && owner[Accounts.id] != accountId) || platformTaken) {
+            conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
+        }
+        val now = s.clock.now()
+        Accounts.update({ Accounts.id eq accountId }) { it[email] = newEmail }
+        // Üyeliklerdeki kopya (hepsi bu kurumda; yukarıdaki kural) da güncellenir.
+        Users.update({ Users.accountId eq accountId }) { it[email] = newEmail }
+        val memberships = Users.select(Users.id).where { Users.accountId eq accountId }.map { it[Users.id] }
+        PasswordTokens.update({ (PasswordTokens.userId inList memberships) and PasswordTokens.usedAt.isNull() }) { it[usedAt] = now }
+        log(orgId, userId, StaffAccessAction.EMAIL_CHANGED, "${AccountStore.maskEmail(oldEmail)} → ${AccountStore.maskEmail(newEmail)}", actor, null, now)
+
+        val name = member[Users.displayName]
+        if (account[Accounts.passwordHash] == null) {
+            // Kurulum linki yeni adrese gider (PasswordLinks.create e-postayı hesaptaki adrese yollar).
+            if (member[Users.active]) PasswordLinks.create(s, userId, PasswordTokenPurpose.SETUP, createdByUser = createdByUser)
+        } else {
+            val orgName = Organizations.select(Organizations.name).where { Organizations.id eq orgId }.single()[Organizations.name]
+            s.mail.enqueue(Emails.loginEmailChanged(newEmail, name, orgName, AccountStore.maskEmail(newEmail), toNewAddress = true))
+            oldEmail?.let { s.mail.enqueue(Emails.loginEmailChanged(it, name, orgName, AccountStore.maskEmail(newEmail), toNewAddress = false)) }
+        }
     }
 
     fun deactivate(s: Services, orgId: UUID, userId: UUID, actor: AccessActor, reason: String?) {

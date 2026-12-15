@@ -1563,7 +1563,7 @@
                 ],
                 "x-kres-permission": "STAFF",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)",
+                "summary": "Ad, telefon, e-posta, rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)",
                 "tags": [
                     "Personel"
                 ],
@@ -20709,7 +20709,8 @@
                     "MODULE_GRANTED",
                     "MODULE_REVOKED",
                     "DEACTIVATED",
-                    "REACTIVATED"
+                    "REACTIVATED",
+                    "EMAIL_CHANGED"
                 ],
                 "x-enum-labels": {
                     "CREATED": "Hesap açıldı",
@@ -20719,7 +20720,8 @@
                     "MODULE_GRANTED": "Modül açıldı",
                     "MODULE_REVOKED": "Modül kapatıldı",
                     "DEACTIVATED": "Sistemden çıkarıldı",
-                    "REACTIVATED": "Hesap geri açıldı"
+                    "REACTIVATED": "Hesap geri açıldı",
+                    "EMAIL_CHANGED": "E-posta değişti"
                 }
             },
             "StaffAccessEventDto": {
@@ -21715,6 +21717,16 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
