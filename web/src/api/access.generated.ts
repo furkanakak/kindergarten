@@ -132,6 +132,9 @@ export const endpointAccess = {
   "POST /api/participants/{participantId}/pickup-people": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":"HANDOVER","module":"PICKUP","platformRoles":null},
   "PUT /api/pickup-people/{pickupPersonId}": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":"HANDOVER","module":"PICKUP","platformRoles":null},
   "DELETE /api/pickup-people/{pickupPersonId}": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":"HANDOVER","module":"PICKUP","platformRoles":null},
+  "GET /api/participants/{participantId}/pickup-plan": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":"HANDOVER","module":"PICKUP","platformRoles":null},
+  "PUT /api/participants/{participantId}/pickup-plan": {"authenticated":true,"realm":"organization","roles":["GUARDIAN"],"permission":null,"feature":"HANDOVER","module":"PICKUP","platformRoles":null},
+  "GET /api/groups/{groupId}/pickup-plans": {"authenticated":true,"realm":"organization","roles":["ADMIN","TEACHER","STAFF","DRIVER"],"permission":null,"feature":"HANDOVER","module":"PICKUP","platformRoles":null},
   "GET /api/participants/{participantId}/health-card": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":"HEALTH_CARD","module":"HEALTH","platformRoles":null},
   "PUT /api/participants/{participantId}/health-card": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":"HEALTH_CARD","module":"HEALTH","platformRoles":null},
   "GET /api/groups/{groupId}/sleep": {"authenticated":true,"realm":"organization","roles":["ADMIN","TEACHER","STAFF","DRIVER"],"permission":null,"feature":"SLEEP","module":"DAILY_CARE","platformRoles":null},
@@ -240,6 +243,9 @@ export const endpointAccess = {
   "GET /api/platform/invoices": {"authenticated":true,"realm":"platform","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":["ADMIN","FINANCE"]},
   "POST /api/platform/invoices": {"authenticated":true,"realm":"platform","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":["ADMIN","FINANCE"]},
   "POST /api/platform/invoices/{invoiceId}/payment": {"authenticated":true,"realm":"platform","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":["ADMIN","FINANCE"]},
+  "POST /api/platform/contact-requests": {"authenticated":false,"realm":"platform","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":null},
+  "GET /api/platform/contact-requests": {"authenticated":true,"realm":"platform","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":["ADMIN","SUPPORT"]},
+  "PUT /api/platform/contact-requests/{contactRequestId}/status": {"authenticated":true,"realm":"platform","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":["ADMIN","SUPPORT"]},
   "GET /api/platform/audit": {"authenticated":true,"realm":"platform","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":["ADMIN"]},
 } as const satisfies Record<string, EndpointRule>;
 

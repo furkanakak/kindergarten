@@ -145,6 +145,7 @@ data class AppConfig(
                     publicPerMinute = req("RATE_LIMIT_PUBLIC_PER_MINUTE", "120").toInt(),
                     sensitivePerMinute = req("RATE_LIMIT_SENSITIVE_PER_MINUTE", "20").toInt(),
                     bulkPerMinute = req("RATE_LIMIT_BULK_PER_MINUTE", "10").toInt(),
+                    contactPerHour = req("RATE_LIMIT_CONTACT_PER_HOUR", "5").toInt(),
                     trustedProxies = req("RATE_LIMIT_TRUSTED_PROXIES", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
                 ),
                 sms = SmsDriver.valueOf(req("SMS_DRIVER", if (local) "log" else "none").uppercase()),
@@ -192,6 +193,7 @@ data class AppConfig(
                 if (corsOrigins.isEmpty()) add("Canlıda CORS_ORIGINS web adresini içermeli (web'den doğrudan medya yükleme)")
                 if (corsOrigins.any { !it.startsWith("https://") }) add("Canlıda CORS_ORIGINS adresleri https:// ile başlamalı")
                 if (!rateLimit.enabled) add("Canlıda RATE_LIMIT_ENABLED=false olamaz")
+                if (rateLimit.trustedProxies.isEmpty()) add("Canlıda RATE_LIMIT_TRUSTED_PROXIES web ara katmanının adresini içermeli; yoksa bütün ziyaretçiler tek adresten görünür ve giriş ile iletişim formu sınırı herkesi birlikte kilitler")
                 if (sms == SmsDriver.LOG) add("Canlıda SMS_DRIVER=log olamaz: SMS gönderilmiş gibi görünür; sağlayıcı yoksa none bırakın")
             }
         }
@@ -211,6 +213,8 @@ data class RateLimitConfig(
     val publicPerMinute: Int = 120,
     val sensitivePerMinute: Int = 20,
     val bulkPerMinute: Int = 10,
+    /** Tanıtım sitesindeki iletişim formu: istemci adresi başına saatte en çok bu kadar talep (RATE_LIMIT_ENABLED'dan bağımsız). */
+    val contactPerHour: Int = 5,
     val trustedProxies: Set<String> = emptySet(),
 )
 

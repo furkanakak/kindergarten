@@ -326,3 +326,58 @@ data class PlatformStaffMemberDto(
     val lastLoginAt: Instant? = null,
     val lastStatusChange: StaffStatusChangeDto? = null,
 )
+
+// ---------- Talepler / İletişim ----------
+
+/**
+ * Tanıtım sitesindeki "İletişime geçin" formundan gelen talebin durumu. Platform ekibi talebi karşılarken
+ * Yeni → Arandı → Tamamlandı diye ilerletir.
+ */
+@Serializable
+enum class ContactRequestStatus(val title: String) {
+    NEW("Yeni"),
+    CALLED("Arandı"),
+    DONE("Tamamlandı"),
+}
+
+/**
+ * Tanıtım sitesinden gönderilen iletişim talebi (oturumsuz). Ad ve mesaj zorunlu; telefon ya da e-postadan
+ * en az biri yazılmalı. Kurum verisi değildir; yalnızca Platform Yönetimi görür.
+ */
+@Serializable
+data class SubmitContactRequest(
+    val name: String,
+    val organizationName: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    val message: String,
+) {
+    companion object {
+        const val MAX_NAME = 100
+        const val MAX_ORGANIZATION = 150
+        const val MAX_PHONE = 30
+        const val MAX_EMAIL = 254
+        const val MAX_MESSAGE = 2000
+    }
+}
+
+@Serializable
+data class ContactRequestReceiptDto(val id: String, val createdAt: Instant)
+
+@Serializable
+data class ContactRequestDto(
+    val id: String,
+    val name: String,
+    val organizationName: String? = null,
+    val phone: String? = null,
+    val email: String? = null,
+    val message: String,
+    val status: ContactRequestStatus,
+    val createdAt: Instant,
+    /** Durumu en son değiştiren platform kullanıcısı ve zamanı. */
+    val updatedAt: Instant? = null,
+    val updatedByName: String? = null,
+)
+
+@Serializable
+data class UpdateContactRequestStatusRequest(val status: ContactRequestStatus)

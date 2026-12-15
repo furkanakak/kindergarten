@@ -1857,6 +1857,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/participants/{participantId}/pickup-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Velinin bugün için bildirdiği teslim planı (yoksa null; veli ya da kapsamdaki personel)
+         * @description Modül: HANDOVER
+         */
+        get: operations["getParticipantsParticipantIdPickupPlan"];
+        /**
+         * Veli bugün çocuğu kimin alacağını bildirir (gün başına tek kayıt, üzerine yazılır)
+         * @description Roller: GUARDIAN · Modül: HANDOVER
+         */
+        put: operations["putParticipantsParticipantIdPickupPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/groups/{groupId}/pickup-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sınıfın bugünkü teslim planları
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER
+         */
+        get: operations["getGroupsGroupIdPickupPlans"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/participants/{participantId}/health-card": {
         parameters: {
             query?: never;
@@ -3596,6 +3640,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/contact-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tanıtım sitesinden gelen iletişim talepleri, yeniden eskiye
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformContactRequests"];
+        put?: never;
+        /**
+         * Tanıtım sitesinden iletişim talebi gönder (oturumsuz)
+         * @description Platform Yönetimi oturumu gerekir
+         */
+        post: operations["postPlatformContactRequests"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/contact-requests/{contactRequestId}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Talebin durumunu değiştir (Yeni, Arandı, Tamamlandı)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        put: operations["putPlatformContactRequestsContactRequestIdStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/audit": {
         parameters: {
             query?: never;
@@ -3821,6 +3909,7 @@ export interface components {
             menu?: components["schemas"]["MenuDayDto"] | null;
             latestMedia: components["schemas"]["MediaDto"][];
             sleep?: components["schemas"]["SleepRecordDto"][];
+            pickupPlan?: components["schemas"]["PickupPlanDto"] | null;
         };
         ChronicConditionDto: {
             name: string;
@@ -3895,6 +3984,26 @@ export interface components {
             participantId: string;
             decision: components["schemas"]["ConsentDecision"];
         };
+        ContactRequestDto: {
+            id: string;
+            name: string;
+            organizationName?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            message: string;
+            status: components["schemas"]["ContactRequestStatus"];
+            /** Format: date-time */
+            createdAt: string;
+            updatedAt?: string | null;
+            updatedByName?: string | null;
+        };
+        ContactRequestReceiptDto: {
+            id: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        /** @enum {string} */
+        ContactRequestStatus: "NEW" | "CALLED" | "DONE";
         ContextChildDto: {
             id: string;
             firstName: string;
@@ -4769,6 +4878,24 @@ export interface components {
         };
         /** @enum {string} */
         PickupPersonKind: "GUARDIAN" | "AUTHORIZED";
+        PickupPlanDto: {
+            participantId: string;
+            /** Format: date */
+            date: string;
+            who: components["schemas"]["PickupPlanWho"];
+            personName?: string | null;
+            relation?: string | null;
+            setByName: string;
+            /** Format: date-time */
+            setAt: string;
+        };
+        PickupPlanRequest: {
+            who: components["schemas"]["PickupPlanWho"];
+            personName?: string | null;
+            relation?: string | null;
+        };
+        /** @enum {string} */
+        PickupPlanWho: "MOTHER" | "FATHER" | "OTHER";
         PlanDto: {
             id: string;
             code: string;
@@ -5183,6 +5310,13 @@ export interface components {
         StartPhoneChangeRequest: {
             phone: string;
         };
+        SubmitContactRequest: {
+            name: string;
+            organizationName?: string | null;
+            phone?: string | null;
+            email?: string | null;
+            message: string;
+        };
         SubmitPreRegistrationRequest: {
             childFirstName: string;
             childLastName: string;
@@ -5248,6 +5382,9 @@ export interface components {
             slug?: string | null;
             paletteId?: string | null;
             palette?: components["schemas"]["BrandPalette"] | null;
+        };
+        UpdateContactRequestStatusRequest: {
+            status: components["schemas"]["ContactRequestStatus"];
         };
         UpdateEventRequest: {
             title: string;
@@ -5419,6 +5556,9 @@ export type ConsentDecisionDto = components['schemas']['ConsentDecisionDto'];
 export type ConsentDto = components['schemas']['ConsentDto'];
 export type ConsentPurpose = components['schemas']['ConsentPurpose'];
 export type ConsentRequest = components['schemas']['ConsentRequest'];
+export type ContactRequestDto = components['schemas']['ContactRequestDto'];
+export type ContactRequestReceiptDto = components['schemas']['ContactRequestReceiptDto'];
+export type ContactRequestStatus = components['schemas']['ContactRequestStatus'];
 export type ContextChildDto = components['schemas']['ContextChildDto'];
 export type ContextDto = components['schemas']['ContextDto'];
 export type ContextOrganizationDto = components['schemas']['ContextOrganizationDto'];
@@ -5537,6 +5677,9 @@ export type Permission = components['schemas']['Permission'];
 export type PhoneCodeSentResponse = components['schemas']['PhoneCodeSentResponse'];
 export type PickupPersonDto = components['schemas']['PickupPersonDto'];
 export type PickupPersonKind = components['schemas']['PickupPersonKind'];
+export type PickupPlanDto = components['schemas']['PickupPlanDto'];
+export type PickupPlanRequest = components['schemas']['PickupPlanRequest'];
+export type PickupPlanWho = components['schemas']['PickupPlanWho'];
 export type PlanDto = components['schemas']['PlanDto'];
 export type PlatformAnnouncementDto = components['schemas']['PlatformAnnouncementDto'];
 export type PlatformAuthResponse = components['schemas']['PlatformAuthResponse'];
@@ -5602,6 +5745,7 @@ export type StaffStatusChangeDto = components['schemas']['StaffStatusChangeDto']
 export type StaffStatusRequest = components['schemas']['StaffStatusRequest'];
 export type StartPasswordResetRequest = components['schemas']['StartPasswordResetRequest'];
 export type StartPhoneChangeRequest = components['schemas']['StartPhoneChangeRequest'];
+export type SubmitContactRequest = components['schemas']['SubmitContactRequest'];
 export type SubmitPreRegistrationRequest = components['schemas']['SubmitPreRegistrationRequest'];
 export type SwitchContextRequest = components['schemas']['SwitchContextRequest'];
 export type SyncOpStatus = components['schemas']['SyncOpStatus'];
@@ -5612,6 +5756,7 @@ export type ThreadDto = components['schemas']['ThreadDto'];
 export type TransportRouteDto = components['schemas']['TransportRouteDto'];
 export type UpdateAnnouncementRequest = components['schemas']['UpdateAnnouncementRequest'];
 export type UpdateBrandingRequest = components['schemas']['UpdateBrandingRequest'];
+export type UpdateContactRequestStatusRequest = components['schemas']['UpdateContactRequestStatusRequest'];
 export type UpdateEventRequest = components['schemas']['UpdateEventRequest'];
 export type UpdateFeatureOverridesRequest = components['schemas']['UpdateFeatureOverridesRequest'];
 export type UpdateFeaturesRequest = components['schemas']['UpdateFeaturesRequest'];
@@ -9407,6 +9552,103 @@ export interface operations {
             };
         };
     };
+    getParticipantsParticipantIdPickupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPlanDto"] | null;
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putParticipantsParticipantIdPickupPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                participantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PickupPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPlanDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getGroupsGroupIdPickupPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PickupPlanDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getParticipantsParticipantIdHealthCard: {
         parameters: {
             query?: never;
@@ -12944,6 +13186,106 @@ export interface operations {
             };
         };
     };
+    getPlatformContactRequests: {
+        parameters: {
+            query?: {
+                /** @description NEW, CALLED veya DONE */
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRequestDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformContactRequests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitContactRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRequestReceiptDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    putPlatformContactRequestsContactRequestIdStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                contactRequestId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateContactRequestStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContactRequestDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getPlatformAudit: {
         parameters: {
             query?: {
@@ -12994,6 +13336,7 @@ export const bulletinStatusValues: ReadonlyArray<FlattenedDeepRequired<component
 export const composeChannelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ComposeChannel"]> = ["IN_APP", "SMS"];
 export const consentDecisionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentDecision"]> = ["APPROVED", "DECLINED"];
 export const consentPurposeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ConsentPurpose"]> = ["GENERAL", "MEDIA", "HEALTH"];
+export const contactRequestStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ContactRequestStatus"]> = ["NEW", "CALLED", "DONE"];
 export const deletionModeValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DeletionMode"]> = ["SCHEDULED", "IMMEDIATE"];
 export const developmentDomainValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DevelopmentDomain"]> = ["MOTOR", "LANGUAGE", "COGNITIVE", "SOCIAL_EMOTIONAL", "SELF_CARE"];
 export const developmentLevelValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["DevelopmentLevel"]> = ["EMERGING", "DEVELOPING", "ACHIEVED", "ADVANCED"];
@@ -13015,6 +13358,7 @@ export const passwordTokenPurposeValues: ReadonlyArray<FlattenedDeepRequired<com
 export const paymentMethodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PaymentMethod"]> = ["CASH", "TRANSFER", "CARD"];
 export const permissionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["Permission"]> = ["FEES", "TRANSPORT", "ENROLLMENT", "ORG_BROADCAST", "MENU", "REPORTS", "SETTINGS", "STAFF"];
 export const pickupPersonKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PickupPersonKind"]> = ["GUARDIAN", "AUTHORIZED"];
+export const pickupPlanWhoValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PickupPlanWho"]> = ["MOTHER", "FATHER", "OTHER"];
 export const platformRoleValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PlatformRole"]> = ["ADMIN", "SUPPORT", "FINANCE"];
 export const pollKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PollKind"]> = ["SINGLE", "MULTIPLE", "TEXT"];
 export const preRegistrationStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["PreRegistrationStatus"]> = ["PENDING", "APPROVED", "REJECTED"];

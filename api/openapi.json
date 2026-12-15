@@ -12660,6 +12660,168 @@
                 }
             }
         },
+        "/api/platform/contact-requests": {
+            "post": {
+                "operationId": "postPlatformContactRequests",
+                "x-realm": "platform",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Tanıtım sitesinden iletişim talebi gönder (oturumsuz)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir",
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SubmitContactRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactRequestReceiptDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "get": {
+                "operationId": "getPlatformContactRequests",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Tanıtım sitesinden gelen iletişim talepleri, yeniden eskiye",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "status",
+                        "in": "query",
+                        "required": false,
+                        "description": "NEW, CALLED veya DONE",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ContactRequestDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/contact-requests/{contactRequestId}/status": {
+            "put": {
+                "operationId": "putPlatformContactRequestsContactRequestIdStatus",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Talebin durumunu değiştir (Yeni, Arandı, Tamamlandı)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "contactRequestId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateContactRequestStatusRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ContactRequestDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/platform/audit": {
             "get": {
                 "operationId": "getPlatformAudit",
@@ -14022,6 +14184,114 @@
                     "participantId",
                     "decision"
                 ]
+            },
+            "ContactRequestDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "organizationName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "message": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/ContactRequestStatus"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "updatedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "name",
+                    "message",
+                    "status",
+                    "createdAt"
+                ]
+            },
+            "ContactRequestReceiptDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "createdAt"
+                ]
+            },
+            "ContactRequestStatus": {
+                "type": "string",
+                "enum": [
+                    "NEW",
+                    "CALLED",
+                    "DONE"
+                ],
+                "x-enum-labels": {
+                    "NEW": "Yeni",
+                    "CALLED": "Arandı",
+                    "DONE": "Tamamlandı"
+                }
             },
             "ContextChildDto": {
                 "type": "object",
@@ -20323,6 +20593,51 @@
                     "phone"
                 ]
             },
+            "SubmitContactRequest": {
+                "type": "object",
+                "properties": {
+                    "name": {
+                        "type": "string"
+                    },
+                    "organizationName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "phone": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "name",
+                    "message"
+                ]
+            },
             "SubmitPreRegistrationRequest": {
                 "type": "object",
                 "properties": {
@@ -20661,6 +20976,17 @@
                 },
                 "required": [
                     "displayName"
+                ]
+            },
+            "UpdateContactRequestStatusRequest": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "$ref": "#/components/schemas/ContactRequestStatus"
+                    }
+                },
+                "required": [
+                    "status"
                 ]
             },
             "UpdateEventRequest": {

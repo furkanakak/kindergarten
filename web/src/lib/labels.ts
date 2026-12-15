@@ -21,3 +21,4 @@ export const deletionModeLabel = enumLabels.DeletionMode;
 export const invoiceStatusLabel = enumLabels.InvoiceStatus;
 export const platformRoleLabel = enumLabels.PlatformRole;
 export const staffAccessActionLabel = enumLabels.StaffAccessAction;
+export const contactRequestStatusLabel = enumLabels.ContactRequestStatus;

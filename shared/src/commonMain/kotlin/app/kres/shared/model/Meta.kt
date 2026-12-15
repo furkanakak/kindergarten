@@ -145,5 +145,6 @@ object EnumLabels {
         "DeletionMode" to DeletionMode.entries.associate { it.name to it.title },
         "InvoiceStatus" to InvoiceStatus.entries.associate { it.name to it.title },
         "StaffAccessAction" to StaffAccessAction.entries.associate { it.name to it.title },
+        "ContactRequestStatus" to ContactRequestStatus.entries.associate { it.name to it.title },
     ).toMap()
 }

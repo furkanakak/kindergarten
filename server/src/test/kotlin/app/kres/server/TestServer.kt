@@ -42,6 +42,8 @@ object TestServer {
                 "EMBEDDED_DB_PORT" to "54339", // Yerelde çalışan sunucuyla (54329) çakışmasın.
                 // Testler aynı adresten yüzlerce giriş yapar; sınır kendi testinde ayrı sunucuyla denenir (RateLimitTest).
                 "RATE_LIMIT_ENABLED" to "false",
+                // İletişim formu sınırı RATE_LIMIT_ENABLED'dan bağımsızdır; kendi testinde ayrı sunucuyla denenir (ContactRequestsTest).
+                "RATE_LIMIT_CONTACT_PER_HOUR" to "1000",
             )
         )
         val database = DatabaseFactory(config.database)

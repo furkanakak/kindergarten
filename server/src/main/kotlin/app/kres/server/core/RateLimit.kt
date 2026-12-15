@@ -7,6 +7,7 @@ import kotlinx.datetime.Instant
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
 /** Bir sınıfın sınırı: [window] içinde en çok [limit] istek. */
@@ -81,5 +82,40 @@ object ClientAddress {
     fun of(remoteAddress: String, forwardedFor: String?, trustedProxies: Set<String>): String {
         if (forwardedFor.isNullOrBlank() || remoteAddress !in trustedProxies) return remoteAddress
         return forwardedFor.split(',').map { it.trim() }.lastOrNull { it.isNotEmpty() && it !in trustedProxies } ?: remoteAddress
+    }
+}
+
+/**
+ * İletişim formu sınırı: istemci adresi başına [window] içinde en çok [limit] kabul edilen talep. Dakikalık
+ * [RateLimit.SENSITIVE] sınırının üstüne gelir; formu doldurup art arda gönderen botun kutuyu doldurmasını engeller.
+ * Yalnızca kabul edilen talepler sayılır (geçersiz form sayacı artırmaz). Sayaç bu sunucunun belleğindedir.
+ */
+class ContactThrottle(
+    private val clock: AppClock,
+    private val limit: Int,
+    private val window: Duration = 1.hours,
+) {
+    private val counts = ConcurrentHashMap<String, Pair<Instant, Int>>()
+
+    /** Adres sınırı doldurduysa 429 fırlatır. Talep kaydedilmeden önce çağrılır. */
+    fun ensureAllowed(address: String) {
+        val now = clock.now()
+        val entry = counts[address] ?: return
+        if (now - entry.first >= window) { counts.remove(address, entry); return }
+        if (entry.second >= limit) {
+            val retryAfter = ((entry.first + window) - now).inWholeSeconds.coerceAtLeast(1)
+            throw ApiException(
+                HttpStatusCode.TooManyRequests, "rate_limited",
+                "Kısa sürede çok fazla talep gönderildi. Biraz sonra yeniden deneyin.",
+                mapOf("Retry-After" to retryAfter.toString()),
+            )
+        }
+    }
+
+    /** Kabul edilen talebi sayar. */
+    fun accepted(address: String) {
+        val now = clock.now()
+        counts.compute(address) { _, old -> if (old == null || now - old.first >= window) now to 1 else old.first to old.second + 1 }
+        if (counts.size > 10_000) counts.entries.removeIf { now - it.value.first >= window }
     }
 }
