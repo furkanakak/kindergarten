@@ -273,6 +273,15 @@ private val PENDING_TTL = 24.hours
 
 /** Ödev verisinin okunması ve yetki denetimi. Hepsi bir `dbQuery` içinden çağrılır. */
 internal object HomeworkData {
+    /** Kurum dışa aktarımına giren dosyalar: ödev fotoğrafları ve velilerin fotoğrafları (bkz. OrganizationExport). */
+    fun exportKeys(orgId: UUID): List<String> {
+        val ids = Homework.select(Homework.id).where { Homework.orgId eq orgId }
+        return HomeworkPhotos.select(HomeworkPhotos.storageKey).where { (HomeworkPhotos.homeworkId inSubQuery ids) and (HomeworkPhotos.ready eq true) }
+            .map { it[HomeworkPhotos.storageKey] } +
+            HomeworkCompletions.select(HomeworkCompletions.photoKey).where { HomeworkCompletions.homeworkId inSubQuery ids }
+                .mapNotNull { it[HomeworkCompletions.photoKey] }
+    }
+
 
     /** Kurumdaki ödev; personel için sınıf kapsamında, veli için kendi çocuklarından birine verilmiş olmalı. */
     fun requireVisible(ctx: UserContext, id: UUID): ResultRow {

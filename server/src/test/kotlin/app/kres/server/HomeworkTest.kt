@@ -18,6 +18,10 @@ import kotlin.test.*
 
 /** Ödev takibi: verme, kapsam, veli işareti, fotoğraflar, sayılar, bildirim ve demo verisi. */
 class HomeworkTest {
+    init {
+        // Gömülü veritabanı test süresinin dışında başlasın (ilk test 1 dakikalık sınıra takılmasın).
+        TestServer.services
+    }
 
     private fun JsonElement.str(key: String) = jsonObject.getValue(key).jsonPrimitive.content
     private fun JsonElement.optStr(key: String) = jsonObject[key]?.takeIf { it !is JsonNull }?.jsonPrimitive?.content
