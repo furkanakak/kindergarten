@@ -230,6 +230,17 @@ data class PasswordTokenPreview(
 @Serializable
 data class CompletePasswordRequest(val token: String, val password: String)
 
+/**
+ * Müdür veli profilinden şifre sıfırlattı: bağlantı yalnızca velinin e-postasına gitti (yanıtta bağlantı yoktur,
+ * personel velinin hesabını devralamaz). [maskedEmail]: gönderilen adres, maskeli (ör. a***@ornek.com).
+ */
+@Serializable
+data class PasswordResetSentResponse(val maskedEmail: String, val message: String)
+
+/** "Şifremi unuttum": giriş e-postası. Yanıt her durumda aynıdır. */
+@Serializable
+data class ForgotPasswordRequest(val email: String)
+
 // ---------- Platform duyurusu (Kurum Paneli'nde görünür) ----------
 
 @Serializable

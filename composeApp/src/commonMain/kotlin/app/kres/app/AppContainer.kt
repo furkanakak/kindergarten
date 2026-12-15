@@ -63,6 +63,7 @@ class AppContainer(
     val staffRepository: StaffRepository = RemoteStaffRepository(api)
     val profileRepository = app.kres.app.data.repository.ProfileRepository(api)
     val peopleRepository = app.kres.app.data.repository.PeopleRepository(api)
+    val passwordResetRepository = app.kres.app.data.repository.PasswordResetRepository(api)
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
     val homeworkRepository: app.kres.app.data.repository.HomeworkRepository = app.kres.app.data.repository.RemoteHomeworkRepository(api)
     val meetingsRepository = app.kres.app.data.repository.MeetingsRepository(api)

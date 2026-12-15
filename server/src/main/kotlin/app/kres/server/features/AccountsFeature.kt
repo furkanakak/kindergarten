@@ -9,6 +9,8 @@ import io.ktor.server.request.userAgent
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import java.util.UUID
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 
 /** Çıkış, şifre linkleri, sözleşme sabitleri (meta), personel yönetimi ve platform duyuruları. */
 fun ApiRegistry.accountsFeature(s: Services) {
@@ -59,11 +61,20 @@ fun ApiRegistry.accountsFeature(s: Services) {
             }
             val accountId = user[Users.accountId]
             AccountStore.setPassword(accountId, hash)
-            PasswordTokens.update({ PasswordTokens.tokenHash eq row[PasswordTokens.tokenHash] }) { it[usedAt] = now }
+            // Bu link ve hesabın bütün üyeliklerindeki bekleyen öbür linkler (şifremi unuttum, kurum linki) kapanır.
+            val memberships = Users.select(Users.id).where { Users.accountId eq accountId }.map { it[Users.id] }
+            PasswordTokens.update({ (PasswordTokens.userId inList memberships) and PasswordTokens.usedAt.isNull() }) { it[usedAt] = now }
             // Şifre değişti: başka cihazlarda açık kalan oturumlar kapanır.
             Sessions.revokeAllForAccount(accountId, now)
             openUserSession(s, Users.selectAll().where { Users.id eq userId }.single(), agent)
         }
+    }
+
+    // "Şifremi unuttum": yanıt her durumda aynıdır; hesabın varlığı, kapalı olduğu ya da sınıra takıldığı anlaşılmaz.
+    handle(Api.forgotPassword) {
+        val email = body.email.trim().lowercase()
+        if (EMAIL.matches(email)) dbQuery { SelfServiceReset.request(s, email) }
+        OkResponse()
     }
 
     // ---------- Personel ve izin yönetimi ----------
@@ -237,3 +248,55 @@ private fun staffDtos(rows: List<ResultRow>): List<StaffMemberDto> {
 
 private fun institutionActor(context: UserContext): AccessActor.Institution =
     AccessActor.Institution(context, Users.select(Users.displayName).where { Users.id eq context.principal.userId }.single()[Users.displayName])
+
+/**
+ * Kişinin kendi istediği şifre sıfırlama linki (oturumsuz). Link hesabın girişte açılan üyeliğine bağlanır ve
+ * e-postasına gider ([PasswordLinks.create]); 1 saat geçerlidir, veritabanında yalnızca özeti durur.
+ * Aynı hesaba kısa sürede tekrar tekrar e-posta gitmez: son istekten [COOLDOWN] geçmeden ya da son bir saatte
+ * [MAX_PER_HOUR] istek varsa sessizce atlanır (uç noktanın IP başına sınırı ayrıca vardır).
+ */
+internal object SelfServiceReset {
+    val TTL = 1.hours
+    val COOLDOWN = 1.minutes
+    const val MAX_PER_HOUR = 5
+
+    /**
+     * Hesaba son [COOLDOWN] içinde ya da son bir saatte [MAX_PER_HOUR] kez e-postayla sıfırlama bağlantısı gitti mi
+     * (kişinin kendi isteği ya da müdürün veli profilinden gönderdiği; ikisi de yalnızca hesabın e-postasına gider).
+     */
+    fun tooSoon(s: Services, accountId: UUID): Boolean {
+        val now = s.clock.now()
+        val memberships = Users.select(Users.id).where { Users.accountId eq accountId }.map { it[Users.id] }
+        val recent = PasswordTokens.select(PasswordTokens.createdAt).where {
+            (PasswordTokens.userId inList memberships) and (PasswordTokens.purpose eq PasswordTokenPurpose.RESET.name) and
+                PasswordTokens.createdByUser.isNull() and PasswordTokens.createdByPlatform.isNull() and
+                (PasswordTokens.createdAt greater now - 1.hours)
+        }.map { it[PasswordTokens.createdAt] }
+        return recent.size >= MAX_PER_HOUR || recent.any { it > now - COOLDOWN }
+    }
+
+    fun request(s: Services, email: String) {
+        val now = s.clock.now()
+        val account = AccountStore.byEmail(email) ?: return
+        val accountId = account[Accounts.id]
+        // Aynı hesabın eşzamanlı istekleri sınırı aşmasın: hesap satırı kilitlenir.
+        Accounts.selectAll().where { Accounts.id eq accountId }.forUpdate().single()
+        val membership = AccountStore.openMemberships(accountId).firstOrNull() ?: return
+        if (tooSoon(s, accountId)) return
+        val userId = membership[Users.id]
+        PasswordLinks.mailReset(s, userId, TTL)
+        if (membership[Users.role] == Role.GUARDIAN.name) {
+            RecordAudit.insert {
+                it[id] = UUID.randomUUID()
+                it[orgId] = membership[Users.orgId]
+                it[entity] = AuditEntity.GUARDIAN_ACCOUNT.name
+                it[entityId] = userId
+                it[action] = AuditAction.PASSWORD_RESET.name
+                it[detail] = "${membership[Users.displayName]}: şifremi unuttum"
+                it[actorId] = userId
+                it[actorName] = membership[Users.displayName]
+                it[at] = now
+            }
+        }
+    }
+}

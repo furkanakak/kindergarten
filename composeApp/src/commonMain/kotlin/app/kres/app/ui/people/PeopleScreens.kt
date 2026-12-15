@@ -224,6 +224,7 @@ fun ParentDetailScreen(
                             c.fee?.let { fee -> GuardianChildFeeLine(container, c.participantId, c.fullName(), fee) }
                         }
                     }
+                    GuardianPasswordResetAction(container.passwordResetRepository, access, g)
                 }
             }
         }

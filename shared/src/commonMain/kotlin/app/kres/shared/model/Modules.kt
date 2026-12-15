@@ -137,6 +137,7 @@ enum class AuditAction(val title: String) {
     RELINKED("Yeniden bağlandı"),
     DEACTIVATED("Pasife alındı"),
     REACTIVATED("Yeniden açıldı"),
+    PASSWORD_RESET("Şifre sıfırlama linki gönderildi"),
     REQUESTED("İstendi"),
     APPROVED("Onaylandı"),
     PROPOSED("Yeni saat önerildi"),

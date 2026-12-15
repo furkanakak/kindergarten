@@ -106,6 +106,29 @@ fun ApiRegistry.guardiansFeature(s: Services) {
         OkResponse()
     }
 
+    // Hesabı açık veliye şifre sıfırlama: bağlantı YALNIZCA velinin kendi e-postasına gider, yanıtta bağlantı yoktur.
+    // Personel bağlantıyı görmez; böylece veli hesabını devralıp onay veremez. "Şifremi unuttum" ile aynı kurallar:
+    // 1 saat geçerli, tek kullanımlık, önceki bağlantıyı geçersiz kılar, aynı hesaba kısa sürede tekrar gitmez.
+    // Kapalı hesaba gönderilmez (yeniden kayıt davet linkiyle).
+    handle(Api.guardianPasswordReset) {
+        val guardianId = pathId("userId")
+        dbQuery {
+            val guardian = requireGuardian(user.orgId, guardianId)
+            if (!guardian[Users.active]) conflict("Hesap kapalı; şifre sıfırlanamaz", "account_inactive")
+            val account = Accounts.selectAll().where { Accounts.id eq guardian[Users.accountId] }.forUpdate().single()
+            val email = account[Accounts.email] ?: conflict("Velinin kayıtlı e-postası yok", "no_email")
+            if (SelfServiceReset.tooSoon(s, guardian[Users.accountId])) {
+                conflict("Bu veliye az önce bağlantı gönderildi; biraz sonra yeniden deneyin", "reset_too_soon")
+            }
+            PasswordLinks.mailReset(s, guardianId, SelfServiceReset.TTL)
+            RecordAuditLog.write(
+                context, AuditEntity.GUARDIAN_ACCOUNT, guardianId, AuditAction.PASSWORD_RESET, s.clock.now(),
+                detail = "${guardian[Users.displayName]}: bağlantı velinin e-postasına gönderildi",
+            )
+            PasswordResetSentResponse(AccountStore.maskEmail(email), "Şifre yenileme bağlantısı velinin e-postasına gönderildi")
+        }
+    }
+
     handle(Api.reactivateGuardian) {
         val guardianId = pathId("userId")
         val reason = guardianReason(body)
