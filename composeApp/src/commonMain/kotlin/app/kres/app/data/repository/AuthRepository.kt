@@ -18,6 +18,9 @@ import app.kres.shared.model.ConfirmPhoneChangeRequest
 import app.kres.shared.model.PendingInviteDto
 import app.kres.shared.model.PhoneCodeSentResponse
 import app.kres.shared.model.StartPhoneChangeRequest
+import app.kres.shared.model.ConfirmEmailChangeRequest
+import app.kres.shared.model.EmailCodeSentResponse
+import app.kres.shared.model.StartEmailChangeRequest
 
 /*
  * Repository'ler ekranların veriye eriştiği arayüzlerdir. Ekranlar (ViewModel'ler) yalnızca bu arayüzleri bilir;
@@ -52,6 +55,10 @@ interface AuthRepository {
     /** Numara değiştirme: yeni numaraya kod gönderir, sonra kodla onaylanır. */
     suspend fun sendPhoneChangeCode(phone: String): PhoneCodeSentResponse
     suspend fun confirmPhoneChange(code: String)
+
+    /** Giriş e-postasını değiştirme: mevcut şifreyle yeni adrese kod gönderir, sonra kodla onaylanır. */
+    suspend fun sendEmailChangeCode(newEmail: String, currentPassword: String): EmailCodeSentResponse
+    suspend fun confirmEmailChange(code: String)
 
     /** Oturumu sunucuda kapatır: token o anda geçersiz olur. */
     suspend fun logout()
@@ -94,6 +101,13 @@ class RemoteAuthRepository(private val api: ApiClient) : AuthRepository {
 
     override suspend fun confirmPhoneChange(code: String) {
         api.send(Api.changePhone, ConfirmPhoneChangeRequest(code.trim()))
+    }
+
+    override suspend fun sendEmailChangeCode(newEmail: String, currentPassword: String) =
+        api.send(Api.emailChangeCode, StartEmailChangeRequest(newEmail.trim().lowercase(), currentPassword))
+
+    override suspend fun confirmEmailChange(code: String) {
+        api.send(Api.changeEmail, ConfirmEmailChangeRequest(code.trim()))
     }
 
     override suspend fun logout() {

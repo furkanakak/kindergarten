@@ -9,6 +9,7 @@ import app.kres.shared.model.InvitePreviewResponse
 import app.kres.shared.model.MeResponse
 import app.kres.shared.model.PendingInviteDto
 import app.kres.shared.model.PhoneCodeSentResponse
+import app.kres.shared.model.EmailCodeSentResponse
 import app.kres.shared.model.RedeemInviteRequest
 import app.kres.shared.model.Role
 import kotlinx.datetime.Instant
@@ -71,6 +72,15 @@ class FakeAuthRepository(
     override suspend fun confirmPhoneChange(code: String) {
         calls += "confirmPhone:$code"
         confirmPhone.invoke(code)
+    }
+
+    override suspend fun sendEmailChangeCode(newEmail: String, currentPassword: String): EmailCodeSentResponse {
+        calls += "emailChangeCode:$newEmail"
+        return EmailCodeSentResponse("y***@ornek.test", EXPIRES)
+    }
+
+    override suspend fun confirmEmailChange(code: String) {
+        calls += "confirmEmail:$code"
     }
 
     override suspend fun logout() {

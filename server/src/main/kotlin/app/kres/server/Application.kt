@@ -205,6 +205,7 @@ fun Application.kresModule(s: Services) {
     val registry = ApiRegistry(s.clock, s.rateLimiter, s.config.rateLimit.trustedProxies).apply {
         authFeature(s)
         accountsFeature(s)
+        emailChangeFeature(s)
         settingsFeature(s)
         guardiansFeature(s)
         contextsFeature(s)
