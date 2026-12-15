@@ -6,6 +6,10 @@ import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
 import org.jetbrains.exposed.sql.*
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNotNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.isNull
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
 import java.util.UUID
 
 /*
@@ -15,6 +19,9 @@ import java.util.UUID
  *   açılmaz; müdür birebir konuşmaları da görür.
  * - Personel ↔ personel birebir konuşma: aynı kurumda, hesabı ve mesaj modülü açık iki personel arasında; çocuk ve
  *   veli yoktur, yalnızca iki taraf görür (müdür başkalarının konuşmasını görmez).
+ * - Platform konuşması: Platform Yönetimi ↔ kurum yöneticisi (bkz. [platformMessagesFeature]); yalnızca alıcı yönetici
+ *   görür ve cevap yazar. Gönderen "Platform"dur; hangi platform çalışanının yazdığı yalnızca platform tarafında görünür.
+ * Görüldü: konuşmayı açan, karşı tarafın henüz görülmemiş mesajlarını görüldü işaretler ([markSeen]).
  * Veliler arası mesajlaşma bilinçli olarak yok.
  */
 fun ApiRegistry.messagesFeature(s: Services) {
@@ -89,9 +96,11 @@ fun ApiRegistry.messagesFeature(s: Services) {
     handle(Api.threadMessages) {
         val threadId = pathId("threadId")
         dbQuery {
-            requireThread(context, threadId)
+            val thread = requireThread(context, threadId)
+            val now = s.clock.now()
+            markSeen(thread, user, now)
             val rows = Messages.selectAll().where { Messages.threadId eq threadId }.orderBy(Messages.createdAt).toList()
-            markRead(threadId, user.userId, s.clock.now())
+            markRead(threadId, user.userId, now)
             messageDtos(rows)
         }
     }
@@ -113,8 +122,11 @@ fun ApiRegistry.messagesFeature(s: Services) {
                 it[createdAt] = now
             }
             markRead(threadId, user.userId, now)
+            // Yazan, karşı tarafın önceki mesajlarını da görmüş sayılır.
+            markSeen(thread, user, now)
             val sent = messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single()
             // Personel ↔ personel konuşması: kurum tarafının bildirim alanı yok; karşı taraf okunmamış sayısında görür.
+            // Platform konuşması: platform tarafına anlık bildirim gitmez; panel okunmamış sayısını gösterir.
             val childId = thread[Threads.participantId] ?: return@dbQuery Triple(sent, emptySet<UUID>(), "")
             val child = Participants.selectAll().where { Participants.id eq childId }.single()
             // Personel yazarsa veliye bildirim gider. Veli yazarsa bildirim gitmez: kurum tarafının bildirim alanı yok,
@@ -131,6 +143,60 @@ fun ApiRegistry.messagesFeature(s: Services) {
         dto
     }
 }
+
+/**
+ * Platform Yönetimi'nin yöneticiye konuşmaları, Mesajlar modülünden bağımsız: modül veli / personel mesajlaşmasını
+ * açıp kapatır; platformun kuruma tek kanalı bu olduğu için alıcı yönetici modül kapalıyken de görür ve cevap yazar.
+ * Konuşmayı yalnızca alıcı görür (aynı [visibleThreads] kuralı); modül açıkken aynı konuşma /api/threads'te de vardır.
+ */
+fun ApiRegistry.platformInboxFeature(s: Services) {
+
+    handle(Api.platformInbox) {
+        dbQuery {
+            val rows = Threads.selectAll().where { (Threads.orgId eq user.orgId) and (Threads.platformRecipientId eq user.userId) }.toList()
+            threadDtos(user, rows).sortedByDescending { it.lastMessageAt }
+        }
+    }
+
+    handle(Api.platformInboxMessages) {
+        val threadId = pathId("threadId")
+        dbQuery {
+            val thread = requireInboxThread(user, threadId)
+            val now = s.clock.now()
+            markSeen(thread, user, now)
+            val rows = Messages.selectAll().where { Messages.threadId eq threadId }.orderBy(Messages.createdAt).toList()
+            markRead(threadId, user.userId, now)
+            messageDtos(rows)
+        }
+    }
+
+    handle(Api.replyPlatformInbox) {
+        val threadId = pathId("threadId")
+        val text = body.body.trim()
+        ensure(text.isNotEmpty()) { "Mesaj boş olamaz" }
+        ensure(text.length <= 4000) { "Mesaj en fazla 4000 karakter olabilir" }
+        // Platform tarafına anlık bildirim gitmez; panel okunmamış sayısını gösterir.
+        dbQuery {
+            val thread = requireInboxThread(user, threadId)
+            val id = UUID.randomUUID()
+            val now = s.clock.now()
+            Messages.insert {
+                it[Messages.id] = id
+                it[Messages.threadId] = threadId
+                it[senderId] = user.userId
+                it[Messages.body] = text
+                it[createdAt] = now
+            }
+            markRead(threadId, user.userId, now)
+            markSeen(thread, user, now)
+            messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single()
+        }
+    }
+}
+
+private fun requireInboxThread(user: UserPrincipal, threadId: UUID): ResultRow =
+    Threads.selectAll().where { (Threads.id eq threadId) and (Threads.orgId eq user.orgId) and (Threads.platformRecipientId eq user.userId) }
+        .singleOrNull() ?: notFound("Konuşma bulunamadı")
 
 /**
  * Veli kendi konuşmalarını görür. Öğretmen kapsamındaki çocukların sınıf konuşmalarını, müdür bunlara ek olarak
@@ -156,8 +222,10 @@ private fun SqlExpressionBuilder.visibleThreads(context: UserContext): Op<Boolea
     }
     // Personel ↔ personel birebir konuşmayı yalnızca iki taraf görür.
     val direct = org and Threads.peerUserId.isNotNull() and ((Threads.staffUserId eq user.userId) or (Threads.peerUserId eq user.userId))
-    val scope = Access.staffChildScope(context) ?: return (base and channel) or direct
-    return (base and channel and (Threads.participantId inList scope)) or direct
+    // Platform konuşmasını yalnızca alıcı yönetici görür (diğer yöneticiler ve personel görmez).
+    val platform = org and (Threads.platformRecipientId eq user.userId)
+    val scope = Access.staffChildScope(context) ?: return (base and channel) or direct or platform
+    return (base and channel and (Threads.participantId inList scope)) or direct or platform
 }
 
 /** Personel ↔ personel konuşmasının sırası: küçük kimlik önce (veritabanındaki uuid sıralamasıyla aynı). */
@@ -207,6 +275,21 @@ private fun requireThread(context: UserContext, threadId: UUID): ResultRow =
     Threads.selectAll().where { (Threads.id eq threadId) and visibleThreads(context) }.singleOrNull()
         ?: notFound("Konuşma bulunamadı")
 
+/**
+ * Görüldü: [viewer] konuşmayı açınca karşı tarafın henüz görülmemiş mesajlarına görülme anı yazılır (ilk görülme kalır).
+ * Veli ↔ personel konuşmasında taraflar veli ve personeldir: sınıftaki bir öğretmenin açması, başka öğretmenin mesajını
+ * görüldü yapmaz; velinin mesajını yapar.
+ */
+internal fun markSeen(thread: ResultRow, viewer: UserPrincipal, at: kotlinx.datetime.Instant) {
+    val guardianId = thread[Threads.guardianId]
+    val fromOtherSide: Op<Boolean> = when {
+        thread[Threads.platformRecipientId] != null -> Messages.platformSenderId.isNotNull()
+        guardianId != null && !viewer.isGuardian -> Messages.senderId eq guardianId
+        else -> Messages.senderId.isNull() or (Messages.senderId neq viewer.userId)
+    }
+    Messages.update({ (Messages.threadId eq thread[Threads.id]) and Messages.seenAt.isNull() and fromOtherSide }) { it[seenAt] = at }
+}
+
 private fun markRead(threadId: UUID, userId: UUID, at: kotlinx.datetime.Instant) {
     ThreadReads.upsert {
         it[ThreadReads.threadId] = threadId
@@ -233,7 +316,7 @@ private fun threadDtos(user: UserPrincipal, rows: List<ResultRow>): List<ThreadD
     val unread = Messages.join(ThreadReads, JoinType.LEFT, Messages.threadId, ThreadReads.threadId) { ThreadReads.userId eq user.userId }
         .select(Messages.threadId, unreadCount)
         .where {
-            (Messages.threadId inList ids) and (Messages.senderId neq user.userId) and
+            (Messages.threadId inList ids) and (Messages.senderId.isNull() or (Messages.senderId neq user.userId)) and
                 (ThreadReads.lastReadAt.isNull() or (Messages.createdAt greater ThreadReads.lastReadAt))
         }
         .groupBy(Messages.threadId)
@@ -258,23 +341,31 @@ private fun threadDtos(user: UserPrincipal, rows: List<ResultRow>): List<ThreadD
             direct = peerUser != null,
             peerId = peer?.toString(),
             peerName = peer?.let { staff[it] },
+            platform = t[Threads.platformRecipientId] != null,
         )
     }
 }
 
+/** Kurum tarafında platform mesajının göndereni: kişi değil, "Platform". */
+internal const val PLATFORM_SENDER_ID = "platform"
+internal const val PLATFORM_SENDER_NAME = "Platform"
+
 private fun messageDtos(rows: List<ResultRow>): List<MessageDto> {
-    val senders = Users.select(Users.id, Users.displayName, Users.role).where { Users.id inList rows.map { it[Messages.senderId] }.toSet() }
+    val senders = Users.select(Users.id, Users.displayName, Users.role).where { Users.id inList rows.mapNotNull { it[Messages.senderId] }.toSet() }
         .associateBy { it[Users.id] }
     return rows.map {
-        val sender = senders.getValue(it[Messages.senderId])
+        val senderId = it[Messages.senderId]
+        val sender = senderId?.let(senders::getValue)
         MessageDto(
             id = it[Messages.id].toString(),
             threadId = it[Messages.threadId].toString(),
-            senderId = it[Messages.senderId].toString(),
-            senderName = sender[Users.displayName],
-            senderRole = Role.valueOf(sender[Users.role]),
+            senderId = senderId?.toString() ?: PLATFORM_SENDER_ID,
+            senderName = sender?.get(Users.displayName) ?: PLATFORM_SENDER_NAME,
+            senderRole = sender?.let { row -> Role.valueOf(row[Users.role]) },
             body = it[Messages.body],
             createdAt = it[Messages.createdAt],
+            platform = senderId == null,
+            seenAt = it[Messages.seenAt],
         )
     }
 }

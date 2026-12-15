@@ -12,7 +12,7 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-/** Çıkış, şifre linkleri, sözleşme sabitleri (meta), personel yönetimi ve platform duyuruları. */
+/** Çıkış, şifre linkleri, sözleşme sabitleri (meta), personel yönetimi. */
 fun ApiRegistry.accountsFeature(s: Services) {
 
     handle(Api.logout) {
@@ -179,17 +179,6 @@ fun ApiRegistry.accountsFeature(s: Services) {
             val member = StaffAccess.requireManageable(institutionActor(context), user.orgId, id)
             if (!member[Users.active]) conflict("Hesap kapalı; önce hesabı açın", "account_inactive")
             PasswordLinks.create(s, id, PasswordTokenPurpose.RESET, createdByUser = user.userId)
-        }
-    }
-
-    // ---------- Platform duyuruları ----------
-
-    handle(Api.institutionNotices) {
-        dbQuery {
-            PlatformAnnouncements.selectAll()
-                .where { PlatformAnnouncements.orgId.isNull() or (PlatformAnnouncements.orgId eq user.orgId) }
-                .orderBy(PlatformAnnouncements.publishedAt, SortOrder.DESC).limit(50)
-                .map { InstitutionNoticeDto(it[PlatformAnnouncements.id].toString(), it[PlatformAnnouncements.title], it[PlatformAnnouncements.body], it[PlatformAnnouncements.publishedAt]) }
         }
     }
 }

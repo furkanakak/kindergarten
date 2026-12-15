@@ -269,22 +269,62 @@ data class PasswordMailDto(
     val expiresAt: Instant,
 )
 
-// ---------- Duyurular ----------
+// ---------- Mesajlar (kurum yöneticileriyle) ----------
 
+/**
+ * Mesaj yazılabilecek kurum yöneticisi: kurumun hesabı açık müdürü. Yalnızca ad ve e-posta; çocuk ya da veli verisi yok.
+ */
 @Serializable
-data class PlatformAnnouncementDto(
+data class PlatformMessageRecipientDto(val id: String, val displayName: String, val email: String? = null)
+
+/**
+ * Platform ↔ kurum yöneticisi konuşması. Konuşma yönetici başınadır: birden çok yöneticiye yazılınca her birine ayrı
+ * konuşma açılır (ya da var olanına eklenir), cevaplar karışmaz. Platform tarafında ekip ortak bir kutu kullanır.
+ */
+@Serializable
+data class PlatformThreadDto(
     val id: String,
-    val title: String,
-    val body: String,
-    /** null: tüm kurumlar. */
-    val organizationId: String? = null,
-    val organizationName: String? = null,
-    val publishedAt: Instant,
-    val authorName: String,
+    val organizationId: String,
+    val organizationName: String,
+    val recipientId: String,
+    val recipientName: String,
+    val recipientEmail: String? = null,
+    /** Alıcı hâlâ kurumun hesabı açık yöneticisi mi? Değilse cevap yazılamaz. */
+    val recipientActive: Boolean,
+    val lastMessage: String? = null,
+    val lastMessageAt: Instant? = null,
+    /** Son mesajı platform mu yazdı? */
+    val lastFromPlatform: Boolean,
+    /** Kurum yöneticisinin platformun henüz okumadığı mesajları. */
+    val unreadCount: Int,
 )
 
+/**
+ * Konuşmadaki mesaj. [fromPlatform] ise [senderName] yazan platform çalışanıdır; değilse kurum yöneticisi.
+ * [seenAt]: karşı tarafın mesajı ilk gördüğü an (platform mesajı için yönetici, yöneticinin mesajı için platform).
+ */
 @Serializable
-data class CreatePlatformAnnouncementRequest(val title: String, val body: String, val organizationId: String? = null)
+data class PlatformMessageDto(
+    val id: String,
+    val threadId: String,
+    val fromPlatform: Boolean,
+    val senderName: String,
+    val body: String,
+    val createdAt: Instant,
+    val seenAt: Instant? = null,
+)
+
+/** Konuşma ve geçmişi (eskiden yeniye). Açmak, yöneticinin mesajlarını platform tarafında görüldü işaretler. */
+@Serializable
+data class PlatformThreadDetailDto(val thread: PlatformThreadDto, val messages: List<PlatformMessageDto>)
+
+/** Bir kurumun seçilen yöneticilerine mesaj: her alıcıya ayrı konuşma, aynı metin. */
+@Serializable
+data class SendPlatformMessageRequest(val organizationId: String, val recipientIds: List<String>, val body: String) {
+    companion object {
+        const val MAX_LENGTH = 4000
+    }
+}
 
 // ---------- Ödemeler ----------
 

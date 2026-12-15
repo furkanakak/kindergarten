@@ -35,7 +35,7 @@ object AccessRules {
     /** Veli dışındaki herkes. */
     val ALL_STAFF: Set<Role> = setOf(ADMIN, TEACHER, STAFF, DRIVER)
 
-    /** Yalnızca müdür: yalnız müdüre ait işler ve platform duyuruları. */
+    /** Yalnızca müdür: yalnız müdüre ait işler. */
     val ADMIN_ONLY: Set<Role> = setOf(ADMIN)
 
     /** Personel hesabı olabilen temel roller (veli davetle açılır, personel ekranında yönetilmez). */

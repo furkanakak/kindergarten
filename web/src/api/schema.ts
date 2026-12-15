@@ -571,26 +571,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/organization/notices": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Platform ekibinin kuruma duyuruları
-         * @description Roller: ADMIN
-         */
-        get: operations["getOrganizationNotices"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/staff": {
         parameters: {
             query?: never;
@@ -2478,6 +2458,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform Yönetimi'nin size yazdığı konuşmalar ("Platform · Sistem mesajı"); Mesajlar modülü kapalı olsa da açık
+         * @description Roller: ADMIN
+         */
+        get: operations["getPlatformInbox"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform-inbox/{threadId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform konuşmasının mesajları; okundu ve görüldü işaretlenir
+         * @description Roller: ADMIN
+         */
+        get: operations["getPlatformInboxThreadIdMessages"];
+        put?: never;
+        /**
+         * Platform Yönetimi'ne cevap yaz
+         * @description Roller: ADMIN
+         */
+        post: operations["postPlatformInboxThreadIdMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fees/periods": {
         parameters: {
             query?: never;
@@ -4247,7 +4271,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/platform/announcements": {
+    "/api/platform/organizations/{organizationId}/message-recipients": {
         parameters: {
             query?: never;
             header?: never;
@@ -4255,16 +4279,76 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Kurumlara yapılan duyurular
-         * @description Platform Yönetimi oturumu gerekir
-         */
-        get: operations["getPlatformAnnouncements"];
-        put?: never;
-        /**
-         * Kurum yöneticilerine duyuru
+         * Mesaj yazılabilecek kurum yöneticileri: hesabı açık müdürler (ad, e-posta; çocuk verisi yok)
          * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
          */
-        post: operations["postPlatformAnnouncements"];
+        get: operations["getPlatformOrganizationsOrganizationIdMessageRecipients"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Kurum yöneticileriyle konuşmalar, son mesaja göre (okunmamış sayısıyla)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformThreads"];
+        put?: never;
+        /**
+         * Kurumun seçilen yöneticilerine mesaj: her yöneticiye ayrı konuşma, uygulamada "Platform · Sistem mesajı" olarak ve anlık bildirimle gider
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        post: operations["postPlatformThreads"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/threads/{threadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Konuşma geçmişi; yöneticinin mesajları görüldü işaretlenir
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        get: operations["getPlatformThreadsThreadId"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/platform/threads/{threadId}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Konuşmaya yaz (alıcı hâlâ hesabı açık yönetici olmalı)
+         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
+         */
+        post: operations["postPlatformThreadsThreadIdMessages"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4836,11 +4920,6 @@ export interface components {
             monthlyFeeKurus?: number | null;
             feeDueDay?: number | null;
         };
-        CreatePlatformAnnouncementRequest: {
-            title: string;
-            body: string;
-            organizationId?: string | null;
-        };
         CreatePollRequest: {
             question: string;
             options?: string[];
@@ -5264,13 +5343,6 @@ export interface components {
             admin: components["schemas"]["InstitutionAdminDto"];
             passwordMail: components["schemas"]["PasswordMailDto"];
         };
-        InstitutionNoticeDto: {
-            id: string;
-            title: string;
-            body: string;
-            /** Format: date-time */
-            publishedAt: string;
-        };
         InviteChildDto: {
             participantId: string;
             firstName: string;
@@ -5509,10 +5581,12 @@ export interface components {
             threadId: string;
             senderId: string;
             senderName: string;
-            senderRole: components["schemas"]["Role"];
+            senderRole?: components["schemas"]["Role"] | null;
             body: string;
             /** Format: date-time */
             createdAt: string;
+            platform?: boolean;
+            seenAt?: string | null;
         };
         /** @enum {string} */
         MessagePlaceholder: "GUARDIAN" | "CHILD" | "CHILD_FULL" | "GROUP" | "SENDER" | "ORGANIZATION" | "DATE";
@@ -5757,21 +5831,26 @@ export interface components {
             /** Format: int32 */
             organizationCount?: number;
         };
-        PlatformAnnouncementDto: {
-            id: string;
-            title: string;
-            body: string;
-            organizationId?: string | null;
-            organizationName?: string | null;
-            /** Format: date-time */
-            publishedAt: string;
-            authorName: string;
-        };
         PlatformAuthResponse: {
             token: string;
             /** Format: date-time */
             expiresAt: string;
             user: components["schemas"]["PlatformUserDto"];
+        };
+        PlatformMessageDto: {
+            id: string;
+            threadId: string;
+            fromPlatform: boolean;
+            senderName: string;
+            body: string;
+            /** Format: date-time */
+            createdAt: string;
+            seenAt?: string | null;
+        };
+        PlatformMessageRecipientDto: {
+            id: string;
+            displayName: string;
+            email?: string | null;
         };
         PlatformOrganizationDetailDto: {
             organization: components["schemas"]["PlatformOrganizationDto"];
@@ -5832,6 +5911,24 @@ export interface components {
             passwordSet: boolean;
             lastLoginAt?: string | null;
             lastStatusChange?: components["schemas"]["StaffStatusChangeDto"] | null;
+        };
+        PlatformThreadDetailDto: {
+            thread: components["schemas"]["PlatformThreadDto"];
+            messages: components["schemas"]["PlatformMessageDto"][];
+        };
+        PlatformThreadDto: {
+            id: string;
+            organizationId: string;
+            organizationName: string;
+            recipientId: string;
+            recipientName: string;
+            recipientEmail?: string | null;
+            recipientActive: boolean;
+            lastMessage?: string | null;
+            lastMessageAt?: string | null;
+            lastFromPlatform: boolean;
+            /** Format: int32 */
+            unreadCount: number;
         };
         PlatformUserDto: {
             id: string;
@@ -6186,6 +6283,11 @@ export interface components {
         SendMessageRequest: {
             body: string;
         };
+        SendPlatformMessageRequest: {
+            organizationId: string;
+            recipientIds: string[];
+            body: string;
+        };
         SetEventCoverRequest: {
             preset: components["schemas"]["EventCoverPreset"];
         };
@@ -6336,6 +6438,7 @@ export interface components {
             direct?: boolean;
             peerId?: string | null;
             peerName?: string | null;
+            platform?: boolean;
         };
         TransportRouteDto: {
             id: string;
@@ -6558,7 +6661,6 @@ export type CreateMeetingRequest = components['schemas']['CreateMeetingRequest']
 export type CreateOrganizationRequest = components['schemas']['CreateOrganizationRequest'];
 export type CreateOrganizationResponse = components['schemas']['CreateOrganizationResponse'];
 export type CreateParticipantRequest = components['schemas']['CreateParticipantRequest'];
-export type CreatePlatformAnnouncementRequest = components['schemas']['CreatePlatformAnnouncementRequest'];
 export type CreatePollRequest = components['schemas']['CreatePollRequest'];
 export type CreatePostRequest = components['schemas']['CreatePostRequest'];
 export type CreateStaffRequest = components['schemas']['CreateStaffRequest'];
@@ -6610,7 +6712,6 @@ export type ImageUploadRequest = components['schemas']['ImageUploadRequest'];
 export type ImageUploadTicket = components['schemas']['ImageUploadTicket'];
 export type InstitutionAdminDto = components['schemas']['InstitutionAdminDto'];
 export type InstitutionAdminResponse = components['schemas']['InstitutionAdminResponse'];
-export type InstitutionNoticeDto = components['schemas']['InstitutionNoticeDto'];
 export type InviteChildDto = components['schemas']['InviteChildDto'];
 export type InviteDto = components['schemas']['InviteDto'];
 export type InvitePreviewResponse = components['schemas']['InvitePreviewResponse'];
@@ -6684,14 +6785,17 @@ export type PickupPlanDto = components['schemas']['PickupPlanDto'];
 export type PickupPlanRequest = components['schemas']['PickupPlanRequest'];
 export type PickupPlanWho = components['schemas']['PickupPlanWho'];
 export type PlanDto = components['schemas']['PlanDto'];
-export type PlatformAnnouncementDto = components['schemas']['PlatformAnnouncementDto'];
 export type PlatformAuthResponse = components['schemas']['PlatformAuthResponse'];
+export type PlatformMessageDto = components['schemas']['PlatformMessageDto'];
+export type PlatformMessageRecipientDto = components['schemas']['PlatformMessageRecipientDto'];
 export type PlatformOrganizationDetailDto = components['schemas']['PlatformOrganizationDetailDto'];
 export type PlatformOrganizationDto = components['schemas']['PlatformOrganizationDto'];
 export type PlatformPaymentDto = components['schemas']['PlatformPaymentDto'];
 export type PlatformPaymentStatus = components['schemas']['PlatformPaymentStatus'];
 export type PlatformRole = components['schemas']['PlatformRole'];
 export type PlatformStaffMemberDto = components['schemas']['PlatformStaffMemberDto'];
+export type PlatformThreadDetailDto = components['schemas']['PlatformThreadDetailDto'];
+export type PlatformThreadDto = components['schemas']['PlatformThreadDto'];
 export type PlatformUserDto = components['schemas']['PlatformUserDto'];
 export type PollCommentDto = components['schemas']['PollCommentDto'];
 export type PollDto = components['schemas']['PollDto'];
@@ -6747,6 +6851,7 @@ export type SaveVaccinationRequest = components['schemas']['SaveVaccinationReque
 export type SendFeeReminderRequest = components['schemas']['SendFeeReminderRequest'];
 export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResponse'];
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
+export type SendPlatformMessageRequest = components['schemas']['SendPlatformMessageRequest'];
 export type SetEventCoverRequest = components['schemas']['SetEventCoverRequest'];
 export type SetFollowUpDoneRequest = components['schemas']['SetFollowUpDoneRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
@@ -7816,35 +7921,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecordAuditDto"][];
-                };
-            };
-            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getOrganizationNotices: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Başarılı */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["InstitutionNoticeDto"][];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -11870,6 +11946,101 @@ export interface operations {
             };
         };
     };
+    getPlatformInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ThreadDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformInboxThreadIdMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformInboxThreadIdMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     getFeesPeriods: {
         parameters: {
             query?: never;
@@ -15371,11 +15542,13 @@ export interface operations {
             };
         };
     };
-    getPlatformAnnouncements: {
+    getPlatformOrganizationsOrganizationIdMessageRecipients: {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                organizationId: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -15386,7 +15559,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlatformAnnouncementDto"][];
+                    "application/json": components["schemas"]["PlatformMessageRecipientDto"][];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -15400,7 +15573,38 @@ export interface operations {
             };
         };
     };
-    postPlatformAnnouncements: {
+    getPlatformThreads: {
+        parameters: {
+            query?: {
+                organizationId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformThreadDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformThreads: {
         parameters: {
             query?: never;
             header?: never;
@@ -15409,7 +15613,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreatePlatformAnnouncementRequest"];
+                "application/json": components["schemas"]["SendPlatformMessageRequest"];
             };
         };
         responses: {
@@ -15419,7 +15623,73 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PlatformAnnouncementDto"];
+                    "application/json": components["schemas"]["PlatformThreadDto"][];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    getPlatformThreadsThreadId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformThreadDetailDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPlatformThreadsThreadIdMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendMessageRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformMessageDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */

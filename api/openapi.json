@@ -1516,51 +1516,6 @@
                 }
             }
         },
-        "/api/organization/notices": {
-            "get": {
-                "operationId": "getOrganizationNotices",
-                "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN"
-                ],
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Platform ekibinin kuruma duyuruları",
-                "tags": [
-                    "Kurum"
-                ],
-                "description": "Roller: ADMIN",
-                "security": [
-                    {
-                        "bearer": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Başarılı",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/InstitutionNoticeDto"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "default": {
-                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/api/staff": {
             "get": {
                 "operationId": "getStaff",
@@ -8712,6 +8667,166 @@
                 }
             }
         },
+        "/api/platform-inbox": {
+            "get": {
+                "operationId": "getPlatformInbox",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Platform Yönetimi'nin size yazdığı konuşmalar (\"Platform · Sistem mesajı\"); Mesajlar modülü kapalı olsa da açık",
+                "tags": [
+                    "Mesaj"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ThreadDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform-inbox/{threadId}/messages": {
+            "get": {
+                "operationId": "getPlatformInboxThreadIdMessages",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Platform konuşmasının mesajları; okundu ve görüldü işaretlenir",
+                "tags": [
+                    "Mesaj"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "threadId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MessageDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPlatformInboxThreadIdMessages",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Platform Yönetimi'ne cevap yaz",
+                "tags": [
+                    "Mesaj"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "threadId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SendMessageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MessageDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/fees/periods": {
             "get": {
                 "operationId": "getFeesPeriods",
@@ -14854,19 +14969,33 @@
                 }
             }
         },
-        "/api/platform/announcements": {
+        "/api/platform/organizations/{organizationId}/message-recipients": {
             "get": {
-                "operationId": "getPlatformAnnouncements",
+                "operationId": "getPlatformOrganizationsOrganizationIdMessageRecipients",
                 "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurumlara yapılan duyurular",
+                "summary": "Mesaj yazılabilecek kurum yöneticileri: hesabı açık müdürler (ad, e-posta; çocuk verisi yok)",
                 "tags": [
                     "Platform Yönetimi"
                 ],
-                "description": "Platform Yönetimi oturumu gerekir",
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
                 "security": [
                     {
                         "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
                     }
                 ],
                 "responses": {
@@ -14877,7 +15006,63 @@
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/components/schemas/PlatformAnnouncementDto"
+                                        "$ref": "#/components/schemas/PlatformMessageRecipientDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/threads": {
+            "get": {
+                "operationId": "getPlatformThreads",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Kurum yöneticileriyle konuşmalar, son mesaja göre (okunmamış sayısıyla)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "organizationId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PlatformThreadDto"
                                     }
                                 }
                             }
@@ -14896,14 +15081,14 @@
                 }
             },
             "post": {
-                "operationId": "postPlatformAnnouncements",
+                "operationId": "postPlatformThreads",
                 "x-realm": "platform",
                 "x-kres-platform-roles": [
                     "ADMIN",
                     "SUPPORT"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurum yöneticilerine duyuru",
+                "summary": "Kurumun seçilen yöneticilerine mesaj: her yöneticiye ayrı konuşma, uygulamada \"Platform · Sistem mesajı\" olarak ve anlık bildirimle gider",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -14918,7 +15103,7 @@
                     "content": {
                         "application/json": {
                             "schema": {
-                                "$ref": "#/components/schemas/CreatePlatformAnnouncementRequest"
+                                "$ref": "#/components/schemas/SendPlatformMessageRequest"
                             }
                         }
                     }
@@ -14929,7 +15114,126 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PlatformAnnouncementDto"
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PlatformThreadDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/threads/{threadId}": {
+            "get": {
+                "operationId": "getPlatformThreadsThreadId",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Konuşma geçmişi; yöneticinin mesajları görüldü işaretlenir",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "threadId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformThreadDetailDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform/threads/{threadId}/messages": {
+            "post": {
+                "operationId": "postPlatformThreadsThreadIdMessages",
+                "x-realm": "platform",
+                "x-kres-platform-roles": [
+                    "ADMIN",
+                    "SUPPORT"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Konuşmaya yaz (alıcı hâlâ hesabı açık yönetici olmalı)",
+                "tags": [
+                    "Platform Yönetimi"
+                ],
+                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "threadId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SendMessageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PlatformMessageDto"
                                 }
                             }
                         }
@@ -17540,31 +17844,6 @@
                     "lastName"
                 ]
             },
-            "CreatePlatformAnnouncementRequest": {
-                "type": "object",
-                "properties": {
-                    "title": {
-                        "type": "string"
-                    },
-                    "body": {
-                        "type": "string"
-                    },
-                    "organizationId": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    }
-                },
-                "required": [
-                    "title",
-                    "body"
-                ]
-            },
             "CreatePollRequest": {
                 "type": "object",
                 "properties": {
@@ -19578,30 +19857,6 @@
                     "passwordMail"
                 ]
             },
-            "InstitutionNoticeDto": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    },
-                    "body": {
-                        "type": "string"
-                    },
-                    "publishedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    }
-                },
-                "required": [
-                    "id",
-                    "title",
-                    "body",
-                    "publishedAt"
-                ]
-            },
             "InviteChildDto": {
                 "type": "object",
                 "properties": {
@@ -20836,7 +21091,14 @@
                         "type": "string"
                     },
                     "senderRole": {
-                        "$ref": "#/components/schemas/Role"
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/Role"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     },
                     "body": {
                         "type": "string"
@@ -20844,6 +21106,20 @@
                     "createdAt": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "platform": {
+                        "type": "boolean"
+                    },
+                    "seenAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -20851,7 +21127,6 @@
                     "threadId",
                     "senderId",
                     "senderName",
-                    "senderRole",
                     "body",
                     "createdAt"
                 ]
@@ -21935,54 +22210,6 @@
                     "active"
                 ]
             },
-            "PlatformAnnouncementDto": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "title": {
-                        "type": "string"
-                    },
-                    "body": {
-                        "type": "string"
-                    },
-                    "organizationId": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "organizationName": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "publishedAt": {
-                        "type": "string",
-                        "format": "date-time"
-                    },
-                    "authorName": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "id",
-                    "title",
-                    "body",
-                    "publishedAt",
-                    "authorName"
-                ]
-            },
             "PlatformAuthResponse": {
                 "type": "object",
                 "properties": {
@@ -22001,6 +22228,74 @@
                     "token",
                     "expiresAt",
                     "user"
+                ]
+            },
+            "PlatformMessageDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "threadId": {
+                        "type": "string"
+                    },
+                    "fromPlatform": {
+                        "type": "boolean"
+                    },
+                    "senderName": {
+                        "type": "string"
+                    },
+                    "body": {
+                        "type": "string"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "seenAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "threadId",
+                    "fromPlatform",
+                    "senderName",
+                    "body",
+                    "createdAt"
+                ]
+            },
+            "PlatformMessageRecipientDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "displayName": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "displayName"
                 ]
             },
             "PlatformOrganizationDetailDto": {
@@ -22348,6 +22643,95 @@
                     "grantedPermissions",
                     "active",
                     "passwordSet"
+                ]
+            },
+            "PlatformThreadDetailDto": {
+                "type": "object",
+                "properties": {
+                    "thread": {
+                        "$ref": "#/components/schemas/PlatformThreadDto"
+                    },
+                    "messages": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/PlatformMessageDto"
+                        }
+                    }
+                },
+                "required": [
+                    "thread",
+                    "messages"
+                ]
+            },
+            "PlatformThreadDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "organizationId": {
+                        "type": "string"
+                    },
+                    "organizationName": {
+                        "type": "string"
+                    },
+                    "recipientId": {
+                        "type": "string"
+                    },
+                    "recipientName": {
+                        "type": "string"
+                    },
+                    "recipientEmail": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "recipientActive": {
+                        "type": "boolean"
+                    },
+                    "lastMessage": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "lastMessageAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "lastFromPlatform": {
+                        "type": "boolean"
+                    },
+                    "unreadCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "id",
+                    "organizationId",
+                    "organizationName",
+                    "recipientId",
+                    "recipientName",
+                    "recipientActive",
+                    "lastFromPlatform",
+                    "unreadCount"
                 ]
             },
             "PlatformUserDto": {
@@ -24071,6 +24455,28 @@
                     "body"
                 ]
             },
+            "SendPlatformMessageRequest": {
+                "type": "object",
+                "properties": {
+                    "organizationId": {
+                        "type": "string"
+                    },
+                    "recipientIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "body": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "organizationId",
+                    "recipientIds",
+                    "body"
+                ]
+            },
             "SetEventCoverRequest": {
                 "type": "object",
                 "properties": {
@@ -24885,6 +25291,9 @@
                                 "type": "null"
                             }
                         ]
+                    },
+                    "platform": {
+                        "type": "boolean"
                     }
                 },
                 "required": [

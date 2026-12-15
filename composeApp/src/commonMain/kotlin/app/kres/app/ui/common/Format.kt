@@ -30,6 +30,13 @@ object Format {
     /** 14 Aralık 2026 */
     fun date(date: LocalDate): String = "${date.dayOfMonth} ${monthName(date.monthNumber)} ${date.year}"
 
+    /** Mesajlaşmadaki gün ayracı: "Bugün", "Dün" ya da "14 Aralık 2026". */
+    fun chatDay(day: LocalDate, today: LocalDate): String = when (today.toEpochDays() - day.toEpochDays()) {
+        0 -> AppText.commonBugun()
+        1 -> AppText.messagesDun()
+        else -> date(day)
+    }
+
     /** 14 Aralık Pazartesi */
     fun dayWithName(date: LocalDate): String = "${date.dayOfMonth} ${monthName(date.monthNumber)} ${dayName(date.dayOfWeek)}"
 

@@ -52,6 +52,13 @@ import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
 import app.kres.app.ui.design.KButton
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.KIcon
+import androidx.compose.runtime.remember
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import kotlinx.datetime.Clock
 import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KresDims
@@ -73,11 +80,14 @@ import kotlin.time.Duration.Companion.seconds
 
 /**
  * Bir konuşmanın mesajları ve yazma alanı. Anlık bildirim (FCM) kurulana kadar ekran açıkken
- * [REFRESH] aralığıyla yenilenir; okumak konuşmayı sunucuda okundu işaretler.
+ * [REFRESH] aralığıyla yenilenir; okumak konuşmayı sunucuda okundu işaretler ve karşı tarafın mesajlarını görüldü yapar.
+ * Görünüm mesajlaşma uygulamalarındaki gibidir: gün ayracı (Bugün / Dün / tarih), her balonun altında saat, kendi
+ * mesajında gönderildi (tek tik) / görüldü (çift tik) işareti ve son kendi mesajının altında "Görüldü 14:32".
  */
 class ConversationViewModel(
     private val messages: MessagesRepository,
     private val threadId: String,
+    private val platform: Boolean = false,
 ) : ViewModel() {
     data class UiState(
         val messages: LoadState<List<MessageDto>> = LoadState.Loading,
@@ -100,7 +110,7 @@ class ConversationViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            val result = loadState { messages.messages(threadId) }
+            val result = loadState { if (platform) messages.platformMessages(threadId) else messages.messages(threadId) }
             // Yenileme hatası, ekrandaki mesajları silmesin.
             if (result is LoadState.Ready || _state.value.messages !is LoadState.Ready) _state.update { it.copy(messages = result) }
         }
@@ -113,7 +123,7 @@ class ConversationViewModel(
         if (text.isEmpty() || _state.value.sending) return
         _state.update { it.copy(sending = true) }
         viewModelScope.launch {
-            attempt { messages.send(threadId, text) }
+            attempt { if (platform) messages.replyPlatform(threadId, text) else messages.send(threadId, text) }
                 .onSuccess { sent ->
                     val list = _state.value.messages.valueOrNull.orEmpty() + sent
                     _state.update { it.copy(messages = LoadState.Ready(list), draft = "", sending = false) }
@@ -131,11 +141,12 @@ class ConversationViewModel(
 }
 
 @Composable
-fun ConversationScreen(container: AppContainer, access: Access, threadId: String, title: String, onBack: () -> Unit) {
-    val vm = viewModel(key = threadId) { ConversationViewModel(container.messagesRepository, threadId) }
+fun ConversationScreen(container: AppContainer, access: Access, threadId: String, title: String, onBack: () -> Unit, platform: Boolean = false) {
+    val vm = viewModel(key = threadId) { ConversationViewModel(container.messagesRepository, threadId, platform) }
     val state by vm.state.collectAsStateWithLifecycle()
     val myId = access.me.user.id
     val t = LocalSekerBulut.current
+    val today = remember(access.timeZone) { Clock.System.now().toLocalDateTime(access.timeZone).date }
 
     Page(
         title = title,
@@ -173,6 +184,7 @@ fun ConversationScreen(container: AppContainer, access: Access, threadId: String
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         if (items.isEmpty()) item { EmptyState(AppText.messagesIlkMesajiYazin()) }
+                        val lastMine = items.indexOfLast { it.senderId == myId }
                         itemsIndexed(items, key = { _, m -> m.id }) { index, m ->
                             val day = m.createdAt.toLocalDateTime(access.timeZone).date
                             val previousDay = items.getOrNull(index - 1)?.createdAt?.toLocalDateTime(access.timeZone)?.date
@@ -180,14 +192,14 @@ fun ConversationScreen(container: AppContainer, access: Access, threadId: String
                                 if (day != previousDay) {
                                     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                         Text(
-                                            Format.date(day),
+                                            Format.chatDay(day, today),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = t.muted,
                                             modifier = Modifier.background(t.surface2, RoundedCornerShape(percent = 50)).padding(horizontal = 12.dp, vertical = 4.dp),
                                         )
                                     }
                                 }
-                                Bubble(m, mine = m.senderId == myId, access = access)
+                                Bubble(m, mine = m.senderId == myId, access = access, showSeenTime = index == lastMine)
                             }
                         }
                     }
@@ -203,7 +215,7 @@ fun ConversationScreen(container: AppContainer, access: Access, threadId: String
  * biri (gönderenin tarafındaki alt köşe) daha az yuvarlak. En fazla satırın %82'si genişlikte.
  */
 @Composable
-private fun Bubble(message: MessageDto, mine: Boolean, access: Access) {
+private fun Bubble(message: MessageDto, mine: Boolean, access: Access, showSeenTime: Boolean) {
     val t = LocalSekerBulut.current
     val b = LocalBrand.current
     val shape = if (mine) RoundedCornerShape(18.dp, 18.dp, 6.dp, 18.dp) else RoundedCornerShape(18.dp, 18.dp, 18.dp, 6.dp)
@@ -218,15 +230,51 @@ private fun Bubble(message: MessageDto, mine: Boolean, access: Access) {
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            if (!mine) Text(message.senderName, style = KresType.link, color = b.ink)
+            if (!mine) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(message.senderName, style = KresType.link, color = b.ink)
+                    // Platform Yönetimi'nin mesajı: kişi değil, sistem mesajı.
+                    if (message.platform) Badge(AppText.messagesSistemMesaji(), BadgeKind.Info)
+                }
+            }
             Text(message.body, style = MaterialTheme.typography.bodyLarge, color = fg)
-            Text(
-                Format.time(message.createdAt, access.timeZone),
+            Row(
                 Modifier.align(Alignment.End),
-                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                color = fg.copy(alpha = 0.7f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(
+                    Format.time(message.createdAt, access.timeZone),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                    color = fg.copy(alpha = 0.7f),
+                )
+                if (mine) Ticks(seen = message.seenAt != null, sentColor = fg.copy(alpha = 0.7f), seenColor = b.soft)
+            }
+        }
+    }
+    val seenAt = message.seenAt
+    if (mine && showSeenTime && seenAt != null) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+            Text(
+                AppText.messagesGorulduSaat(Format.time(seenAt, access.timeZone)),
+                style = MaterialTheme.typography.bodySmall,
+                color = t.muted,
+                modifier = Modifier.padding(end = 4.dp),
             )
         }
+    }
+}
+
+/** Gönderildi (tek tik) / görüldü (çift tik, marka tonunda). Ekran okuyucu durumu metin olarak okur. */
+@Composable
+private fun Ticks(seen: Boolean, sentColor: androidx.compose.ui.graphics.Color, seenColor: androidx.compose.ui.graphics.Color) {
+    val label = if (seen) AppText.messagesGoruldu() else AppText.messagesGonderildi()
+    Row(
+        Modifier.clearAndSetSemantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy((-9).dp),
+    ) {
+        KIcon(KI.Check, size = 15.dp, color = if (seen) seenColor else sentColor)
+        if (seen) KIcon(KI.Check, size = 15.dp, color = seenColor)
     }
 }
 

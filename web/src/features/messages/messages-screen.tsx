@@ -8,12 +8,13 @@ import type { MessageDto, ThreadDto } from "@/api/schema";
 import { useSession } from "@/components/app/session-context";
 import { isGuardian } from "@/lib/access";
 import { api, unwrap } from "@/lib/api/client";
-import { dateIn, formatDate, formatDateTime, formatTime, fullName } from "@/lib/format";
+import { formatDateTime, fullName } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Empty, ErrorNotice, QueryView } from "@/components/ui/feedback";
 import { bareControl } from "@/components/ui/form";
 import { moduleColor } from "@/components/ui/icon";
-import { BarButton, PageHeader } from "@/components/ui/layout";
+import { Badge, BarButton, PageHeader } from "@/components/ui/layout";
+import { BubbleMeta, SeenLine, bubbleStyle, dayBreaks } from "./chat-parts";
 import { Avatar } from "@/components/ui/remote-image";
 import { Sheet } from "@/components/ui/sheet";
 
@@ -24,7 +25,9 @@ const messagesKey = (threadId: string) => ["thread-messages", threadId] as const
 const OPEN_THREAD_REFRESH_MS = 15_000;
 const MAX_LENGTH = 4000;
 
-const threadTitle = (t: ThreadDto, guardian: boolean) => (guardian ? `${t.participantName} · öğretmenler` : `${t.guardianName} · ${t.participantName}`);
+/** Platform Yönetimi'nin konuşması "Platform · Sistem mesajı"; personel ↔ personel konuşmasında karşıdaki kişi. */
+const threadTitle = (t: ThreadDto, guardian: boolean) =>
+  t.platform ? "Platform · Sistem mesajı" : t.direct ? (t.peerName ?? "") : guardian ? `${t.participantName} · öğretmenler` : `${t.guardianName} · ${t.participantName}`;
 
 /**
  * Öğretmen ↔ veli birebir mesajlaşma. Konuşma bir çocuk ve bir veli içindir; çocuğun sınıfındaki öğretmenler ve
@@ -97,16 +100,17 @@ function ThreadList({ threads, guardian, onSelect }: { threads: ThreadDto[]; gua
   return (
     <ul className="list">
       {threads.map((t) => {
-        const name = guardian ? t.participantName : `${t.guardianName} · ${t.participantName}`;
+        const name = guardian && !t.platform && !t.direct ? t.participantName : threadTitle(t, guardian);
         return (
           <li key={t.id}>
             <button type="button" onClick={() => onSelect(t.id)} className={`tile${t.unreadCount > 0 ? " unread" : ""}`} style={{ paddingLeft: 20 }}>
-              <Avatar name={guardian ? t.participantName : t.guardianName} />
+              <Avatar name={t.platform ? "Platform" : t.direct ? (t.peerName ?? "") : guardian ? t.participantName : t.guardianName} />
               <span className="tile-tx min-w-0">
                 <b>{name}</b>
                 {t.lastMessage && <small className="truncate">{t.lastMessage}</small>}
               </span>
               <span className="tile-end" style={{ display: "grid", justifyItems: "end", alignSelf: "start", gap: 6 }}>
+                {t.platform && <Badge tone="brand">Sistem mesajı</Badge>}
                 {t.lastMessageAt && <small>{formatDateTime(t.lastMessageAt, timeZone)}</small>}
                 {t.unreadCount > 0 && (
                   <span className="badge" style={{ background: "var(--brand)", color: "var(--on-brand)" }}>
@@ -179,38 +183,35 @@ function Conversation({ threadId }: { threadId: string }) {
   );
 }
 
-/** Sohbet balonları: kendi mesajın sağda marka renginde, karşı tarafınki solda beyaz. */
+/**
+ * Sohbet balonları: kendi mesajın sağda marka renginde, karşı tarafınki solda beyaz. Gün ayracı (Bugün / Dün / tarih),
+ * her balonun altında saat, kendi mesajında gönderildi / görüldü işareti ve son kendi mesajının altında görülme saati.
+ */
 function MessageList({ messages }: { messages: MessageDto[] }) {
   const { me, timeZone } = useSession();
   const end = useRef<HTMLDivElement>(null);
   useEffect(() => end.current?.scrollIntoView({ block: "end" }), [messages.length]);
   if (messages.length === 0) return <p className="note py-6 text-center">İlk mesajı yazın.</p>;
+  const breaks = dayBreaks(messages, timeZone);
+  const lastMine = messages.findLastIndex((m) => m.senderId === me.user.id);
   return (
     <div className="grid gap-2.5" aria-live="polite">
       {messages.map((m, i) => {
-        const day = dateIn(m.createdAt, timeZone);
-        const showDay = i === 0 || day !== dateIn(messages[i - 1].createdAt, timeZone);
         const mine = m.senderId === me.user.id;
-        const bubble: CSSProperties = {
-          justifySelf: mine ? "end" : "start",
-          maxWidth: "82%",
-          padding: "10px 14px",
-          borderRadius: mine ? "18px 18px 6px 18px" : "18px 18px 18px 6px",
-          background: mine ? "var(--brand)" : "var(--surface)",
-          color: mine ? "var(--on-brand)" : "var(--ink)",
-          boxShadow: "var(--sh)",
-          border: "var(--bw) solid var(--bc)",
-        };
         return (
           <div key={m.id} className="grid gap-2.5">
-            {showDay && <p className="note text-center font-bold">{formatDate(day)}</p>}
-            <div style={bubble}>
-              {!mine && <small className="block font-extrabold opacity-70">{m.senderName}</small>}
+            {breaks.has(i) && <p className="note text-center font-bold">{breaks.get(i)}</p>}
+            <div style={bubbleStyle(mine)}>
+              {!mine && (
+                <small className="flex items-center gap-1.5 font-extrabold" style={{ opacity: 0.8 }}>
+                  {m.senderName}
+                  {m.platform && <Badge tone="brand">Sistem mesajı</Badge>}
+                </small>
+              )}
               <p className="whitespace-pre-line break-words">{m.body}</p>
-              <small className="block text-right" style={{ opacity: 0.7 }}>
-                {formatTime(m.createdAt, timeZone)}
-              </small>
+              <BubbleMeta createdAt={m.createdAt} mine={mine} seenAt={m.seenAt} timeZone={timeZone} />
             </div>
+            {i === lastMine && m.seenAt && <SeenLine seenAt={m.seenAt} timeZone={timeZone} />}
           </div>
         );
       })}

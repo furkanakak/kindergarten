@@ -39,7 +39,7 @@ export function usePlatformSession(): PlatformSession {
 const navigation: { href: string; label: string; icon: IconName; endpoint: Endpoint }[] = [
   { href: "/platform", label: "Kurumlar", icon: "home", endpoint: "GET /api/platform/organizations" },
   { href: "/platform/paketler", label: "Paketler", icon: "star", endpoint: "GET /api/platform/plans" },
-  { href: "/platform/duyurular", label: "Duyurular", icon: "ann", endpoint: "GET /api/platform/announcements" },
+  { href: "/platform/mesajlar", label: "Mesajlar", icon: "send", endpoint: "GET /api/platform/threads" },
   { href: "/platform/odemeler", label: "Ödemeler", icon: "fee", endpoint: "GET /api/platform/payments" },
   { href: "/platform/talepler", label: "Talepler / İletişim", icon: "form", endpoint: "GET /api/platform/contact-requests" },
   { href: "/platform/metinler", label: "Diller ve metinler", icon: "msg", endpoint: "GET /api/platform/languages" },
@@ -49,8 +49,8 @@ const navigation: { href: string; label: string; icon: IconName; endpoint: Endpo
 
 /**
  * Platform Yönetimi çerçevesi: bizim ekibin paneli. Kurumların ticari durumu, paketler, kullanım sayıları,
- * destek işleri ve ödeme takibi. Çocuk, veli, fotoğraf, rapor, sağlık ya da mesaj verisi burada yoktur; sunucu da
- * platform oturumuna bu verileri vermez.
+ * destek işleri, kurum yöneticileriyle mesajlaşma ve ödeme takibi. Çocuk, veli, fotoğraf, rapor, sağlık ya da kurum
+ * içi mesaj verisi burada yoktur; sunucu da platform oturumuna bu verileri vermez.
  */
 export function PlatformShell({ children }: { children: ReactNode }) {
   use(browser("Platform oturumu httpOnly çerezde; kullanıcı bilgisi tarayıcıda /bff üzerinden yüklenir."));

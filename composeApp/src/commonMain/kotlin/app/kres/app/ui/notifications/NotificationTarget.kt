@@ -9,6 +9,7 @@ import app.kres.app.ui.homework.HomeworkDetailRoute
 import app.kres.app.ui.homework.showHomework
 import app.kres.shared.model.NotificationDto
 import app.kres.shared.model.NotificationType
+import app.kres.shared.i18n.AppText
 
 /**
  * Bildirime dokununca açılacak ekran; yoksa `null` (bildirim yalnızca okundu işaretlenir).
@@ -17,6 +18,7 @@ import app.kres.shared.model.NotificationType
  */
 fun notificationRoute(item: NotificationDto, access: Access): Any? = when (NotificationType.fromWire(item.type)) {
     NotificationType.MESSAGE -> item.data["threadId"]?.takeIf { access.showMessages }?.let { ConversationRoute(it) }
+    NotificationType.PLATFORM_MESSAGE -> item.data["threadId"]?.takeIf { access.showPlatformMessages }?.let { ConversationRoute(it, AppText.messagesPlatformBaslik(), platform = true) }
     NotificationType.POLL -> PollsRoute.takeIf { access.showPolls }
     NotificationType.MEDICATION_GIVEN -> ChildMedicationsRoute.takeIf { access.showChildMedications }
     NotificationType.FEE_REMINDER -> OwnFeesRoute.takeIf { access.showOwnFees }

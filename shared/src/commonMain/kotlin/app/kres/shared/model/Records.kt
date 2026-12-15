@@ -241,12 +241,3 @@ data class PasswordResetSentResponse(val maskedEmail: String, val message: Strin
 @Serializable
 data class ForgotPasswordRequest(val email: String)
 
-// ---------- Platform duyurusu (Kurum Paneli'nde görünür) ----------
-
-@Serializable
-data class InstitutionNoticeDto(
-    val id: String,
-    val title: String,
-    val body: String,
-    val publishedAt: Instant,
-)

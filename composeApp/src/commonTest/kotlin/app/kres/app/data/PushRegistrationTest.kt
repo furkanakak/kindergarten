@@ -44,4 +44,13 @@ class PushRegistrationTest {
         runCurrent()
         assertEquals(listOf(RegisterDeviceRequest("abc", "android")), sent)
     }
+
+    @Test
+    fun `yonetici hesabi platform mesaji icin cihaz kaydeder`() = runTest {
+        val sent = mutableListOf<RegisterDeviceRequest>()
+        val session = MutableStateFlow<SessionState>(SessionState.SignedIn(Access(Fixtures.me(Role.ADMIN))))
+        PushRegistration({ PushToken("abc", "android") }) { sent += it }.start(session, backgroundScope)
+        runCurrent()
+        assertEquals(listOf(RegisterDeviceRequest("abc", "android")), sent)
+    }
 }

@@ -153,10 +153,6 @@ class DemoSeeder(private val s: Services) {
                 val membership = AccountStore.addMembership(ayse[Accounts.id], trialOrg, Role.GUARDIAN, "Ayşe Çelik", "veli@papatya.test", null, now + 1.minutes)
                 Guardianships.insert { it[userId] = membership; it[participantId] = child; it[relation] = "Anne" }
             }
-            PlatformAnnouncements.insert {
-                it[id] = UUID.randomUUID(); it[title] = "Aşı takibi modülü yayında"; it[authorId] = platformAdmin; it[publishedAt] = now
-                it[body] = "Veliler çocuklarının aşı kartını uygulamadan girebilir. Modülü Ayarlar › Modüller bölümünden açıp kapatabilirsiniz."
-            }
             PlatformBilling.ensurePeriods(now)
         }
     }

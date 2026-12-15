@@ -385,6 +385,12 @@ object AppText {
     val messagesOgretmeneYaz = TextKey("messages.ogretmene_yaz", "Öğretmene yaz")
     val messagesSecilecekKimseYok = TextKey("messages.secilecek_kimse_yok", "Seçilecek kimse yok")
     val messagesVeliyeYaz = TextKey("messages.veliye_yaz", "Veliye yaz")
+    val messagesPlatformBaslik = TextKey("messages.platform_baslik", "Platform · Sistem mesajı")
+    val messagesSistemMesaji = TextKey("messages.sistem_mesaji", "Sistem mesajı")
+    val messagesGonderildi = TextKey("messages.gonderildi", "Gönderildi")
+    val messagesGoruldu = TextKey("messages.goruldu", "Görüldü")
+    val messagesGorulduSaat = TextKey("messages.goruldu_saat", "Görüldü {0}")
+    val messagesDun = TextKey("messages.dun", "Dün")
 
     // ---- more ----
     val moreDaha = TextKey("more.daha", "Daha")
@@ -1209,6 +1215,12 @@ object AppText {
             messagesOgretmeneYaz,
             messagesSecilecekKimseYok,
             messagesVeliyeYaz,
+            messagesPlatformBaslik,
+            messagesSistemMesaji,
+            messagesGonderildi,
+            messagesGoruldu,
+            messagesGorulduSaat,
+            messagesDun,
             moreDaha,
             moreDavetKoduylaCocukEkle,
             moreDavetKoduAciklama,

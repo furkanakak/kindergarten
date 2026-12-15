@@ -28,7 +28,17 @@ enum class NotificationCategory(val title: String) {
     INSTITUTION("Kurum"),
 }
 
-enum class NotificationType(val wire: String, val title: String, val dataKeys: List<String>, val category: NotificationCategory) {
+/**
+ * [toStaff]: personel üyeliğine de anlık bildirim olarak gider. Kurum tarafının bildirim alanı (kutusu) yoktur; bu türler
+ * yalnızca anlık bildirimdir. Şimdilik tek tür: Platform Yönetimi'nin kurum yöneticisine mesajı.
+ */
+enum class NotificationType(
+    val wire: String,
+    val title: String,
+    val dataKeys: List<String>,
+    val category: NotificationCategory,
+    val toStaff: Boolean = false,
+) {
     ANNOUNCEMENT("announcement", "Yeni duyuru", listOf("announcementId"), NotificationCategory.COMMUNITY),
     EVENT("event", "Yeni etkinlik", listOf("eventId"), NotificationCategory.COMMUNITY),
     POLL("poll", "Yeni anket", listOf("pollId"), NotificationCategory.COMMUNITY),
@@ -51,6 +61,8 @@ enum class NotificationType(val wire: String, val title: String, val dataKeys: L
     MEETING("meeting", "Görüşme", listOf("participantId", "meetingId"), NotificationCategory.COMMUNITY),
     /** Sınıfın haftalık ders programı yayınlandı ya da değişti. */
     LESSON_PLAN("lesson_plan", "Ders programı", listOf("groupId", "weekStart"), NotificationCategory.COMMUNITY),
+    /** Platform Yönetimi kurum yöneticisine (müdür) uygulama içi mesaj yazdı; dokununca konuşma açılır. */
+    PLATFORM_MESSAGE("platform_message", "Platform · Sistem mesajı", listOf("threadId"), NotificationCategory.MESSAGES, toStaff = true),
     ;
 
     companion object {

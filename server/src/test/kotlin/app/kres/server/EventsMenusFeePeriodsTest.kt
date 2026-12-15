@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.hours
 
 /**
  * Daha önce testi olmayan uç noktalar: etkinlik takvimi ve izin formu, aylık yemek listesi, ek aidat dönemi ve eski
- * "ödendi işaretle" uç noktası, platform ekibinin kuruma duyuruları.
+ * "ödendi işaretle" uç noktası.
  */
 class EventsMenusFeePeriodsTest {
 
@@ -267,23 +267,5 @@ class EventsMenusFeePeriodsTest {
         assertEquals(200, send("DELETE", "/api/handovers/${record.str("id")}", elif, "").status.value)
         assertTrue(json(get("/api/participants/$id/handovers", veli)).arr.none { it.str("id") == record.str("id") })
         assertEquals(404, send("DELETE", "/api/handovers/${record.str("id")}", elif, "").status.value)
-    }
-
-    // ---------- Platform duyurusu ----------
-
-    @Test
-    fun `platform duyurusu kurum yoneticisinde gorunur, ogretmen goremez`() = TestServer.run {
-        val admin = login("mudur@papatya.test")
-        val orgId = json(get("/api/me", admin)).jsonObject.getValue("organization").str("id")
-        val platform = platformLogin("platform@kres.test")
-        val notice = json(send("POST", "/api/platform/announcements", platform,
-            """{"title":"Bakım çalışması","body":"Pazar 03.00'te kısa bakım.","organizationId":"$orgId"}"""))
-
-        val notices = json(get("/api/organization/notices", admin)).arr
-        assertEquals("Pazar 03.00'te kısa bakım.", notices.single { it.str("id") == notice.str("id") }.str("body"))
-        // Kurum tarafının bildirim alanı yok: duyuru bildirim olarak gitmez, kurum duyurularında görülür.
-        assertEquals(403, get("/api/notifications", admin).status.value)
-        assertEquals(403, get("/api/organization/notices", login("elif@papatya.test")).status.value)
-        assertEquals(403, get("/api/organization/notices", login("veli@papatya.test")).status.value)
     }
 }

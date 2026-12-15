@@ -432,38 +432,6 @@ fun ApiRegistry.platformFeature(s: Services) {
         }
     }
 
-    // ---------- Duyurular ----------
-
-    handle(PlatformApi.announcements) {
-        dbQuery {
-            val rows = PlatformAnnouncements.selectAll().orderBy(PlatformAnnouncements.publishedAt, SortOrder.DESC).limit(200).toList()
-            val orgs = organizationNames(rows.mapNotNull { it[PlatformAnnouncements.orgId] })
-            val authors = platformUserNames(rows.map { it[PlatformAnnouncements.authorId] })
-            rows.map { it.toAnnouncementDto(orgs, authors) }
-        }
-    }
-
-    handle(PlatformApi.createAnnouncement) {
-        val req = body
-        ensure(req.title.isNotBlank() && req.body.isNotBlank()) { "Başlık ve metin gerekli" }
-        dbQuery {
-            val orgId = req.organizationId?.let { requireOrganization(parseUuid(it, "organizationId")) }
-            val id = UUID.randomUUID()
-            PlatformAnnouncements.insert {
-                it[PlatformAnnouncements.id] = id
-                it[title] = req.title.trim()
-                it[body] = req.body.trim()
-                it[PlatformAnnouncements.orgId] = orgId
-                it[authorId] = platform.principal.userId
-                it[publishedAt] = s.clock.now()
-            }
-            audit(s, platform, "announcement.create", orgId, "Duyuru: ${req.title.trim()}")
-            // Kuruma bildirim gitmez: kurum tarafının bildirim alanı yok (platform kurumla uygulama içi mesajlaşmayla konuşur).
-            val row = PlatformAnnouncements.selectAll().where { PlatformAnnouncements.id eq id }.single()
-            row.toAnnouncementDto(organizationNames(listOfNotNull(orgId)), mapOf(platform.principal.userId to platform.displayName))
-        }
-    }
-
     // ---------- Ödemeler ----------
     // Fatura kesilmez, ödeme entegrasyonu yoktur: kurum havale / EFT yapar, finans dönemi elle işaretler.
 
@@ -606,16 +574,6 @@ private fun platformUserNames(ids: Collection<UUID>): Map<UUID, String> =
     if (ids.isEmpty()) emptyMap()
     else PlatformUsers.select(PlatformUsers.id, PlatformUsers.displayName).where { PlatformUsers.id inList ids.toSet() }
         .associate { it[PlatformUsers.id] to it[PlatformUsers.displayName] }
-
-private fun ResultRow.toAnnouncementDto(orgs: Map<UUID, String>, authors: Map<UUID, String>) = PlatformAnnouncementDto(
-    id = this[PlatformAnnouncements.id].toString(),
-    title = this[PlatformAnnouncements.title],
-    body = this[PlatformAnnouncements.body],
-    organizationId = this[PlatformAnnouncements.orgId]?.toString(),
-    organizationName = this[PlatformAnnouncements.orgId]?.let(orgs::get),
-    publishedAt = this[PlatformAnnouncements.publishedAt],
-    authorName = authors[this[PlatformAnnouncements.authorId]].orEmpty(),
-)
 
 private val MONTH_NAMES = listOf("Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık")
 
