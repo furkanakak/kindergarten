@@ -105,6 +105,15 @@ body {
   outline-offset: 2px;
 }
 
+/* Yazı alanları odağı halka/outline ile değil, kenarlık rengiyle gösterir (kalınlık değişmez; bkz. seker-bulut.css `.fld`
+   ve form.tsx). Bu kural katmansızdır: yukarıdaki genel outline, katmandaki `.fld { outline: none }` kuralını ezip alanların
+   çevresine ikinci bir çerçeve çiziyordu. Onay kutusu, radyo ve dosya seçici genel outline'ı korur. */
+input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
 /* Başlıklar Baloo 2 (Şeker Bulut); metin Nunito. `font-heading` sınıfı başka yerlerde de kullanılabilir. */
 @layer base {
   h1, h2, h3, h4 {
