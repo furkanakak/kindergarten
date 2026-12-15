@@ -223,6 +223,7 @@ fun Application.kresModule(s: Services) {
         announcementReadsFeature(s)
         lessonPlanFeature(s)
         messagesFeature(s)
+        platformInboxFeature(s)
         feesFeature(s)
         notificationsFeature(s)
         vaccinationsFeature(s)

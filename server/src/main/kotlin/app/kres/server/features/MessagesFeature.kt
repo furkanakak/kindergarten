@@ -145,6 +145,60 @@ fun ApiRegistry.messagesFeature(s: Services) {
 }
 
 /**
+ * Platform Yönetimi'nin yöneticiye konuşmaları, Mesajlar modülünden bağımsız: modül veli / personel mesajlaşmasını
+ * açıp kapatır; platformun kuruma tek kanalı bu olduğu için alıcı yönetici modül kapalıyken de görür ve cevap yazar.
+ * Konuşmayı yalnızca alıcı görür (aynı [visibleThreads] kuralı); modül açıkken aynı konuşma /api/threads'te de vardır.
+ */
+fun ApiRegistry.platformInboxFeature(s: Services) {
+
+    handle(Api.platformInbox) {
+        dbQuery {
+            val rows = Threads.selectAll().where { (Threads.orgId eq user.orgId) and (Threads.platformRecipientId eq user.userId) }.toList()
+            threadDtos(user, rows).sortedByDescending { it.lastMessageAt }
+        }
+    }
+
+    handle(Api.platformInboxMessages) {
+        val threadId = pathId("threadId")
+        dbQuery {
+            val thread = requireInboxThread(user, threadId)
+            val now = s.clock.now()
+            markSeen(thread, user, now)
+            val rows = Messages.selectAll().where { Messages.threadId eq threadId }.orderBy(Messages.createdAt).toList()
+            markRead(threadId, user.userId, now)
+            messageDtos(rows)
+        }
+    }
+
+    handle(Api.replyPlatformInbox) {
+        val threadId = pathId("threadId")
+        val text = body.body.trim()
+        ensure(text.isNotEmpty()) { "Mesaj boş olamaz" }
+        ensure(text.length <= 4000) { "Mesaj en fazla 4000 karakter olabilir" }
+        // Platform tarafına anlık bildirim gitmez; panel okunmamış sayısını gösterir.
+        dbQuery {
+            val thread = requireInboxThread(user, threadId)
+            val id = UUID.randomUUID()
+            val now = s.clock.now()
+            Messages.insert {
+                it[Messages.id] = id
+                it[Messages.threadId] = threadId
+                it[senderId] = user.userId
+                it[Messages.body] = text
+                it[createdAt] = now
+            }
+            markRead(threadId, user.userId, now)
+            markSeen(thread, user, now)
+            messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single()
+        }
+    }
+}
+
+private fun requireInboxThread(user: UserPrincipal, threadId: UUID): ResultRow =
+    Threads.selectAll().where { (Threads.id eq threadId) and (Threads.orgId eq user.orgId) and (Threads.platformRecipientId eq user.userId) }
+        .singleOrNull() ?: notFound("Konuşma bulunamadı")
+
+/**
  * Veli kendi konuşmalarını görür. Öğretmen kapsamındaki çocukların sınıf konuşmalarını, müdür bunlara ek olarak
  * birebir konuşmaları da görür; diğer personel yalnızca kendi birebir konuşmalarını.
  */

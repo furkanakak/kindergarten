@@ -174,7 +174,7 @@ fun MainShell(container: AppContainer, access: Access) {
     val back: () -> Unit = { navController.popBackStack() }
     val openMedia: (MediaDto) -> Unit = { navController.navigate(it.toViewerRoute(access.timeZone)) }
     // Kişi ekranlarındaki "Mesaj gönder": konuşma açılır, geri dönünce kişinin ekranına dönülür.
-    val openThread: (ThreadDto) -> Unit = { navController.navigate(ConversationRoute(it.id, it.titleFor(access))) }
+    val openThread: (ThreadDto) -> Unit = { navController.navigate(ConversationRoute(it.id, it.titleFor(access), it.platform)) }
     // Bir hedef sekmeyse sekmeye geçilir (yığın büyümez), değilse sayfa açılır.
     val go: (Any) -> Unit = { route ->
         val tab = tabs.firstOrNull { it.route == route }
@@ -226,7 +226,7 @@ fun MainShell(container: AppContainer, access: Access) {
             }
             composable<ConversationRoute> { entry ->
                 val route = entry.toRoute<ConversationRoute>()
-                ConversationScreen(container, access, route.threadId, route.title, onBack = back)
+                ConversationScreen(container, access, route.threadId, route.title, onBack = back, platform = route.platform)
             }
             composable<NotificationsRoute> {
                 NotificationsScreen(container, access, onBack = back.takeIf { currentTab != Tab.NOTIFICATIONS }, onNavigate = go)
@@ -412,7 +412,7 @@ private data class Quick(val icon: KI, val label: String, val route: Any)
 
 /** Hızlı işlemler: her biri menüde ya da bir kartta da açılır; burada yalnız kısayol. */
 private fun quickActionsFor(access: Access): List<Quick> = buildList {
-    if (access.showMessages) add(Quick(KI.Msg, AppText.commonMesajlar(), MessagesRoute))
+    if (access.showMessagesEntry) add(Quick(KI.Msg, AppText.commonMesajlar(), MessagesRoute))
     if (access.isGuardian) {
         if (access.showChildMedications) add(Quick(KI.Med, AppText.commonIlacTalimatlari(), ChildMedicationsRoute))
         if (access.has(app.kres.shared.model.Feature.HANDOVER) && access.showChildToday) add(Quick(KI.Pick, AppText.classroomTeslim(), ChildPickupRoute))

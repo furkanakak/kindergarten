@@ -8667,6 +8667,166 @@
                 }
             }
         },
+        "/api/platform-inbox": {
+            "get": {
+                "operationId": "getPlatformInbox",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Platform Yönetimi'nin size yazdığı konuşmalar (\"Platform · Sistem mesajı\"); Mesajlar modülü kapalı olsa da açık",
+                "tags": [
+                    "Mesaj"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/ThreadDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/platform-inbox/{threadId}/messages": {
+            "get": {
+                "operationId": "getPlatformInboxThreadIdMessages",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Platform konuşmasının mesajları; okundu ve görüldü işaretlenir",
+                "tags": [
+                    "Mesaj"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "threadId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MessageDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postPlatformInboxThreadIdMessages",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Platform Yönetimi'ne cevap yaz",
+                "tags": [
+                    "Mesaj"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "threadId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SendMessageRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MessageDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/fees/periods": {
             "get": {
                 "operationId": "getFeesPeriods",

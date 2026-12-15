@@ -82,7 +82,8 @@ import kotlinx.serialization.Serializable
 )
 
 /** Bir konuşma. Başlık listeden taşınır; konuşma bildirimden açılırsa genel başlık kullanılır. */
-@Serializable data class ConversationRoute(val threadId: String, val title: String = "Mesajlar")
+/** [platform]: Platform Yönetimi konuşması; Mesajlar modülünden bağımsız uçlardan okunur ve cevaplanır. */
+@Serializable data class ConversationRoute(val threadId: String, val title: String = "Mesajlar", val platform: Boolean = false)
 
 /** Bir çocuğun aidat geçmişi (personel, aidat izni): bütün ayların borçları. */
 @Serializable data class ChildFeesRoute(val participantId: String, val name: String)

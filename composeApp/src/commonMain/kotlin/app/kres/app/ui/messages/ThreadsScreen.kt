@@ -98,7 +98,8 @@ class ThreadsViewModel(
 
     fun load() {
         viewModelScope.launch {
-            val result = loadState { messages.threads() }
+            // Mesajlar modülü kapalıysa yöneticiye yalnızca Platform Yönetimi konuşmaları gelir.
+            val result = loadState { if (access.showMessages) messages.threads() else messages.platformThreads() }
             _state.update { it.copy(threads = result) }
         }
     }

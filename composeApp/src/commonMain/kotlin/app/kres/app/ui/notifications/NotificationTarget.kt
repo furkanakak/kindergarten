@@ -18,7 +18,7 @@ import app.kres.shared.i18n.AppText
  */
 fun notificationRoute(item: NotificationDto, access: Access): Any? = when (NotificationType.fromWire(item.type)) {
     NotificationType.MESSAGE -> item.data["threadId"]?.takeIf { access.showMessages }?.let { ConversationRoute(it) }
-    NotificationType.PLATFORM_MESSAGE -> item.data["threadId"]?.takeIf { access.showMessages }?.let { ConversationRoute(it, AppText.messagesPlatformBaslik()) }
+    NotificationType.PLATFORM_MESSAGE -> item.data["threadId"]?.takeIf { access.showPlatformMessages }?.let { ConversationRoute(it, AppText.messagesPlatformBaslik(), platform = true) }
     NotificationType.POLL -> PollsRoute.takeIf { access.showPolls }
     NotificationType.MEDICATION_GIVEN -> ChildMedicationsRoute.takeIf { access.showChildMedications }
     NotificationType.FEE_REMINDER -> OwnFeesRoute.takeIf { access.showOwnFees }

@@ -449,6 +449,17 @@ object Api {
     val threadMessages = get<List<MessageDto>>("/api/threads/{threadId}/messages", "Mesaj", "Mesajlar, eskiden yeniye; okundu işaretlenir", feature = MESSAGES)
     val sendMessage = send<SendMessageRequest, MessageDto>(HttpVerb.POST, "/api/threads/{threadId}/messages", "Mesaj", "Mesaj gönder", feature = MESSAGES)
 
+    // ---- Platform Yönetimi'nin yöneticiye mesajları (Mesajlar modülüne bağlı değil: platformun kuruma tek kanalı) ----
+    val platformInbox = get<List<ThreadDto>>(
+        "/api/platform-inbox", "Mesaj", "Platform Yönetimi'nin size yazdığı konuşmalar (\"Platform · Sistem mesajı\"); Mesajlar modülü kapalı olsa da açık", ADMIN_ONLY,
+    )
+    val platformInboxMessages = get<List<MessageDto>>(
+        "/api/platform-inbox/{threadId}/messages", "Mesaj", "Platform konuşmasının mesajları; okundu ve görüldü işaretlenir", ADMIN_ONLY,
+    )
+    val replyPlatformInbox = send<SendMessageRequest, MessageDto>(
+        HttpVerb.POST, "/api/platform-inbox/{threadId}/messages", "Mesaj", "Platform Yönetimi'ne cevap yaz", ADMIN_ONLY,
+    )
+
     // ---- Aidat (FEES izni: müdür, muhasebe) ----
     val feePeriods = get<List<FeePeriodDto>>("/api/fees/periods", "Aidat", "Aidat dönemleri", permission = Permission.FEES, feature = FEES)
     val createFeePeriod = send<CreateFeePeriodRequest, FeePeriodDto>(HttpVerb.POST, "/api/fees/periods", "Aidat", "Dönem aç; tüm aktif çocuklara borç yazılır", permission = Permission.FEES, feature = FEES)
@@ -544,6 +555,7 @@ object Api {
         preRegistrationForm, submitPreRegistration, preRegistrations, approvePreRegistration, rejectPreRegistration,
         polls, createPoll, deletePoll, vote, pollVoters,
         threads, openThread, openDirectThread, threadMessages, sendMessage,
+        platformInbox, platformInboxMessages, replyPlatformInbox,
         feePeriods, createFeePeriod, feeCharges, setPayment, feeTemplates, sendFeeReminder, participantFees,
         recordPayment, cancelPayment, feePlans, saveFeePlan, endFeePlan, feeMonth, remindUnpaid,
         participantDevelopment, saveDevelopment, deleteDevelopment,

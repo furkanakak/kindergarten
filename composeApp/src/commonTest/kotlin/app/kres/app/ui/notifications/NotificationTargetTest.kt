@@ -29,9 +29,20 @@ class NotificationTargetTest {
     fun platformMessageOpensPlatformConversationForAdmin() {
         val access = Access(Fixtures.me(Role.ADMIN))
         assertEquals(
-            ConversationRoute("t9", app.kres.shared.i18n.AppText.messagesPlatformBaslik()),
+            ConversationRoute("t9", app.kres.shared.i18n.AppText.messagesPlatformBaslik(), platform = true),
             notificationRoute(notification("platform_message", mapOf("threadId" to "t9")), access),
         )
+        // Mesajlar modülü kapalıyken de platform konuşması açılır; kurum içi mesaj bildirimi açılmaz.
+        val moduleOff = Access(Fixtures.me(Role.ADMIN, features = app.kres.shared.model.Feature.entries - app.kres.shared.model.Feature.MESSAGES))
+        assertFalse(moduleOff.showMessages)
+        assertTrue(moduleOff.showPlatformMessages && moduleOff.showMessagesEntry)
+        assertEquals(
+            ConversationRoute("t9", app.kres.shared.i18n.AppText.messagesPlatformBaslik(), platform = true),
+            notificationRoute(notification("platform_message", mapOf("threadId" to "t9")), moduleOff),
+        )
+        assertNull(notificationRoute(notification("message", mapOf("threadId" to "t1")), moduleOff))
+        // Yönetici olmayan personelde platform girişi yok.
+        assertFalse(Access(Fixtures.me(Role.TEACHER)).showPlatformMessages)
         assertTrue(NotificationType.PLATFORM_MESSAGE.toStaff)
         assertFalse(NotificationType.MESSAGE.toStaff)
     }

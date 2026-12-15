@@ -51,7 +51,7 @@ fun menuGroupsFor(access: Access): List<MenuGroup> {
         listOf(
             MenuGroup(AppText.akisIletisim(), buildList {
                 if (access.showAnnouncements) add(MenuItem.ANNOUNCEMENTS)
-                if (access.showMessages) add(MenuItem.MESSAGES)
+                if (access.showMessagesEntry) add(MenuItem.MESSAGES)
                 if (access.showPolls) add(MenuItem.POLLS)
             }),
             MenuGroup(AppText.akisPlanlama(), buildList {
@@ -70,7 +70,7 @@ fun menuGroupsFor(access: Access): List<MenuGroup> {
         listOf(
             MenuGroup(AppText.akisIletisim(), buildList {
                 if (access.showAnnouncements) add(MenuItem.ANNOUNCEMENTS)
-                if (access.showMessages) add(MenuItem.MESSAGES)
+                if (access.showMessagesEntry) add(MenuItem.MESSAGES)
                 if (access.showPolls) add(MenuItem.POLLS)
                 if (access.showMeetings) add(MenuItem.MEETINGS)
             }),

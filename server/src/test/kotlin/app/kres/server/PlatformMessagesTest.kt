@@ -208,6 +208,42 @@ class PlatformMessagesTest {
     }
 
     @Test
+    fun `mesajlar modulu kapaliyken yonetici platform konusmasini gorur ve cevaplar`() = TestServer.run {
+        val platform = platformLogin("platform@kres.test")
+        val mudur = login("mudur@papatya.test")
+        val org = orgId(mudur)
+        val thread = json(send("POST", "/api/platform/threads", platform,
+            """{"organizationId":"$org","recipientIds":["${meId(mudur)}"],"body":"Modül kapalıyken de ulaşır"}""")).jsonArray.single().str("id")
+        try {
+            send("PUT", "/api/platform/organizations/$org/features", platform, """{"overrides":[{"feature":"MESSAGES","enabled":false}]}""")
+            // Veli / personel mesajlaşması kapalı...
+            assertEquals("feature_disabled", json(get("/api/threads", mudur)).str("code"))
+            // ...ama platform konuşması açık: liste, okuma (görüldü), cevap.
+            val inbox = json(get("/api/platform-inbox", mudur)).jsonArray
+            val row = inbox.single { it.str("id") == thread }
+            assertTrue(row.bool("platform"))
+            assertTrue(row.int("unreadCount") >= 1)
+            val messages = json(get("/api/platform-inbox/$thread/messages", mudur)).jsonArray
+            assertEquals("Modül kapalıyken de ulaşır", messages.last().str("body"))
+            assertTrue(messages.last().bool("platform"))
+            val reply = send("POST", "/api/platform-inbox/$thread/messages", mudur, """{"body":"Cevabım"}""")
+            assertEquals(200, reply.status.value)
+            val detail = json(get("/api/platform/threads/$thread", platform)).jsonObject
+            val platformMessages = detail.getValue("messages").jsonArray
+            assertEquals("Cevabım", platformMessages.last().str("body"))
+            assertNotNull(platformMessages.first { it.str("body") == "Modül kapalıyken de ulaşır" }.strOrNull("seenAt"), "Yönetici açınca görüldü")
+            assertEquals(0, json(get("/api/platform-inbox", mudur)).jsonArray.single { it.str("id") == thread }.int("unreadCount"))
+            // Kurum içi konuşmalar bu uçtan açılmaz; yönetici olmayan personel kullanamaz.
+            val elif = login("elif@papatya.test")
+            assertEquals(403, get("/api/platform-inbox", elif).status.value)
+            assertEquals(404, get("/api/platform-inbox/${UUID.randomUUID()}/messages", mudur).status.value)
+        } finally {
+            send("PUT", "/api/platform/organizations/$org/features", platform, """{"overrides":[]}""")
+        }
+        assertEquals(200, get("/api/threads", mudur).status.value)
+    }
+
+    @Test
     fun `platform uclari kurum oturumunu, kurum uclari platform oturumunu reddeder`() = TestServer.run {
         val platform = platformLogin("platform@kres.test")
         val mudur = login("mudur@papatya.test")

@@ -138,6 +138,12 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
 
     /** Personel ↔ veli mesajlaşma (muhasebe ve servis veliyle birebir; sınıf konuşmasını görmez). */
     val showMessages: Boolean get() = can(Api.threads)
+
+    /** Platform Yönetimi'nin yöneticiye konuşmaları; Mesajlar modülü kapalıyken de açık (platformun kuruma tek kanalı). */
+    val showPlatformMessages: Boolean get() = can(Api.platformInbox)
+
+    /** Mesajlar girişi: modül açıksa tüm konuşmalar, kapalıysa yöneticide yalnızca platform konuşmaları. */
+    val showMessagesEntry: Boolean get() = showMessages || showPlatformMessages
     val canStartThread: Boolean get() = can(Api.openThread) && (if (isGuardian) children.isNotEmpty() else groups.isNotEmpty())
 
     /** Personel: velinin satırında "Mesaj gönder" (çocuğun konuşmasını açar ya da var olanı getirir). */

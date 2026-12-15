@@ -87,6 +87,7 @@ import kotlin.time.Duration.Companion.seconds
 class ConversationViewModel(
     private val messages: MessagesRepository,
     private val threadId: String,
+    private val platform: Boolean = false,
 ) : ViewModel() {
     data class UiState(
         val messages: LoadState<List<MessageDto>> = LoadState.Loading,
@@ -109,7 +110,7 @@ class ConversationViewModel(
 
     fun refresh() {
         viewModelScope.launch {
-            val result = loadState { messages.messages(threadId) }
+            val result = loadState { if (platform) messages.platformMessages(threadId) else messages.messages(threadId) }
             // Yenileme hatası, ekrandaki mesajları silmesin.
             if (result is LoadState.Ready || _state.value.messages !is LoadState.Ready) _state.update { it.copy(messages = result) }
         }
@@ -122,7 +123,7 @@ class ConversationViewModel(
         if (text.isEmpty() || _state.value.sending) return
         _state.update { it.copy(sending = true) }
         viewModelScope.launch {
-            attempt { messages.send(threadId, text) }
+            attempt { if (platform) messages.replyPlatform(threadId, text) else messages.send(threadId, text) }
                 .onSuccess { sent ->
                     val list = _state.value.messages.valueOrNull.orEmpty() + sent
                     _state.update { it.copy(messages = LoadState.Ready(list), draft = "", sending = false) }
@@ -140,8 +141,8 @@ class ConversationViewModel(
 }
 
 @Composable
-fun ConversationScreen(container: AppContainer, access: Access, threadId: String, title: String, onBack: () -> Unit) {
-    val vm = viewModel(key = threadId) { ConversationViewModel(container.messagesRepository, threadId) }
+fun ConversationScreen(container: AppContainer, access: Access, threadId: String, title: String, onBack: () -> Unit, platform: Boolean = false) {
+    val vm = viewModel(key = threadId) { ConversationViewModel(container.messagesRepository, threadId, platform) }
     val state by vm.state.collectAsStateWithLifecycle()
     val myId = access.me.user.id
     val t = LocalSekerBulut.current

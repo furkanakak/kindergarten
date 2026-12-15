@@ -28,6 +28,14 @@ interface MessagesRepository {
 
     /** Personelin yazabileceği veliler (çocuğun ayrıntısından). */
     suspend fun guardiansOf(participantId: String): List<GuardianLinkDto>
+
+    /**
+     * Platform Yönetimi'nin yöneticiye konuşmaları. Mesajlar modülüne bağlı değil: modül kapalıyken de alıcı yönetici
+     * görür, okur (görüldü yazılır) ve cevaplar.
+     */
+    suspend fun platformThreads(): List<ThreadDto>
+    suspend fun platformMessages(threadId: String): List<MessageDto>
+    suspend fun replyPlatform(threadId: String, body: String): MessageDto
 }
 
 class RemoteMessagesRepository(private val api: ApiClient) : MessagesRepository {
@@ -45,6 +53,13 @@ class RemoteMessagesRepository(private val api: ApiClient) : MessagesRepository 
 
     override suspend fun guardiansOf(participantId: String) =
         api.get(Api.participant, path = mapOf("participantId" to participantId)).guardians
+
+    override suspend fun platformThreads() = api.get(Api.platformInbox)
+
+    override suspend fun platformMessages(threadId: String) = api.get(Api.platformInboxMessages, path = thread(threadId))
+
+    override suspend fun replyPlatform(threadId: String, body: String) =
+        api.send(Api.replyPlatformInbox, SendMessageRequest(body), path = thread(threadId))
 
     private fun thread(id: String) = mapOf("threadId" to id)
 }

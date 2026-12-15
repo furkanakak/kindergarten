@@ -22,6 +22,7 @@ import app.kres.app.ui.messages.ConversationScreen
 import app.kres.app.ui.messages.ThreadsScreen
 import app.kres.shared.i18n.AppText
 import app.kres.shared.model.ErrorResponse
+import app.kres.shared.model.Feature
 import app.kres.shared.model.MessageDto
 import app.kres.shared.model.Role
 import app.kres.shared.model.SendMessageRequest
@@ -80,6 +81,7 @@ class PlatformThreadUiTest {
         MessageDto("m2", "t-platform", "u1", "Test Kullanıcı", Role.ADMIN, "Teşekkürler, hazırız.", at(0, 9, 15), seenAt = at(0, 9, 40)),
     )
     private val sent = CopyOnWriteArrayList<SendMessageRequest>()
+    private val inboxCalls = CopyOnWriteArrayList<String>()
 
     private fun container(): AppContainer {
         val engine = MockEngine { request ->
@@ -95,12 +97,17 @@ class PlatformThreadUiTest {
         val ok = HttpStatusCode.OK
         return when {
             request.method == HttpMethod.Get && path == "/api/threads" -> ok to json.encodeToString(ListSerializer(ThreadDto.serializer()), listOf(thread))
-            request.method == HttpMethod.Post && path == "/api/threads/t-platform/messages" -> {
+            request.method == HttpMethod.Get && path == "/api/platform-inbox" -> {
+                inboxCalls += path
+                ok to json.encodeToString(ListSerializer(ThreadDto.serializer()), listOf(thread))
+            }
+            // Platform konuşması Mesajlar modülünden bağımsız uçtan okunur ve cevaplanır.
+            request.method == HttpMethod.Post && path == "/api/platform-inbox/t-platform/messages" -> {
                 val body = json.decodeFromString(SendMessageRequest.serializer(), (request.body as TextContent).text)
                 sent += body
                 ok to json.encodeToString(MessageDto.serializer(), MessageDto("m3", "t-platform", "u1", "Test Kullanıcı", Role.ADMIN, body.body, Clock.System.now()))
             }
-            path == "/api/threads/t-platform/messages" -> ok to json.encodeToString(ListSerializer(MessageDto.serializer()), messages)
+            path == "/api/platform-inbox/t-platform/messages" -> ok to json.encodeToString(ListSerializer(MessageDto.serializer()), messages)
             else -> HttpStatusCode.NotFound to json.encodeToString(ErrorResponse.serializer(), ErrorResponse("not_found", "Bulunamadı"))
         }
     }
@@ -123,9 +130,24 @@ class PlatformThreadUiTest {
     }
 
     @Test
+    fun platformThreadListedWhenMessagesModuleIsOff() = runComposeUiTest {
+        val c = container()
+        val moduleOff = Access(Fixtures.me(Role.ADMIN, features = Feature.entries - Feature.MESSAGES))
+        val opened = CopyOnWriteArrayList<ThreadDto>()
+        setContent { TestHost { ThreadsScreen(c, moduleOff, onBack = {}, onOpenThread = { opened += it }) } }
+
+        awaitText(AppText.messagesPlatformBaslik())
+        assertTrue(inboxCalls.isNotEmpty(), "Modül kapalıyken liste platform ucundan gelir")
+        // Veliye yazma düğmesi yok (modül kapalı).
+        onNodeWithText(AppText.messagesVeliyeYaz()).assertDoesNotExist()
+        onNodeWithText(AppText.messagesPlatformBaslik()).performClick()
+        assertTrue(opened.single().platform)
+    }
+
+    @Test
     fun conversationShowsDaysTimesSeenAndReplies() = runComposeUiTest {
         val c = container()
-        setContent { TestHost { ConversationScreen(c, access, "t-platform", AppText.messagesPlatformBaslik(), onBack = {}) } }
+        setContent { TestHost { ConversationScreen(c, access, "t-platform", AppText.messagesPlatformBaslik(), onBack = {}, platform = true) } }
 
         awaitText("Yeni sürüm yarın yayında.")
         // Platform mesajı: gönderen "Platform", "Sistem mesajı" rozeti.
