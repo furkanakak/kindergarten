@@ -40,6 +40,7 @@ const navigation: { href: string; label: string; icon: IconName; endpoint: Endpo
   { href: "/platform/paketler", label: "Paketler", icon: "star", endpoint: "GET /api/platform/plans" },
   { href: "/platform/duyurular", label: "Duyurular", icon: "ann", endpoint: "GET /api/platform/announcements" },
   { href: "/platform/faturalar", label: "Faturalar", icon: "fee", endpoint: "GET /api/platform/invoices" },
+  { href: "/platform/talepler", label: "Talepler / İletişim", icon: "form", endpoint: "GET /api/platform/contact-requests" },
   { href: "/platform/metinler", label: "Diller ve metinler", icon: "msg", endpoint: "GET /api/platform/languages" },
   { href: "/platform/kayit", label: "Değişiklik kaydı", icon: "clock", endpoint: "GET /api/platform/audit" },
   { href: "/platform/silme-kayitlari", label: "Silme kayıtları", icon: "trash", endpoint: "GET /api/platform/deletions" },

@@ -3,6 +3,9 @@ import { PLATFORM_SESSION_COOKIE, SESSION_COOKIE } from "@/lib/session-cookie";
 
 /**
  * Yalnızca yönlendirme: oturum çerezi yoksa girişe, varsa giriş ekranından ana sayfaya.
+ *
+ * Tanıtım sitesi ("/" ve "/yasal") herkese açıktır ve hiç yönlendirilmez; iletişim formu /bff üzerinden gider
+ * (aşağıdaki eşleştirici /bff'yi zaten dışarıda bırakır).
  * Çerezin geçerliliğini burada denetlemeyiz; geçersizse API 401 döner ve istemci girişe gider.
  *
  * İki alan vardır: /platform altı Platform Yönetimi (kendi çerezi ve girişi), geri kalanı Veli Uygulaması
@@ -10,12 +13,16 @@ import { PLATFORM_SESSION_COOKIE, SESSION_COOKIE } from "@/lib/session-cookie";
  */
 const PUBLIC_PATHS = ["/giris", "/davet", "/sifre", "/platform/giris"];
 
+/** Tanıtım sitesi: oturumla ilgisi yok, çerez olsa da olmasa da olduğu gibi açılır. */
+const LANDING_PATHS = ["/yasal"];
+
 function matches(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
+  if (pathname === "/" || LANDING_PATHS.some((p) => matches(pathname, p))) return NextResponse.next();
   const isPlatform = matches(pathname, "/platform");
   const login = isPlatform ? "/platform/giris" : "/giris";
   const home = isPlatform ? "/platform" : "/";
