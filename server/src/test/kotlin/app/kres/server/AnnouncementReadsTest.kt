@@ -172,9 +172,10 @@ class AnnouncementReadsTest {
         // Başka kurum: duyuru yokmuş gibi (404).
         val lale = login("mudur@lale.test")
         assertEquals(404, get("/api/announcements/$id/reads", lale).status.value)
-        val laleVeli = json(get("/api/me", veli)).jsonObject.getValue("contexts").arr
-            .first { it.jsonObject["current"]?.jsonPrimitive?.booleanOrNull != true }.str("membershipId")
-        val laleToken = json(send("POST", "/api/auth/context", veli, """{"membershipId":"$laleVeli"}""")).str("token")
+        // Ortak demo velisinin bağlamı değiştirilmez (sonraki girişler son bağlamla açılır); Lale'de yeni veli açılır.
+        val laleGroup = json(get("/api/groups", lale)).arr.first().str("id")
+        val laleChild = json(send("POST", "/api/participants", lale, """{"groupId":"$laleGroup","firstName":"Lale","lastName":"Okur"}""")).str("id")
+        val laleToken = newGuardian(lale, laleChild, "Lale Veli")
         assertEquals(404, seen(laleToken, id))
         assertEquals(404, seen(veli, UUID.randomUUID().toString()))
     }
