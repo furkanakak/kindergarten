@@ -25,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -57,6 +59,7 @@ import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KCheckbox
 import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
+import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KRadio
 import app.kres.app.ui.design.KSheet
 import app.kres.app.ui.design.KDateField
@@ -65,10 +68,13 @@ import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.OptionBox
 import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.design.pressScale
 import app.kres.app.ui.theme.LocalBrand
 import app.kres.app.ui.theme.LocalSekerBulut
 import app.kres.shared.model.CreatePollRequest
 import app.kres.shared.model.PollDto
+import app.kres.shared.model.PollKind
+import app.kres.shared.model.PollVotersDto
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -86,7 +92,12 @@ class PollsViewModel(private val community: CommunityRepository) : ViewModel() {
         val polls: LoadState<List<PollDto>> = LoadState.Loading,
         val busy: Boolean = false,
         val message: String? = null,
+        /** Personelin açtığı "oy verenler" alt sayfası; kapanırken içerik çıkış animasyonu bitene dek durur. */
+        val voters: VotersView? = null,
+        val votersOpen: Boolean = false,
     )
+
+    data class VotersView(val pollId: String, val optionId: String, val result: LoadState<PollVotersDto> = LoadState.Loading)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -123,6 +134,27 @@ class PollsViewModel(private val community: CommunityRepository) : ViewModel() {
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
+
+    /** Bir seçeneğe oy verenleri açar; liste her açılışta sunucudan taze alınır. */
+    fun openVoters(poll: PollDto, optionId: String) {
+        _state.update { it.copy(voters = VotersView(poll.id, optionId), votersOpen = true) }
+        loadVoters(poll.id)
+    }
+
+    fun retryVoters() {
+        val current = _state.value.voters ?: return
+        _state.update { it.copy(voters = current.copy(result = LoadState.Loading)) }
+        loadVoters(current.pollId)
+    }
+
+    fun closeVoters() = _state.update { it.copy(votersOpen = false) }
+
+    private fun loadVoters(pollId: String) {
+        viewModelScope.launch {
+            val result = loadState { community.pollVoters(pollId) }
+            _state.update { s -> if (s.voters?.pollId == pollId) s.copy(voters = s.voters.copy(result = result)) else s }
+        }
+    }
 }
 
 @Composable
@@ -155,10 +187,22 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                 ) {
                     if (polls.isEmpty()) item { EmptyState(AppText.pollsHenuzAnketYok()) }
                     items(polls, key = { it.id }) { poll ->
-                        PollCard(poll, access, busy = state.busy, onVote = { vm.vote(poll, it) })
+                        PollCard(poll, access, busy = state.busy, onVote = { vm.vote(poll, it) }, onShowVoters = { vm.openVoters(poll, it) })
                     }
                 }
             }
+        }
+    }
+
+    val voters = state.voters
+    if (voters != null) {
+        val poll = state.polls.valueOrNull.orEmpty().firstOrNull { it.id == voters.pollId }
+        val option = poll?.options?.firstOrNull { it.id == voters.optionId }
+        if (poll != null && option != null) {
+            PollVotersSheet(
+                poll, option, voters.result, access,
+                visible = state.votersOpen, onDismiss = vm::closeVoters, onRetry = vm::retryVoters,
+            )
         }
     }
 
@@ -172,7 +216,7 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
  * (tek seçimde yuvarlak, çok seçimde kare işaret). Sonuçlar görünürken her seçeneğin altında oy çubuğu.
  */
 @Composable
-private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List<String>) -> Unit) {
+private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List<String>) -> Unit, onShowVoters: (String) -> Unit) {
     val t = LocalSekerBulut.current
     val b = LocalBrand.current
     val closed = poll.closesAt?.let { it < Clock.System.now() } == true
@@ -182,6 +226,8 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
     val totalVotes = poll.options.sumOf { it.votes }.coerceAtLeast(1)
     // Sonuçlar bu kart açıkken ilk kez görünürse (veli oy verince) çubuklar 0'dan yüzdelerine uzar.
     val resultsHiddenAtStart = remember(poll.id) { !showResults }
+    // Personel anonim olmayan seçmeli ankette bir seçeneğe dokununca o seçeneğe oy verenleri görür.
+    val canSeeVoters = access.canSeePollVoters && !canVote && !poll.anonymous && poll.kind != PollKind.TEXT
 
     Card {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -191,6 +237,7 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
                 color = b.ink,
                 modifier = Modifier.weight(1f),
             )
+            if (poll.anonymous) Badge(AppText.pollsAnonimAnket(), BadgeKind.Info, modifier = Modifier.testTag(PollTags.ANONYMOUS))
             if (closed) Badge(AppText.pollsKapandi(), BadgeKind.Neutral)
         }
         Text(
@@ -205,6 +252,13 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
                 AppText.pollsKisiOyVerdi(poll.totalVoters),
             ).joinToString(" · "),
         )
+        if (poll.anonymous) {
+            // Veli oy verirken de, personel sonuçlara bakarken de anketin anonim olduğu açıkça yazar.
+            Note(
+                if (access.isGuardian) AppText.pollsAnonimVeliNotu() else AppText.pollsAnonimYalnizcaSayilar(),
+                modifier = Modifier.testTag(PollTags.ANONYMOUS_NOTE),
+            )
+        }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             poll.options.forEachIndexed { index, option ->
                 val checked = option.id in selection
@@ -215,7 +269,16 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
                         else -> selection + option.id
                     }
                 }
-                OptionBox(selected = checked) {
+                val label = AppText.pollsOyVerenleriGor(option.text, option.votes)
+                OptionBox(
+                    selected = checked,
+                    modifier = if (canSeeVoters) {
+                        Modifier
+                            .pressScale(0.98f, onClick = { onShowVoters(option.id) })
+                            .semantics(mergeDescendants = true) { contentDescription = label }
+                            .testTag(PollTags.option(option.id))
+                    } else Modifier,
+                ) {
                     Column(Modifier.padding(vertical = if (showResults) 6.dp else 0.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) {
@@ -231,6 +294,7 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
                                 }
                             }
                             if (showResults) Text("${option.votes}", style = MaterialTheme.typography.labelLarge, color = t.ink)
+                            if (canSeeVoters) KIcon(KI.Chev, size = 18.dp, tint = t.muted, modifier = Modifier.padding(start = 6.dp))
                         }
                         if (showResults) {
                             GrowBar(
@@ -262,6 +326,7 @@ private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss
     var question by remember { mutableStateOf("") }
     var options by remember { mutableStateOf(listOf("", "")) }
     var multiple by remember { mutableStateOf(false) }
+    var anonymous by remember { mutableStateOf(false) }
     var groupId by remember { mutableStateOf(access.defaultAudience()) }
     // İsteğe bağlı kapanış: gün seçilmezse anket elle kapatılana kadar açık kalır; saat seçilmezse gün sonunda kapanır.
     var closeDate by remember { mutableStateOf<LocalDate?>(null) }
@@ -272,6 +337,7 @@ private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss
             question = ""
             options = listOf("", "")
             multiple = false
+            anonymous = false
             groupId = access.defaultAudience()
             closeDate = null
             closeTime = null
@@ -293,6 +359,8 @@ private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss
         }
         KButton(AppText.pollsSecenekEkle(), onClick = { options = options + "" }, kind = ButtonKind.Secondary, icon = KI.Plus, fill = true)
         KCheckbox(AppText.pollsBirdenCokSecilebilsin(), multiple, onCheckedChange = { multiple = it })
+        KCheckbox(AppText.pollsAnonimAnket(), anonymous, onCheckedChange = { anonymous = it }, modifier = Modifier.testTag(PollTags.ANONYMOUS_CHECK))
+        if (anonymous) Note(AppText.pollsAnonimAciklama())
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             KDateField(
                 closeDate, { closeDate = it },
@@ -313,7 +381,7 @@ private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss
         }
         KButton(
             AppText.commonYayinla(),
-            onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId, closesAt = closesAt)) },
+            onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId, closesAt = closesAt, anonymous = anonymous)) },
             enabled = question.isNotBlank() && filled.size >= 2 && closesValid,
             loading = busy,
             fill = true,

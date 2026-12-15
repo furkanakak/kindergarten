@@ -14,6 +14,11 @@ import app.kres.shared.model.EventDto
 import app.kres.shared.model.MenuDayDto
 import app.kres.shared.model.PollDto
 import app.kres.shared.model.PollOptionDto
+import app.kres.shared.model.PollOptionVotersDto
+import app.kres.shared.model.PollVoterChildDto
+import app.kres.shared.model.PollVoterDto
+import app.kres.shared.model.PollVotersDto
+import app.kres.app.ui.common.LoadState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -49,6 +54,14 @@ class PollsViewModelTest {
         val voteFails: Boolean = false,
     ) : CommunityRepository {
         var created: CreatePollRequest? = null
+        var votersFail = false
+        override suspend fun pollVoters(pollId: String): PollVotersDto {
+            if (votersFail) throw ApiException(403, "poll_anonymous", "Anonim ankette oy verenler gösterilmez")
+            return PollVotersDto(pollId, "Gezi günü?", listOf(
+                PollOptionVotersDto("a", "Salı", 1, listOf(PollVoterDto("u1", "Ayşe Çelik", listOf(PollVoterChildDto("p1", "Defne Çelik", "Papatyalar", "Anne")), at))),
+                PollOptionVotersDto("b", "Perşembe", 0, emptyList()),
+            ))
+        }
         override suspend fun polls() = polls
         override suspend fun vote(pollId: String, optionIds: List<String>): PollDto {
             if (voteFails) throw ApiException(409, "poll_closed", "Anket kapandı")
@@ -103,5 +116,45 @@ class PollsViewModelTest {
         assertEquals(emptyList(), vm.state.value.polls.valueOrNull!!.single().myOptionIds)
         assertEquals("Anket kapandı", vm.state.value.message)
         assertFalse(vm.state.value.busy)
+    }
+
+    @Test
+    fun openVotersLoadsListAndCloseKeepsContentForExitAnimation() = runTest {
+        val vm = PollsViewModel(FakeCommunity(listOf(poll("p1", votes = 1))))
+
+        vm.openVoters(poll("p1"), "a")
+
+        val view = vm.state.value.voters!!
+        assertEquals("a", view.optionId)
+        assertEquals("Ayşe Çelik", (view.result as LoadState.Ready).value.options.first().voters.single().name)
+        assertEquals(true, vm.state.value.votersOpen)
+        vm.closeVoters()
+        assertFalse(vm.state.value.votersOpen)
+        assertEquals("p1", vm.state.value.voters?.pollId)
+    }
+
+    @Test
+    fun votersErrorIsShownAndRetryable() = runTest {
+        val repo = FakeCommunity(listOf(poll("p1")))
+        repo.votersFail = true
+        val vm = PollsViewModel(repo)
+
+        vm.openVoters(poll("p1"), "a")
+        assertEquals(LoadState.Failed("Anonim ankette oy verenler gösterilmez"), vm.state.value.voters?.result)
+
+        repo.votersFail = false
+        vm.retryVoters()
+        assertEquals(true, vm.state.value.voters?.result is LoadState.Ready)
+    }
+
+    @Test
+    fun voterSearchMatchesGuardianOrChildName() {
+        val voters = listOf(
+            PollVoterDto("u1", "Ayşe Çelik", listOf(PollVoterChildDto("p1", "Defne Çelik")), at),
+            PollVoterDto("u2", "Murat Arslan", listOf(PollVoterChildDto("p2", "Ege Arslan")), at),
+        )
+        assertEquals(listOf("u2"), filterVoters(voters, "ege").map { it.userId })
+        assertEquals(listOf("u1"), filterVoters(voters, " ayşe ").map { it.userId })
+        assertEquals(2, filterVoters(voters, "").size)
     }
 }

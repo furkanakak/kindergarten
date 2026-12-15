@@ -157,6 +157,9 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
     val canUploadMedia: Boolean get() = can(Api.createUpload)
     val canEditMenu: Boolean get() = can(Api.upsertMenus)
     val canVote: Boolean get() = can(Api.vote)
+
+    /** Anket sonuçlarında seçeneğe dokununca oy verenleri görebilir mi (personel; anonim ankette hiç görünmez). */
+    val canSeePollVoters: Boolean get() = can(Api.pollVoters)
     val canGiveEventConsent: Boolean get() = can(Api.giveConsent)
     val canReportAbsence: Boolean get() = can(Api.reportAbsence)
     val canAddMedication: Boolean get() = can(Api.createMedication)

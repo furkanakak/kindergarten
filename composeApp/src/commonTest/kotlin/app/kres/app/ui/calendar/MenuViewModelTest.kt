@@ -45,6 +45,7 @@ class MenuViewModelTest {
         override suspend fun decideEventConsent(eventId: String, participantId: String, decision: ConsentDecision): ConsentDto = error("kullanılmıyor")
         override suspend fun polls(): List<PollDto> = emptyList()
         override suspend fun createPoll(request: CreatePollRequest): PollDto = error("kullanılmıyor")
+        override suspend fun pollVoters(pollId: String): app.kres.shared.model.PollVotersDto = error("kullanılmıyor")
         override suspend fun vote(pollId: String, optionIds: List<String>): PollDto = error("kullanılmıyor")
     }
 
