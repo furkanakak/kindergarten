@@ -65,6 +65,7 @@ class DemoSeeder(private val s: Services) {
         DemoFees(s).topUp() // Önceden kurulmuş demo veritabanlarında da aidat planı ve geçmişi tamamlanır.
         DemoHomework(s).topUp() // Ödev takibi: yeni ve önceden kurulmuş demo veritabanlarına (bkz. DemoHomework).
         DemoMeetings.topUp(s)
+        DemoLessonPlans.topUp(s)
     }
 
     /** Paketler, ikinci (deneme) kurum, faturalar ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */

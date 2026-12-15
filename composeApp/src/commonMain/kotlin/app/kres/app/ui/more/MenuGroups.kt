@@ -18,16 +18,19 @@ import app.kres.app.ui.main.SettingsRoute
 import app.kres.app.ui.main.StaffRoute
 import app.kres.app.ui.meetings.MeetingsRoute
 import app.kres.app.ui.meetings.showMeetings
+import app.kres.app.ui.lessonplan.LessonPlanRoute
+import app.kres.app.ui.lessonplan.showLessonPlan
 import app.kres.shared.i18n.AppText
 import app.kres.shared.i18n.HomeworkText
 import app.kres.app.ui.homework.HomeworkRoute
 import app.kres.app.ui.homework.showHomework
 import app.kres.shared.i18n.MeetingText
+import app.kres.shared.i18n.LessonPlanText
 
 /** Menüdeki öğeler. Her modül tek bir grupta, bir kez durur (bkz. [menuGroupsFor]). */
 enum class MenuItem {
     ANNOUNCEMENTS, MESSAGES, POLLS,
-    MEAL_LIST, EVENTS, HOMEWORK,
+    MEAL_LIST, EVENTS, HOMEWORK, LESSON_PLAN,
     CHILDREN, PARENTS,
     VACCINATIONS, OWN_FEES, MEETINGS,
     FEES_ADMIN, STAFF,
@@ -53,6 +56,7 @@ fun menuGroupsFor(access: Access): List<MenuGroup> {
             }),
             MenuGroup(AppText.akisPlanlama(), buildList {
                 if (access.showEvents) add(MenuItem.EVENTS)
+                if (access.showLessonPlan) add(MenuItem.LESSON_PLAN)
             }),
             MenuGroup(access.selectedChild?.firstName ?: AppText.akisCocuk(), buildList {
                 if (access.showHomework) add(MenuItem.HOMEWORK)
@@ -74,6 +78,7 @@ fun menuGroupsFor(access: Access): List<MenuGroup> {
                 if (access.showMenu) add(MenuItem.MEAL_LIST)
                 if (access.showEvents) add(MenuItem.EVENTS)
                 if (access.showHomework) add(MenuItem.HOMEWORK)
+                if (access.showLessonPlan) add(MenuItem.LESSON_PLAN)
             }),
             MenuGroup(AppText.akisKayitlar(), buildList {
                 if (access.canOpenChild && access.groups.isNotEmpty()) add(MenuItem.CHILDREN)
@@ -97,6 +102,7 @@ internal fun MenuItem.icon(): KI = when (this) {
     MenuItem.MEAL_LIST -> KI.Meal
     MenuItem.EVENTS -> KI.Cal
     MenuItem.HOMEWORK -> KI.Form
+    MenuItem.LESSON_PLAN -> KI.Book
     MenuItem.CHILDREN -> KI.Child
     MenuItem.PARENTS -> KI.Users
     MenuItem.VACCINATIONS -> KI.Vac
@@ -115,6 +121,7 @@ internal fun MenuItem.label(): String = when (this) {
     MenuItem.MEAL_LIST -> AppText.calendarYemekListesi()
     MenuItem.EVENTS -> AppText.akisEtkinlikTakvimi()
     MenuItem.HOMEWORK -> HomeworkText.odevler()
+    MenuItem.LESSON_PLAN -> LessonPlanText.baslik()
     MenuItem.CHILDREN -> AppText.akisCocuklar()
     MenuItem.PARENTS -> AppText.v2peopleVeliler()
     MenuItem.VACCINATIONS -> AppText.commonAsiKarti()
@@ -134,6 +141,7 @@ internal fun MenuItem.route(): Any = when (this) {
     MenuItem.MEAL_LIST -> MealListRoute
     MenuItem.EVENTS -> EventsRoute()
     MenuItem.HOMEWORK -> HomeworkRoute
+    MenuItem.LESSON_PLAN -> LessonPlanRoute()
     MenuItem.CHILDREN -> ChildrenRoute
     MenuItem.PARENTS -> ParentsRoute
     MenuItem.VACCINATIONS -> ChildVaccinationsRoute

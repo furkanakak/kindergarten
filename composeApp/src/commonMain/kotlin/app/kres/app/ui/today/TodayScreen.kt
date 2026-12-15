@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import app.kres.app.ui.lessonplan.lessonPlanTodayItem
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -238,6 +239,7 @@ fun TodayScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Un
     RefreshOnReturn { vm.refresh(quiet = true) }
     val child = access.children.firstOrNull { it.id == state.childId } ?: access.selectedChild ?: access.children.first()
     val loaded = (state.content as? LoadState.Ready)?.value
+    val lessons = app.kres.app.ui.lessonplan.rememberLessonPlanToday(container, access, child.groupId, refresh = state.refreshing)
 
     CloudRefreshBox(state.refreshing, onRefresh = vm::refresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
         Page(
@@ -261,6 +263,7 @@ fun TodayScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Un
                     ) {
                         val cards = guardianCards(access, day, state.extras)
                         if (cards.isNotEmpty()) item { HomeCardGrid(cards, onNavigate) }
+                        lessonPlanTodayItem(lessons, onNavigate)
                         val news = guardianNews(access, day, state.extras)
                         if (news.isNotEmpty()) {
                             item {

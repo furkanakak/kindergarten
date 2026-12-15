@@ -21,7 +21,7 @@ class MenuGroupsTest {
         val groups = menuGroupsFor(access)
         assertEquals(listOf(AppText.akisIletisim(), AppText.akisPlanlama(), access.selectedChild!!.firstName, AppText.akisHesap()), groups.map { it.title })
         assertEquals(listOf(MenuItem.ANNOUNCEMENTS, MenuItem.MESSAGES, MenuItem.POLLS), groups[0].items)
-        assertEquals(listOf(MenuItem.EVENTS), groups[1].items)
+        assertEquals(listOf(MenuItem.EVENTS, MenuItem.LESSON_PLAN), groups[1].items)
         assertEquals(listOf(MenuItem.HOMEWORK, MenuItem.VACCINATIONS, MenuItem.OWN_FEES, MenuItem.MEETINGS), groups[2].items)
         assertEquals(listOf(MenuItem.MY_CHILDREN, MenuItem.PROFILE, MenuItem.SETTINGS), groups[3].items)
     }
@@ -38,6 +38,7 @@ class MenuGroupsTest {
         assertTrue(MenuItem.STAFF in all)
         assertTrue(MenuItem.MEAL_LIST in all)
         assertTrue(MenuItem.CHILDREN in all)
+        assertTrue(MenuItem.LESSON_PLAN in all)
     }
 
     @Test
@@ -66,8 +67,9 @@ class MenuGroupsTest {
 
     @Test
     fun closedModulesLeaveTheMenu() {
-        val access = Access(Fixtures.me(Role.ADMIN, features = Feature.entries - Feature.EVENTS - Feature.MENU - Feature.POLLS))
+        val access = Access(Fixtures.me(Role.ADMIN, features = Feature.entries - Feature.EVENTS - Feature.MENU - Feature.POLLS - Feature.LESSON_PLAN))
         val all = items(access)
+        assertFalse(MenuItem.LESSON_PLAN in all)
         assertFalse(MenuItem.EVENTS in all)
         assertFalse(MenuItem.MEAL_LIST in all)
         assertFalse(MenuItem.POLLS in all)

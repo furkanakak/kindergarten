@@ -267,6 +267,7 @@ fun MainShell(container: AppContainer, access: Access) {
             }
             composable<MealListRoute> { MealListScreen(container, access, onBack = back) }
             meetingsGraph(container, access, navController)
+            composable<app.kres.app.ui.lessonplan.LessonPlanRoute> { e -> app.kres.app.ui.lessonplan.LessonPlanScreen(container, access, e.toRoute<app.kres.app.ui.lessonplan.LessonPlanRoute>().week, onBack = back) }
             composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
             composable<ChildFeesRoute> { entry ->
                 val route = entry.toRoute<ChildFeesRoute>()

@@ -22,7 +22,7 @@ class AccessModelTest {
     @Test
     fun teacher_gets_classroom_permissions_but_not_admin_work() {
         val p = effectivePermissions(Role.TEACHER, emptyList())
-        assertEquals(setOf(Permission.ENROLLMENT, Permission.ORG_BROADCAST, Permission.MENU, Permission.REPORTS, Permission.FEES), p)
+        assertEquals(setOf(Permission.ENROLLMENT, Permission.ORG_BROADCAST, Permission.MENU, Permission.LESSON_PLAN, Permission.REPORTS, Permission.FEES), p)
         assertFalse(Permission.SETTINGS in p)
         assertFalse(Permission.STAFF in p)
     }

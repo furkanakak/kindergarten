@@ -77,6 +77,8 @@ enum class KI(
     Clock(fill = listOf(cir(12.0, 12.0, 8.5)), line = listOf("M12 7.5V12l3 2")),
     Star(fill = listOf("M12 3.5l2.6 5.3 5.8.8-4.2 4.1 1 5.8L12 16.8l-5.2 2.7 1-5.8L3.6 9.6l5.8-.8z")),
     Menu(fill = listOf("M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4z"), other = listOf(cir(16.75, 16.75, 3.25))),
+    /** Ders programı: açık kitap. */
+    Book(fill = listOf("M3.5 5.5c2.9-1.2 5.8-1 8.5.9v13.3c-2.7-1.9-5.6-2.1-8.5-.9z", "M20.5 5.5c-2.9-1.2-5.8-1-8.5.9v13.3c2.7-1.9 5.6-2.1 8.5-.9z"), line = listOf("M6 9.6c1.4-.4 2.7-.2 3.8.4M6 13c1.4-.4 2.7-.2 3.8.4")),
 
     // Çizgi ikonları
     Back(stroke = "M15 5l-7 7 7 7"),
@@ -132,7 +134,7 @@ object ModuleColors {
         KI.Event to Color(0xFFFF7EB6), KI.Video to Color(0xFFFF7EB6),
         KI.Poll to Color(0xFFC26BE8), KI.Tmpl to Color(0xFFC26BE8), KI.Med to Color(0xFFDA77F2),
         KI.Sleep to Color(0xFF8C7BFF), KI.Lock to Color(0xFF8C7BFF), KI.Gear to Color(0xFF8C7BFF),
-        KI.Cal to Color(0xFF5B7CFA), KI.Chart to Color(0xFF5B7CFA),
+        KI.Cal to Color(0xFF5B7CFA), KI.Chart to Color(0xFF5B7CFA), KI.Book to Color(0xFF5B7CFA),
         KI.News to Color(0xFF3FA9F5), KI.Cam to Color(0xFF3FA9F5), KI.Clock to Color(0xFF3FA9F5),
         KI.Gal to Color(0xFF22C1D6), KI.Feed to Color(0xFF22C1D6),
         KI.Okay to Color(0xFF23BFA0), KI.Vac to Color(0xFF23BFA0),

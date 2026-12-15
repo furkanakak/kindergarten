@@ -66,6 +66,7 @@ class AppContainer(
     val notificationsRepository: NotificationsRepository = RemoteNotificationsRepository(api)
     val homeworkRepository: app.kres.app.data.repository.HomeworkRepository = app.kres.app.data.repository.RemoteHomeworkRepository(api)
     val meetingsRepository = app.kres.app.data.repository.MeetingsRepository(api)
+    val lessonPlanRepository: app.kres.app.data.repository.LessonPlanRepository = app.kres.app.data.repository.RemoteLessonPlanRepository(api)
 
     val brandingCache = BrandingCache(platform.cacheStore)
     val themePreference = app.kres.app.data.storage.ThemePreference(platform.cacheStore)
