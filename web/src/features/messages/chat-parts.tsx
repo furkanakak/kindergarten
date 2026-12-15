@@ -39,7 +39,8 @@ export function bubbleStyle(mine: boolean): CSSProperties {
 }
 
 /**
- * Balonun altındaki saat ve (kendi mesajında) işaret: tek tik gönderildi, çift tik görüldü (marka tonunda). Görüldüyse
+ * Balonun altındaki saat ve (kendi mesajında) işaret: tek tik gönderildi, çift tik görüldü (balon yazı renginde,
+ * açık ve koyu temada okunur). Görüldüyse
  * üstüne gelince görülme saati görünür.
  */
 export function BubbleMeta({ createdAt, mine, seenAt, timeZone }: { createdAt: string; mine: boolean; seenAt?: string | null; timeZone: string }) {
@@ -48,7 +49,7 @@ export function BubbleMeta({ createdAt, mine, seenAt, timeZone }: { createdAt: s
     <small className="flex items-center justify-end gap-1" style={{ opacity: 0.85 }}>
       <span style={{ opacity: 0.8 }}>{formatTime(createdAt, timeZone)}</span>
       {mine && (
-        <span role="img" aria-label={seenLabel} title={seenLabel} style={{ fontWeight: 800, letterSpacing: "-3px", color: seenAt ? "var(--brand-soft)" : undefined }}>
+        <span role="img" aria-label={seenLabel} title={seenLabel} style={{ fontWeight: 800, letterSpacing: "-3px", opacity: seenAt ? 1 : 0.7 }}>
           {seenAt ? "✓✓" : "✓"}
         </span>
       )}

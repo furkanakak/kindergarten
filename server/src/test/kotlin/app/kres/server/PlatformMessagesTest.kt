@@ -50,11 +50,12 @@ class PlatformMessagesTest {
     private suspend fun ApiClient.meId(token: String): String = json(get("/api/me", token)).jsonObject.getValue("user").str("id")
     private suspend fun ApiClient.orgId(token: String): String = json(get("/api/me", token)).jsonObject.getValue("organization").str("id")
 
-    /** Papatya'ya ikinci bir yönetici açar (platform destek akışıyla), şifresini belirler ve girer. Dönüş: token, kimlik. */
+    /** Papatya'ya ikinci bir yönetici açar (platform destek akışıyla), e-postadaki linkle şifresini belirler ve girer. Dönüş: token, kimlik. */
     private suspend fun ApiClient.secondAdmin(platform: String, orgId: String): Pair<String, String> {
         val email = "mudur2.${System.nanoTime()}@papatya.test"
         val created = json(send("POST", "/api/platform/organizations/$orgId/admins", platform, """{"displayName":"İkinci Müdür","email":"$email"}"""))
-        val token = created.jsonObject.getValue("passwordLink").str("link").substringAfterLast("/sifre/")
+        // Platform linki görmez; şifre linki yalnızca yöneticinin e-postasına gider.
+        val token = TestServer.mailedPasswordToken(email)
         assertEquals(200, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$token","password":"IkinciSifre9"}""").status.value)
         val session = loginWith(email, "IkinciSifre9")
         json(get("/api/legal/documents", session)).jsonArray.forEach {

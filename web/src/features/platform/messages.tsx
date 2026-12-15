@@ -137,7 +137,7 @@ function ThreadView({ threadId }: { threadId: string }) {
             {thread.recipientActive ? (
               <Reply threadId={threadId} />
             ) : (
-              <p className="note">Bu yöneticinin hesabı kapalı ya da artık yönetici değil; cevap yazılamaz.</p>
+              <p className="note text-[var(--danger-ink)]" style={{ fontWeight: 700 }}>Bu yöneticinin hesabı kapalı ya da artık yönetici değil; cevap yazılamaz.</p>
             )}
           </div>
         )}
