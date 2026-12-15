@@ -68,6 +68,9 @@ class AppContainer(
     val meetingsRepository = app.kres.app.data.repository.MeetingsRepository(api)
     val lessonPlanRepository: app.kres.app.data.repository.LessonPlanRepository = app.kres.app.data.repository.RemoteLessonPlanRepository(api)
 
+    /** Yoklamanın anında kaydı ve çevrimdışı kuyruğu (uygulama boyunca tek). */
+    val attendanceSaver = app.kres.app.data.repository.AttendanceSaver(classroomRepository, platform.cacheStore, scope)
+
     val brandingCache = BrandingCache(platform.cacheStore)
     val themePreference = app.kres.app.data.storage.ThemePreference(platform.cacheStore)
 

@@ -1,6 +1,10 @@
 package app.kres.app.ui.classroom
 
+import app.kres.app.data.repository.AttendanceSaver
 import app.kres.app.data.repository.ClassroomRepository
+import app.kres.app.data.repository.MarkState
+import app.kres.app.data.storage.InMemoryCacheStore
+import kotlinx.coroutines.CoroutineScope
 import app.kres.app.ui.common.LoadState
 import app.kres.app.ui.common.valueOrNull
 import app.kres.shared.model.AttendanceEntryDto
@@ -66,34 +70,33 @@ class AttendanceViewModelTest {
     @AfterTest
     fun tearDown() = Dispatchers.resetMain()
 
+    private fun saver(repo: ClassroomRepository, scope: CoroutineScope) = AttendanceSaver(repo, InMemoryCacheStore(), scope, flushEveryMillis = 0)
+
     @Test
-    fun markRestPresentOnlyTouchesUnmarkedChildrenAndSaveSendsOnlyChanges() = runTest {
+    fun markRestPresentSavesOnlyUnmarkedChildrenImmediately() = runTest {
         val repo = FakeClassroom(day)
-        val vm = AttendanceViewModel(repo, "g1", day)
+        val vm = AttendanceViewModel(repo, saver(repo, CoroutineScope(UnconfinedTestDispatcher(testScheduler))), "g1", day)
         assertIs<LoadState.Ready<*>>(vm.state.value.entries)
 
         vm.markRestPresent()
 
-        // Veli "gelmeyecek" dediği çocuğa dokunulmaz, zaten gelmiş olan da değişiklik sayılmaz.
-        assertEquals(mapOf("p1" to AttendanceStatus.PRESENT), vm.state.value.pending)
-
-        vm.save()
-
+        // Veli "gelmeyecek" dediği çocuğa dokunulmaz, zaten gelmiş olan yeniden gönderilmez; Kaydet beklenmez.
         assertEquals(listOf(AttendanceMark("p1", AttendanceStatus.PRESENT)), repo.savedMarks)
-        assertTrue(vm.state.value.pending.isEmpty())
-        val saved = vm.state.value.entries.valueOrNull!!
-        assertEquals(AttendanceStatus.PRESENT, saved.first { it.participantId == "p1" }.status)
+        val p1 = vm.state.value.entries.valueOrNull!!.first { it.participantId == "p1" }
+        assertEquals(AttendanceStatus.PRESENT, vm.statusOf(p1))
+        assertEquals(MarkState.Saved, vm.rowOf(p1)?.state)
     }
 
     @Test
-    fun markingBackToOriginalStatusClearsPendingChange() = runTest {
+    fun tappingTheCurrentStatusSendsNothing() = runTest {
         val repo = FakeClassroom(day)
-        val vm = AttendanceViewModel(repo, "g1", day)
+        val vm = AttendanceViewModel(repo, saver(repo, CoroutineScope(UnconfinedTestDispatcher(testScheduler))), "g1", day)
         val ela = repo.entries.first { it.participantId == "p3" }
 
-        vm.mark(ela, AttendanceStatus.ABSENT)
         vm.mark(ela, AttendanceStatus.PRESENT)
+        assertTrue(repo.savedMarks.isEmpty())
 
-        assertTrue(vm.state.value.pending.isEmpty())
+        vm.mark(ela, AttendanceStatus.ABSENT)
+        assertEquals(listOf(AttendanceMark("p3", AttendanceStatus.ABSENT)), repo.savedMarks)
     }
 }

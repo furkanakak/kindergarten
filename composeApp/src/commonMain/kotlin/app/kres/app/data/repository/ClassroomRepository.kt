@@ -4,6 +4,9 @@ import app.kres.app.data.network.ApiClient
 import app.kres.shared.api.Api
 import app.kres.shared.model.AttendanceEntryDto
 import app.kres.shared.model.AttendanceMark
+import app.kres.shared.model.AttendanceSyncOp
+import app.kres.shared.model.AttendanceSyncRequest
+import app.kres.shared.model.AttendanceSyncResultDto
 import app.kres.shared.model.BulkAttendanceRequest
 import app.kres.shared.model.BulkDailyReportRequest
 import app.kres.shared.model.DailyReportDto
@@ -20,6 +23,9 @@ interface ClassroomRepository {
 
     suspend fun attendance(groupId: String, date: LocalDate): List<AttendanceEntryDto>
     suspend fun saveAttendance(groupId: String, date: LocalDate, marks: List<AttendanceMark>): List<AttendanceEntryDto>
+
+    /** Çevrimdışı kuyruktaki yoklamalar (opId ile tekrar güvenli). */
+    suspend fun syncAttendance(ops: List<AttendanceSyncOp>): List<AttendanceSyncResultDto> = throw UnsupportedOperationException()
 
     suspend fun reports(groupId: String, date: LocalDate): List<DailyReportDto>
     suspend fun saveReports(groupId: String, request: BulkDailyReportRequest): List<DailyReportDto>
@@ -42,6 +48,9 @@ class RemoteClassroomRepository(private val api: ApiClient) : ClassroomRepositor
 
     override suspend fun saveAttendance(groupId: String, date: LocalDate, marks: List<AttendanceMark>) =
         api.send(Api.saveAttendance, BulkAttendanceRequest(date, marks), path = group(groupId))
+
+    override suspend fun syncAttendance(ops: List<AttendanceSyncOp>) =
+        api.send(Api.syncAttendance, AttendanceSyncRequest(ops))
 
     override suspend fun reports(groupId: String, date: LocalDate) =
         api.get(Api.groupReports, path = group(groupId), query = mapOf("date" to date))
