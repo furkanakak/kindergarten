@@ -142,9 +142,9 @@ enum class Tab(private val text: TextKey, val icon: KI, val route: Any) {
 }
 
 /**
- * Veli: Ana sayfa · Akış · Bildirim · Menü
- * Kurum (öğretmen, müdür, servis, muhasebe): Bugün · Yoklama · Akış · Menü (kurum tarafının bildirim alanı yok)
- * Kişinin açamadığı modülün sekmesi görünmez (ör. yoklama izni olmayan muhasebede Yoklama, medya kapalıysa Akış).
+ * Veli: Ana sayfa · Gönderi · Bildirim · Menü
+ * Kurum (öğretmen, müdür, servis, muhasebe): Bugün · Yoklama · Gönderi · Menü (kurum tarafının bildirim alanı yok)
+ * Kişinin açamadığı modülün sekmesi görünmez (ör. yoklama izni olmayan muhasebede Yoklama, medya kapalıysa Gönderi).
  */
 fun tabsFor(access: Access): List<Tab> = buildList {
     if (access.isGuardian) {

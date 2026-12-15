@@ -23,7 +23,10 @@ fun ApiRegistry.accountsFeature(s: Services) {
     handle(Api.meta) {
         MetaDto(
             labels = EnumLabels.all,
-            upload = UploadRulesDto(UploadRules.photoContentTypes, UploadRules.videoContentTypes, s.config.storage.maxUploadBytes, UploadRules.CAPTION_MAX_LENGTH),
+            upload = UploadRulesDto(
+                UploadRules.photoContentTypes, UploadRules.videoContentTypes, s.config.storage.maxUploadBytes, UploadRules.CAPTION_MAX_LENGTH,
+                videoMaxBytes = minOf(UploadRules.VIDEO_MAX_BYTES, s.config.storage.maxUploadBytes),
+            ),
             notificationTypes = NotificationType.entries.map { NotificationTypeDto(it.wire, it.title, it.dataKeys) },
             surfaces = AppSurface.entries.associate { it.name to it.title },
             passwordMinLength = PASSWORD_MIN_LENGTH,

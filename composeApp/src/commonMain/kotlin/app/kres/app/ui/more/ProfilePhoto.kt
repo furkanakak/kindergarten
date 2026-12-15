@@ -112,7 +112,7 @@ fun ProfileAvatarButton(access: Access, onClick: () -> Unit) {
 fun ProfilePhotoSheet(container: AppContainer, access: Access, visible: Boolean, onDismiss: () -> Unit, onMessage: (String) -> Unit) {
     val vm = viewModel { ProfilePhotoViewModel(container.profileRepository, container.session) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val picker = rememberMediaPicker(onPicked = vm::upload, onError = vm::showMessage)
+    val picker = rememberMediaPicker(onPicked = { it.firstOrNull()?.let(vm::upload) }, onError = vm::showMessage)
     LaunchedEffect(state.message) {
         state.message?.let {
             onMessage(it)

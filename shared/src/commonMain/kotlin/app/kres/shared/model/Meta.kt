@@ -34,7 +34,7 @@ enum class NotificationType(val wire: String, val title: String, val dataKeys: L
     POLL("poll", "Yeni anket", listOf("pollId"), NotificationCategory.COMMUNITY),
     MEDICATION_GIVEN("medication_given", "İlaç verildi", listOf("participantId", "date"), NotificationCategory.HEALTH),
     HANDOVER("handover", "Teslim zinciri", listOf("participantId"), NotificationCategory.DAILY),
-    MEDIA("media", "Yeni fotoğraf / video", listOf("mediaId", "groupId"), NotificationCategory.MEDIA),
+    MEDIA("media", "Yeni gönderi", listOf("postId"), NotificationCategory.MEDIA),
     MESSAGE("message", "Yeni mesaj", listOf("threadId"), NotificationCategory.MESSAGES),
     FEE_REMINDER("fee_reminder", "Aidat hatırlatması", listOf("participantId", "chargeId"), NotificationCategory.FEES),
     HEALTH_CARD("health_card", "Sağlık kartı güncellendi", listOf("participantId"), NotificationCategory.HEALTH),
@@ -66,6 +66,10 @@ object UploadRules {
     val photoContentTypes: List<String> = listOf("image/jpeg", "image/png", "image/webp", "image/heic")
     val videoContentTypes: List<String> = listOf("video/mp4", "video/quicktime", "video/webm")
     const val CAPTION_MAX_LENGTH = 500
+    /** Bir videonun en büyük boyutu (ortamın genel sınırı daha küçükse o geçerlidir). */
+    const val VIDEO_MAX_BYTES: Long = 100L * 1024 * 1024
+    /** Bir gönderideki en çok fotoğraf / video sayısı. */
+    const val MAX_ITEMS = 20
 
     fun allowedFor(kind: MediaKind): List<String> = when (kind) {
         MediaKind.PHOTO -> photoContentTypes
@@ -81,6 +85,8 @@ data class UploadRulesDto(
     val videoContentTypes: List<String>,
     val maxBytes: Long,
     val captionMaxLength: Int,
+    val videoMaxBytes: Long = UploadRules.VIDEO_MAX_BYTES,
+    val maxItems: Int = UploadRules.MAX_ITEMS,
 )
 
 @Serializable

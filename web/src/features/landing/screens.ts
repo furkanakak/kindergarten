@@ -23,7 +23,7 @@ export const phoneScreens: { group: string; id: string; lead: string; screens: S
     screens: [
       { file: "veli-bugun.webp", width: 520, height: 1126, title: "Bugün", text: "Çocuğunuzun günü tek ekranda: devam, yemek, günlük rapor, ilaç ve teslim.", alt: "Veli ana ekranı: çocuğun adı, kardeş seçimi ve devam, yemek, günlük rapor, ilaç kartları" },
       { file: "veli-gunluk-rapor.webp", width: 520, height: 1126, title: "Günlük rapor", text: "Yemek, uyku ve günün menüsü; öğretmen doldurunca telefonunuza düşer.", alt: "Günlük rapor ekranı: yemek ve uyku bölümü ile kahvaltı, öğle ve ikindi menüsü" },
-      { file: "veli-akis.webp", width: 520, height: 1126, title: "Galeri ve akış", text: "Sınıftan paylaşımlar; fotoğrafı yalnızca içindeki çocukların velileri görür.", alt: "Akış ekranı: öğretmenin paylaştığı çizim fotoğraflı gönderi" },
+      { file: "veli-akis.webp", width: 520, height: 1126, title: "Gönderiler", text: "Birden fazla fotoğraf ve video tek gönderide; sınıfa ya da tüm okula, yalnızca o velilere.", alt: "Gönderi ekranı: öğretmenin paylaştığı çizim fotoğraflı gönderi" },
       { file: "veli-mesajlar.webp", width: 520, height: 1126, title: "Mesajlar", text: "Öğretmenle uygulama içinden yazışma; kişisel numara gerekmez.", alt: "Veli ile öğretmen arasındaki mesajlaşma ekranı" },
       { file: "veli-teslim.webp", width: 520, height: 1126, title: "Teslim", text: "Bugün çocuğu kimin alacağını seçersiniz; teslim alabilecek kişiler listelidir.", alt: "Teslim ekranı: bugün kim alacak seçimi ve teslim alabilecek kişiler listesi" },
       { file: "veli-etkinlikler.webp", width: 520, height: 1126, title: "Etkinlik takvimi", text: "Gezi, seminer ve veli toplantıları aylık takvimde.", alt: "Aralık ayı etkinlik takvimi ve yaklaşan etkinlikler listesi" },
@@ -49,5 +49,5 @@ export const phoneScreens: { group: string; id: string; lead: string; screens: S
 export const desktopScreens: Screen[] = [
   { file: "masaustu-bugun.webp", width: 1280, height: 800, title: "Yöneticinin günü", text: "Bütün sınıfların yoklama, yemek, ilaç ve teslim özeti; menü solda.", alt: "Masaüstü uygulamasında yönetici ana ekranı: tüm sınıflar için yoklama, yemek, ilaç, teslim ve etkinlik kartları" },
   { file: "masaustu-yoklama.webp", width: 1280, height: 800, title: "Yoklama", text: "Geniş ekranda sınıf listesi; geldi ve gelmedi tek tıkla.", alt: "Masaüstü uygulamasında yoklama ekranı: sınıf listesi ve geldi, gelmedi düğmeleri" },
-  { file: "masaustu-akis.webp", width: 1280, height: 800, title: "Akış", text: "Sınıflara göre süzülen paylaşımlar ve albümler.", alt: "Masaüstü uygulamasında akış ekranı: sınıf süzgeçleri ve fotoğraflı paylaşım" },
+  { file: "masaustu-akis.webp", width: 1280, height: 800, title: "Gönderiler", text: "Sınıflara göre süzülen gönderiler ve albümler.", alt: "Masaüstü uygulamasında gönderi ekranı: sınıf süzgeçleri ve fotoğraflı paylaşım" },
 ];

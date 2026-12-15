@@ -149,7 +149,7 @@ class ContactActionsUiTest {
             path == "/api/staff" -> ok to json.encodeToString(ListSerializer(StaffMemberDto.serializer()), staff)
             path == "/api/staff/access-log" -> ok to json.encodeToString(ListSerializer(StaffAccessEventDto.serializer()), emptyList())
             // Kabuğun başka ekranları (Bugün vb.) boş liste alır.
-            shellLists && path.startsWith("/api/") -> ok to (if (path == "/api/media") """{"items":[]}""" else "[]")
+            shellLists && path.startsWith("/api/") -> ok to (if (path == "/api/media" || path == "/api/posts") """{"items":[]}""" else "[]")
             else -> HttpStatusCode.NotFound to json.encodeToString(ErrorResponse.serializer(), ErrorResponse("not_found", "Bulunamadı"))
         }
     }

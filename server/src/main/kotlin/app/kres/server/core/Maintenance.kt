@@ -46,6 +46,13 @@ class MaintenanceJob(private val s: Services) {
         // Önce dosya, sonra kayıt: dosya silinemezse kayıt kalır ve bir sonraki turda yeniden denenir.
         val removedMedia = abandonedMedia.filter { (_, key) -> runCatching { s.storage.delete(key) }.isSuccess }.keys
         if (removedMedia.isNotEmpty()) dbQuery { Media.deleteWhere { (Media.id inList removedMedia) and (Media.status eq "PENDING") } }
+        // Yayınlanmadan bırakılan gönderiler: dosyaları yukarıda silindi; boş kalan gönderi kaydı da gider.
+        dbQuery {
+            Posts.deleteWhere {
+                (Posts.status eq "PENDING") and (Posts.createdAt less now - UPLOAD_TTL) and
+                    notExists(Media.select(Media.id).where { Media.postId eq Posts.id })
+            }
+        }
         val abandonedImages = dbQuery {
             ImageUploads.select(ImageUploads.id, ImageUploads.storageKey)
                 .where { ImageUploads.createdAt less now - UPLOAD_TTL }

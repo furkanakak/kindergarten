@@ -9,7 +9,9 @@ import io.ktor.server.testing.testApplication
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Clock
 import kotlinx.serialization.json.*
+import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.insert
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.selectAll
 import java.util.UUID
 import kotlin.test.*
@@ -75,8 +77,12 @@ class AuditTest {
         val fresh = UUID.randomUUID()
         dbQuery {
             listOf(stale to now - 2.days, fresh to now).forEach { (id, at) ->
+                Posts.insert {
+                    it[Posts.id] = id; it[Posts.orgId] = orgId; it[wholeSchool] = false; it[Posts.status] = "PENDING"
+                    it[Posts.uploadedBy] = uploader; it[Posts.createdAt] = at
+                }
                 Media.insert {
-                    it[Media.id] = id; it[Media.orgId] = orgId; it[Media.groupId] = groupId; it[kind] = "PHOTO"
+                    it[Media.id] = id; it[Media.orgId] = orgId; it[Media.postId] = id; it[position] = 0; it[Media.groupId] = groupId; it[kind] = "PHOTO"
                     it[storageKey] = "org/$orgId/media/test/$id.jpg"; it[contentType] = "image/jpeg"; it[sizeBytes] = 10
                     it[status] = "PENDING"; it[uploadedBy] = uploader; it[createdAt] = at
                 }
@@ -85,7 +91,9 @@ class AuditTest {
         val report = MaintenanceJob(TestServer.services).runOnce(now)
         assertTrue(report.abandonedUploads >= 1)
         assertFalse(dbQuery { Media.selectAll().where { Media.id eq stale }.any() })
+        assertFalse(dbQuery { Posts.selectAll().where { Posts.id eq stale }.any() }, "Yayınlanmadan bırakılan boş gönderi de silinir")
         assertTrue(dbQuery { Media.selectAll().where { Media.id eq fresh }.any() })
+        dbQuery { Posts.deleteWhere { Posts.id eq fresh } }
     }
 
     @Test

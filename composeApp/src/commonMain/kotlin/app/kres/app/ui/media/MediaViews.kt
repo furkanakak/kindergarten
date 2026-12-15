@@ -152,7 +152,7 @@ fun MediaViewerScreen(route: MediaViewerRoute, onBack: () -> Unit) {
     }
 }
 
-/** Akıştaki bir medyadan görüntüleyici adresi. */
+/** Gönderideki bir medyadan görüntüleyici adresi. */
 fun MediaDto.toViewerRoute(zone: TimeZone) = MediaViewerRoute(
     url = url,
     isVideo = kind == MediaKind.VIDEO,

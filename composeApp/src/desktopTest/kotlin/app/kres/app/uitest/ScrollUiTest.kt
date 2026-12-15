@@ -50,7 +50,8 @@ import app.kres.shared.model.ChildTodayDto
 import app.kres.shared.model.ErrorResponse
 import app.kres.shared.model.MediaDto
 import app.kres.shared.model.MediaKind
-import app.kres.shared.model.MediaPage
+import app.kres.shared.model.PostDto
+import app.kres.shared.model.PostPage
 import app.kres.shared.model.NotificationDto
 import app.kres.shared.model.ParticipantDto
 import app.kres.shared.model.Role
@@ -103,14 +104,19 @@ class ScrollUiTest {
                     kids.map { AttendanceEntryDto(it.id, "${it.firstName} ${it.lastName}", today, AttendanceStatus.UNKNOWN) },
                 )
                 path.startsWith("/api/groups/g1/") -> "[]"
-                path == "/api/media" -> json.encodeToString(
-                    MediaPage.serializer(),
-                    MediaPage(
+                path == "/api/posts" -> json.encodeToString(
+                    PostPage.serializer(),
+                    PostPage(
                         (1..12).map {
-                            MediaDto(
-                                id = "m$it", groupId = "g1", kind = MediaKind.PHOTO, caption = "Gönderi$it", url = "http://test/none.jpg",
-                                contentType = "image/jpeg", createdAt = now, uploadedByName = "Öğretmen", taggedParticipantIds = emptyList(),
-                                taggedNames = emptyList(),
+                            PostDto(
+                                id = "post$it", caption = "Gönderi$it", createdAt = now, uploadedByName = "Öğretmen",
+                                groupIds = listOf("g1"), groupNames = listOf("Papatyalar"),
+                                media = listOf(
+                                    MediaDto(
+                                        id = "m$it", groupId = "g1", kind = MediaKind.PHOTO, caption = "Gönderi$it", url = "http://test/none.jpg",
+                                        contentType = "image/jpeg", createdAt = now, uploadedByName = "Öğretmen",
+                                    ),
+                                ),
                             )
                         },
                     ),

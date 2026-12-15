@@ -192,7 +192,7 @@ private object Images {
         val row = Media.selectAll().where { (Media.id eq mediaId) and (Media.orgId eq context.principal.orgId) }.singleOrNull()
             ?: notFound("Medya bulunamadı")
         ensure(row[Media.kind] == MediaKind.VIDEO.name) { "Küçük resim yalnızca videoya eklenir" }
-        Access.requireStaffGroup(context, row[Media.groupId])
+        requirePostEditable(context, row[Media.postId])
         Access.requireAuthorOrClassroom(context.principal, row[Media.uploadedBy])
         return row
     }

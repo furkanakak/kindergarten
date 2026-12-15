@@ -83,6 +83,8 @@ object OrganizationExport {
         Part(PickupPlans) { PickupPlans.participantId inSubQuery participants(it) },
         Part(SleepRecords) { SleepRecords.participantId inSubQuery participants(it) },
         Part(PreRegistrations) { PreRegistrations.orgId eq it },
+        Part(Posts) { Posts.orgId eq it },
+        Part(PostGroups) { org -> PostGroups.postId inSubQuery Posts.select(Posts.id).where { Posts.orgId eq org } },
         Part(Media) { Media.orgId eq it },
         Part(MediaTags) { MediaTags.participantId inSubQuery participants(it) },
         Part(Announcements) { Announcements.orgId eq it },

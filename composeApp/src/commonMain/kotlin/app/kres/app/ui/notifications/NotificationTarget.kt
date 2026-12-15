@@ -12,7 +12,7 @@ import app.kres.shared.model.NotificationType
 
 /**
  * Bildirime dokununca açılacak ekran; yoksa `null` (bildirim yalnızca okundu işaretlenir).
- * Tür adları ve veri anahtarları sözleşmeden gelir ([NotificationType]). Sekme ekranları (Akış, Takvim, Sınıf)
+ * Tür adları ve veri anahtarları sözleşmeden gelir ([NotificationType]). Sekme ekranları (Gönderi, Takvim, Sınıf)
  * buradan açılmaz: geri yığınını karıştırmamak için kullanıcı alttaki sekmeyle geçer.
  */
 fun notificationRoute(item: NotificationDto, access: Access): Any? = when (NotificationType.fromWire(item.type)) {

@@ -551,15 +551,29 @@ enum class MediaKind(val title: String) {
     VIDEO("Video"),
 }
 
+/** Gönderideki bir dosya (sırası listedeki sırasıdır). */
 @Serializable
-data class CreateUploadRequest(
-    val groupId: String,
+data class PostItemRequest(
     val kind: MediaKind,
     val contentType: String,
     val sizeBytes: Long,
+)
+
+/**
+ * Yeni gönderi: bir ya da birden fazla fotoğraf / video ve kitle. Kitle sınıflardır ([groupIds]) ya da tüm okul
+ * ([wholeSchool]; ORG_BROADCAST izni ister). Veli, çocuğunun sınıfına giden ve tüm okula giden gönderileri görür.
+ */
+@Serializable
+data class CreatePostRequest(
+    val groupIds: List<String> = emptyList(),
+    val wholeSchool: Boolean = false,
     val caption: String? = null,
-    /** Fotoğraftaki çocuklar. Veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür. */
-    val participantIds: List<String>,
+    val items: List<PostItemRequest>,
+    /**
+     * İsteğe bağlı: gönderide görünen çocuklar (kitleyi daraltmaz). Kitledeki sınıflarda kaydı süren çocuklar olmalı ve
+     * velisi fotoğraf / video açık rızası vermiş olmalı; rızası olmayan çocuk varsa 409 `media_consent_missing`.
+     */
+    val participantIds: List<String> = emptyList(),
 )
 
 @Serializable
@@ -571,24 +585,49 @@ data class UploadTicket(
     val expiresAt: Instant,
 )
 
+/** Gönderinin her dosyası için süreli yükleme linki ([CreatePostRequest.items] ile aynı sırada). */
+@Serializable
+data class PostUploadTicket(val postId: String, val uploads: List<UploadTicket>)
+
 @Serializable
 data class MediaDto(
     val id: String,
-    val groupId: String,
+    /** Eski (tek sınıflı) medyada sınıf; gönderinin kitlesi [PostDto.groupIds]'tedir. */
+    val groupId: String? = null,
     val kind: MediaKind,
     val caption: String? = null,
     val url: String,
     val contentType: String,
     val createdAt: Instant,
     val uploadedByName: String,
-    val taggedParticipantIds: List<String>,
-    val taggedNames: List<String>,
+    /** Eski paylaşımlarda etiketlenen çocuklar (veliye yalnızca kendi çocukları). Yeni gönderilerde boş. */
+    val taggedParticipantIds: List<String> = emptyList(),
+    val taggedNames: List<String> = emptyList(),
     /** Videonun küçük resmi (istemcinin yüklediği kare); yoksa boş. */
     val thumbnailUrl: String? = null,
+    val postId: String? = null,
 )
 
 @Serializable
 data class MediaPage(val items: List<MediaDto>, val nextCursor: String? = null)
+
+@Serializable
+data class PostDto(
+    val id: String,
+    val caption: String? = null,
+    val createdAt: Instant,
+    val uploadedByName: String,
+    /** Tüm okula gönderildi. */
+    val wholeSchool: Boolean = false,
+    /** Gönderildiği sınıflar (veliye yalnızca kendi çocuklarının sınıfları). */
+    val groupIds: List<String> = emptyList(),
+    val groupNames: List<String> = emptyList(),
+    /** Fotoğraflar ve videolar, yüklendiği sırayla. */
+    val media: List<MediaDto>,
+)
+
+@Serializable
+data class PostPage(val items: List<PostDto>, val nextCursor: String? = null)
 
 // ---------- Duyuru ve etkinlik ----------
 

@@ -99,7 +99,7 @@ için ilgili `*Repository` arayüzünün yeni bir uygulamasını yazıp `AppCont
 | --- | --- | --- |
 | Yoklama, yemek/uyku raporu, ilaç verme, servis/teslim | Öğretmen, yönetici, servis (izne göre) | Sınıf sekmesi |
 | Çocuğun günü (yoklama, yemek, teslim, menü, son fotoğraflar) | Veli | Bugün sekmesi |
-| Duyurular, etkinlik fotoğraf ve videoları (uygulama içi oynatıcı) | Herkes; paylaşma izne bağlı | Akış |
+| Duyurular, etkinlik fotoğraf ve videoları (uygulama içi oynatıcı) | Herkes; paylaşma izne bağlı | Gönderi |
 | Etkinlik takvimi + veli izni, aylık yemek listesi | Herkes; düzenleme izne bağlı | Takvim |
 | Öğretmen ↔ veli mesajlaşma (veli çocuğunu, personel çocuğu ve veliyi seçip yazar) | Veli, öğretmen, yönetici | Daha › Mesajlar |
 | Anketler, bildirimler, ilaç talimatları | Rolüne göre | Daha |

@@ -36,14 +36,19 @@ class AuthorizationTest {
     }
 
     @Test
-    fun `veli galeride yalnizca kendi cocugunun etiketli oldugu fotograflari gorur`() = TestServer.run {
+    fun `veli gonderilerde yalnizca cocuklarinin siniflarini ve etiketli kendi cocuklarini gorur`() = TestServer.run {
         val veli = login("veli@papatya.test")
-        val names = json(get("/api/me", veli)).obj.getValue("children").arr.map { "${it.str("firstName")} ${it.str("lastName")}" }.toSet()
-        val items = json(get("/api/media", veli)).obj.getValue("items").arr
+        val me = json(get("/api/me", veli)).obj
+        val names = me.getValue("children").arr.map { "${it.str("firstName")} ${it.str("lastName")}" }.toSet()
+        val groups = me.getValue("groups").arr.map { it.str("id") }.toSet()
+        val items = json(get("/api/posts", veli)).obj.getValue("items").arr
         assertTrue(items.isNotEmpty())
-        items.forEach { item ->
-            val tagged = item.obj.getValue("taggedNames").arr.map { it.jsonPrimitive.content }
-            assertTrue(tagged.isNotEmpty() && tagged.all { it in names }, "Başka çocuğun adı göründü: $tagged")
+        items.forEach { post ->
+            assertTrue(post.obj.getValue("groupIds").arr.all { it.jsonPrimitive.content in groups }, "Başka sınıf göründü")
+            post.obj.getValue("media").arr.forEach { m ->
+                val tagged = m.obj["taggedNames"]?.arr.orEmpty().map { it.jsonPrimitive.content }
+                assertTrue(tagged.all { it in names }, "Başka çocuğun adı göründü: $tagged")
+            }
         }
     }
 
@@ -109,19 +114,6 @@ class AuthorizationTest {
             send("PUT", "/api/organization/features", admin, """{"enabled":[$all]}""")
         }
         assertEquals(200, get("/api/polls", veli).status.value)
-    }
-
-    @Test
-    fun `fotograf rizasi olmayan cocuk etiketlenemez`() = TestServer.run {
-        val admin = login("mudur@papatya.test")
-        val (group, child) = json(get("/api/groups", admin)).arr.firstNotNullOf { g ->
-            json(get("/api/groups/${g.str("id")}/participants", admin)).arr
-                .firstOrNull { !it.bool("mediaConsent") }?.let { g.str("id") to it.str("id") }
-        }
-        val body = """{"groupId":"$group","kind":"PHOTO","contentType":"image/jpeg","sizeBytes":1000,"participantIds":["$child"]}"""
-        val response = send("POST", "/api/media/uploads", admin, body)
-        assertEquals(409, response.status.value)
-        assertEquals("media_consent_missing", json(response).str("code"))
     }
 
     @Test

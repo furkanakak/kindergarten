@@ -225,7 +225,7 @@ object AppText {
     val consentTamaminiOku = TextKey("consent.tamamini_oku", "Tamamını oku")
 
     // ---- feed ----
-    val feedAkis = TextKey("feed.akis", "Akış")
+    val feedAkis = TextKey("feed.akis", "Gönderi")
     val feedCocugunuzunEtiketlendigiFotografHenuzYok = TextKey("feed.cocugunuzun_etiketlendigi_fotograf_henuz_yok", "Çocuğunuzun etiketlendiği fotoğraf henüz yok")
     val feedCocuklarYuklenemediTekrarDene = TextKey("feed.cocuklar_yuklenemedi_tekrar_dene", "Çocuklar yüklenemedi, tekrar dene")
     val feedDuyuru = TextKey("feed.duyuru", "Duyuru")
@@ -249,7 +249,21 @@ object AppText {
     val feedYeniGonderi = TextKey("feed.yeni_gonderi", "Yeni gönderi")
     val feedAlbumeFotografEkle = TextKey("feed.albume_fotograf_ekle", "Albüme fotoğraf ekle")
     val feedAlbumuneEklenir = TextKey("feed.albumune_eklenir", "{0} albümüne eklenir.")
-    val feedFotografVideoSec = TextKey("feed.fotograf_video_sec", "Fotoğraf ya da video seç")
+    val feedFotografVideoSec = TextKey("feed.fotograf_video_sec", "Fotoğraf ve video seç")
+    val feedTumOkul = TextKey("feed.tum_okul", "Tüm okul")
+    val feedKimeGidecek = TextKey("feed.kime_gidecek", "Kime gidecek?")
+    val feedSecilenSiniflarinVelileri = TextKey("feed.secilen_siniflarin_velileri", "Gönderi seçilen sınıflardaki çocukların velilerine görünür.")
+    val feedTumOkulunVelileri = TextKey("feed.tum_okulun_velileri", "Gönderi okuldaki bütün velilere görünür.")
+    val feedIzinsizCocuklar = TextKey("feed.izinsiz_cocuklar", "Fotoğraf izni olmayan çocuklar: {0}. Bu çocukları gönderide göstermeyin.")
+    val feedDahaEkle = TextKey("feed.daha_ekle", "Fotoğraf / video ekle")
+    val feedSeciliSayisi = TextKey("feed.secili_sayisi", "{0} fotoğraf, {1} video")
+    val feedKaldir = TextKey("feed.kaldir", "Kaldır")
+    val feedYukleniyorSayi = TextKey("feed.yukleniyor_sayi", "Yükleniyor {0}/{1}")
+    val feedVideoCokBuyuk = TextKey("feed.video_cok_buyuk", "{0} eklenmedi: video en fazla {1} MB olabilir")
+    val feedEnFazlaDosya = TextKey("feed.en_fazla_dosya", "Bir gönderide en fazla {0} fotoğraf / video olabilir")
+    val feedHenuzGonderiYok = TextKey("feed.henuz_gonderi_yok", "Henüz gönderi yok")
+    val feedSinifindaGonderiYok = TextKey("feed.sinifinda_gonderi_yok", "Çocuğunuzun sınıfında henüz gönderi yok")
+    val feedSayfa = TextKey("feed.sayfa", "{0}/{1}")
 
     // ---- fees ----
     val feesAc = TextKey("fees.ac", "Aç")
@@ -1078,6 +1092,20 @@ object AppText {
             consentRizamiGeriAl,
             consentTamaminiOku,
             feedAkis,
+            feedTumOkul,
+            feedKimeGidecek,
+            feedSecilenSiniflarinVelileri,
+            feedTumOkulunVelileri,
+            feedIzinsizCocuklar,
+            feedDahaEkle,
+            feedSeciliSayisi,
+            feedKaldir,
+            feedYukleniyorSayi,
+            feedVideoCokBuyuk,
+            feedEnFazlaDosya,
+            feedHenuzGonderiYok,
+            feedSinifindaGonderiYok,
+            feedSayfa,
             feedCocugunuzunEtiketlendigiFotografHenuzYok,
             feedCocuklarYuklenemediTekrarDene,
             feedDuyuru,

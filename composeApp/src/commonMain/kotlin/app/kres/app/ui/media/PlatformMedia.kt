@@ -1,6 +1,7 @@
 package app.kres.app.ui.media
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import app.kres.app.data.repository.PickedFile
 
@@ -17,17 +18,27 @@ import app.kres.app.data.repository.PickedFile
 @Composable
 expect fun VideoPlayer(url: String, modifier: Modifier = Modifier)
 
-/** Fotoğraf ya da video seçme penceresini açar. */
+/** Fotoğraf ve video seçme penceresini açar (birden fazla seçilebilir). */
 fun interface MediaPickerLauncher {
     fun launch()
 }
 
 /**
- * Seçiciyi hazırlar. Kullanıcı bir dosya seçince [onPicked] ana iş parçacığında çağrılır;
- * vazgeçerse hiçbir şey çağrılmaz, dosya okunamazsa [onError] çağrılır.
+ * Seçiciyi hazırlar. Kullanıcı bir ya da birden fazla fotoğraf / video seçince [onPicked] seçim sırasıyla, ana iş
+ * parçacığında bir kez çağrılır; vazgeçerse hiçbir şey çağrılmaz, bir dosya okunamazsa [onError] çağrılır (okunanlar
+ * yine eklenir).
  */
 @Composable
-expect fun rememberMediaPicker(onPicked: (PickedFile) -> Unit, onError: (String) -> Unit): MediaPickerLauncher
+expect fun rememberMediaPicker(onPicked: (List<PickedFile>) -> Unit, onError: (String) -> Unit): MediaPickerLauncher
+
+/**
+ * Testlerde platform seçicisinin yerine geçer: verilirse pencere açılmaz, dönen dosyalar seçilmiş sayılır.
+ * Uygulamada hiç verilmez.
+ */
+val LocalPickedFilesOverride = staticCompositionLocalOf<(() -> List<PickedFile>)?> { null }
+
+/** Bir seferde seçilebilecek en çok dosya (sunucunun gönderi sınırı). */
+const val MAX_PICK = app.kres.shared.model.UploadRules.MAX_ITEMS
 
 /** Dosya uzantısından içerik türü (sunucunun kabul ettiği türler; bkz. server StorageKeys). */
 fun contentTypeForFileName(name: String): String? = when (name.substringAfterLast('.', "").lowercase()) {

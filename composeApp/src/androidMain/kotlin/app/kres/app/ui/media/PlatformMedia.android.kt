@@ -43,28 +43,32 @@ actual fun VideoPlayer(url: String, modifier: Modifier) {
 }
 
 @Composable
-actual fun rememberMediaPicker(onPicked: (PickedFile) -> Unit, onError: (String) -> Unit): MediaPickerLauncher {
+actual fun rememberMediaPicker(onPicked: (List<PickedFile>) -> Unit, onError: (String) -> Unit): MediaPickerLauncher {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val currentOnPicked by rememberUpdatedState(onPicked)
     val currentOnError by rememberUpdatedState(onError)
 
-    // Android 13+ sistem fotoğraf seçicisi; eski sürümlerde otomatik olarak belge seçiciye düşer. İzin gerektirmez.
-    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    // Android 13+ sistem fotoğraf seçicisi (çoklu seçim); eski sürümlerde otomatik olarak belge seçiciye düşer. İzin gerektirmez.
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(MAX_PICK)) { uris: List<Uri> ->
+        if (uris.isEmpty()) return@rememberLauncherForActivityResult
         scope.launch {
-            val file = withContext(Dispatchers.IO) {
-                runCatching {
-                    val resolver = context.contentResolver
-                    val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) c.getString(0) else null
-                    } ?: "dosya"
-                    val type = resolver.getType(uri) ?: contentTypeForFileName(name)
-                    val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
-                    if (type == null || bytes == null) null else PickedFile(name, type, bytes)
-                }.getOrNull()
+            val files = withContext(Dispatchers.IO) {
+                uris.map { uri ->
+                    runCatching {
+                        val resolver = context.contentResolver
+                        val name = resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                            if (c.moveToFirst()) c.getString(0) else null
+                        } ?: "dosya"
+                        val type = resolver.getType(uri) ?: contentTypeForFileName(name)
+                        val bytes = resolver.openInputStream(uri)?.use { it.readBytes() }
+                        if (type == null || bytes == null) null else PickedFile(name, type, bytes)
+                    }.getOrNull()
+                }
             }
-            if (file != null) currentOnPicked(file) else currentOnError("Dosya okunamadı")
+            val read = files.filterNotNull()
+            if (read.size < files.size) currentOnError("Dosya okunamadı")
+            if (read.isNotEmpty()) currentOnPicked(read)
         }
     }
     return remember(launcher) {

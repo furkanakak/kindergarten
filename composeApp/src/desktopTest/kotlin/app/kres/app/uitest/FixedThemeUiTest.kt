@@ -43,7 +43,7 @@ class FixedThemeUiTest {
 
     private fun container(): AppContainer {
         val engine = MockEngine { request ->
-            val body = if (request.url.encodedPath == "/api/media") """{"items":[]}""" else "[]"
+            val body = if (request.url.encodedPath == "/api/media" || request.url.encodedPath == "/api/posts") """{"items":[]}""" else "[]"
             respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
         }
         val config = AppConfig(apiBaseUrl = "http://test", brandOrganizationId = null, appDisplayName = "Kreş")
