@@ -1524,7 +1524,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/media/uploads": {
+    "/api/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gönderiler (veli: çocuğunun sınıfına ve tüm okula gidenler)
+         * @description Modül: MEDIA
+         */
+        get: operations["getPosts"];
+        put?: never;
+        /**
+         * Gönderi aç: her fotoğraf / video için süreli yükleme linki (sınıflar ya da tüm okul; tüm okul için ORG_BROADCAST izni; video en fazla 100 MB)
+         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
+         */
+        post: operations["postPosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/posts/{postId}/complete": {
         parameters: {
             query?: never;
             header?: never;
@@ -1534,37 +1558,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Yükleme için süreli link alır
+         * Dosyalar yüklendi; gönderi yayınlanır, kitledeki velilere bildirim gider
          * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
          */
-        post: operations["postMediaUploads"];
+        post: operations["postPostsPostIdComplete"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/media/{mediaId}/complete": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Yükleme bitti; etiketli çocukların velilerine bildirim
-         * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
-         */
-        post: operations["postMediaMediaIdComplete"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/media/{mediaId}": {
+    "/api/posts/{postId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1575,10 +1579,10 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Fotoğraf / videoyu kaldır (yükleyen ya da yönetici); dosya da silinir
+         * Gönderiyi kaldır (paylaşan ya da sınıf personeli); dosyaları da silinir
          * @description Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MEDIA
          */
-        delete: operations["deleteMediaMediaId"];
+        delete: operations["deletePostsPostId"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1592,7 +1596,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Medya akışı (veli yalnızca kendi çocuğunun etiketli olduğu medyayı görür)
+         * Gönderilerdeki fotoğraf ve videolar tek tek (participantId: o çocuğun sınıfına giden gönderiler)
          * @description Modül: MEDIA
          */
         get: operations["getMedia"];
@@ -4847,6 +4851,13 @@ export interface components {
             allowComment?: boolean;
             anonymous?: boolean;
         };
+        CreatePostRequest: {
+            groupIds?: string[];
+            wholeSchool?: boolean;
+            caption?: string | null;
+            items: components["schemas"]["PostItemRequest"][];
+            participantIds?: string[];
+        };
         CreateStaffRequest: {
             displayName: string;
             email: string;
@@ -4854,15 +4865,6 @@ export interface components {
             phone?: string | null;
             permissions?: components["schemas"]["Permission"][];
             groupIds?: string[];
-        };
-        CreateUploadRequest: {
-            groupId: string;
-            kind: components["schemas"]["MediaKind"];
-            contentType: string;
-            /** Format: int64 */
-            sizeBytes: number;
-            caption?: string | null;
-            participantIds: string[];
         };
         DailyReportDto: {
             participantId: string;
@@ -5383,7 +5385,7 @@ export interface components {
         MealAmount: "ALL" | "MOST" | "HALF" | "LITTLE" | "NONE";
         MediaDto: {
             id: string;
-            groupId: string;
+            groupId?: string | null;
             kind: components["schemas"]["MediaKind"];
             caption?: string | null;
             url: string;
@@ -5391,9 +5393,10 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             uploadedByName: string;
-            taggedParticipantIds: string[];
-            taggedNames: string[];
+            taggedParticipantIds?: string[];
+            taggedNames?: string[];
             thumbnailUrl?: string | null;
+            postId?: string | null;
         };
         /** @enum {string} */
         MediaKind: "PHOTO" | "VIDEO";
@@ -5895,6 +5898,31 @@ export interface components {
             pollId: string;
             question: string;
             options: components["schemas"]["PollOptionVotersDto"][];
+        };
+        PostDto: {
+            id: string;
+            caption?: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            uploadedByName: string;
+            wholeSchool?: boolean;
+            groupIds?: string[];
+            groupNames?: string[];
+            media: components["schemas"]["MediaDto"][];
+        };
+        PostItemRequest: {
+            kind: components["schemas"]["MediaKind"];
+            contentType: string;
+            /** Format: int64 */
+            sizeBytes: number;
+        };
+        PostPage: {
+            items: components["schemas"]["PostDto"][];
+            nextCursor?: string | null;
+        };
+        PostUploadTicket: {
+            postId: string;
+            uploads: components["schemas"]["UploadTicket"][];
         };
         PreRegistrationDto: {
             id: string;
@@ -6401,6 +6429,10 @@ export interface components {
             maxBytes: number;
             /** Format: int32 */
             captionMaxLength: number;
+            /** Format: int64 */
+            videoMaxBytes?: number;
+            /** Format: int32 */
+            maxItems?: number;
         };
         UploadTicket: {
             mediaId: string;
@@ -6528,8 +6560,8 @@ export type CreateOrganizationResponse = components['schemas']['CreateOrganizati
 export type CreateParticipantRequest = components['schemas']['CreateParticipantRequest'];
 export type CreatePlatformAnnouncementRequest = components['schemas']['CreatePlatformAnnouncementRequest'];
 export type CreatePollRequest = components['schemas']['CreatePollRequest'];
+export type CreatePostRequest = components['schemas']['CreatePostRequest'];
 export type CreateStaffRequest = components['schemas']['CreateStaffRequest'];
-export type CreateUploadRequest = components['schemas']['CreateUploadRequest'];
 export type DailyReportDto = components['schemas']['DailyReportDto'];
 export type DailyReportFields = components['schemas']['DailyReportFields'];
 export type DecideConsentRequest = components['schemas']['DecideConsentRequest'];
@@ -6669,6 +6701,10 @@ export type PollOptionVotersDto = components['schemas']['PollOptionVotersDto'];
 export type PollVoterChildDto = components['schemas']['PollVoterChildDto'];
 export type PollVoterDto = components['schemas']['PollVoterDto'];
 export type PollVotersDto = components['schemas']['PollVotersDto'];
+export type PostDto = components['schemas']['PostDto'];
+export type PostItemRequest = components['schemas']['PostItemRequest'];
+export type PostPage = components['schemas']['PostPage'];
+export type PostUploadTicket = components['schemas']['PostUploadTicket'];
 export type PreRegistrationDto = components['schemas']['PreRegistrationDto'];
 export type PreRegistrationFormDto = components['schemas']['PreRegistrationFormDto'];
 export type PreRegistrationGroupDto = components['schemas']['PreRegistrationGroupDto'];
@@ -9722,18 +9758,19 @@ export interface operations {
             };
         };
     };
-    postMediaUploads: {
+    getPosts: {
         parameters: {
-            query?: never;
+            query?: {
+                groupId?: string;
+                /** @description Önceki sayfanın nextCursor değeri */
+                cursor?: string;
+                limit?: number;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateUploadRequest"];
-            };
-        };
+        requestBody?: never;
         responses: {
             /** @description Başarılı */
             200: {
@@ -9741,7 +9778,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["UploadTicket"];
+                    "application/json": components["schemas"]["PostPage"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -9755,12 +9792,45 @@ export interface operations {
             };
         };
     };
-    postMediaMediaIdComplete: {
+    postPosts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePostRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PostUploadTicket"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postPostsPostIdComplete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                mediaId: string;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9776,7 +9846,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["MediaDto"];
+                    "application/json": components["schemas"]["PostDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -9790,12 +9860,12 @@ export interface operations {
             };
         };
     };
-    deleteMediaMediaId: {
+    deletePostsPostId: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                mediaId: string;
+                postId: string;
             };
             cookie?: never;
         };
