@@ -22,6 +22,8 @@ class AccountContextsTest {
     private val JsonElement.arr get() = jsonArray
     private fun JsonElement.obj(key: String) = jsonObject.getValue(key)
 
+    /** Süreli depolama linklerinden imza ve bitiş parametrelerini atar (adres ve dosya anahtarı kalır). */
+    private fun unsigned(text: String) = text.replace(Regex("""\?exp=\d+&sig=[0-9a-f]+"""), "")
     private suspend fun ApiClient.contexts(token: String) = json(get("/api/me/contexts", token)).arr
     private suspend fun ApiClient.switchTo(token: String, membershipId: String): String {
         val r = send("POST", "/api/auth/context", token, """{"membershipId":"$membershipId"}""")
@@ -48,7 +50,8 @@ class AccountContextsTest {
         assertEquals(listOf("Ece"), lale.obj("children").arr.map { it.str("firstName") })
         // Her kurumun kendi markası gelir; tema bağlamla değişir.
         assertNotEquals(papatya.obj("organization").str("primaryColor"), lale.obj("organization").str("primaryColor"))
-        assertEquals(contexts.toString(), contexts(veli).toString())
+        // Aynı yanıt tekrar gelir; yalnız süreli linklerin imzası ve bitişi (saniye) çağrıdan çağrıya değişebilir.
+        assertEquals(unsigned(contexts.toString()), unsigned(contexts(veli).toString()))
     }
 
     @Test

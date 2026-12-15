@@ -97,10 +97,14 @@ object OrganizationLifecycle {
                 it[deletedAt] = now
                 it[summary] = snapshot.summary(files = null)
             }.insertedCount == 1
-            snapshot to claimed
+            // Üstlenen tur dosyaları kayıt işlenmeden siler: aynı anda gelen ikinci tur, benzersiz indekste bu işlemin
+            // bitmesini bekler ve dosyaları ondan önce silip sayımı eksiltemez (özet "dosya: 0" kalıyordu). Yarıda
+            // kesilirse kayıt da geri alınır, sonraki tur yeniden üstlenir.
+            val files = if (claimed) s.storage.deletePrefix(StorageKeys.organizationPrefix(orgId.toString())) else null
+            Triple(snapshot, claimed, files)
         } ?: return null
-        val (snapshot, claimed) = claim
-        val files = s.storage.deletePrefix(StorageKeys.organizationPrefix(orgId.toString()))
+        val (snapshot, claimed, claimedFiles) = claim
+        val files = claimedFiles ?: s.storage.deletePrefix(StorageKeys.organizationPrefix(orgId.toString()))
         val summary = snapshot.summary(files)
         val platformAdmins = dbQuery {
             if (claimed) {

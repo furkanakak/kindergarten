@@ -1,5 +1,6 @@
 package app.kres.server
 
+import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.*
 import kotlin.test.*
 
@@ -48,8 +49,18 @@ class KvkkAccessTest {
 
         for (email in listOf("servis@papatya.test")) {
             val token = login(email)
+            // Servis yalnızca rotasındaki çocukların sınıflarını açar; hangileri olduğu başka testlerin değiştirdiği
+            // demo verisine bağlıdır. Açtığı her sınıfın listesi sağlık verisi taşımaz, açamadığı sınıf 403'tür.
+            val own = json(get("/api/groups", token)).jsonArray.map { it.str("id") }.toSet()
+            assertTrue(own.isNotEmpty(), "$email hiçbir sınıf görmüyor; denetim boş kalır")
             groups.forEach { g ->
-                json(get("/api/groups/$g/participants", token)).jsonArray.forEach { child ->
+                val response = get("/api/groups/$g/participants", token)
+                if (g !in own) {
+                    assertEquals(403, response.status.value, "$email rotası dışındaki sınıfı açtı")
+                    return@forEach
+                }
+                assertEquals(200, response.status.value, "$email → $g: ${response.bodyAsText()}")
+                json(response).jsonArray.forEach { child ->
                     assertNull(child.optStr("allergies"), "$email alerji gördü")
                     assertNull(child.optStr("notes"), "$email çocuk notu gördü")
                 }
