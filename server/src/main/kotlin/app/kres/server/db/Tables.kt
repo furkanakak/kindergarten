@@ -281,6 +281,14 @@ object Announcements : Table("announcements") {
     override val primaryKey = PrimaryKey(id)
 }
 
+/** Velinin duyuruyu ilk gördüğü an (V21). Veli + duyuru başına tek kayıt. */
+object AnnouncementReads : Table("announcement_reads") {
+    val announcementId = uuid("announcement_id")
+    val userId = uuid("user_id")
+    val seenAt = timestamp("seen_at")
+    override val primaryKey = PrimaryKey(announcementId, userId)
+}
+
 object Events : Table("events") {
     val id = uuid("id")
     val orgId = uuid("org_id")

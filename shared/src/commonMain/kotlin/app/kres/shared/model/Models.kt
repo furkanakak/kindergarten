@@ -562,6 +562,41 @@ data class AnnouncementDto(
     val body: String,
     val createdAt: Instant,
     val createdByName: String,
+    /**
+     * Okundu bilgisi, yalnızca personele: kitledeki velilerden kaçı gördü / kitle kaç veli (bkz. [AnnouncementReadReportDto]).
+     * Velide null.
+     */
+    val seenCount: Int? = null,
+    val audienceCount: Int? = null,
+    /** Yalnızca veliye: bu duyuruyu daha önce gördü mü (görüldü bildirimi tekrar gönderilmesin). Personelde null. */
+    val seenByMe: Boolean? = null,
+)
+
+/**
+ * Duyurunun okundu raporu (personel). Kitle: duyurunun hedefindeki (kurum geneli ya da sınıf) **şu an** aktif
+ * çocukların, hesabı açık velileri; birden çok çocuğu olan veli bir kez sayılır. Kitleden çıkmış velinin eski
+ * "gördü" kaydı sayılmaz. Personelin çocuk kapsamı dışındaki veliler listede yer almaz.
+ */
+@Serializable
+data class AnnouncementReadReportDto(
+    val announcementId: String,
+    val audienceCount: Int,
+    val seenCount: Int,
+    /** İlk görenden son görene. */
+    val seen: List<AnnouncementReaderDto>,
+    /** Ada göre. */
+    val notSeen: List<AnnouncementReaderDto>,
+)
+
+@Serializable
+data class AnnouncementReaderDto(
+    val guardianId: String,
+    val guardianName: String,
+    /** Kitledeki çocukları ("Defne Çelik"). */
+    val childNames: List<String>,
+    val groupNames: List<String>,
+    /** İlk gördüğü an; görmediyse null. */
+    val seenAt: Instant? = null,
 )
 
 @Serializable

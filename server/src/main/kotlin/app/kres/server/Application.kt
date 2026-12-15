@@ -215,6 +215,7 @@ fun Application.kresModule(s: Services) {
         composerFeature(s)
         imagesFeature(s)
         communityFeature(s)
+        announcementReadsFeature(s)
         messagesFeature(s)
         feesFeature(s)
         notificationsFeature(s)
