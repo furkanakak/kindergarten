@@ -50,7 +50,10 @@ import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.Section
 import app.kres.app.ui.design.Tile
 import app.kres.app.ui.design.moduleColor
+import app.kres.app.ui.fees.ChildFeeSection
+import app.kres.app.ui.fees.GuardianChildFeeLine
 import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.shared.api.Api
 import app.kres.shared.i18n.AppText
 import app.kres.shared.model.GuardianChildDto
 import app.kres.shared.model.GuardianSummaryDto
@@ -183,6 +186,7 @@ fun ParentDetailScreen(container: AppContainer, access: Access, userId: String, 
                                 end = if (c.active) null else ({ Badge(AppText.v2peopleAyrildi(), BadgeKind.Neutral) }),
                                 onClick = if (access.canOpenChild) ({ onOpenChild(c) }) else null,
                             )
+                            c.fee?.let { fee -> GuardianChildFeeLine(container, c.participantId, c.fullName(), fee) }
                         }
                     }
                 }
@@ -221,6 +225,9 @@ fun ChildDetailScreen(container: AppContainer, access: Access, participantId: St
                                 p.allergies?.takeIf { it.isNotBlank() }?.let { add(AppText.v2peopleAlerjiler() to it) }
                             },
                         )
+                    }
+                    detail.fee?.let { fee ->
+                        ChildFeeSection(container, participantId, fullName, fee, canEdit = access.can(Api.saveFeePlan), onChanged = vm::reload)
                     }
                     Section(AppText.v2peopleVeliler()) {
                         if (detail.guardians.isEmpty()) Note(AppText.v2peopleVelisiYok())
