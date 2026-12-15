@@ -87,19 +87,19 @@ object PlatformApi {
     val createPlan = psend<SavePlanRequest, PlanDto>(HttpVerb.POST, "/api/platform/plans", "Paket oluştur", setOf(ADMIN))
     val updatePlan = psend<SavePlanRequest, PlanDto>(HttpVerb.PUT, "/api/platform/plans/{planId}", "Paketi güncelle (mevcut kurumların açık modülleri değişmez)", setOf(ADMIN))
 
-    // ---- Mesajlar (kurum yöneticileriyle uygulama içi mesajlaşma) ----
+    // ---- Mesajlar (kurum yöneticileriyle uygulama içi mesajlaşma; yalnızca yönetim ve destek) ----
     val messageRecipients = pget<List<PlatformMessageRecipientDto>>(
-        "/api/platform/organizations/{organizationId}/message-recipients", "Mesaj yazılabilecek kurum yöneticileri: hesabı açık müdürler (ad, e-posta; çocuk verisi yok)",
+        "/api/platform/organizations/{organizationId}/message-recipients", "Mesaj yazılabilecek kurum yöneticileri: hesabı açık müdürler (ad, e-posta; çocuk verisi yok)", SUPPORT_DESK,
     )
     val platformThreads = pget<List<PlatformThreadDto>>(
-        "/api/platform/threads", "Kurum yöneticileriyle konuşmalar, son mesaja göre (okunmamış sayısıyla)",
+        "/api/platform/threads", "Kurum yöneticileriyle konuşmalar, son mesaja göre (okunmamış sayısıyla)", SUPPORT_DESK,
         query = listOf(QueryParam("organizationId")),
     )
-    val platformThread = pget<PlatformThreadDetailDto>("/api/platform/threads/{threadId}", "Konuşma geçmişi; yöneticinin mesajları görüldü işaretlenir")
+    val platformThread = pget<PlatformThreadDetailDto>("/api/platform/threads/{threadId}", "Konuşma geçmişi; yöneticinin mesajları görüldü işaretlenir", SUPPORT_DESK)
     val sendPlatformMessage = psend<SendPlatformMessageRequest, List<PlatformThreadDto>>(
-        HttpVerb.POST, "/api/platform/threads", "Kurumun seçilen yöneticilerine mesaj: her yöneticiye ayrı konuşma, uygulamada \"Platform · Sistem mesajı\" olarak ve anlık bildirimle gider",
+        HttpVerb.POST, "/api/platform/threads", "Kurumun seçilen yöneticilerine mesaj: her yöneticiye ayrı konuşma, uygulamada \"Platform · Sistem mesajı\" olarak ve anlık bildirimle gider", SUPPORT_DESK,
     )
-    val replyPlatformThread = psend<SendMessageRequest, PlatformMessageDto>(HttpVerb.POST, "/api/platform/threads/{threadId}/messages", "Konuşmaya yaz (alıcı hâlâ hesabı açık yönetici olmalı)")
+    val replyPlatformThread = psend<SendMessageRequest, PlatformMessageDto>(HttpVerb.POST, "/api/platform/threads/{threadId}/messages", "Konuşmaya yaz (alıcı hâlâ hesabı açık yönetici olmalı)", SUPPORT_DESK)
 
     // ---- Ödemeler ----
     // Fatura kesilmez, ödeme entegrasyonu yoktur: kurum havale / EFT yapar, platform ekibi dönemi elle işaretler.

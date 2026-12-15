@@ -129,6 +129,13 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
     /** Hesabın en az bir veli bağlamı var mı (anlık bildirim yalnızca veli üyeliklerine gider). */
     val hasGuardianContext: Boolean get() = isGuardian || me.contexts.any { it.role == Role.GUARDIAN }
 
+    /**
+     * Cihaz anlık bildirim için kaydolsun mu: veli bağlamı varsa, ya da hesap bir kurumda yönetici (müdür) ise —
+     * Platform Yönetimi'nin mesajı ([app.kres.shared.model.NotificationType.PLATFORM_MESSAGE]) yöneticiye anlık bildirimle
+     * gelir. Diğer personel bildirimleri sunucuda elenir.
+     */
+    val receivesPush: Boolean get() = hasGuardianContext || me.user.role == Role.ADMIN || me.contexts.any { it.role == Role.ADMIN }
+
     /** Personel ↔ veli mesajlaşma (muhasebe ve servis veliyle birebir; sınıf konuşmasını görmez). */
     val showMessages: Boolean get() = can(Api.threads)
     val canStartThread: Boolean get() = can(Api.openThread) && (if (isGuardian) children.isNotEmpty() else groups.isNotEmpty())

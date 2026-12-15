@@ -51,6 +51,12 @@ import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Loader
 import app.kres.app.ui.design.StateMessage
 import app.kres.app.ui.design.Tile
+import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.BadgeKind
+import app.kres.app.ui.design.KIcon
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import app.kres.app.ui.design.moduleColor
 import app.kres.app.ui.theme.LocalBrand
 import app.kres.app.ui.theme.LocalSekerBulut
@@ -208,14 +214,21 @@ fun ThreadsScreen(container: AppContainer, access: Access, onBack: () -> Unit, o
     }
 }
 
-/** Başlık: veli için çocuğun adı, personel için "Veli · Çocuk"; personel ↔ personel konuşmasında karşıdaki kişi. */
+/**
+ * Başlık: veli için çocuğun adı, personel için "Veli · Çocuk"; personel ↔ personel konuşmasında karşıdaki kişi;
+ * Platform Yönetimi'nin konuşmasında "Platform · Sistem mesajı" (kurum duyurularıyla karışmasın).
+ */
 fun ThreadDto.titleFor(access: Access): String = when {
+    platform -> AppText.messagesPlatformBaslik()
     direct -> peerName.orEmpty()
     access.isGuardian -> participantName
     else -> "$guardianName · $participantName"
 }
 
-/** Konuşma satırı (`.tile`): yüz, başlık, son mesaj; sağda saat ve okunmamış sayısı. */
+/**
+ * Konuşma satırı (`.tile`): yüz, başlık, son mesaj; sağda saat ve okunmamış sayısı. Platform konuşmasında yüz yerine
+ * sistem simgesi ve "Sistem mesajı" rozeti.
+ */
 @Composable
 private fun ThreadRow(thread: ThreadDto, access: Access, onClick: () -> Unit) {
     val t = LocalSekerBulut.current
@@ -224,9 +237,13 @@ private fun ThreadRow(thread: ThreadDto, access: Access, onClick: () -> Unit) {
     Tile(
         title = thread.titleFor(access),
         subtitle = thread.lastMessage?.let { preview(it) },
-        leading = { Avatar(if (thread.direct) thread.peerName.orEmpty() else thread.participantName, photoUrl = null, size = 46) },
+        leading = {
+            if (thread.platform) PlatformMark()
+            else Avatar(if (thread.direct) thread.peerName.orEmpty() else thread.participantName, photoUrl = null, size = 46)
+        },
         end = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (thread.platform) Badge(AppText.messagesSistemMesaji(), BadgeKind.Info)
                 thread.lastMessageAt?.let {
                     Text(Format.dateTime(it, access.timeZone), style = MaterialTheme.typography.bodySmall, color = t.muted)
                 }
@@ -243,6 +260,16 @@ private fun ThreadRow(thread: ThreadDto, access: Access, onClick: () -> Unit) {
         showChevron = false,
         onClick = onClick,
     )
+}
+
+/** Platform Yönetimi'nin işareti: kişi yüzü yerine sistem (dişli) simgesi, marka renginde yumuşak kutuda. */
+@Composable
+internal fun PlatformMark(size: Int = 46) {
+    val b = LocalBrand.current
+    Box(
+        Modifier.size(size.dp).background(b.soft, RoundedCornerShape((size / 3).dp)).semantics { contentDescription = AppText.messagesSistemMesaji() },
+        contentAlignment = Alignment.Center,
+    ) { KIcon(KI.Gear, size = (size * 0.56f).dp, color = b.ink) }
 }
 
 /** Satır alt metni tek satıra sığsın: ilk satır, en çok [PREVIEW] karakter. */

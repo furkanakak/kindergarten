@@ -26,6 +26,17 @@ class NotificationTargetTest {
     }
 
     @Test
+    fun platformMessageOpensPlatformConversationForAdmin() {
+        val access = Access(Fixtures.me(Role.ADMIN))
+        assertEquals(
+            ConversationRoute("t9", app.kres.shared.i18n.AppText.messagesPlatformBaslik()),
+            notificationRoute(notification("platform_message", mapOf("threadId" to "t9")), access),
+        )
+        assertTrue(NotificationType.PLATFORM_MESSAGE.toStaff)
+        assertFalse(NotificationType.MESSAGE.toStaff)
+    }
+
+    @Test
     fun medicationGivenOpensMedicationsOnlyForGuardian() {
         assertEquals(ChildMedicationsRoute, notificationRoute(notification("medication_given"), Access(Fixtures.me(Role.GUARDIAN))))
         assertNull(notificationRoute(notification("medication_given"), Access(Fixtures.me(Role.TEACHER))))

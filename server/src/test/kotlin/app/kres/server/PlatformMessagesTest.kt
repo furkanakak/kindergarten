@@ -218,8 +218,16 @@ class PlatformMessagesTest {
         assertEquals(401, get("/api/platform/threads/$thread", mudur).status.value)
         assertEquals(401, get("/api/threads/$thread/messages", platform).status.value)
         assertEquals(401, send("POST", "/api/threads/$thread/messages", platform, """{"body":"x"}""").status.value)
-        // Finans ve destek de okuyup yazabilir (fatura, destek konuşmaları).
-        assertEquals(200, get("/api/platform/threads", platformLogin("finans@kres.test")).status.value)
+        // Yalnızca yönetim ve destek ekibi: finans ne okur ne yazar; destek okur ve yazar.
+        val finance = platformLogin("finans@kres.test")
+        assertEquals(403, get("/api/platform/threads", finance).status.value)
+        assertEquals(403, get("/api/platform/threads/$thread", finance).status.value)
+        assertEquals(403, get("/api/platform/organizations/$org/message-recipients", finance).status.value)
+        assertEquals(403, send("POST", "/api/platform/threads", finance, """{"organizationId":"$org","recipientIds":["${meId(mudur)}"],"body":"x"}""").status.value)
+        assertEquals(403, send("POST", "/api/platform/threads/$thread/messages", finance, """{"body":"x"}""").status.value)
+        val support = platformLogin("destek@kres.test")
+        assertEquals(200, get("/api/platform/threads", support).status.value)
+        assertEquals(200, send("POST", "/api/platform/threads/$thread/messages", support, """{"body":"Destekten"}""").status.value)
     }
 
     @Test
