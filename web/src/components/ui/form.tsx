@@ -6,7 +6,7 @@ const width = (inline?: boolean) => (inline ? "w-auto" : "w-full");
 
 /** Etiketsiz kullanılan alanların (araç çubuğu, arama) görünümü: `.fld` içindeki alanla aynı zemin ve köşe. */
 const bare =
-  "min-h-[48px] rounded-[16px] border-2 border-transparent bg-[var(--surface2)] px-4 text-[16px] outline-none transition focus:border-[var(--brand)] focus:bg-[var(--surface)] disabled:opacity-60";
+  "min-h-[48px] rounded-[16px] border-[1.5px] border-transparent bg-[var(--surface2)] px-4 text-[16px] outline-none transition focus:border-[color-mix(in_srgb,var(--brand)_70%,var(--surface))] focus:bg-[var(--surface)] disabled:opacity-60";
 
 /**
  * Etiketli form alanı (Şeker Bulut `.fld`): 56 yüksekliğinde açık pembe zemin, etiket alanın içinde sol üstte küçük ve

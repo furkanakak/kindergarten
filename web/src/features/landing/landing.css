@@ -203,10 +203,11 @@ a.lp-store:hover { transform: translateY(-2px); }
 .lp-f { display: grid; gap: 6px; font-weight: 700; font-size: 15px; }
 .lp-f input, .lp-f textarea {
   font: inherit; font-weight: 400; font-size: 16px; padding: 12px 14px; border-radius: 14px;
-  border: 2px solid var(--lp-line); background: var(--lp-bg); color: var(--lp-ink); width: 100%;
+  border: 1.5px solid var(--lp-line); background: var(--lp-bg); color: var(--lp-ink); width: 100%;
 }
 .lp-f textarea { min-height: 130px; resize: vertical; }
-.lp-f input:focus, .lp-f textarea:focus { border-color: var(--lp-brand); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--lp-c4) 55%, transparent); }
+/* Odakta kenarlık kalınlaşmaz, halka eklenmez: yalnız rengi yumuşak marka yeşiline döner (klavyede de görünür). */
+.lp-f input:focus, .lp-f textarea:focus { border-color: color-mix(in srgb, var(--lp-brand) 70%, var(--lp-bg)); outline: none; box-shadow: none; }
 .lp-f small { font-weight: 600; color: var(--lp-muted); }
 .lp-hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
 .lp-msg { min-height: 1.5em; font-weight: 800; margin: 0; }
