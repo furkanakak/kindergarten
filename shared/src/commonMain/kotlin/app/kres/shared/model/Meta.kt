@@ -47,6 +47,8 @@ enum class NotificationType(val wire: String, val title: String, val dataKeys: L
     CLASS_MESSAGE("class_message", "Öğretmeninizden mesaj", listOf("participantId"), NotificationCategory.COMMUNITY),
     /** Öğretmen veliye (yalnızca hedeflenen çocukların velilerine) yeni ödev verdi. */
     HOMEWORK("homework", "Yeni ödev", listOf("homeworkId"), NotificationCategory.DAILY),
+    /** Görüşme defteri: onay, saat önerisi, ret / iptal, paylaşılan özet (yalnız veliye). */
+    MEETING("meeting", "Görüşme", listOf("participantId", "meetingId"), NotificationCategory.COMMUNITY),
     ;
 
     companion object {
@@ -143,5 +145,6 @@ object EnumLabels {
         "InvoiceStatus" to InvoiceStatus.entries.associate { it.name to it.title },
         "StaffAccessAction" to StaffAccessAction.entries.associate { it.name to it.title },
         "ContactRequestStatus" to ContactRequestStatus.entries.associate { it.name to it.title },
+        "MeetingStatus" to MeetingStatus.entries.associate { it.name to it.title },
     ).toMap()
 }
