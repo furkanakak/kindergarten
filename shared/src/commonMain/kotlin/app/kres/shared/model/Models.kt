@@ -215,14 +215,12 @@ data class AcceptInviteRequest(
     val phoneCode: String? = null,
 )
 
-/** Bağlam listesindeki kurum: kimliği, adı ve markası. Kurumun içeriği burada yoktur. */
+/** Bağlam listesindeki kurum: kimliği, adı ve logosu. Kurumun içeriği ve rengi burada yoktur (renk her kurumda aynı). */
 @Serializable
 data class ContextOrganizationDto(
     val id: String,
     val name: String,
     val logoUrl: String? = null,
-    val primaryColor: String,
-    val palette: BrandPalette,
     val brandVersion: Int = 1,
 )
 
@@ -238,7 +236,7 @@ data class ContextChildDto(
 /**
  * Bir bağlam: hesabın bir kurumdaki üyeliği (veli ya da personel). Uygulama üstteki seçicide veli bağlamlarının
  * çocuklarını, personel bağlamlarını kurum logosuyla gösterir. Aynı kurumdaki kardeşler aynı bağlamdadır:
- * aralarında geçişte token ve kurum teması değişmez.
+ * aralarında geçişte token değişmez. Renk her kurumda aynıdır.
  */
 @Serializable
 data class ContextDto(

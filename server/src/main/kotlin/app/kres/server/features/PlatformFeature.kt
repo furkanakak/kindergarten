@@ -101,8 +101,6 @@ fun ApiRegistry.platformFeature(s: Services) {
                 it[kind] = "kindergarten"
                 it[timezone] = req.timezone
                 it[city] = req.city?.trim()?.ifBlank { null }
-                it[brandColor] = BrandPalettes.default.palette.primary
-                it[paletteId] = BrandPalettes.default.id
                 it[createdAt] = now
                 it[status] = if (req.trialDays > 0) OrganizationStatus.TRIAL.name else OrganizationStatus.ACTIVE.name
                 it[Organizations.planId] = planId
@@ -194,8 +192,6 @@ fun ApiRegistry.platformFeature(s: Services) {
         }
     }
 
-    handle(PlatformApi.paletteTemplates) { BrandPalettes.templates }
-
     handle(PlatformApi.organizationBranding) {
         val orgId = pathId("organizationId")
         dbQuery {
@@ -209,7 +205,7 @@ fun ApiRegistry.platformFeature(s: Services) {
         dbQuery {
             requireOrganization(orgId)
             val dto = Branding.update(s, orgId, body)
-            audit(s, platform, "organization.branding", orgId, "Marka: ${dto.displayName}, palet ${dto.paletteId ?: "özel"}, kısa ad ${dto.slug ?: "-"}")
+            audit(s, platform, "organization.branding", orgId, "Marka: ${dto.displayName}, kısa ad ${dto.slug ?: "-"}")
             dto
         }
     }

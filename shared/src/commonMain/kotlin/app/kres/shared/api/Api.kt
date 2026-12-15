@@ -125,16 +125,9 @@ object Api {
     val settings = get<OrganizationSettingsDto>("/api/organization/settings", "Kurum", "Kurum bilgisi ve modüller", permission = Permission.SETTINGS)
     val updateFeatures = send<UpdateFeaturesRequest, OrganizationSettingsDto>(HttpVerb.PUT, "/api/organization/features", "Kurum", "Paketteki modülleri aç / kapat", permission = Permission.SETTINGS)
     val saveHealthScope = send<SaveHealthScopeRequest, OrganizationSettingsDto>(HttpVerb.PUT, "/api/organization/health-scope", "Kurum", "Öğretmen sağlık ve ilaç verisini yalnız kendi sınıfında görsün (varsayılan kapalı)", permission = Permission.SETTINGS)
-    val organizationPaletteTemplates = get<List<PaletteTemplate>>(
-        "/api/organization/branding/palettes", "Kurum", "Seçilebilecek hazır renk paletleri", ADMIN_ONLY,
-    )
-    val organizationPalette = send<SetPaletteRequest, BrandingDto>(
-        HttpVerb.PUT, "/api/organization/branding/palette", "Kurum",
-        "Kurum rengi: hazır paletlerden birini seç; paletId boşsa logodan otomatik seçilir", ADMIN_ONLY,
-    )
     val organizationLogo = send<UpdateLogoRequest, BrandingDto>(
         HttpVerb.PUT, "/api/organization/branding/logo", "Kurum",
-        "Kurum logosu (PNG, JPEG, WebP); otomatik paletteyse renk logodan çıkarılıp en yakın hazır palete oturtulur", ADMIN_ONLY,
+        "Kurum logosu (PNG, JPEG, WebP); yalnız logo olarak görünür, uygulamanın rengini değiştirmez", ADMIN_ONLY,
     )
     val recordAudit = get<List<RecordAuditDto>>(
         "/api/audit", "Kurum", "İşlem kaydı: yoklama, aidat, ilaç ve çocuk kaydı değişiklikleri; kim, ne, ne zaman (yeniden eskiye)", ADMIN_ONLY,
@@ -446,7 +439,7 @@ object Api {
     val organization: List<Endpoint<*, *>> = listOf(
         login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, invitePhoneCode, phoneChangeCode, changePhone, exportOrganization, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
-        settings, updateFeatures, saveHealthScope, organizationPaletteTemplates, organizationPalette, organizationLogo, recordAudit, institutionNotices,
+        settings, updateFeatures, saveHealthScope, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
         groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, guardians, guardian, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites, pendingInvites, declineInvite,
         childToday,

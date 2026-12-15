@@ -1182,103 +1182,6 @@
                 }
             }
         },
-        "/api/organization/branding/palettes": {
-            "get": {
-                "operationId": "getOrganizationBrandingPalettes",
-                "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN"
-                ],
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Seçilebilecek hazır renk paletleri",
-                "tags": [
-                    "Kurum"
-                ],
-                "description": "Roller: ADMIN",
-                "security": [
-                    {
-                        "bearer": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Başarılı",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/PaletteTemplate"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "default": {
-                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
-        "/api/organization/branding/palette": {
-            "put": {
-                "operationId": "putOrganizationBrandingPalette",
-                "x-realm": "organization",
-                "x-kres-roles": [
-                    "ADMIN"
-                ],
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurum rengi: hazır paletlerden birini seç; paletId boşsa logodan otomatik seçilir",
-                "tags": [
-                    "Kurum"
-                ],
-                "description": "Roller: ADMIN",
-                "security": [
-                    {
-                        "bearer": []
-                    }
-                ],
-                "requestBody": {
-                    "required": true,
-                    "content": {
-                        "application/json": {
-                            "schema": {
-                                "$ref": "#/components/schemas/SetPaletteRequest"
-                            }
-                        }
-                    }
-                },
-                "responses": {
-                    "200": {
-                        "description": "Başarılı",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/BrandingDto"
-                                }
-                            }
-                        }
-                    },
-                    "default": {
-                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/api/organization/branding/logo": {
             "put": {
                 "operationId": "putOrganizationBrandingLogo",
@@ -1287,7 +1190,7 @@
                     "ADMIN"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurum logosu (PNG, JPEG, WebP); otomatik paletteyse renk logodan çıkarılıp en yakın hazır palete oturtulur",
+                "summary": "Kurum logosu (PNG, JPEG, WebP); yalnız logo olarak görünür, uygulamanın rengini değiştirmez",
                 "tags": [
                     "Kurum"
                 ],
@@ -11487,52 +11390,6 @@
                 }
             }
         },
-        "/api/platform/palette-templates": {
-            "get": {
-                "operationId": "getPlatformPaletteTemplates",
-                "x-realm": "platform",
-                "x-kres-platform-roles": [
-                    "ADMIN",
-                    "SUPPORT"
-                ],
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Hazır renk paletleri",
-                "tags": [
-                    "Platform Yönetimi"
-                ],
-                "description": "Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT",
-                "security": [
-                    {
-                        "bearer": []
-                    }
-                ],
-                "responses": {
-                    "200": {
-                        "description": "Başarılı",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "type": "array",
-                                    "items": {
-                                        "$ref": "#/components/schemas/PaletteTemplate"
-                                    }
-                                }
-                            }
-                        }
-                    },
-                    "default": {
-                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
-                        "content": {
-                            "application/json": {
-                                "schema": {
-                                    "$ref": "#/components/schemas/ErrorResponse"
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        },
         "/api/platform/organizations/{organizationId}/branding": {
             "get": {
                 "operationId": "getPlatformOrganizationsOrganizationIdBranding",
@@ -11542,7 +11399,7 @@
                     "SUPPORT"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurumun markası: ad, kısa ad, logo, palet",
+                "summary": "Kurumun markası: ad, kısa ad, logo",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -11593,7 +11450,7 @@
                     "SUPPORT"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurumun adını, kısa adını ve paletini değiştir (şablon ya da özel; kontrast denetlenir)",
+                "summary": "Kurumun adını ve kısa adını değiştir (renk kuruma göre değişmez)",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -13847,48 +13704,10 @@
                     "user"
                 ]
             },
-            "BrandPalette": {
-                "type": "object",
-                "properties": {
-                    "primary": {
-                        "type": "string"
-                    },
-                    "onPrimary": {
-                        "type": "string"
-                    },
-                    "secondary": {
-                        "type": "string"
-                    },
-                    "onSecondary": {
-                        "type": "string"
-                    },
-                    "background": {
-                        "type": "string"
-                    },
-                    "surface": {
-                        "type": "string"
-                    },
-                    "onSurface": {
-                        "type": "string"
-                    }
-                },
-                "required": [
-                    "primary",
-                    "onPrimary",
-                    "secondary",
-                    "onSecondary",
-                    "background",
-                    "surface",
-                    "onSurface"
-                ]
-            },
             "BrandingDto": {
                 "type": "object",
                 "properties": {
                     "displayName": {
-                        "type": "string"
-                    },
-                    "primaryColor": {
                         "type": "string"
                     },
                     "logoUrl": {
@@ -13901,35 +13720,9 @@
                             }
                         ]
                     },
-                    "palette": {
-                        "$ref": "#/components/schemas/BrandPalette"
-                    },
-                    "paletteId": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
                     "version": {
                         "type": "integer",
                         "format": "int32"
-                    },
-                    "paletteAuto": {
-                        "type": "boolean"
-                    },
-                    "logoColor": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
                     },
                     "slug": {
                         "anyOf": [
@@ -13944,8 +13737,6 @@
                 },
                 "required": [
                     "displayName",
-                    "primaryColor",
-                    "palette",
                     "version"
                 ]
             },
@@ -14679,12 +14470,6 @@
                             }
                         ]
                     },
-                    "primaryColor": {
-                        "type": "string"
-                    },
-                    "palette": {
-                        "$ref": "#/components/schemas/BrandPalette"
-                    },
                     "brandVersion": {
                         "type": "integer",
                         "format": "int32"
@@ -14692,9 +14477,7 @@
                 },
                 "required": [
                     "id",
-                    "name",
-                    "primaryColor",
-                    "palette"
+                    "name"
                 ]
             },
             "CreateAnnouncementRequest": {
@@ -18347,25 +18130,6 @@
                     "storageBytes"
                 ]
             },
-            "PaletteTemplate": {
-                "type": "object",
-                "properties": {
-                    "id": {
-                        "type": "string"
-                    },
-                    "name": {
-                        "type": "string"
-                    },
-                    "palette": {
-                        "$ref": "#/components/schemas/BrandPalette"
-                    }
-                },
-                "required": [
-                    "id",
-                    "name",
-                    "palette"
-                ]
-            },
             "ParticipantDetailDto": {
                 "type": "object",
                 "properties": {
@@ -20573,21 +20337,6 @@
                     "paid"
                 ]
             },
-            "SetPaletteRequest": {
-                "type": "object",
-                "properties": {
-                    "paletteId": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    }
-                }
-            },
             "SetPaymentRequest": {
                 "type": "object",
                 "properties": {
@@ -21368,26 +21117,6 @@
                         "anyOf": [
                             {
                                 "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "paletteId": {
-                        "anyOf": [
-                            {
-                                "type": "string"
-                            },
-                            {
-                                "type": "null"
-                            }
-                        ]
-                    },
-                    "palette": {
-                        "anyOf": [
-                            {
-                                "$ref": "#/components/schemas/BrandPalette"
                             },
                             {
                                 "type": "null"

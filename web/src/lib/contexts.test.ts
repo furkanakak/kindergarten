@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { ContextDto } from "@/api/schema";
 import { contextLabel } from "./contexts";
 
-const org = (name: string) => ({ id: name, name, primaryColor: "#2F7D6D", palette: { primary: "#2F7D6D", onPrimary: "#FFFFFF", secondary: "#7A5C1E", onSecondary: "#FFFFFF", background: "#F7F7F5", surface: "#FFFFFF", onSurface: "#1C1B1F" }, brandVersion: 1 });
+const org = (name: string) => ({ id: name, name, logoUrl: `https://cdn.test/${name}.png`, brandVersion: 1 });
 
 describe("contextLabel", () => {
   it("veli bağlamında çocukların adlarını gösterir", () => {

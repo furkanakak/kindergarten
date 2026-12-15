@@ -101,7 +101,7 @@ class DemoGuardiansTest {
             // Demo olmayan kurum: kısa adı ve müdürü demo değil.
             Organizations.insert {
                 it[id] = otherOrg; it[name] = "Başka Kreş"; it[kind] = "kindergarten"; it[timezone] = "Europe/Istanbul"
-                it[brandColor] = "#336699"; it[slug] = "baska-kres-${otherOrg.toString().take(8)}"; it[createdAt] = now
+                it[slug] = "baska-kres-${otherOrg.toString().take(8)}"; it[createdAt] = now
                 it[status] = "ACTIVE"; it[teacherHealthOwnClass] = false
             }
             val otherGroup = UUID.randomUUID()

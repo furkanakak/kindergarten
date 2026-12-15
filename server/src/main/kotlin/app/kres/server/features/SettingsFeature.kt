@@ -1,6 +1,5 @@
 package app.kres.server.features
 
-import app.kres.shared.model.BrandPalettes
 import app.kres.server.core.*
 import app.kres.server.db.*
 import app.kres.shared.api.Api
@@ -86,14 +85,7 @@ fun ApiRegistry.settingsFeature(s: Services) {
         }
     }
 
-    // Kurum rengi: müdür hazır paletlerden seçer ya da logodan otomatik seçime bırakır (bkz. Branding).
-    handle(Api.organizationPaletteTemplates) { BrandPalettes.templates }
-
-    handle(Api.organizationPalette) {
-        val paletteId = body.paletteId?.trim()?.ifEmpty { null }
-        dbQuery { Branding.setPalette(s, user.orgId, paletteId) }
-    }
-
+    // Kurum logosu (müdür). Renk kuruma göre değişmez; logo yalnız logo olarak görünür (bkz. Branding).
     handle(Api.organizationLogo) {
         Branding.replaceLogo(s, user.orgId, body.dataBase64)
     }

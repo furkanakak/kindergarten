@@ -95,8 +95,7 @@ class SerializationTest {
     }
 
     @Test
-    fun brand_palette_and_text_pack_round_trip() {
-        roundTrip(BrandPalette.serializer(), BrandPalettes.default.palette)
+    fun text_pack_round_trip() {
         roundTrip(TextPackDto.serializer(), TextPackDto("en", 3, full = false, entries = mapOf("a.b" to "Hi {0}"), removed = listOf("c.d")))
     }
 
@@ -109,6 +108,19 @@ class SerializationTest {
     }
 
     private fun sampleContextOrganization() = ContextOrganizationDto(
-        id = "o1", name = "Papatya", primaryColor = "#2F7D6D", palette = BrandPalettes.default.palette,
+        id = "o1", name = "Papatya",
     )
+
+    @Test
+    fun branding_has_no_colors_and_ignores_legacy_color_fields() {
+        val dto = BrandingDto(displayName = "Papatya", logoUrl = "https://cdn/logo.png", version = 3, slug = "papatya")
+        roundTrip(BrandingDto.serializer(), dto)
+        val keys = server.parseToJsonElement(server.encodeToString(BrandingDto.serializer(), dto)).jsonObject.keys
+        assertTrue(keys.none { it in setOf("primaryColor", "palette", "paletteId", "paletteAuto", "logoColor") }, keys.toString())
+        // Eski sunucunun ya da önbelleğin renkli yanıtı yeni istemcide sorunsuz okunur; renkler atılır.
+        val legacy = """{"displayName":"Papatya","primaryColor":"#C2185B","palette":{"primary":"#C2185B"},"paletteId":"gul","paletteAuto":false,"logoColor":"#FF0000","version":3,"slug":"papatya","logoUrl":"https://cdn/logo.png"}"""
+        assertEquals(dto, client.decodeFromString(BrandingDto.serializer(), legacy))
+        val legacyOrg = """{"id":"o1","name":"Papatya","primaryColor":"#2F7D6D","palette":{"primary":"#2F7D6D"},"brandVersion":2}"""
+        assertEquals(ContextOrganizationDto("o1", "Papatya", brandVersion = 2), client.decodeFromString(ContextOrganizationDto.serializer(), legacyOrg))
+    }
 }

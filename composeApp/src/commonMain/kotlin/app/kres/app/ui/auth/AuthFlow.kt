@@ -20,8 +20,8 @@ import kotlinx.serialization.Serializable
 /**
  * Oturum açılmamışken görünen ekranlar: e-posta ile giriş ve veli davet kodu.
  *
- * Kuruma özel derlemede (`kres.brandOrganizationId`) kurumun adı, logosu ve paleti her açılışta sunucudan alınır
- * ve [onBranding] ile temaya iletilir. Ortak uygulamada cihazdaki son kurumun markası ([cached]) gösterilir.
+ * Kuruma özel derlemede (`kres.brandOrganizationId`) kurumun adı ve logosu her açılışta sunucudan alınır
+ * ve [onBranding] ile iletilir (renk kuruma göre değişmez). Ortak uygulamada cihazdaki son kurumun markası ([cached]) gösterilir.
  */
 @Composable
 fun AuthFlow(container: AppContainer, cached: BrandingDto?, onBranding: (BrandingDto) -> Unit) {

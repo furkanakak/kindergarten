@@ -460,46 +460,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/organization/branding/palettes": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Seçilebilecek hazır renk paletleri
-         * @description Roller: ADMIN
-         */
-        get: operations["getOrganizationBrandingPalettes"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/organization/branding/palette": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Kurum rengi: hazır paletlerden birini seç; paletId boşsa logodan otomatik seçilir
-         * @description Roller: ADMIN
-         */
-        put: operations["putOrganizationBrandingPalette"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/organization/branding/logo": {
         parameters: {
             query?: never;
@@ -509,7 +469,7 @@ export interface paths {
         };
         get?: never;
         /**
-         * Kurum logosu (PNG, JPEG, WebP); otomatik paletteyse renk logodan çıkarılıp en yakın hazır palete oturtulur
+         * Kurum logosu (PNG, JPEG, WebP); yalnız logo olarak görünür, uygulamanın rengini değiştirmez
          * @description Roller: ADMIN
          */
         put: operations["putOrganizationBrandingLogo"];
@@ -3256,26 +3216,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/platform/palette-templates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Hazır renk paletleri
-         * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
-         */
-        get: operations["getPlatformPaletteTemplates"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/platform/organizations/{organizationId}/branding": {
         parameters: {
             query?: never;
@@ -3284,12 +3224,12 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Kurumun markası: ad, kısa ad, logo, palet
+         * Kurumun markası: ad, kısa ad, logo
          * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
          */
         get: operations["getPlatformOrganizationsOrganizationIdBranding"];
         /**
-         * Kurumun adını, kısa adını ve paletini değiştir (şablon ya da özel; kontrast denetlenir)
+         * Kurumun adını ve kısa adını değiştir (renk kuruma göre değişmez)
          * @description Platform Yönetimi oturumu gerekir · Platform rolleri: ADMIN, SUPPORT
          */
         put: operations["putPlatformOrganizationsOrganizationIdBranding"];
@@ -3844,25 +3784,11 @@ export interface components {
             expiresAt: string;
             user: components["schemas"]["UserDto"];
         };
-        BrandPalette: {
-            primary: string;
-            onPrimary: string;
-            secondary: string;
-            onSecondary: string;
-            background: string;
-            surface: string;
-            onSurface: string;
-        };
         BrandingDto: {
             displayName: string;
-            primaryColor: string;
             logoUrl?: string | null;
-            palette: components["schemas"]["BrandPalette"];
-            paletteId?: string | null;
             /** Format: int32 */
             version: number;
-            paletteAuto?: boolean;
-            logoColor?: string | null;
             slug?: string | null;
         };
         BulkAttendanceRequest: {
@@ -4023,8 +3949,6 @@ export interface components {
             id: string;
             name: string;
             logoUrl?: string | null;
-            primaryColor: string;
-            palette: components["schemas"]["BrandPalette"];
             /** Format: int32 */
             brandVersion?: number;
         };
@@ -4810,11 +4734,6 @@ export interface components {
             storageBytes: number;
             lastLoginAt?: string | null;
         };
-        PaletteTemplate: {
-            id: string;
-            name: string;
-            palette: components["schemas"]["BrandPalette"];
-        };
         ParticipantDetailDto: {
             participant: components["schemas"]["ParticipantDto"];
             groupName: string;
@@ -5231,9 +5150,6 @@ export interface components {
             paid: boolean;
             note?: string | null;
         };
-        SetPaletteRequest: {
-            paletteId?: string | null;
-        };
         SetPaymentRequest: {
             paid: boolean;
             note?: string | null;
@@ -5380,8 +5296,6 @@ export interface components {
         UpdateBrandingRequest: {
             displayName: string;
             slug?: string | null;
-            paletteId?: string | null;
-            palette?: components["schemas"]["BrandPalette"] | null;
         };
         UpdateContactRequestStatusRequest: {
             status: components["schemas"]["ContactRequestStatus"];
@@ -5533,7 +5447,6 @@ export type AuditAction = components['schemas']['AuditAction'];
 export type AuditEntity = components['schemas']['AuditEntity'];
 export type AuditEntryDto = components['schemas']['AuditEntryDto'];
 export type AuthResponse = components['schemas']['AuthResponse'];
-export type BrandPalette = components['schemas']['BrandPalette'];
 export type BrandingDto = components['schemas']['BrandingDto'];
 export type BulkAttendanceRequest = components['schemas']['BulkAttendanceRequest'];
 export type BulkDailyReportRequest = components['schemas']['BulkDailyReportRequest'];
@@ -5664,7 +5577,6 @@ export type OrganizationNoteDto = components['schemas']['OrganizationNoteDto'];
 export type OrganizationSettingsDto = components['schemas']['OrganizationSettingsDto'];
 export type OrganizationStatus = components['schemas']['OrganizationStatus'];
 export type OrganizationUsageDto = components['schemas']['OrganizationUsageDto'];
-export type PaletteTemplate = components['schemas']['PaletteTemplate'];
 export type ParticipantDetailDto = components['schemas']['ParticipantDetailDto'];
 export type ParticipantDto = components['schemas']['ParticipantDto'];
 export type ParticipantFieldsOverride = components['schemas']['ParticipantFieldsOverride'];
@@ -5731,7 +5643,6 @@ export type SendFeeReminderResponse = components['schemas']['SendFeeReminderResp
 export type SendMessageRequest = components['schemas']['SendMessageRequest'];
 export type SetEventCoverRequest = components['schemas']['SetEventCoverRequest'];
 export type SetInvoicePaymentRequest = components['schemas']['SetInvoicePaymentRequest'];
-export type SetPaletteRequest = components['schemas']['SetPaletteRequest'];
 export type SetPaymentRequest = components['schemas']['SetPaymentRequest'];
 export type SleepBulkRequest = components['schemas']['SleepBulkRequest'];
 export type SleepRecordDto = components['schemas']['SleepRecordDto'];
@@ -6594,68 +6505,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationSettingsDto"];
-                };
-            };
-            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getOrganizationBrandingPalettes: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Başarılı */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaletteTemplate"][];
-                };
-            };
-            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    putOrganizationBrandingPalette: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetPaletteRequest"];
-            };
-        };
-        responses: {
-            /** @description Başarılı */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BrandingDto"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -12380,35 +12229,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrganizationNoteDto"];
-                };
-            };
-            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    getPlatformPaletteTemplates: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Başarılı */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaletteTemplate"][];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */

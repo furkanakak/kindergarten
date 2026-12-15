@@ -51,7 +51,7 @@ Anahtar kimliği bir kez yayınlandıktan sonra değiştirilmez. Sunucudaki değ
 
 ## Marka
 
-- Her kurumun adı, kısa adı (giriş adresi), logosu ve renk paleti Platform Yönetimi'nde, kurum ayrıntısındaki "Marka" kartından yönetilir.
-- Palet hazır bir şablondan seçilir ya da özel girilir. Sunucu kontrastı denetler: yazı en az 4.5:1, ana renk en az 3:1.
+- Her kurumun adı, kısa adı (giriş adresi) ve logosu Platform Yönetimi'nde, kurum ayrıntısındaki "Marka" kartından yönetilir; müdür logoyu Kurum ayarlarından da değiştirebilir.
+- Renk kuruma göre değişmez: uygulama ve web her kurumda aynı sabit Şeker Bulut paletini (yeşil ana renk, açık ve koyu tema) kullanır. Kurum başına palet ve logodan renk çıkarma yoktur.
 - Uygulama son kurumun markasını cihazda saklar, böylece açılışta ve çevrimdışıyken de marka görünür.
 - Web'de kurum, `/giris?kurum=<kısa ad>` adresiyle markalı giriş ekranı açar.

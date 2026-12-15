@@ -3,17 +3,17 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { api, unwrap } from "@/lib/api/client";
-import { appName, brandingStyle } from "@/lib/brand";
+import { appName } from "@/lib/brand";
 import { useBrandSlug } from "@/lib/brand-slug";
 import { RemoteImage } from "@/components/ui/remote-image";
 import { PageHeader } from "@/components/ui/layout";
 import { SekerBulutRoot } from "@/components/ui/root";
 
 /**
- * Giriş ve davet ekranlarının çerçevesi; kurumun adı, logosu ve paletiyle açılır. Marka sunucudan alınır:
+ * Giriş ve davet ekranlarının çerçevesi; kurumun adı ve logosuyla açılır (renk her kurumda aynıdır). Marka sunucudan alınır:
  * - kuruma özel derlemede NEXT_PUBLIC_ORGANIZATION_ID ile,
  * - ortak sitede kurumun kısa adıyla (/giris?kurum=papatya; tarayıcı hatırlar).
- * Marka alınamazsa ekran varsayılan temayla çalışır.
+ * Marka alınamazsa ekran uygulamanın adıyla çalışır.
  */
 const organizationId = process.env.NEXT_PUBLIC_ORGANIZATION_ID || null;
 
@@ -31,7 +31,7 @@ export function AuthFrame({ title, children }: { title: string; children: ReactN
   const name = branding.data?.displayName ?? appName;
 
   return (
-    <SekerBulutRoot style={brandingStyle(branding.data)}>
+    <SekerBulutRoot>
       <main className="sb-main nonav sb-auth">
         <PageHeader
           title={title}

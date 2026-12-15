@@ -13,17 +13,11 @@ object Organizations : Table("organizations") {
     val kind = text("kind")
     val timezone = text("timezone")
     val city = text("city").nullable()
-    val brandColor = text("brand_color")
     val logoKey = text("logo_key").nullable()
     val slug = text("slug").nullable()
-    /** Hazır şablon kimliği; özel palette null ve palet [brandPalette]'te JSON olarak durur. */
-    val paletteId = text("palette_id").nullable()
-    val brandPalette = text("brand_palette").nullable()
     val brandVersion = integer("brand_version").default(1)
-    /** Palet logodan otomatik mı seçildi; müdür ya da platform bir palet seçince false olur. */
-    val paletteAuto = bool("palette_auto").default(true)
-    /** Logodan çıkarılan baskın renk (bkz. LogoColors). */
-    val logoColor = text("logo_color").nullable()
+    // Eski renk sütunları (brand_color, palette_id, brand_palette, palette_auto, logo_color) tabloda kalır ama
+    // kullanılmaz: renk kuruma göre değişmez (sabit Şeker Bulut paleti). Hepsinin varsayılanı ya da null'ı vardır.
     val createdAt = timestamp("created_at")
     val status = text("status")
     val planId = uuid("plan_id").nullable()

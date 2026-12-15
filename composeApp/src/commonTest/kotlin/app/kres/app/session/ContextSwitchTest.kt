@@ -6,7 +6,6 @@ import app.kres.app.data.repository.AuthRepository
 import app.kres.app.data.storage.InMemoryTokenStore
 import app.kres.app.ui.main.pickerEntries
 import app.kres.shared.model.AuthResponse
-import app.kres.shared.model.BrandPalettes
 import app.kres.shared.model.BrandingDto
 import app.kres.shared.model.ContextChildDto
 import app.kres.shared.model.ContextDto
@@ -28,31 +27,31 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
- * Çok çocuklu, çok kurumlu veli: aynı kurumdaki kardeşe geçmek yalnızca seçili çocuğu değiştirir (token, kurum ve
- * tema aynı); başka kurumdaki çocuğa geçmek sunucudan yeni token alır, kurumu ve temayı değiştirir.
+ * Çok çocuklu, çok kurumlu veli: aynı kurumdaki kardeşe geçmek yalnızca seçili çocuğu değiştirir (token ve kurum
+ * aynı); başka kurumdaki çocuğa geçmek sunucudan yeni token alır, kurumun adını ve logosunu değiştirir. Renk her
+ * kurumda aynıdır (sabit palet), markada renk alanı yoktur.
  */
 class ContextSwitchTest {
-    private val papatyaPalette = BrandPalettes.byId("orman")!!.palette
-    private val lalePalette = BrandPalettes.byId("gul")!!.palette
+    private val papatyaLogo = "https://cdn.test/papatya.png"
+    private val laleLogo = "https://cdn.test/lale.png"
 
     private fun child(id: String, name: String) = ParticipantDto(id = id, groupId = "g-$id", firstName = name, lastName = "Çelik", mediaConsent = true)
 
     private val contexts = listOf(
-        ContextDto("m-papatya", Role.GUARDIAN, ContextOrganizationDto("o-papatya", "Papatya", null, papatyaPalette.primary, papatyaPalette),
+        ContextDto("m-papatya", Role.GUARDIAN, ContextOrganizationDto("o-papatya", "Papatya", papatyaLogo),
             listOf(ContextChildDto("defne", "Defne", "Çelik"), ContextChildDto("kerem", "Kerem", "Çelik"))),
-        ContextDto("m-lale", Role.GUARDIAN, ContextOrganizationDto("o-lale", "Lale", null, lalePalette.primary, lalePalette),
+        ContextDto("m-lale", Role.GUARDIAN, ContextOrganizationDto("o-lale", "Lale", laleLogo),
             listOf(ContextChildDto("ece", "Ece", "Çelik"))),
     )
 
     private fun meFor(membership: String): MeResponse {
         val base = Fixtures.me(Role.GUARDIAN)
         val papatya = membership == "m-papatya"
-        val palette = if (papatya) papatyaPalette else lalePalette
         return base.copy(
             user = base.user.copy(id = membership),
             organization = OrganizationDto(
                 id = if (papatya) "o-papatya" else "o-lale", name = if (papatya) "Papatya" else "Lale", kind = "kindergarten", timezone = "Europe/Istanbul",
-                branding = BrandingDto(displayName = if (papatya) "Papatya" else "Lale", primaryColor = palette.primary, palette = palette, version = 1),
+                branding = BrandingDto(displayName = if (papatya) "Papatya" else "Lale", logoUrl = if (papatya) papatyaLogo else laleLogo, version = 1),
             ),
             children = if (papatya) listOf(child("defne", "Defne"), child("kerem", "Kerem")) else listOf(child("ece", "Ece")),
             contexts = contexts.map { it.copy(current = it.membershipId == membership) },
@@ -86,7 +85,7 @@ class ContextSwitchTest {
     }
 
     @Test
-    fun siblingInSameOrganizationKeepsTokenOrganizationAndTheme() = runTest(UnconfinedTestDispatcher()) {
+    fun siblingInSameOrganizationKeepsTokenAndOrganization() = runTest(UnconfinedTestDispatcher()) {
         val server = FakeServer(::meFor)
         val tokens = InMemoryTokenStore("token-m-papatya")
         val session = SessionManager(server, tokens, MutableSharedFlow<SessionEnd>(), backgroundScope)
@@ -99,13 +98,13 @@ class ContextSwitchTest {
         val after = assertIs<SessionState.SignedIn>(session.state.value).access
         assertEquals("kerem", after.selectedChild?.id)
         assertEquals("o-papatya", after.me.organization.id)
-        assertEquals(before.me.organization.branding.palette, after.me.organization.branding.palette)
+        assertEquals(before.me.organization.branding, after.me.organization.branding)
         assertEquals("token-m-papatya", tokens.read())
         assertTrue(server.switches.isEmpty())
     }
 
     @Test
-    fun childInAnotherOrganizationSwitchesContextOrganizationAndTheme() = runTest(UnconfinedTestDispatcher()) {
+    fun childInAnotherOrganizationSwitchesContextAndOrganization() = runTest(UnconfinedTestDispatcher()) {
         val server = FakeServer(::meFor)
         val tokens = InMemoryTokenStore("token-m-papatya")
         val session = SessionManager(server, tokens, MutableSharedFlow<SessionEnd>(), backgroundScope)
@@ -117,7 +116,8 @@ class ContextSwitchTest {
         assertEquals(listOf("m-lale"), server.switches)
         assertEquals("token-m-lale", tokens.read())
         assertEquals("o-lale", access.me.organization.id)
-        assertEquals(lalePalette, access.me.organization.branding.palette)
+        assertEquals(laleLogo, access.me.organization.branding.logoUrl)
+        assertEquals("Lale", access.me.organization.branding.displayName)
         assertEquals(listOf("ece"), access.children.map { it.id })
         assertEquals("ece", access.selectedChild?.id)
         assertFalse(session.switching.value)

@@ -1,17 +1,13 @@
 package app.kres.server
 
 import app.kres.server.core.Branding
-import app.kres.shared.model.BrandPalette
-import app.kres.shared.model.BrandPalettes
-import app.kres.shared.model.Contrast
-import app.kres.shared.model.contrastProblems
 import kotlinx.serialization.json.*
 import java.util.Base64
 import kotlin.test.*
 
 /**
- * Kurum markası: Platform Yönetimi'nden ad, kısa ad, palet (şablon ya da özel) ve logo; kontrast denetimi;
- * kurum kullanıcısının ve giriş ekranının markayı sunucudan alması. Demo kurumları değiştirilmez,
+ * Kurum markası: Platform Yönetimi'nden ad, kısa ad ve logo; kurum kullanıcısının ve giriş ekranının markayı
+ * sunucudan alması. Renk kuruma göre değişmez: API renk döndürmez, gönderilen renk alanlarını yok sayar. Demo kurumları değiştirilmez,
  * her test kendi kurumunu açar.
  */
 class BrandingTest {
@@ -30,12 +26,10 @@ class BrandingTest {
 
     private val png = byteArrayOf(0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) + ByteArray(64)
 
-    @Test
-    fun `hazir paletlerin hepsi okunakli`() {
-        BrandPalettes.templates.forEach { assertEquals(emptyList(), it.palette.contrastProblems(), it.id) }
-        assertEquals(21.0, Contrast.ratio("#000000", "#FFFFFF"), 0.01)
-        assertTrue(BrandPalette.fromPrimary("#F2B705").contrastProblems().none { it.foreground == "onPrimary" })
-    }
+    private val colorKeys = setOf("primaryColor", "palette", "paletteId", "paletteAuto", "logoColor")
+
+    private fun assertNoColors(branding: JsonElement) =
+        assertTrue(branding.jsonObject.keys.none { it in colorKeys }, "renk alanı dönmemeli: $branding")
 
     @Test
     fun `logo turu ilk baytlardan anlasilir`() {
@@ -49,41 +43,39 @@ class BrandingTest {
         val platform = platformLogin("platform@kres.test")
         val org = newOrganization(platform)
         val before = json(get("/api/me", org.admin)).jsonObject.getValue("organization").jsonObject.getValue("branding")
-        assertEquals("orman", before.str("paletteId"))
+        assertNoColors(before)
 
-        // Hazır şablon + kısa ad
+        // Ad + kısa ad
         val slug = "marka-${System.nanoTime() % 100000}"
-        val updated = send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"Gökkuşağı Kreşi","slug":"$slug","paletteId":"gok"}""")
+        val updated = send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"Gökkuşağı Kreşi","slug":"$slug"}""")
         assertEquals(200, updated.status.value, updated.toString())
         val dto = json(updated).jsonObject
-        assertEquals("#1F5FAD", dto.getValue("palette").str("primary"))
-        assertEquals("#1F5FAD", dto.str("primaryColor"))
+        assertNoColors(dto)
         assertTrue(dto.str("version").toInt() > before.str("version").toInt())
 
         // Kurum kullanıcısı bir sonraki /me'de, giriş ekranı kısa adla aynı markayı alır.
         val me = json(get("/api/me", org.admin)).jsonObject.getValue("organization").jsonObject
         assertEquals("Gökkuşağı Kreşi", me.getValue("branding").str("displayName"))
-        assertEquals("gok", me.getValue("branding").str("paletteId"))
+        assertNoColors(me.getValue("branding"))
         val public = json(get("/api/brand/${slug.uppercase()}", "")).jsonObject
         assertEquals("Gökkuşağı Kreşi", public.str("displayName"))
+        assertNoColors(public)
+        assertNoColors(json(get("/api/organizations/${org.id}/branding", "")))
         assertEquals(404, get("/api/brand/olmayan-kurum", "").status.value)
 
-        // Özel palet: okunmayan reddedilir, okunan kaydedilir (şablon kimliği boşalır).
-        val unreadable = """{"primary":"#FFE680","onPrimary":"#FFFFFF","secondary":"#2F7D6D","onSecondary":"#FFFFFF","background":"#FFFFFF","surface":"#FFFFFF","onSurface":"#999999"}"""
-        val rejected = send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"Gökkuşağı Kreşi","palette":$unreadable}""")
-        assertEquals(400, rejected.status.value)
-        assertEquals("palette_contrast", json(rejected).jsonObject.str("code"))
-        val custom = """{"primary":"#0b5394","onPrimary":"#ffffff","secondary":"#7A1F5C","onSecondary":"#FFFFFF","background":"#F6F7F9","surface":"#FFFFFF","onSurface":"#111827"}"""
-        val saved = json(send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"Gökkuşağı Kreşi","palette":$custom}""")).jsonObject
-        assertEquals("#0B5394", saved.getValue("palette").str("primary"))
-        assertEquals(JsonNull, saved["paletteId"] ?: JsonNull)
-        assertEquals(JsonNull, saved["slug"] ?: JsonNull)
+        // Eski istemcinin gönderdiği renk alanları yok sayılır: hata vermez, kaydedilmez, geri dönmez.
+        val legacy = """{"displayName":"Gökkuşağı Kreşi","paletteId":"gul","palette":{"primary":"#C2185B","onPrimary":"#FFFFFF","secondary":"#6A3D9A","onSecondary":"#FFFFFF","background":"#FCF6F8","surface":"#FFFFFF","onSurface":"#2A1720"}}"""
+        val saved = send("PUT", "/api/platform/organizations/${org.id}/branding", platform, legacy)
+        assertEquals(200, saved.status.value, saved.toString())
+        val savedDto = json(saved).jsonObject
+        assertNoColors(savedDto)
+        assertFalse("#C2185B" in savedDto.toString())
+        assertEquals(JsonNull, savedDto["slug"] ?: JsonNull)
 
         // Geçersiz istekler
-        assertEquals(400, send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"X","paletteId":"yok"}""").status.value)
-        assertEquals(400, send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"X","slug":"Büyük Harf","paletteId":"gok"}""").status.value)
-        assertEquals(400, send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":" ","paletteId":"gok"}""").status.value)
-        assertEquals(409, send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"X","slug":"papatya","paletteId":"gok"}""").status.value)
+        assertEquals(400, send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"X","slug":"Büyük Harf"}""").status.value)
+        assertEquals(400, send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":" "}""").status.value)
+        assertEquals(409, send("PUT", "/api/platform/organizations/${org.id}/branding", platform, """{"displayName":"X","slug":"papatya"}""").status.value)
 
         // Platform değişiklik kaydı
         val audit = json(get("/api/platform/audit", platform)).toString()
@@ -114,11 +106,12 @@ class BrandingTest {
         val platform = platformLogin("platform@kres.test")
         val org = newOrganization(platform)
         val finance = platformLogin("finans@kres.test")
-        assertEquals(403, send("PUT", "/api/platform/organizations/${org.id}/branding", finance, """{"displayName":"X","paletteId":"gok"}""").status.value)
-        assertEquals(403, get("/api/platform/palette-templates", finance).status.value)
+        assertEquals(403, send("PUT", "/api/platform/organizations/${org.id}/branding", finance, """{"displayName":"X"}""").status.value)
         val support = platformLogin("destek@kres.test")
-        assertEquals(200, get("/api/platform/palette-templates", support).status.value)
+        assertEquals(200, get("/api/platform/organizations/${org.id}/branding", support).status.value)
+        // Hazır palet listesi kaldırıldı.
+        assertEquals(404, get("/api/platform/palette-templates", support).status.value)
         // Kurum kullanıcısı platform uç noktasını çağıramaz (ayrı oturum alanı).
-        assertEquals(401, send("PUT", "/api/platform/organizations/${org.id}/branding", org.admin, """{"displayName":"X","paletteId":"gok"}""").status.value)
+        assertEquals(401, send("PUT", "/api/platform/organizations/${org.id}/branding", org.admin, """{"displayName":"X"}""").status.value)
     }
 }
