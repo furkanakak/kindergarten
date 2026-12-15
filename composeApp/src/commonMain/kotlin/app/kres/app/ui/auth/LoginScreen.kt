@@ -3,6 +3,7 @@ package app.kres.app.ui.auth
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import app.kres.shared.i18n.AppText
+import app.kres.shared.i18n.PasswordResetText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -136,6 +137,7 @@ fun LoginScreen(
     title: String,
     logoUrl: String?,
     onInvite: () -> Unit,
+    onForgotPassword: () -> Unit = {},
 ) {
     val vm = viewModel { LoginViewModel(container.authRepository, container.session) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -217,6 +219,7 @@ fun LoginScreen(
                         )
                     }
                     KButton(AppText.authGirisYap(), onClick = submit, fill = true, enabled = state.canSubmit, loading = state.busy)
+                    KButton(PasswordResetText.sifremiUnuttum(), onClick = onForgotPassword, kind = ButtonKind.Text, small = true, fill = true)
                 }
                 if (container.config.isLocalServer) {
                     Note(AppText.authGelistirmeSunucusu(container.config.apiBaseUrl), Modifier.fillMaxWidth(), center = true)

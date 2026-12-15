@@ -38,6 +38,8 @@ export const endpointAccess = {
   "POST /api/organization/export": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "GET /api/auth/password-tokens/{token}": {"authenticated":false,"realm":"organization","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/auth/password-tokens/complete": {"authenticated":false,"realm":"organization","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":null},
+  "POST /api/auth/password-reset": {"authenticated":false,"realm":"organization","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":null},
+  "POST /api/guardians/{userId}/password-reset": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "GET /api/meta": {"authenticated":false,"realm":"organization","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":null},
   "GET /api/legal/documents": {"authenticated":true,"realm":"organization","roles":null,"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/legal/documents": {"authenticated":true,"realm":"organization","roles":null,"permission":"SETTINGS","feature":null,"module":null,"platformRoles":null},

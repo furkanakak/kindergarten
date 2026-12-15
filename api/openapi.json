@@ -966,6 +966,111 @@
                 }
             }
         },
+        "/api/auth/password-reset": {
+            "post": {
+                "operationId": "postAuthPasswordReset",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Şifremi unuttum: hesap varsa e-postaya tek kullanımlık, 1 saat geçerli sıfırlama linki gider. Yanıt her durumda aynıdır (hesabın varlığı anlaşılmaz)",
+                "tags": [
+                    "Oturum"
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ForgotPasswordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/guardians/{userId}/password-reset": {
+            "post": {
+                "operationId": "postGuardiansUserIdPasswordReset",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Hesabı açık veliye tek kullanımlık şifre sıfırlama bağlantısını yalnızca velinin kendi e-postasına gönderir; bağlantı personele dönmez (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PasswordResetSentResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/meta": {
             "get": {
                 "operationId": "getMeta",
@@ -15847,6 +15952,7 @@
                     "RELINKED",
                     "DEACTIVATED",
                     "REACTIVATED",
+                    "PASSWORD_RESET",
                     "REQUESTED",
                     "APPROVED",
                     "PROPOSED",
@@ -15866,6 +15972,7 @@
                     "RELINKED": "Yeniden bağlandı",
                     "DEACTIVATED": "Pasife alındı",
                     "REACTIVATED": "Yeniden açıldı",
+                    "PASSWORD_RESET": "Şifre sıfırlama linki gönderildi",
                     "REQUESTED": "İstendi",
                     "APPROVED": "Onaylandı",
                     "PROPOSED": "Yeni saat önerildi",
@@ -18735,6 +18842,17 @@
                     "OVERDUE": "Gecikti"
                 }
             },
+            "ForgotPasswordRequest": {
+                "type": "object",
+                "properties": {
+                    "email": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "email"
+                ]
+            },
             "GroupDto": {
                 "type": "object",
                 "properties": {
@@ -21403,6 +21521,21 @@
                 "required": [
                     "sentTo",
                     "expiresAt"
+                ]
+            },
+            "PasswordResetSentResponse": {
+                "type": "object",
+                "properties": {
+                    "maskedEmail": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "maskedEmail",
+                    "message"
                 ]
             },
             "PasswordTokenPreview": {

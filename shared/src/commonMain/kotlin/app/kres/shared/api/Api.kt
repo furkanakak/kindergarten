@@ -119,6 +119,11 @@ object Api {
     )
     val passwordTokenPreview = get<PasswordTokenPreview>("/api/auth/password-tokens/{token}", "Oturum", "Şifre belirleme linkinin kime ait olduğunu gösterir", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val completePassword = send<CompletePasswordRequest, AuthResponse>(HttpVerb.POST, "/api/auth/password-tokens/complete", "Oturum", "Linkle yeni şifre belirler; eski oturumlar kapanır", authenticated = false, rateLimit = RateLimit.SENSITIVE)
+    val forgotPassword = send<ForgotPasswordRequest, OkResponse>(
+        HttpVerb.POST, "/api/auth/password-reset", "Oturum",
+        "Şifremi unuttum: hesap varsa e-postaya tek kullanımlık, 1 saat geçerli sıfırlama linki gider. Yanıt her durumda aynıdır (hesabın varlığı anlaşılmaz)",
+        authenticated = false, rateLimit = RateLimit.SENSITIVE,
+    )
     val exportOrganization = send<OkResponse, OrganizationExportDto>(
         HttpVerb.POST, "/api/organization/export", "Oturum",
         "Kurumun bütün verisini (kayıtlar JSON, medya dosyaları) tek ZIP olarak hazırlar; süreli indirme linki döner. Kurum kapatıldıktan sonraki 30 günde de çalışır",
@@ -187,6 +192,11 @@ object Api {
     )
     val reactivateGuardian = send<GuardianActionRequest, OkResponse>(
         HttpVerb.POST, "/api/guardians/{userId}/reactivate", "Kurum", "Pasif veli hesabını yeniden aç (yalnızca müdür)", ADMIN_ONLY,
+    )
+    val guardianPasswordReset = send<OkResponse, PasswordResetSentResponse>(
+        HttpVerb.POST, "/api/guardians/{userId}/password-reset", "Kurum",
+        "Hesabı açık veliye tek kullanımlık şifre sıfırlama bağlantısını yalnızca velinin kendi e-postasına gönderir; bağlantı personele dönmez (yalnızca müdür)",
+        ADMIN_ONLY, rateLimit = RateLimit.SENSITIVE,
     )
     val createInvite = send<CreateInviteRequest, InviteDto>(
         HttpVerb.POST, "/api/invites", "Kurum",
@@ -501,7 +511,7 @@ object Api {
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, invitePhoneCode, phoneChangeCode, changePhone, emailChangeCode, changeEmail, exportOrganization, passwordTokenPreview, completePassword, meta,
+        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, invitePhoneCode, phoneChangeCode, changePhone, emailChangeCode, changeEmail, exportOrganization, passwordTokenPreview, completePassword, forgotPassword, guardianPasswordReset, meta,
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, saveHealthScope, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,

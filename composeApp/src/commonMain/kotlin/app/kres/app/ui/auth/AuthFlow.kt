@@ -16,6 +16,7 @@ import kotlinx.serialization.Serializable
 
 @Serializable internal data object LoginRoute
 @Serializable internal data object InviteRoute
+@Serializable internal data object ForgotPasswordRoute
 
 /**
  * Oturum açılmamışken görünen ekranlar: e-posta ile giriş ve veli davet kodu.
@@ -47,7 +48,11 @@ fun AuthFlow(container: AppContainer, cached: BrandingDto?, onBranding: (Brandin
                 title = title,
                 logoUrl = branding?.logoUrl,
                 onInvite = { navController.navigate(InviteRoute) },
+                onForgotPassword = { navController.navigate(ForgotPasswordRoute) },
             )
+        }
+        composable<ForgotPasswordRoute> {
+            ForgotPasswordScreen(container, onBack = { navController.popBackStack() })
         }
         composable<InviteRoute> {
             InviteScreen(container, onBack = { navController.popBackStack() })

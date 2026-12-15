@@ -10,6 +10,7 @@ import app.kres.shared.model.PasswordLinkDto
 import app.kres.shared.model.PasswordMailDto
 import app.kres.shared.model.PasswordTokenPurpose
 import kotlinx.datetime.Instant
+import kotlin.time.Duration
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inSubQuery
@@ -143,6 +144,17 @@ object PasswordLinks {
         return PasswordMailDto(AccountStore.maskEmail(email), issued.expiresAt)
     }
 
+    /**
+     * "Şifremi unuttum" ve personelin veli için başlattığı sıfırlama: link yalnızca hesap sahibinin e-postasına gider,
+     * kimseye dönmez. Hesap sahibi kendi şifresini yenilediği için paylaşılan hesap denetimi ([ensureMayManage]) yoktur.
+     * E-postası olmayan hesapta hiçbir şey yapılmaz.
+     */
+    fun mailReset(s: Services, userId: UUID, ttl: Duration) {
+        val (email, name) = ownerOf(userId) ?: return
+        val issued = issue(s, userId, PasswordTokenPurpose.RESET, createdByUser = null, createdByPlatform = null, ttl = ttl)
+        s.mail.enqueue(Emails.passwordLink(email, name, issued.link, false))
+    }
+
     // Kurumun ya da platformun ürettiği link, başka kurumlarda da üyeliği olan bir hesabın şifresini değiştiremez.
     private fun ensureMayManage(userId: UUID) {
         if (!AccountStore.orgMayManagePassword(userId))
@@ -154,10 +166,10 @@ object PasswordLinks {
             .where { Users.id eq userId }.singleOrNull()
             ?.let { row -> row[Accounts.email]?.let { it to row[Users.displayName] } }
 
-    private fun issue(s: Services, userId: UUID, purpose: PasswordTokenPurpose, createdByUser: UUID?, createdByPlatform: UUID?): PasswordLinkDto {
+    private fun issue(s: Services, userId: UUID, purpose: PasswordTokenPurpose, createdByUser: UUID?, createdByPlatform: UUID?, ttl: Duration? = null): PasswordLinkDto {
         val now = s.clock.now()
         val token = Codes.secretToken()
-        val expiresAt = now + if (purpose == PasswordTokenPurpose.SETUP) SETUP_TTL else RESET_TTL
+        val expiresAt = now + (ttl ?: if (purpose == PasswordTokenPurpose.SETUP) SETUP_TTL else RESET_TTL)
         // Kullanıcının önceki, kullanılmamış linkleri geçersiz olur: aynı anda tek geçerli link.
         PasswordTokens.update({ (PasswordTokens.userId eq userId) and PasswordTokens.usedAt.isNull() }) { it[usedAt] = now }
         PasswordTokens.insert {

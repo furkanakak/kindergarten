@@ -672,7 +672,7 @@ object AppText {
     val calendarIzinListesiKurali = TextKey("calendar.izin_listesi_kurali", "Etkinliğin sınıflarındaki kayıtlı çocuklar. Karar etkinlik başlayana kadar değişebilir.")
 
     val all: List<TextKey> by lazy {
-        LessonPlanText.all + listOf(
+        PasswordResetTexts.all + LessonPlanText.all + listOf(
             akisAdSoyad,
             akisAdSoyadIstegeBagli,
             akisAidatTakibi,
