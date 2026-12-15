@@ -173,7 +173,8 @@ class ScrollUiTest {
         val c = container()
         setContent { TestHost { StaffTodayScreen(c, staff, onNavigate = {}) } }
         waitForText("Çocuk1 ")
-        wheelUntilVisible(lastByText("Çocuk30"))
+        // En uzun ekran (kartlar + 30 bekleyen): macOS'ta tekerlek adımı daha kısa olduğundan sınır geniş tutulur.
+        wheelUntilVisible(lastByText("Çocuk30"), max = 250)
     }
 
     @Test
