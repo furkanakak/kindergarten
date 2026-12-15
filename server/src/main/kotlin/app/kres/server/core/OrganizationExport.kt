@@ -90,6 +90,8 @@ object OrganizationExport {
         Part(Events) { Events.orgId eq it },
         Part(EventConsents) { EventConsents.participantId inSubQuery participants(it) },
         Part(MenuDays) { MenuDays.orgId eq it },
+        Part(LessonPlanWeeks) { LessonPlanWeeks.orgId eq it },
+        Part(LessonPlanEntries) { org -> LessonPlanEntries.weekId inSubQuery LessonPlanWeeks.select(LessonPlanWeeks.id).where { LessonPlanWeeks.orgId eq org } },
         Part(Polls) { Polls.orgId eq it },
         Part(PollOptions) { org -> PollOptions.pollId inSubQuery Polls.select(Polls.id).where { Polls.orgId eq org } },
         Part(PollVotes, PollVotes.pollId, PollVotes.userId) { PollVotes.userId inSubQuery users(it) },

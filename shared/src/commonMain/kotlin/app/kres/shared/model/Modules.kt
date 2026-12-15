@@ -31,6 +31,7 @@ enum class StaffModule(val title: String) {
     HOMEWORK("Ödev takibi"),
     /** Veli görüşmeleri: notlar ve kararlar yalnız sınıf öğretmeni ve müdürde (paketlere açılmaz). */
     MEETINGS("Görüşme defteri"),
+    LESSON_PLAN("Ders programı"),
 }
 
 object StaffModules {
@@ -81,6 +82,7 @@ val Feature.staffModule: StaffModule
         Feature.PRE_REGISTRATION -> StaffModule.PRE_REGISTRATION
         Feature.HOMEWORK -> StaffModule.HOMEWORK
         Feature.MEETINGS -> StaffModule.MEETINGS
+        Feature.LESSON_PLAN -> StaffModule.LESSON_PLAN
     }
 
 /** Müdürün bir kişide gizli modülleri açması: istenen tam küme (rol ve paketten gelenler ayrıca yazılmaz). */

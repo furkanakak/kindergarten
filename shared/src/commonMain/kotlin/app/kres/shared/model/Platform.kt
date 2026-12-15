@@ -38,6 +38,7 @@ enum class Feature(val title: String) {
     APPROVALS("Veli onayları"),
     HOMEWORK("Ödev takibi"),
     MEETINGS("Görüşme defteri"),
+    LESSON_PLAN("Ders programı"),
 }
 
 /**
@@ -64,6 +65,8 @@ enum class Permission(val title: String, val grantable: Boolean) {
     ORG_BROADCAST("Kurum geneli paylaşım", false),
     /** Yemek listesi (öğretmen, müdür). */
     MENU("Yemek listesi düzenleme", false),
+    /** Haftalık ders programı (öğretmen kendi sınıfında, müdür bütün sınıflarda). */
+    LESSON_PLAN("Ders programı düzenleme", false),
     /** Kurum raporları (öğretmen, müdür, muhasebe; servis görmez). Aidat raporu ayrıca muhasebe paketi ister. */
     REPORTS("Raporlar", false),
     /** Modüller, KVKK metinleri ve kurum ayarları: yalnızca müdür. */
@@ -85,7 +88,7 @@ enum class Permission(val title: String, val grantable: Boolean) {
  * | Rol                | Rolden gelen                             | Paket      |
  * |--------------------|------------------------------------------|------------|
  * | ADMIN (müdür)      | hepsi                                    | —          |
- * | TEACHER (öğretmen) | ENROLLMENT, ORG_BROADCAST, MENU, REPORTS, FEES | TRANSPORT eklenebilir |
+ * | TEACHER (öğretmen) | ENROLLMENT, ORG_BROADCAST, MENU, LESSON_PLAN, REPORTS, FEES | TRANSPORT eklenebilir |
  * | STAFF (personel)   | açık modüllerinden (aşağıda); muhasebe paketi ENROLLMENT'ı açar | FEES, TRANSPORT |
  * | DRIVER (servis)    | TRANSPORT ve açık modüllerinden            | FEES       |
  * | GUARDIAN (veli)    | yok                                      | —          |
@@ -99,7 +102,7 @@ fun effectivePermissions(role: Role, granted: Collection<Permission>, grantedMod
         Role.ADMIN -> Permission.entries.toSet()
         Role.GUARDIAN -> emptySet()
         // Öğretmen her modülü görür: aidat da açıktır. Servis paketi, rota sürecekse verilir (roller birleşir).
-        Role.TEACHER -> setOf(Permission.ENROLLMENT, Permission.ORG_BROADCAST, Permission.MENU, Permission.REPORTS, Permission.FEES) + packages
+        Role.TEACHER -> setOf(Permission.ENROLLMENT, Permission.ORG_BROADCAST, Permission.MENU, Permission.LESSON_PLAN, Permission.REPORTS, Permission.FEES) + packages
         Role.STAFF, Role.DRIVER -> buildSet {
             addAll(packages)
             if (role == Role.DRIVER) add(Permission.TRANSPORT)
@@ -111,6 +114,7 @@ fun effectivePermissions(role: Role, granted: Collection<Permission>, grantedMod
             }
             val modules = staffModules(role, this, grantedModules)
             if (StaffModule.MENU in modules) add(Permission.MENU)
+            if (StaffModule.LESSON_PLAN in modules) add(Permission.LESSON_PLAN)
             if (StaffModule.REPORTS in modules) add(Permission.REPORTS)
         }
     }

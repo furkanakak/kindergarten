@@ -279,6 +279,17 @@ object Api {
     val menus = get<List<MenuDayDto>>("/api/menus", "Yemek", "Aylık yemek listesi", feature = MENU, query = listOf(QueryParam("month", required = true, description = "YYYY-AA")))
     val upsertMenus = send<UpsertMenuRequest, List<MenuDayDto>>(HttpVerb.PUT, "/api/menus", "Yemek", "Yemek listesini kaydet", permission = Permission.MENU, feature = MENU)
 
+    // ---- Ders programı (öğretmen kendi sınıfını, müdür bütün sınıfları düzenler; veli yalnız yayındakini görür) ----
+    val lessonPlan = get<LessonPlanWeekDto>(
+        "/api/groups/{groupId}/lesson-plan", "Ders programı", "Sınıfın haftalık ders programı (veli yalnız yayındaki haftayı görür)", feature = LESSON_PLAN,
+        query = listOf(QueryParam("week", ParamType.DATE, description = "Haftanın herhangi bir günü; verilmezse kurumun bu haftası")),
+    )
+    val addLessonEntry = send<SaveLessonEntryRequest, LessonPlanWeekDto>(HttpVerb.POST, "/api/groups/{groupId}/lesson-plan/entries", "Ders programı", "Satır ekle (hafta yoksa taslak açılır)", ALL_STAFF, Permission.LESSON_PLAN, LESSON_PLAN)
+    val updateLessonEntry = send<SaveLessonEntryRequest, LessonPlanWeekDto>(HttpVerb.PUT, "/api/lesson-plan-entries/{entryId}", "Ders programı", "Satırı düzelt (aynı hafta içinde)", ALL_STAFF, Permission.LESSON_PLAN, LESSON_PLAN)
+    val deleteLessonEntry = delete("/api/lesson-plan-entries/{entryId}", "Ders programı", "Satırı sil", ALL_STAFF, Permission.LESSON_PLAN, LESSON_PLAN)
+    val copyLessonWeek = send<LessonWeekRequest, LessonPlanWeekDto>(HttpVerb.POST, "/api/groups/{groupId}/lesson-plan/copy-previous", "Ders programı", "Boş haftayı önceki haftadan başlat (tarihler bir hafta kaydırılır, taslak)", ALL_STAFF, Permission.LESSON_PLAN, LESSON_PLAN)
+    val publishLessonWeek = send<LessonWeekRequest, LessonPlanWeekDto>(HttpVerb.POST, "/api/groups/{groupId}/lesson-plan/publish", "Ders programı", "Yayınla ya da değişiklikleri bildir; sınıfın velileri bildirim alır (bitmiş hafta hariç, saatte en çok bir)", ALL_STAFF, Permission.LESSON_PLAN, LESSON_PLAN)
+
     // ---- Teslim zinciri ----
     val groupHandovers = get<List<HandoverDto>>("/api/groups/{groupId}/handovers", "Teslim", "Grubun teslim kayıtları", ALL_STAFF, feature = HANDOVER, query = listOf(date()))
     val participantHandovers = get<List<HandoverDto>>("/api/participants/{participantId}/handovers", "Teslim", "Çocuğun teslim zinciri", feature = HANDOVER, query = listOf(date()))
@@ -490,6 +501,7 @@ object Api {
         announcements, createAnnouncement, updateAnnouncement, deleteAnnouncement, markAnnouncementSeen, announcementReads,
         events, createEvent, updateEvent, deleteEvent, eventConsents, giveConsent,
         menus, upsertMenus,
+        lessonPlan, addLessonEntry, updateLessonEntry, deleteLessonEntry, copyLessonWeek, publishLessonWeek,
         groupHandovers, participantHandovers, recordHandover, deleteHandover,
         transportRoutes, createRoute, updateRoute, deleteRoute, routeDay,
         pickupPeople, addPickupPerson, updatePickupPerson, removePickupPerson,

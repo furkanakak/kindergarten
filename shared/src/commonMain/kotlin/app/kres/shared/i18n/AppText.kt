@@ -642,7 +642,7 @@ object AppText {
     val feedOkunduKurali = TextKey("feed.okundu_kurali", "Duyurunun gittiği sınıflardaki çocukların velileri; birden çok çocuğu olan veli bir kez sayılır.")
 
     val all: List<TextKey> by lazy {
-        listOf(
+        LessonPlanText.all + listOf(
             akisAdSoyad,
             akisAdSoyadIstegeBagli,
             akisAidatTakibi,

@@ -49,6 +49,8 @@ enum class NotificationType(val wire: String, val title: String, val dataKeys: L
     HOMEWORK("homework", "Yeni ödev", listOf("homeworkId"), NotificationCategory.DAILY),
     /** Görüşme defteri: onay, saat önerisi, ret / iptal, paylaşılan özet (yalnız veliye). */
     MEETING("meeting", "Görüşme", listOf("participantId", "meetingId"), NotificationCategory.COMMUNITY),
+    /** Sınıfın haftalık ders programı yayınlandı ya da değişti. */
+    LESSON_PLAN("lesson_plan", "Ders programı", listOf("groupId", "weekStart"), NotificationCategory.COMMUNITY),
     ;
 
     companion object {
@@ -122,6 +124,8 @@ object EnumLabels {
         "EventCoverPreset" to EventCoverPreset.entries.associate { it.name to it.title },
         "SyncOpStatus" to SyncOpStatus.entries.associate { it.name to it.title },
         "StaffModule" to StaffModule.entries.associate { it.name to it.title },
+        "LessonArea" to LessonArea.entries.associate { it.name to it.title },
+        "LessonPlanStatus" to LessonPlanStatus.entries.associate { it.name to it.title },
         "AuditEntity" to AuditEntity.entries.associate { it.name to it.title },
         "AuditAction" to AuditAction.entries.associate { it.name to it.title },
         "MessagePlaceholder" to MessagePlaceholder.entries.associate { it.name to it.title },

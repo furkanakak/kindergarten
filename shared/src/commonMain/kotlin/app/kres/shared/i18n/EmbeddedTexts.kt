@@ -11,7 +11,7 @@ object EmbeddedTexts {
 
     fun forLocale(locale: String): Map<String, String> = packs[locale] ?: packs[LanguageCode.base(locale)] ?: emptyMap()
 
-    private val packs: Map<String, Map<String, String>> by lazy { mapOf("en" to english) }
+    private val packs: Map<String, Map<String, String>> by lazy { mapOf("en" to english + LessonPlanText.english) }
 
     private val english: Map<String, String> by lazy {
         mapOf(
