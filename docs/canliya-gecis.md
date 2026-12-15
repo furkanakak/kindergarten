@@ -15,6 +15,7 @@ eksikse sunucu açılmaz ve neyin eksik olduğunu listeler.
 | E-posta | Günlüğe yazılır (yalnızca alan adı ve konu) | Resend (ücretsiz katman yeterli) | `MAIL_DRIVER=resend`, `MAIL_FROM`, `RESEND_API_KEY` |
 | Demo verisi | Boş veritabanına bir kez yüklenir | Kapalı (açılamaz) | `SEED_DEMO_DATA` |
 | Şema | Flyway, açılışta | Flyway, açılışta (aynı dosyalar) | — |
+| İstek sınırı vekili | Boş (doğrudan bağlantı) | Web ara katmanının (Next.js) adresi zorunlu; önündeki katman gerçek istemci adresini `X-Forwarded-For`'a eklemeli. Boşsa bütün ziyaretçiler tek adres sayılır ve giriş ile iletişim formu sınırı herkesi birlikte kilitler | `RATE_LIMIT_TRUSTED_PROXIES` |
 
 Demo verisi göç dosyalarında değil, `server/.../seed/` altındadır; canlı veritabanına hiçbir koşulda yazılmaz.
 

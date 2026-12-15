@@ -193,6 +193,7 @@ data class AppConfig(
                 if (corsOrigins.isEmpty()) add("Canlıda CORS_ORIGINS web adresini içermeli (web'den doğrudan medya yükleme)")
                 if (corsOrigins.any { !it.startsWith("https://") }) add("Canlıda CORS_ORIGINS adresleri https:// ile başlamalı")
                 if (!rateLimit.enabled) add("Canlıda RATE_LIMIT_ENABLED=false olamaz")
+                if (rateLimit.trustedProxies.isEmpty()) add("Canlıda RATE_LIMIT_TRUSTED_PROXIES web ara katmanının adresini içermeli; yoksa bütün ziyaretçiler tek adresten görünür ve giriş ile iletişim formu sınırı herkesi birlikte kilitler")
                 if (sms == SmsDriver.LOG) add("Canlıda SMS_DRIVER=log olamaz: SMS gönderilmiş gibi görünür; sağlayıcı yoksa none bırakın")
             }
         }
