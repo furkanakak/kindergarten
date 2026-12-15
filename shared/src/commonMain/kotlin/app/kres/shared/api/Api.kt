@@ -490,7 +490,7 @@ object Api {
         documents, createDocument, completeDocument, documentDownload, deleteDocument,
         approvals, createApproval, deleteApproval, approvalResponses, respondApproval,
         messageTemplates, createMessageTemplate, updateMessageTemplate, deleteMessageTemplate, composeOptions, composePreview, composeSend,
-    )
+    ) + HomeworkApi.all
 
     /** Sözleşmedeki bütün uç noktalar: kurum + Platform Yönetimi. */
     val all: List<Endpoint<*, *>> by lazy { organization + PlatformApi.all }

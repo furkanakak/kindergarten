@@ -230,6 +230,7 @@ fun Application.kresModule(s: Services) {
         textsFeature(s)
         platformFeature(s)
         contactRequestsFeature(s)
+        homeworkFeature(s)
         lifecycleFeature(s)
         verifyComplete()
     }

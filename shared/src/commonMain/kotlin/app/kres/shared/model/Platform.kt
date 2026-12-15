@@ -36,6 +36,7 @@ enum class Feature(val title: String) {
     BULLETIN("Bülten"),
     DOCUMENTS("Döküman paylaşımı"),
     APPROVALS("Veli onayları"),
+    HOMEWORK("Ödev takibi"),
 }
 
 /**
