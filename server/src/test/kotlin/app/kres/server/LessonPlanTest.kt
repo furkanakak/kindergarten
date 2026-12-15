@@ -32,11 +32,6 @@ import kotlin.time.Duration.Companion.minutes
  * taslağı görmez), haftanın kurumun saat dilimine göre hesaplanması ve demo verisi.
  */
 class LessonPlanTest {
-    // Ortak sunucu (gömülü PostgreSQL + demo verisi) ilk testin 1 dakikalık süresinin dışında kurulur.
-    init {
-        TestServer.services
-    }
-
 
     private fun JsonElement.str(key: String) = jsonObject.getValue(key).jsonPrimitive.content
     private fun JsonElement.optStr(key: String) = jsonObject[key]?.takeIf { it !is JsonNull }?.jsonPrimitive?.content
