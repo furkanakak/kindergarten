@@ -212,15 +212,15 @@ object Api {
 
     // ---- Yoklama ----
     val groupAttendance = get<List<AttendanceEntryDto>>("/api/groups/{groupId}/attendance", "Yoklama", "Grubun günlük yoklaması", ALL_STAFF, feature = ATTENDANCE, query = listOf(date()))
-    val saveAttendance = send<BulkAttendanceRequest, List<AttendanceEntryDto>>(HttpVerb.PUT, "/api/groups/{groupId}/attendance", "Yoklama", "Toplu yoklama kaydı", ALL_STAFF, feature = ATTENDANCE)
+    val saveAttendance = send<BulkAttendanceRequest, List<AttendanceEntryDto>>(HttpVerb.PUT, "/api/groups/{groupId}/attendance", "Yoklama", "Toplu yoklama kaydı (yalnızca bugün; geçmiş gün 409 past_day_locked)", ALL_STAFF, feature = ATTENDANCE)
     val syncAttendance = send<AttendanceSyncRequest, List<AttendanceSyncResultDto>>(
-        HttpVerb.POST, "/api/sync/attendance", "Yoklama", "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli)", ALL_STAFF, feature = ATTENDANCE,
+        HttpVerb.POST, "/api/sync/attendance", "Yoklama", "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli; önceki günün işlemi errorCode past_day_locked ile reddedilir)", ALL_STAFF, feature = ATTENDANCE,
     )
     val reportAbsence = send<ReportAbsenceRequest, AttendanceEntryDto>(HttpVerb.POST, "/api/participants/{participantId}/absence", "Yoklama", "Veli: bugün gelmiyor bildirimi", setOf(GUARDIAN), feature = ATTENDANCE)
 
     // ---- Günlük rapor ----
     val groupReports = get<List<DailyReportDto>>("/api/groups/{groupId}/daily-reports", "Günlük rapor", "Grubun günlük raporları", ALL_STAFF, feature = DAILY_REPORT, query = listOf(date()))
-    val saveGroupReports = send<BulkDailyReportRequest, List<DailyReportDto>>(HttpVerb.PUT, "/api/groups/{groupId}/daily-reports", "Günlük rapor", "Toplu giriş: varsayılan + istisnalar", ALL_STAFF, feature = DAILY_REPORT)
+    val saveGroupReports = send<BulkDailyReportRequest, List<DailyReportDto>>(HttpVerb.PUT, "/api/groups/{groupId}/daily-reports", "Günlük rapor", "Toplu giriş: varsayılan + istisnalar (yemek yalnızca bugün değişir; geçmiş gün 409 past_day_locked)", ALL_STAFF, feature = DAILY_REPORT)
     val participantReports = get<List<DailyReportDto>>(
         "/api/participants/{participantId}/daily-reports", "Günlük rapor", "Çocuğun rapor geçmişi", feature = DAILY_REPORT,
         query = listOf(QueryParam("from", ParamType.DATE), QueryParam("to", ParamType.DATE)),
@@ -232,7 +232,7 @@ object Api {
     val updateMedication = send<UpdateMedicationRequest, MedicationDto>(HttpVerb.PUT, "/api/medications/{medicationId}", "İlaç", "Talimatı düzelt ya da erken bitir (yalnız talimatı veren veli)", setOf(GUARDIAN), feature = MEDICATION)
     val cancelMedication = send<CancelRecordRequest, MedicationDto>(HttpVerb.POST, "/api/medications/{medicationId}/cancel", "İlaç", "Talimatı iptal et (silinmez; veli ya da personel, gerekçeyle)", feature = MEDICATION)
     val groupDoses = get<List<MedicationDoseDto>>("/api/groups/{groupId}/medication-doses", "İlaç", "Grubun o günkü verilecek ilaçları", ALL_STAFF, feature = MEDICATION, query = listOf(date()))
-    val recordDose = send<RecordDoseRequest, MedicationDoseDto>(HttpVerb.POST, "/api/medications/{medicationId}/doses", "İlaç", "Öğretmen 'verildi' işaretler, veliye bildirim gider", ALL_STAFF, feature = MEDICATION)
+    val recordDose = send<RecordDoseRequest, MedicationDoseDto>(HttpVerb.POST, "/api/medications/{medicationId}/doses", "İlaç", "Öğretmen 'verildi' işaretler, veliye bildirim gider (yalnızca bugün; geçmiş gün 409 past_day_locked)", ALL_STAFF, feature = MEDICATION)
 
     // ---- Aşı ----
     val participantVaccinations = get<List<VaccinationDto>>("/api/participants/{participantId}/vaccinations", "Aşı", "Çocuğun aşı kayıtları ve planı", feature = VACCINATION)
@@ -294,7 +294,7 @@ object Api {
     val groupHandovers = get<List<HandoverDto>>("/api/groups/{groupId}/handovers", "Teslim", "Grubun teslim kayıtları", ALL_STAFF, feature = HANDOVER, query = listOf(date()))
     val participantHandovers = get<List<HandoverDto>>("/api/participants/{participantId}/handovers", "Teslim", "Çocuğun teslim zinciri", feature = HANDOVER, query = listOf(date()))
     val recordHandover = send<RecordHandoverRequest, HandoverDto>(HttpVerb.POST, "/api/participants/{participantId}/handovers", "Teslim", "Okula ulaştı / veliye teslim edildi", ALL_STAFF, feature = HANDOVER)
-    val deleteHandover = delete("/api/handovers/{handoverId}", "Teslim", "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)", ALL_STAFF, feature = HANDOVER)
+    val deleteHandover = delete("/api/handovers/{handoverId}", "Teslim", "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici; geçmiş gün 409 past_day_locked)", ALL_STAFF, feature = HANDOVER)
 
     // ---- Teslim alacak kişiler ----
     val pickupPeople = get<List<PickupPersonDto>>("/api/participants/{participantId}/pickup-people", "Teslim zinciri", "Çocuğu teslim alabilecek kişiler: veliler ve yetkili kişiler", feature = HANDOVER)

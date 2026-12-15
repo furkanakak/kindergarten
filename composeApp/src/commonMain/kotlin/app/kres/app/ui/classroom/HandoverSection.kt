@@ -176,7 +176,9 @@ internal fun HandoverSection(
         HandoverViewModel(container.classroomRepository, groupId, date, container.peopleRepository, loadPlans = isToday && access.can(Api.groupPickupPlans))
     }
     val state by vm.state.collectAsStateWithLifecycle()
-    val editable = isToday && access.can(Api.recordHandover)
+    val canRecord = access.can(Api.recordHandover)
+    // Geçmiş günde düğmeler görünür ama kapalıdır; kayıt yalnızca bugüne yazılır.
+    val editable = isToday && canRecord
     var pickupFor by remember { mutableStateOf<ParticipantDto?>(null) }
     // Alt sayfa kayarak kapanırken başlığı kaybolmasın diye son seçilen çocuk tutulur.
     var sheetChild by remember { mutableStateOf<ParticipantDto?>(null) }
@@ -198,13 +200,14 @@ internal fun HandoverSection(
 
     LoadStateView(state.rows, onRetry = vm::load, modifier = belowHeader(padding)) { rows ->
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!isToday) item { SectionHint(AppText.classroomGecmisGununKayitlariYeniKayit()) }
+            if (!isToday) item { PastDayNote() }
             if (rows.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
             items(rows, key = { it.child.id }) { row ->
                 HandoverCard(
                     row = row,
                     plan = state.plans[row.child.id],
                     access = access,
+                    showActions = canRecord,
                     editable = editable,
                     busy = state.busy,
                     onArrived = { vm.record(row.child, RecordHandoverRequest(HandoverType.ARRIVED)) },
@@ -247,6 +250,7 @@ private fun HandoverCard(
     row: HandoverViewModel.Row,
     plan: PickupPlanDto?,
     access: Access,
+    showActions: Boolean,
     editable: Boolean,
     busy: Boolean,
     onArrived: () -> Unit,
@@ -282,10 +286,10 @@ private fun HandoverCard(
                 Badge(last.type.label(), if (last.type == HandoverType.PICKED_UP) BadgeKind.Ok else BadgeKind.Info)
             }
         }
-        if (editable) {
+        if (showActions) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                KButton(AppText.classroomOkulaUlasti(), onArrived, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = KI.Att, small = true, fill = true, enabled = !busy)
-                KButton(AppText.classroomTeslimEdildi(), onPickup, Modifier.weight(1f), icon = KI.Check, small = true, fill = true, enabled = !busy)
+                KButton(AppText.classroomOkulaUlasti(), onArrived, Modifier.weight(1f), kind = ButtonKind.Secondary, icon = KI.Att, small = true, fill = true, enabled = editable && !busy)
+                KButton(AppText.classroomTeslimEdildi(), onPickup, Modifier.weight(1f), icon = KI.Check, small = true, fill = true, enabled = editable && !busy)
             }
         }
     }

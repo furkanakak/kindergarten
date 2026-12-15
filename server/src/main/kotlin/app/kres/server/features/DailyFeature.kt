@@ -36,6 +36,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val groupId = pathId("groupId")
         val req = body
         dbQuery {
+            // Yoklama yalnızca kendi gününde alınır ve düzeltilir; ertesi gün salt okunurdur.
+            requireToday(req.date, s.clock.today(orgTimezone(user)))
             val children = AttendanceWriter.write(context, groupId, req.date, req.marks, at = s.clock.now(), notAfter = null).children
             // "Okula ulaştı" bildirimini teslim zinciri gönderir; yoklama yalnızca kaydeder.
             attendanceFor(children, req.date)
@@ -64,10 +66,8 @@ fun ApiRegistry.dailyFeature(s: Services) {
             }
             val result = try {
                 dbQuery {
-                    ensure(op.date <= today) { "İleri tarihli yoklama eşitlenemez" }
-                    ensure(op.date.toEpochDays() >= today.toEpochDays() - AttendanceSyncRequest.MAX_AGE_DAYS) {
-                        "${AttendanceSyncRequest.MAX_AGE_DAYS} günden eski yoklama eşitlenemez"
-                    }
+                    // Cihaz dün kuyruğa aldıysa ve gece yarısından sonra eşitliyorsa o gün kilitlenmiştir.
+                    requireToday(op.date, today)
                     ensure(op.recordedAt <= now + AttendanceWriter.CLOCK_SKEW) { "Cihaz saati ileride; yoklama zamanı geçersiz" }
                     val groupId = parseUuid(op.groupId, "groupId")
                     val skipped = AttendanceWriter.write(context, groupId, op.date, op.marks, at = op.recordedAt, notAfter = op.recordedAt).skipped
@@ -78,7 +78,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
             } catch (e: ApiException) {
                 // Yetki ya da doğrulama hatası kalıcıdır: kaydedilir, cihaz yeniden denese de aynı yanıtı alır.
                 dbQuery { AttendanceWriter.remember(user.userId, op.opId, SyncOpStatus.REJECTED, emptyList(), now) }
-                AttendanceSyncResultDto(op.opId, SyncOpStatus.REJECTED, error = e.message)
+                AttendanceSyncResultDto(op.opId, SyncOpStatus.REJECTED, error = e.message, errorCode = e.code)
             }
             result
         }
@@ -90,7 +90,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         val entry = dbQuery {
             val row = Access.requireActiveParticipant(context, participantId)
             val today = s.clock.today(orgTimezone(user))
-            ensure(req.date >= today) { "Geçmiş bir gün için bildirim yapılamaz" }
+            requireNotPastDay(req.date, today) // ileri günler için önceden bildirim serbest
             ensure(req.date.toEpochDays() - today.toEpochDays() <= ABSENCE_HORIZON_DAYS) { "En fazla $ABSENCE_HORIZON_DAYS gün sonrası için bildirim yapılabilir" }
             ensure((req.reason?.length ?: 0) <= 500) { "Açıklama en fazla 500 karakter olabilir" }
             Attendance.upsert {
@@ -125,6 +125,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         validateFields(req.defaults)
         dbQuery {
             Access.requireStaffGroup(context, groupId)
+            val today = s.clock.today(orgTimezone(user))
             val children = Access.visibleChildrenOf(context, groupId)
             val ids = children.map { it[Participants.id] }.toSet()
             val present = Attendance.select(Attendance.participantId)
@@ -138,19 +139,26 @@ fun ApiRegistry.dailyFeature(s: Services) {
                 .where { (DailyReports.participantId inList ids) and (DailyReports.day eq req.date) }
                 .associate { it[DailyReports.participantId] to it.toFields() }
 
-            (targets + overrides.keys).forEach { pid ->
-                val merged = (existing[pid] ?: DailyReportFields())
+            val mergedByChild = (targets + overrides.keys).associateWith { pid ->
+                (existing[pid] ?: DailyReportFields())
                     .mergedWith(req.defaults)
                     .mergedWith(overrides[pid] ?: DailyReportFields())
+            }
+            // Yemek (ne kadar yedi) yalnızca kendi gününde girilir ve değişir; uyku, ruh hâli ve not bu kurala girmez.
+            // Uygulama formu değişmeyen yemek değerleriyle birlikte gönderdiği için yalnızca değişiklik reddedilir.
+            if (mergedByChild.any { (pid, fields) -> fields.meals() != (existing[pid] ?: DailyReportFields()).meals() }) {
+                requireToday(req.date, today)
+            }
+            mergedByChild.forEach { (pid, fields) ->
                 DailyReports.upsert {
                     it[participantId] = pid
                     it[day] = req.date
-                    it[breakfast] = merged.breakfast?.name
-                    it[lunch] = merged.lunch?.name
-                    it[snack] = merged.snack?.name
-                    it[napMinutes] = merged.napMinutes
-                    it[mood] = merged.mood?.name
-                    it[note] = merged.note
+                    it[breakfast] = fields.breakfast?.name
+                    it[lunch] = fields.lunch?.name
+                    it[snack] = fields.snack?.name
+                    it[napMinutes] = fields.napMinutes
+                    it[mood] = fields.mood?.name
+                    it[note] = fields.note
                     it[updatedBy] = user.userId
                     it[updatedAt] = s.clock.now()
                 }
@@ -276,6 +284,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
             val child = Access.requireHealthScope(context, med[Medications.participantId]).also(Access::requireActive)
             Access.requireStaffGroup(context, child[Participants.groupId])
             if (med[Medications.cancelledAt] != null) conflict("Bu talimat iptal edilmiş; doz verilemez", "already_cancelled")
+            requireToday(req.date, s.clock.today(orgTimezone(user)))
             ensure(req.date >= med[Medications.startDate] && req.date <= med[Medications.endDate]) { "Bu tarih ilacın kullanım aralığında değil" }
             RecordAuditLog.write(
                 context, AuditEntity.MEDICATION_DOSE, medicationId, AuditAction.CREATED, s.clock.now(), child[Participants.id],
@@ -381,7 +390,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
             val child = Access.requireParticipant(context.pickup, row[Handovers.participantId])
             Access.requireStaffGroup(context.pickup, child[Participants.groupId])
             Access.requireAuthorOrClassroom(user, row[Handovers.recordedBy])
-            ensure(row[Handovers.day] == s.clock.today(orgTimezone(user))) { "Yalnızca bugünkü kayıt geri alınabilir" }
+            requireNotPastDay(row[Handovers.day], s.clock.today(orgTimezone(user)))
             Handovers.deleteWhere { Handovers.id eq handoverId }
         }
         OkResponse()
@@ -453,6 +462,9 @@ private fun ResultRow.toFields() = DailyReportFields(
     mood = this[DailyReports.mood]?.let { Mood.valueOf(it) },
     note = this[DailyReports.note],
 )
+
+/** Kahvaltı, öğle ve ikindi: geçmiş gün kilidine giren alanlar. */
+private fun DailyReportFields.meals() = Triple(breakfast, lunch, snack)
 
 /** Yalnızca dolu alanları üzerine yazar: toplu girişte boş bırakılan alan önceki değeri silmez. */
 private fun DailyReportFields.mergedWith(other: DailyReportFields) = DailyReportFields(

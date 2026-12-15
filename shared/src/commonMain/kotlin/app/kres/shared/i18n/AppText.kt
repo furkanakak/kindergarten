@@ -91,6 +91,7 @@ object AppText {
     val classroomBuyukanne = TextKey("classroom.buyukanne", "Büyükanne")
     val classroomBuyukbaba = TextKey("classroom.buyukbaba", "Büyükbaba")
     val classroomGecmisGununKayitlariYeniKayit = TextKey("classroom.gecmis_gunun_kayitlari_yeni_kayit_yalnizca", "Geçmiş günün kayıtları. Yeni kayıt yalnızca bugün için yapılabilir.")
+    val classroomGecmisGunlerDegistirilemez = TextKey("classroom.gecmis_gunler_degistirilemez", "Geçmiş günler değiştirilemez")
     val classroomGeldi = TextKey("classroom.geldi", "{0} / {1} geldi")
     val classroomGeldi2 = TextKey("classroom.geldi_2", "Geldi")
     val classroomGelis = TextKey("classroom.gelis", "Geliş {0}")
@@ -910,6 +911,7 @@ object AppText {
             classroomBugunGelenHerkeseUygulandi,
             classroomBuyukanne,
             classroomBuyukbaba,
+            classroomGecmisGunlerDegistirilemez,
             classroomGecmisGununKayitlariYeniKayit,
             classroomGeldi,
             classroomGeldi2,

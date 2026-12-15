@@ -3180,7 +3180,7 @@
                 "x-kres-feature": "ATTENDANCE",
                 "x-kres-module": "ATTENDANCE",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Toplu yoklama kaydı",
+                "summary": "Toplu yoklama kaydı (yalnızca bugün; geçmiş gün 409 past_day_locked)",
                 "tags": [
                     "Yoklama"
                 ],
@@ -3250,7 +3250,7 @@
                 "x-kres-feature": "ATTENDANCE",
                 "x-kres-module": "ATTENDANCE",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli)",
+                "summary": "Çevrimdışı alınan yoklamaları eşitle (opId ile tekrar güvenli; önceki günün işlemi errorCode past_day_locked ile reddedilir)",
                 "tags": [
                     "Yoklama"
                 ],
@@ -3947,7 +3947,7 @@
                 "x-kres-feature": "DAILY_REPORT",
                 "x-kres-module": "DAILY_CARE",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Toplu giriş: varsayılan + istisnalar",
+                "summary": "Toplu giriş: varsayılan + istisnalar (yemek yalnızca bugün değişir; geçmiş gün 409 past_day_locked)",
                 "tags": [
                     "Günlük rapor"
                 ],
@@ -4400,7 +4400,7 @@
                 "x-kres-feature": "MEDICATION",
                 "x-kres-module": "HEALTH",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Öğretmen 'verildi' işaretler, veliye bildirim gider",
+                "summary": "Öğretmen 'verildi' işaretler, veliye bildirim gider (yalnızca bugün; geçmiş gün 409 past_day_locked)",
                 "tags": [
                     "İlaç"
                 ],
@@ -6348,7 +6348,7 @@
                 "x-kres-feature": "HANDOVER",
                 "x-kres-module": "PICKUP",
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici)",
+                "summary": "Bugünkü yanlış teslim kaydını geri al (kaydeden ya da yönetici; geçmiş gün 409 past_day_locked)",
                 "tags": [
                     "Teslim"
                 ],
@@ -15652,6 +15652,16 @@
                         }
                     },
                     "error": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "errorCode": {
                         "anyOf": [
                             {
                                 "type": "string"
