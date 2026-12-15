@@ -160,6 +160,8 @@ class PlatformMessagesTest {
                 assertTrue(audit.none { it.str("summary").contains("Yeni sürüm") }, "Mesaj metni kayda yazılmaz")
             } finally {
                 dbQuery { DeviceTokens.deleteWhere { token inList tokens } }
+                // Diğer testler Papatya'nın tek açık yöneticisine dayanır ("son yönetici"); bu test için açılan kapatılır.
+                dbQuery { Users.update({ Users.id eq UUID.fromString(admin2Id) }) { it[active] = false } }
             }
         }
     }
