@@ -8,6 +8,8 @@ export type StoreKey = "play" | "appStore" | "windows" | "mac";
 export interface SiteConfig {
   /** Sitenin ve uygulamanın tanıtımdaki adı (şimdilik yer tutucu ad). */
   brandName: string;
+  /** Sitenin yayın adresi (sondaki eğik çizgi olmadan): site haritası, kanonik adresler ve paylaşım kartları. */
+  siteUrl: string;
   /** Kısa tanım: alt bilgi ve arama motoru açıklaması. */
   tagline: string;
   /** Kreşlerin yazacağı e-posta adresi. */
@@ -20,6 +22,7 @@ export interface SiteConfig {
 
 export const siteConfig: SiteConfig = {
   brandName: "Minik Bulut",
+  siteUrl: "https://minikbulut.com",
   tagline: "Kreş ve anaokulları için veli iletişimi ve çocuk takibi.",
   contactEmail: "iletisim@minikbulut.com",
   storeLinks: {

@@ -1,0 +1,85 @@
+/*
+ * ÜRETİLDİ — elle değiştirmeyin. Kaynak: src/lib/seker-bulut-tokens.ts (uygulamanın SekerBulut.kt renkleri).
+ * Yeniden üretmek için: npm run tokens:generate
+ * Tema <html data-lp-theme="light|dark"> ile seçilir; öznitelik yoksa (JavaScript kapalı) sistem tercihi geçerlidir.
+ */
+.lp {
+  --lp-bg: #F5F9F8;
+  --lp-surface: #FFFFFF;
+  --lp-surface2: #ECF3F2;
+  --lp-ink: #2E2A3A;
+  --lp-muted: #636D79;
+  --lp-line: #DAE8E5;
+  --lp-c1: #4FCFAE;
+  --lp-c2: #FFC54D;
+  --lp-c3: #A68BFF;
+  --lp-c4: #5DBBFF;
+  --lp-c5: #FF8A65;
+  --lp-danger: #E0434D;
+  --lp-ok: #1FA67A;
+  --lp-brand: #2F7D6D;
+  --lp-on-brand: #FFFFFF;
+  --lp-brand-soft: #E0EBE9;
+  --lp-brand-ink: #225A4E;
+  --lp-cloud: #FFFFFF;
+  --lp-shadow-color: rgba(44, 76, 84, 0.26);
+  --lp-deep: #2D5559;
+  --lp-ok-ink: #167858;
+  --lp-danger-ink: #A13037;
+  color-scheme: light;
+}
+body:has(.lp) { background: #F5F9F8; }
+:root[data-lp-theme="dark"] .lp {
+  --lp-bg: #181B24;
+  --lp-surface: #24252F;
+  --lp-surface2: #242B34;
+  --lp-ink: #F7F0FF;
+  --lp-muted: #99A6B1;
+  --lp-line: #253339;
+  --lp-c1: #4FCFAE;
+  --lp-c2: #FFC54D;
+  --lp-c3: #A68BFF;
+  --lp-c4: #5DBBFF;
+  --lp-c5: #FF8A65;
+  --lp-danger: #E0434D;
+  --lp-ok: #1FA67A;
+  --lp-brand: #2F7D6D;
+  --lp-on-brand: #FFFFFF;
+  --lp-brand-soft: #263238;
+  --lp-brand-ink: #8DB7AF;
+  --lp-cloud: #26353A;
+  --lp-shadow-color: rgba(0, 0, 0, 0.6);
+  --lp-deep: #000000;
+  --lp-ok-ink: #84CEB6;
+  --lp-danger-ink: #EE989D;
+  color-scheme: dark;
+}
+:root[data-lp-theme="dark"] body:has(.lp) { background: #181B24; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-lp-theme]) .lp {
+    --lp-bg: #181B24;
+    --lp-surface: #24252F;
+    --lp-surface2: #242B34;
+    --lp-ink: #F7F0FF;
+    --lp-muted: #99A6B1;
+    --lp-line: #253339;
+    --lp-c1: #4FCFAE;
+    --lp-c2: #FFC54D;
+    --lp-c3: #A68BFF;
+    --lp-c4: #5DBBFF;
+    --lp-c5: #FF8A65;
+    --lp-danger: #E0434D;
+    --lp-ok: #1FA67A;
+    --lp-brand: #2F7D6D;
+    --lp-on-brand: #FFFFFF;
+    --lp-brand-soft: #263238;
+    --lp-brand-ink: #8DB7AF;
+    --lp-cloud: #26353A;
+    --lp-shadow-color: rgba(0, 0, 0, 0.6);
+    --lp-deep: #000000;
+    --lp-ok-ink: #84CEB6;
+    --lp-danger-ink: #EE989D;
+    color-scheme: dark;
+  }
+  :root:not([data-lp-theme]) body:has(.lp) { background: #181B24; }
+}

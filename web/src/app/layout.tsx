@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import { appName } from "@/lib/brand";
+import { themeScript } from "@/lib/landing-theme";
 import { Providers } from "./providers";
 import "./globals.css";
 
@@ -33,7 +34,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="tr" className={`${sans.variable} ${heading.variable}`}>
+    // suppressHydrationWarning: tanıtım sitesinin tema betiği <html>'e data-lp-theme yazar (React çizmeden önce).
+    <html lang="tr" className={`${sans.variable} ${heading.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Tanıtım sitesinin teması boyamadan önce uygulanır (koyu temada parlama olmaz). Yalnızca landing.css okur. */}
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body className="min-h-screen font-sans">
         <Providers>{children}</Providers>
       </body>

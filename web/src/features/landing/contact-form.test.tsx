@@ -75,5 +75,8 @@ describe("ContactForm", () => {
   it("KVKK notu aydınlatma metnine bağlanır", () => {
     render(<ContactForm send={vi.fn()} />);
     expect(screen.getByRole("link", { name: "KVKK aydınlatma metnini" })).toHaveAttribute("href", "/yasal#kvkk");
+    // Ekran okuyucu formun açıklamasını (aria-describedby) eksiksiz cümleler olarak okur.
+    const note = screen.getByText(/yalnızca talebinize dönüş yapmak için işlenir\./);
+    expect(note.textContent).toBe("Bu formdaki bilgiler yalnızca talebinize dönüş yapmak için işlenir. Ayrıntılar için KVKK aydınlatma metnini okuyabilirsiniz.");
   });
 });

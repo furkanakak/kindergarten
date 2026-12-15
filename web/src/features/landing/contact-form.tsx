@@ -131,8 +131,8 @@ export function ContactForm({ send = sendContactRequest }: { send?: (request: Su
         {state.kind === "error" && state.message}
       </p>
       <p id={`${id}-kvkk`} className="lp-kvkk">
-        Formu göndererek bilgilerinizin yalnızca talebinize dönüş yapmak için işlenmesine ilişkin{" "}
-        <Link href="/yasal#kvkk">KVKK aydınlatma metnini</Link> okuduğunuzu kabul edersiniz.
+        Bu formdaki bilgiler yalnızca talebinize dönüş yapmak için işlenir. Ayrıntılar için{" "}
+        <Link href="/yasal#kvkk">KVKK aydınlatma metnini</Link> okuyabilirsiniz.
       </p>
     </form>
   );

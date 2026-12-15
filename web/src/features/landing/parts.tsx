@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { siteConfig, stores, type StoreKey } from "@/lib/site-config";
+import { navLinks } from "./content";
 
 /** Bulut logosu (süs; adı yanındaki yazı taşır). */
 export function CloudLogo({ size = 36 }: { size?: number }) {
@@ -110,7 +111,7 @@ export function Clouds() {
   );
 }
 
-/** Alt bilgi: Uygulama, Kreşler, Yasal. */
+/** Alt bilgi: Site (menüdeki sayfalar), Uygulama, Kreşler, Yasal. */
 export function SiteFooter() {
   return (
     <footer className="lp-foot">
@@ -119,6 +120,15 @@ export function SiteFooter() {
           <Brand />
           <p style={{ marginTop: 12 }}>{siteConfig.tagline}</p>
         </div>
+        <nav aria-labelledby="ft-site">
+          <h2 id="ft-site">Site</h2>
+          <ul>
+            <li><Link href="/">Ana sayfa</Link></li>
+            {navLinks.map((l) => (
+              <li key={l.href}><Link href={l.href}>{l.label}</Link></li>
+            ))}
+          </ul>
+        </nav>
         <nav aria-labelledby="ft-app">
           <h2 id="ft-app">Uygulama</h2>
           <ul>
@@ -131,7 +141,7 @@ export function SiteFooter() {
         <nav aria-labelledby="ft-kres">
           <h2 id="ft-kres">Kreşler</h2>
           <ul>
-            <li><Link href="/#iletisim">İletişim</Link></li>
+            <li><Link href="/iletisim">Bize yazın</Link></li>
             <li><a href={`mailto:${siteConfig.contactEmail}`}>Destek</a></li>
           </ul>
         </nav>
