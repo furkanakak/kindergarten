@@ -73,6 +73,7 @@ export const endpointAccess = {
   "POST /api/invites": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/invites/{code}/resend": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/invites/{code}/cancel": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
+  "POST /api/guardians/{userId}/invite": {"authenticated":true,"realm":"organization","roles":["ADMIN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "GET /api/participants/{participantId}/invites": {"authenticated":true,"realm":"organization","roles":null,"permission":"ENROLLMENT","feature":null,"module":null,"platformRoles":null},
   "GET /api/me/invites": {"authenticated":true,"realm":"organization","roles":["GUARDIAN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
   "POST /api/me/invites/{code}/decline": {"authenticated":true,"realm":"organization","roles":["GUARDIAN"],"permission":null,"feature":null,"module":null,"platformRoles":null},
