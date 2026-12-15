@@ -13,6 +13,8 @@ import java.util.UUID
  * - Sınıf konuşması: çocuğun sınıfındaki öğretmenler ve müdür aynı konuşmayı görür (öğretmen değişse de geçmiş kalır).
  * - Birebir konuşma: muhasebe ya da servis görevlisi ile veli arasında. Sınıf konuşmasının bakım içeriği bu kişilere
  *   açılmaz; müdür birebir konuşmaları da görür.
+ * - Personel ↔ personel birebir konuşma: aynı kurumda, hesabı ve mesaj modülü açık iki personel arasında; çocuk ve
+ *   veli yoktur, yalnızca iki taraf görür (müdür başkalarının konuşmasını görmez).
  * Veliler arası mesajlaşma bilinçli olarak yok.
  */
 fun ApiRegistry.messagesFeature(s: Services) {
@@ -60,6 +62,30 @@ fun ApiRegistry.messagesFeature(s: Services) {
         }
     }
 
+    handle(Api.openDirectThread) {
+        val req = body
+        dbQuery {
+            val peerId = parseUuid(req.userId, "userId")
+            ensure(peerId != user.userId) { "Kendinize mesaj gönderemezsiniz" }
+            // Başka kurumun, kapalı hesabın ya da velinin varlığı da sızdırılmaz.
+            if (!staffMessageable(user.orgId, peerId)) notFound("Personel bulunamadı")
+            val (low, high) = staffPair(user.userId, peerId)
+            val pair = { Threads.selectAll().where { (Threads.orgId eq user.orgId) and (Threads.staffUserId eq low) and (Threads.peerUserId eq high) }.singleOrNull() }
+            val row = pair() ?: run {
+                // Aynı anda iki istek gelirse benzersiz dizin ikincisini yok sayar; ikisi de aynı konuşmayı alır.
+                Threads.insertIgnore {
+                    it[Threads.id] = UUID.randomUUID()
+                    it[orgId] = user.orgId
+                    it[staffUserId] = low
+                    it[peerUserId] = high
+                    it[createdAt] = s.clock.now()
+                }
+                pair() ?: error("Konuşma açılamadı")
+            }
+            threadDtos(user, listOf(row)).single()
+        }
+    }
+
     handle(Api.threadMessages) {
         val threadId = pathId("threadId")
         dbQuery {
@@ -87,13 +113,16 @@ fun ApiRegistry.messagesFeature(s: Services) {
                 it[createdAt] = now
             }
             markRead(threadId, user.userId, now)
-            val child = Participants.selectAll().where { Participants.id eq thread[Threads.participantId] }.single()
+            val sent = messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single()
+            // Personel ↔ personel konuşması: kurum tarafının bildirim alanı yok; karşı taraf okunmamış sayısında görür.
+            val childId = thread[Threads.participantId] ?: return@dbQuery Triple(sent, emptySet<UUID>(), "")
+            val child = Participants.selectAll().where { Participants.id eq childId }.single()
             // Personel yazarsa veliye bildirim gider. Veli yazarsa bildirim gitmez: kurum tarafının bildirim alanı yok,
             // personel yeni mesajı konuşma listesinde (okunmamış sayısıyla) görür.
             // Veli çocuktan ayrıldıysa ya da hesabı kapandıysa konuşma geçmişi kalır ama bildirim gitmez.
             val recipients = if (user.isGuardian) emptySet()
-            else setOf(thread[Threads.guardianId]) intersect Access.guardianIdsOf(listOf(child[Participants.id]))
-            Triple(messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single(), recipients - user.userId, child.participantName)
+            else setOfNotNull(thread[Threads.guardianId]) intersect Access.guardianIdsOf(listOf(child[Participants.id]))
+            Triple(sent, recipients - user.userId, child.participantName)
         }
         s.notifier.notify(
             recipients, NotificationType.MESSAGE, "${dto.senderName} ($childName)", dto.body.take(140),
@@ -111,7 +140,9 @@ private fun SqlExpressionBuilder.visibleThreads(context: UserContext): Op<Boolea
     val user = context.principal
     // Silinen çocuğun konuşmaları kimseye görünmez, yazılamaz (geri alınırsa döner).
     val deleted = Participants.select(Participants.id).where { (Participants.orgId eq user.orgId) and Participants.deletedAt.isNotNull() }
-    val base = (Threads.orgId eq user.orgId) and (Threads.participantId notInSubQuery deleted)
+    val org = Threads.orgId eq user.orgId
+    // Çocuk konuşması (personel ↔ personel konuşmasında çocuk yoktur).
+    val base = org and Threads.participantId.isNotNull() and (Threads.participantId notInSubQuery deleted)
     // Veli yalnızca hâlâ bağlı olduğu çocukların konuşmalarını görür: çocuktan ayrılınca konuşma da kapanır.
     if (user.isGuardian) {
         val children = Access.childIds(user)
@@ -123,8 +154,22 @@ private fun SqlExpressionBuilder.visibleThreads(context: UserContext): Op<Boolea
         Role.TEACHER -> Threads.staffUserId.isNull() or (Threads.staffUserId eq user.userId)
         else -> Threads.staffUserId eq user.userId
     }
-    val scope = Access.staffChildScope(context) ?: return base and channel
-    return base and channel and (Threads.participantId inList scope)
+    // Personel ↔ personel birebir konuşmayı yalnızca iki taraf görür.
+    val direct = org and Threads.peerUserId.isNotNull() and ((Threads.staffUserId eq user.userId) or (Threads.peerUserId eq user.userId))
+    val scope = Access.staffChildScope(context) ?: return (base and channel) or direct
+    return (base and channel and (Threads.participantId inList scope)) or direct
+}
+
+/** Personel ↔ personel konuşmasının sırası: küçük kimlik önce (veritabanındaki uuid sıralamasıyla aynı). */
+private fun staffPair(a: UUID, b: UUID): Pair<UUID, UUID> = if (a.toString() < b.toString()) a to b else b to a
+
+/** [userId] aynı kurumda, hesabı açık, mesaj modülü açık bir personel mi (veli değil)? */
+private fun staffMessageable(orgId: UUID, userId: UUID): Boolean {
+    val row = Users.select(Users.role).where { (Users.id eq userId) and (Users.orgId eq orgId) and (Users.active eq true) }
+        .singleOrNull() ?: return false
+    val role = Role.valueOf(row[Users.role])
+    if (role == Role.GUARDIAN) return false
+    return StaffModule.MESSAGES in Policy.accessOf(userId, role).modules
 }
 
 /**
@@ -173,9 +218,9 @@ private fun markRead(threadId: UUID, userId: UUID, at: kotlinx.datetime.Instant)
 private fun threadDtos(user: UserPrincipal, rows: List<ResultRow>): List<ThreadDto> {
     if (rows.isEmpty()) return emptyList()
     val ids = rows.map { it[Threads.id] }
-    val children = participantNames(rows.map { it[Threads.participantId] })
-    val guardians = userNames(rows.map { it[Threads.guardianId] })
-    val staff = userNames(rows.mapNotNull { it[Threads.staffUserId] })
+    val children = participantNames(rows.mapNotNull { it[Threads.participantId] })
+    val guardians = userNames(rows.mapNotNull { it[Threads.guardianId] })
+    val staff = userNames(rows.flatMap { listOfNotNull(it[Threads.staffUserId], it[Threads.peerUserId]) })
     // Konuşma başına yalnızca son mesaj ve okunmamış sayısı okunur; bütün mesajlar belleğe alınmaz.
     val lastAt = Messages.createdAt.max()
     val latestAt = Messages.select(Messages.threadId, lastAt).where { Messages.threadId inList ids }
@@ -196,17 +241,23 @@ private fun threadDtos(user: UserPrincipal, rows: List<ResultRow>): List<ThreadD
     return rows.map { t ->
         val id = t[Threads.id]
         val last = latest[id]
+        val peerUser = t[Threads.peerUserId]
+        // Personel ↔ personel konuşmasında karşı taraf: isteyen çiftin hangi tarafındaysa öbürü.
+        val peer = peerUser?.let { if (it == user.userId) t[Threads.staffUserId] else it }
         ThreadDto(
             id = id.toString(),
-            participantId = t[Threads.participantId].toString(),
-            participantName = children[t[Threads.participantId]].orEmpty(),
-            guardianId = t[Threads.guardianId].toString(),
-            guardianName = guardians[t[Threads.guardianId]].orEmpty(),
+            participantId = t[Threads.participantId]?.toString().orEmpty(),
+            participantName = t[Threads.participantId]?.let { children[it] }.orEmpty(),
+            guardianId = t[Threads.guardianId]?.toString().orEmpty(),
+            guardianName = t[Threads.guardianId]?.let { guardians[it] }.orEmpty(),
             lastMessage = last?.get(Messages.body)?.take(120),
             lastMessageAt = last?.get(Messages.createdAt),
             unreadCount = unread[id] ?: 0,
-            staffId = t[Threads.staffUserId]?.toString(),
-            staffName = t[Threads.staffUserId]?.let { staff[it] },
+            staffId = if (peerUser == null) t[Threads.staffUserId]?.toString() else null,
+            staffName = if (peerUser == null) t[Threads.staffUserId]?.let { staff[it] } else null,
+            direct = peerUser != null,
+            peerId = peer?.toString(),
+            peerName = peer?.let { staff[it] },
         )
     }
 }

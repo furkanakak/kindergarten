@@ -413,6 +413,11 @@ object Api {
     // ---- Mesajlaşma ----
     val threads = get<List<ThreadDto>>("/api/threads", "Mesaj", "Konuşmalar", feature = MESSAGES)
     val openThread = send<OpenThreadRequest, ThreadDto>(HttpVerb.POST, "/api/threads", "Mesaj", "Konuşmayı aç ya da var olanı getir", feature = MESSAGES)
+    val openDirectThread = send<OpenDirectThreadRequest, ThreadDto>(
+        HttpVerb.POST, "/api/threads/direct", "Mesaj",
+        "Personelle birebir konuşmayı aç ya da var olanı getir (aynı kurumda, hesabı ve mesaj modülü açık personel; kendine olmaz)",
+        ALL_STAFF, feature = MESSAGES,
+    )
     val threadMessages = get<List<MessageDto>>("/api/threads/{threadId}/messages", "Mesaj", "Mesajlar, eskiden yeniye; okundu işaretlenir", feature = MESSAGES)
     val sendMessage = send<SendMessageRequest, MessageDto>(HttpVerb.POST, "/api/threads/{threadId}/messages", "Mesaj", "Mesaj gönder", feature = MESSAGES)
 
@@ -510,7 +515,7 @@ object Api {
         groupSleep, startSleep, endSleep, updateSleep, deleteSleep, participantSleep,
         preRegistrationForm, submitPreRegistration, preRegistrations, approvePreRegistration, rejectPreRegistration,
         polls, createPoll, deletePoll, vote, pollVoters,
-        threads, openThread, threadMessages, sendMessage,
+        threads, openThread, openDirectThread, threadMessages, sendMessage,
         feePeriods, createFeePeriod, feeCharges, setPayment, feeTemplates, sendFeeReminder, participantFees,
         recordPayment, cancelPayment, feePlans, saveFeePlan, endFeePlan, feeMonth, remindUnpaid,
         participantDevelopment, saveDevelopment, deleteDevelopment,

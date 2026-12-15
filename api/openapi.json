@@ -8247,6 +8247,63 @@
                 }
             }
         },
+        "/api/threads/direct": {
+            "post": {
+                "operationId": "postThreadsDirect",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "MESSAGES",
+                "x-kres-module": "MESSAGES",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Personelle birebir konuşmayı aç ya da var olanı getir (aynı kurumda, hesabı ve mesaj modülü açık personel; kendine olmaz)",
+                "tags": [
+                    "Mesaj"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: MESSAGES",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OpenDirectThreadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ThreadDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/threads/{threadId}/messages": {
             "get": {
                 "operationId": "getThreadsThreadIdMessages",
@@ -20866,6 +20923,17 @@
                     }
                 }
             },
+            "OpenDirectThreadRequest": {
+                "type": "object",
+                "properties": {
+                    "userId": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "userId"
+                ]
+            },
             "OpenThreadRequest": {
                 "type": "object",
                 "properties": {
@@ -24300,6 +24368,29 @@
                         ]
                     },
                     "staffName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "direct": {
+                        "type": "boolean"
+                    },
+                    "peerId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "peerName": {
                         "anyOf": [
                             {
                                 "type": "string"

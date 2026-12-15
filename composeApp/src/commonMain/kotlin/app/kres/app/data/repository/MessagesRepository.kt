@@ -4,6 +4,7 @@ import app.kres.app.data.network.ApiClient
 import app.kres.shared.api.Api
 import app.kres.shared.model.GuardianLinkDto
 import app.kres.shared.model.MessageDto
+import app.kres.shared.model.OpenDirectThreadRequest
 import app.kres.shared.model.OpenThreadRequest
 import app.kres.shared.model.SendMessageRequest
 import app.kres.shared.model.ThreadDto
@@ -18,6 +19,9 @@ interface MessagesRepository {
     /** Konuşmayı açar ya da var olanı getirir. Veli [guardianId] vermez; personel hangi veliye yazdığını seçer. */
     suspend fun open(participantId: String, guardianId: String? = null): ThreadDto
 
+    /** Personelin başka bir personelle birebir konuşmasını açar ya da var olanı getirir. */
+    suspend fun openDirect(userId: String): ThreadDto
+
     /** Mesajlar, eskiden yeniye. Okumak konuşmayı okundu işaretler. */
     suspend fun messages(threadId: String): List<MessageDto>
     suspend fun send(threadId: String, body: String): MessageDto
@@ -31,6 +35,8 @@ class RemoteMessagesRepository(private val api: ApiClient) : MessagesRepository 
 
     override suspend fun open(participantId: String, guardianId: String?) =
         api.send(Api.openThread, OpenThreadRequest(participantId, guardianId))
+
+    override suspend fun openDirect(userId: String) = api.send(Api.openDirectThread, OpenDirectThreadRequest(userId))
 
     override suspend fun messages(threadId: String) = api.get(Api.threadMessages, path = thread(threadId))
 

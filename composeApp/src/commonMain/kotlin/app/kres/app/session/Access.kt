@@ -133,6 +133,12 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
     val showMessages: Boolean get() = can(Api.threads)
     val canStartThread: Boolean get() = can(Api.openThread) && (if (isGuardian) children.isNotEmpty() else groups.isNotEmpty())
 
+    /** Personel: velinin satırında "Mesaj gönder" (çocuğun konuşmasını açar ya da var olanı getirir). */
+    val canMessageGuardians: Boolean get() = !isGuardian && can(Api.openThread)
+
+    /** Personel: başka bir personelle birebir konuşma ("Mesaj gönder"). */
+    val canMessageStaff: Boolean get() = !isGuardian && can(Api.openDirectThread)
+
     /** Veli: çocuğunun ilaç talimatları. */
     val showChildMedications: Boolean get() = isGuardian && can(Api.participantMedications)
 

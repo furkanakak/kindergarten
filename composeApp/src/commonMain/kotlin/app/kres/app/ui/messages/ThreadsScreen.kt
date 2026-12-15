@@ -208,8 +208,12 @@ fun ThreadsScreen(container: AppContainer, access: Access, onBack: () -> Unit, o
     }
 }
 
-/** Başlık: veli için çocuğun adı, personel için "Veli · Çocuk". */
-fun ThreadDto.titleFor(access: Access): String = if (access.isGuardian) participantName else "$guardianName · $participantName"
+/** Başlık: veli için çocuğun adı, personel için "Veli · Çocuk"; personel ↔ personel konuşmasında karşıdaki kişi. */
+fun ThreadDto.titleFor(access: Access): String = when {
+    direct -> peerName.orEmpty()
+    access.isGuardian -> participantName
+    else -> "$guardianName · $participantName"
+}
 
 /** Konuşma satırı (`.tile`): yüz, başlık, son mesaj; sağda saat ve okunmamış sayısı. */
 @Composable
@@ -220,7 +224,7 @@ private fun ThreadRow(thread: ThreadDto, access: Access, onClick: () -> Unit) {
     Tile(
         title = thread.titleFor(access),
         subtitle = thread.lastMessage?.let { preview(it) },
-        leading = { Avatar(thread.participantName, photoUrl = null, size = 46) },
+        leading = { Avatar(if (thread.direct) thread.peerName.orEmpty() else thread.participantName, photoUrl = null, size = 46) },
         end = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 thread.lastMessageAt?.let {

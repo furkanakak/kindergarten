@@ -858,6 +858,10 @@ data class VoteRequest(val optionIds: List<String> = emptyList(), val comment: S
 
 // ---------- Mesajlaşma (öğretmen ↔ veli, çocuk bazında) ----------
 
+/**
+ * Konuşma. Çocuk konuşmasında çocuk ve veli doludur. Personel ↔ personel birebir konuşmada ([direct]) çocuk ve veli
+ * alanları boş metindir (eski istemciler çözebilsin diye null değil); karşıdaki kişi [peerId] / [peerName].
+ */
 @Serializable
 data class ThreadDto(
     val id: String,
@@ -871,7 +875,16 @@ data class ThreadDto(
     /** Birebir konuşmada veliyle yazışan personel (muhasebe, servis); sınıf konuşmasında boş. */
     val staffId: String? = null,
     val staffName: String? = null,
+    /** Personel ↔ personel birebir konuşma mı? */
+    val direct: Boolean = false,
+    /** Birebir personel konuşmasında karşıdaki kişi (isteyene göre). */
+    val peerId: String? = null,
+    val peerName: String? = null,
 )
+
+/** Personelin başka bir personelle birebir konuşması: [userId] karşıdaki kişi. Varsa var olan konuşma döner. */
+@Serializable
+data class OpenDirectThreadRequest(val userId: String)
 
 /**
  * Konuşma açma. Müdür ve öğretmen çocuğun sınıf konuşmasını açar; diğer personel (muhasebe, servis) veliyle kendi

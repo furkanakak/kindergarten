@@ -124,6 +124,7 @@ import app.kres.app.ui.today.TodayScreen
 import app.kres.app.ui.meetings.meetingsGraph
 import app.kres.shared.model.AccessRules
 import app.kres.shared.model.MediaDto
+import app.kres.shared.model.ThreadDto
 import kotlin.reflect.KClass
 
 /** Alt sekmeler. Hangilerinin görüneceği [tabsFor] içinde kullanıcının erişimine göre seçilir. */
@@ -172,6 +173,8 @@ fun MainShell(container: AppContainer, access: Access) {
     val onTabSelected: (Tab) -> Unit = { tab -> navController.navigateToTab(tab) }
     val back: () -> Unit = { navController.popBackStack() }
     val openMedia: (MediaDto) -> Unit = { navController.navigate(it.toViewerRoute(access.timeZone)) }
+    // Kişi ekranlarındaki "Mesaj gönder": konuşma açılır, geri dönünce kişinin ekranına dönülür.
+    val openThread: (ThreadDto) -> Unit = { navController.navigate(ConversationRoute(it.id, it.titleFor(access))) }
     // Bir hedef sekmeyse sekmeye geçilir (yığın büyümez), değilse sayfa açılır.
     val go: (Any) -> Unit = { route ->
         val tab = tabs.firstOrNull { it.route == route }
@@ -219,7 +222,7 @@ fun MainShell(container: AppContainer, access: Access) {
                 PollCreateScreen(container, access, onBack = back, listOwner = listEntry ?: entry)
             }
             composable<MessagesRoute> {
-                ThreadsScreen(container, access, onBack = back, onOpenThread = { navController.navigate(ConversationRoute(it.id, it.titleFor(access))) })
+                ThreadsScreen(container, access, onBack = back, onOpenThread = openThread)
             }
             composable<ConversationRoute> { entry ->
                 val route = entry.toRoute<ConversationRoute>()
@@ -242,20 +245,21 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<ChildVaccinationsRoute> { ChildVaccinationsScreen(container, access, onBack = back, onOpenPrivacy = { navController.navigate(PrivacyRoute) }) }
             composable<OwnFeesRoute> { OwnFeesScreen(container, access, onBack = back) }
             composable<StaffRoute> {
-                StaffScreen(container, access, onBack = back, onOpen = { navController.navigate(StaffDetailRoute(it.id, it.displayName)) })
+                StaffScreen(container, access, onBack = back, onOpen = { navController.navigate(StaffDetailRoute(it.id, it.displayName)) }, onOpenThread = openThread)
             }
             composable<StaffDetailRoute> { entry ->
                 val route = entry.toRoute<StaffDetailRoute>()
-                StaffDetailScreen(container, access, route.userId, route.name, onBack = back)
+                StaffDetailScreen(container, access, route.userId, route.name, onBack = back, onOpenThread = openThread)
             }
             composable<ParentsRoute> {
-                ParentsScreen(container, onBack = back, onOpen = { navController.navigate(ParentDetailRoute(it.userId, it.displayName)) })
+                ParentsScreen(container, access, onBack = back, onOpen = { navController.navigate(ParentDetailRoute(it.userId, it.displayName)) }, onOpenThread = openThread)
             }
             composable<ParentDetailRoute> { entry ->
                 val route = entry.toRoute<ParentDetailRoute>()
                 ParentDetailScreen(
                     container, access, route.userId, route.name, onBack = back,
                     onOpenChild = { navController.navigate(ChildDetailRoute(it.participantId, "${it.firstName} ${it.lastName}")) },
+                    onOpenThread = openThread,
                 )
             }
             composable<ChildDetailRoute> { entry ->
@@ -263,6 +267,7 @@ fun MainShell(container: AppContainer, access: Access) {
                 ChildDetailScreen(
                     container, access, route.participantId, route.name, onBack = back,
                     onOpenParent = { id, name -> navController.navigate(ParentDetailRoute(id, name)) },
+                    onOpenThread = openThread,
                 )
             }
             composable<MealListRoute> { MealListScreen(container, access, onBack = back) }
