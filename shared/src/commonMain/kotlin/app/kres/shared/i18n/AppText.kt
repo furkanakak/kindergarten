@@ -406,10 +406,7 @@ object AppText {
     val akisAyarlar = TextKey("akis.ayarlar", "Ayarlar")
     val akisBaskaBiri = TextKey("akis.baska_biri", "Başka biri")
     val akisBaskaBiriAlacak = TextKey("akis.baska_biri_alacak", "Başka biri alacak")
-    val akisBekleniyor = TextKey("akis.bekleniyor", "Bekleniyor")
     val akisBekleyenDozYok = TextKey("akis.bekleyen_doz_yok", "Bekleyen doz yok")
-    val akisBekleyenYok = TextKey("akis.bekleyen_yok", "Bekleyen bir şey yok.")
-    val akisBekleyenler = TextKey("akis.bekleyenler", "Bekleyenler")
     val akisBildirim = TextKey("akis.bildirim", "Bildirim")
     val akisBugunIlacYok = TextKey("akis.bugun_ilac_yok", "Bugün ilaç yok")
     val akisBugunkuTeslimler = TextKey("akis.bugunku_teslimler", "Bugünkü teslimler")
@@ -435,10 +432,8 @@ object AppText {
     val akisGirildiSayisi = TextKey("akis.girildi_sayisi", "{0}/{1} girildi")
     val akisGonderiler = TextKey("akis.gonderiler", "Gönderiler")
     val akisGunlukRapor = TextKey("akis.gunluk_rapor", "Günlük rapor")
-    val akisHenuzGelmedi = TextKey("akis.henuz_gelmedi", "{0} henüz gelmedi")
     val akisHenuzIsaretlenmedi = TextKey("akis.henuz_isaretlenmedi", "Henüz işaretlenmedi")
     val akisHesap = TextKey("akis.hesap", "Hesap")
-    val akisIlacTalimati = TextKey("akis.ilac_talimati", "İlaç: {0}")
     val akisIletisim = TextKey("akis.iletisim", "İletişim")
     val akisKaydedildi = TextKey("akis.kaydedildi", "Kaydedildi")
     val akisKayitlar = TextKey("akis.kayitlar", "Kayıtlar")
@@ -474,8 +469,6 @@ object AppText {
     val akisYakinlikIstegeBagli = TextKey("akis.yakinlik_istege_bagli", "Yakınlık (isteğe bağlı)")
     val akisYeni = TextKey("akis.yeni", "Yeni")
     val akisYeniFotograflar = TextKey("akis.yeni_fotograflar", "Yeni fotoğraflar")
-    val akisYeniMesaj = TextKey("akis.yeni_mesaj", "Yeni mesaj: {0}")
-    val akisYoklamadaBekleniyor = TextKey("akis.yoklamada_bekleniyor", "Yoklamada işaretlenmedi")
     val akisYoklamayiAc = TextKey("akis.yoklamayi_ac", "Yoklamayı aç")
     val v2formsSaat = TextKey("v2forms.saat", "Saat")
     val v2formsSonOdemeGunu = TextKey("v2forms.son_odeme_gunu", "Son ödeme günü")
@@ -578,10 +571,7 @@ object AppText {
             akisAyarlar,
             akisBaskaBiri,
             akisBaskaBiriAlacak,
-            akisBekleniyor,
             akisBekleyenDozYok,
-            akisBekleyenYok,
-            akisBekleyenler,
             akisBildirim,
             akisBugunIlacYok,
             akisBugunkuTeslimler,
@@ -607,10 +597,8 @@ object AppText {
             akisGirildiSayisi,
             akisGonderiler,
             akisGunlukRapor,
-            akisHenuzGelmedi,
             akisHenuzIsaretlenmedi,
             akisHesap,
-            akisIlacTalimati,
             akisIletisim,
             akisKaydedildi,
             akisKayitlar,
@@ -646,8 +634,6 @@ object AppText {
             akisYakinlikIstegeBagli,
             akisYeni,
             akisYeniFotograflar,
-            akisYeniMesaj,
-            akisYoklamadaBekleniyor,
             akisYoklamayiAc,
             v2formsSaat,
             v2formsSonOdemeGunu,
