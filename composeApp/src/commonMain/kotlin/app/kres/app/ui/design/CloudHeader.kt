@@ -86,6 +86,9 @@ import kotlin.math.max
 import kotlin.math.min
 
 /** Artifact'teki bulut yolu (`CLD`): 52×22'lik yumuşak bulut. */
+/** Bulut ölçeğinde hesaba katılan en geniş sütun: telefon genişliği (artifact 390, büyük telefonlar için pay). */
+private val PhoneWidth = 480.dp
+
 private const val CloudData = "M0 22a12 12 0 0 1 9-11.6A16 16 0 0 1 39 7a12 12 0 0 1 13 15z"
 private val cloudPath: Path by lazy { PathParser().parsePathString(CloudData).toPath() }
 
@@ -97,9 +100,20 @@ private fun DrawScope.cloud(x: Float, y: Float, scale: Float, color: Color, alph
 /**
  * Büyük başlığın bulutları (artifact `RDECO`): 390×230'luk çizim sağ üste yaslı, alanı dolduracak kadar büyütülür.
  * Bulutlar yavaşça sağa sola süzülür (`drift`); en üstteki küçük bulut kaydırınca ([progress]) solar.
+ *
+ * Ölçek ve yer telefondakiyle aynıdır: çizim, yazıların durduğu sütunun (en çok [columnMax]) sağına yaslanır ve sütun
+ * genişliği en çok telefon genişliği kadar hesaba katılır. Telefonda sütun ekranın kendisidir, sonuç eskisiyle aynıdır;
+ * geniş ekranda bulutlar pencere genişliğiyle devleşmez, telefondaki boyutlarında başlık yazısının yanında durur.
+ * [start] soldaki yüzen menünün genişliğidir (sütun onun sağındaki alanda ortalanır).
  */
 @Composable
-fun HeaderClouds(color: Color, progress: () -> Float, modifier: Modifier = Modifier) {
+fun HeaderClouds(
+    color: Color,
+    progress: () -> Float,
+    modifier: Modifier = Modifier,
+    start: Dp = 0.dp,
+    columnMax: Dp = 760.dp,
+) {
     val drift = rememberInfiniteTransition()
     // Süzülme değerleri çizimde okunur (her karede yalnız yeniden çizim; sayfa yeniden oluşturulmaz).
     val da = drift.animateFloat(-14f, 16f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
@@ -110,8 +124,12 @@ fun HeaderClouds(color: Color, progress: () -> Float, modifier: Modifier = Modif
         val b = db.value
         val c = dc.value
         val progress = progress() // çizim aşamasında okunur: kaydırırken yeniden oluşturma yok
-        val k = max(size.width / 390f, size.height / 230f)
-        translate(size.width - 390f * k, 0f) {
+        val left = start.toPx()
+        val area = (size.width - left).coerceAtLeast(0f)
+        val column = min(area, columnMax.toPx())
+        val right = left + (area + column) / 2f
+        val k = max(min(column, PhoneWidth.toPx()) / 390f, size.height / 230f)
+        translate(right - 390f * k, 0f) {
             withTransform({ scale(k, k, Offset.Zero) }) {
                 cloud(236f + a, 34f, 1.9f, color, 1f)
                 cloud(24f + b, 128f, 1.15f, color, 0.7f)
@@ -341,6 +359,7 @@ fun CloudPage(
 ) {
     val t = LocalSekerBulut.current
     val brand = LocalBrand.current
+    val start = LocalStartBarInset.current
     val hc = headerColor ?: brand.brand
     val hdbg = brand.header(hc)
     val cloud = brand.cloud(hc)
@@ -396,8 +415,8 @@ fun CloudPage(
     ) {
         androidx.compose.ui.layout.Layout(
             content = {
-                // İçerik
-                Box { content(PaddingValues(0.dp)) }
+                // İçerik (geniş ekranda soldaki yüzen menünün yanından başlar)
+                Box(Modifier.padding(start = start)) { content(PaddingValues(0.dp)) }
                 // Büyük başlık
                 Box(
                     Modifier
@@ -406,9 +425,9 @@ fun CloudPage(
                         .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
                         .background(hdbg),
                 ) {
-                    HeaderClouds(cloud, p, Modifier.matchParentSize().testTag(CloudHeaderTags.HEADER_CLOUDS))
+                    HeaderClouds(cloud, p, Modifier.matchParentSize().testTag(CloudHeaderTags.HEADER_CLOUDS), start = start)
                     Column(
-                        Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxWidth()
+                        Modifier.align(Alignment.TopCenter).padding(start = start).widthIn(max = 760.dp).fillMaxWidth()
                             .padding(start = 20.dp, end = 20.dp, top = top + 60.dp, bottom = 26.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
@@ -489,10 +508,10 @@ fun CloudPage(
                     .clip(barShape)
                     .background(hdbg),
             ) {
-                BarClouds(cloud, mini, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(86.dp).testTag(CloudHeaderTags.BAR_CLOUDS))
+                BarClouds(cloud, mini, Modifier.align(Alignment.BottomCenter).padding(start = start).fillMaxWidth().height(86.dp).testTag(CloudHeaderTags.BAR_CLOUDS))
             }
             Row(
-                Modifier.fillMaxSize().padding(top = top, start = 10.dp, end = 8.dp),
+                Modifier.fillMaxSize().padding(top = top, start = start + 10.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
