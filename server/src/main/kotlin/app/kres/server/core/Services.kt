@@ -24,4 +24,6 @@ class Services(
     val rateLimiter: RateLimiter = RateLimiter(config.rateLimit, clock),
     /** SMS kanalı; null ise kapalı (SMS_DRIVER=none). */
     val sms: SmsSender? = null,
+    /** Tanıtım sitesindeki iletişim formunun adres başına saatlik sınırı. */
+    val contactThrottle: ContactThrottle = ContactThrottle(clock, config.rateLimit.contactPerHour),
 )

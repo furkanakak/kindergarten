@@ -595,6 +595,21 @@ object PlatformInvoices : Table("platform_invoices") {
     override val primaryKey = PrimaryKey(id)
 }
 
+/** Tanıtım sitesinden gelen iletişim talepleri (Talepler / İletişim). Kurum bağı yoktur. */
+object ContactRequests : Table("contact_requests") {
+    val id = uuid("id")
+    val name = text("name")
+    val organizationName = text("organization_name").nullable()
+    val phone = text("phone").nullable()
+    val email = text("email").nullable()
+    val message = text("message")
+    val status = text("status")
+    val createdAt = timestamp("created_at")
+    val updatedAt = timestamp("updated_at").nullable()
+    val updatedBy = uuid("updated_by").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
 object PlatformAuditLog : Table("platform_audit_log") {
     val id = uuid("id")
     /** Boşsa işlemi sistem yaptı (deneme bitişi, zamanlı silme). */

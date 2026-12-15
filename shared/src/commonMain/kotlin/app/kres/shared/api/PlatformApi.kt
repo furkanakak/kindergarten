@@ -100,6 +100,20 @@ object PlatformApi {
     val createInvoice = psend<CreateInvoiceRequest, InvoiceDto>(HttpVerb.POST, "/api/platform/invoices", "Fatura kaydı ekle (fatura kesmez; muhasebe sistemindeki faturayı takip eder)", BILLING)
     val setInvoicePayment = psend<SetInvoicePaymentRequest, InvoiceDto>(HttpVerb.POST, "/api/platform/invoices/{invoiceId}/payment", "Ödendi / ödenmedi işaretle", BILLING)
 
+    // ---- Talepler / İletişim ----
+    /** Tanıtım sitesindeki iletişim formu: oturumsuz, istemci adresi başına ayrıca saatlik sınırlı. */
+    val submitContactRequest = psend<SubmitContactRequest, ContactRequestReceiptDto>(
+        HttpVerb.POST, "/api/platform/contact-requests", "Tanıtım sitesinden iletişim talebi gönder (oturumsuz)",
+        authenticated = false, rateLimit = RateLimit.SENSITIVE,
+    )
+    val contactRequests = pget<List<ContactRequestDto>>(
+        "/api/platform/contact-requests", "Tanıtım sitesinden gelen iletişim talepleri, yeniden eskiye", SUPPORT_DESK,
+        query = listOf(QueryParam("status", description = "NEW, CALLED veya DONE")),
+    )
+    val updateContactRequestStatus = psend<UpdateContactRequestStatusRequest, ContactRequestDto>(
+        HttpVerb.PUT, "/api/platform/contact-requests/{contactRequestId}/status", "Talebin durumunu değiştir (Yeni, Arandı, Tamamlandı)", SUPPORT_DESK,
+    )
+
     // ---- Değişiklik kaydı ----
     val audit = pget<List<AuditEntryDto>>(
         "/api/platform/audit", "Platform ekibinin yaptığı değişiklikler, yeniden eskiye", setOf(ADMIN),
@@ -115,6 +129,7 @@ object PlatformApi {
         plans, createPlan, updatePlan,
         announcements, createAnnouncement,
         invoices, createInvoice, setInvoicePayment,
+        submitContactRequest, contactRequests, updateContactRequestStatus,
         audit,
     )
 }

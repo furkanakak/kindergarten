@@ -225,6 +225,7 @@ fun Application.kresModule(s: Services) {
         developmentReportsFeature(s)
         textsFeature(s)
         platformFeature(s)
+        contactRequestsFeature(s)
         lifecycleFeature(s)
         verifyComplete()
     }

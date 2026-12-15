@@ -145,6 +145,7 @@ data class AppConfig(
                     publicPerMinute = req("RATE_LIMIT_PUBLIC_PER_MINUTE", "120").toInt(),
                     sensitivePerMinute = req("RATE_LIMIT_SENSITIVE_PER_MINUTE", "20").toInt(),
                     bulkPerMinute = req("RATE_LIMIT_BULK_PER_MINUTE", "10").toInt(),
+                    contactPerHour = req("RATE_LIMIT_CONTACT_PER_HOUR", "5").toInt(),
                     trustedProxies = req("RATE_LIMIT_TRUSTED_PROXIES", "").split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet(),
                 ),
                 sms = SmsDriver.valueOf(req("SMS_DRIVER", if (local) "log" else "none").uppercase()),
@@ -211,6 +212,8 @@ data class RateLimitConfig(
     val publicPerMinute: Int = 120,
     val sensitivePerMinute: Int = 20,
     val bulkPerMinute: Int = 10,
+    /** Tanıtım sitesindeki iletişim formu: istemci adresi başına saatte en çok bu kadar talep (RATE_LIMIT_ENABLED'dan bağımsız). */
+    val contactPerHour: Int = 5,
     val trustedProxies: Set<String> = emptySet(),
 )
 
