@@ -64,6 +64,9 @@ import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KI
+import androidx.compose.ui.semantics.heading
+import app.kres.app.ui.design.Note
+import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.motion.CloudHop
 import app.kres.app.ui.design.motion.CountUpText
@@ -87,12 +90,13 @@ import kotlinx.datetime.TimeZone
 /**
  * Yoklama. Öğretmen her çocuğu "Geldi" / "Gelmedi" olarak işaretler; her dokunuş anında kaydedilir ([AttendanceSaver]:
  * çocuk başına sırayla, son seçim kazanır; bağlantı yoksa kuyruğa alınır). Velinin "gelmeyecek" bildirimi ve notu
- * satırda görünür.
+ * satırda görünür. [groupId] null ise "Tüm öğrenciler": yetkili olunan bütün sınıfların çocukları tek listede
+ * (sunucu süzer), sınıf başlıklarıyla; her işaret çocuğun kendi sınıfına yazılır.
  */
 class AttendanceViewModel(
     private val classroom: ClassroomRepository,
     private val saver: AttendanceSaver,
-    private val groupId: String,
+    private val groupId: String?,
     private val date: LocalDate,
 ) : ViewModel() {
     data class UiState(
@@ -117,13 +121,13 @@ class AttendanceViewModel(
     fun load() {
         _state.update { it.copy(entries = LoadState.Loading) }
         viewModelScope.launch {
-            val result = loadState { classroom.attendance(groupId, date) }
-            saver.forgetSaved(setOf(groupId), date)
+            val result = loadState { if (groupId == null) classroom.allAttendance(date) else classroom.attendance(groupId, date) }
+            saver.forgetSaved(groupId?.let(::setOf), date)
             _state.update { it.copy(entries = result) }
         }
     }
 
-    fun keyOf(entry: AttendanceEntryDto) = MarkKey(groupId, date, entry.participantId)
+    fun keyOf(entry: AttendanceEntryDto) = MarkKey(entry.groupId ?: groupId.orEmpty(), date, entry.participantId)
 
     fun rowOf(entry: AttendanceEntryDto): RowMark? = _state.value.marks[keyOf(entry)]
 
@@ -158,7 +162,7 @@ class AttendanceViewModel(
 internal fun AttendanceSection(
     container: AppContainer,
     access: Access,
-    groupId: String,
+    groupId: String?,
     date: LocalDate,
     dayEditable: Boolean,
     key: String,
@@ -218,21 +222,55 @@ internal fun AttendanceSection(
                     }
                 }
             }
+            // Ada göre arama: "Tüm öğrenciler"de bütün sınıflar boyunca.
+            if (entries.isNotEmpty()) item {
+                KField(state.query, vm::setQuery, label = AppText.akisCocukAra(), icon = KI.Search)
+            }
             if (entries.isEmpty()) item { EmptyState(AppText.classroomBuSiniftaKayitliCocukYok()) }
-            items(shown, key = { it.participantId }) { entry ->
-                val row = state.marks[vm.keyOf(entry)]
-                AttendanceRow(
-                    entry = row?.entry ?: entry,
-                    status = row?.status ?: entry.status,
-                    saveState = row?.state,
-                    canMark = canMark,
-                    editable = editable,
-                    zone = access.timeZone,
-                    onMark = { vm.mark(entry, it) },
-                    onRetry = { vm.retry(entry) },
-                )
+            else if (shown.isEmpty()) item { Note(AppText.classroomCocukBulunamadi()) }
+            // "Tüm öğrenciler": sınıf başlıklarıyla bölümler (sunucu sınıf sırasıyla gönderir).
+            val sections = if (groupId == null) shown.groupBy { it.groupId.orEmpty() } else mapOf("" to shown)
+            sections.forEach { (sectionGroup, rows) ->
+                if (groupId == null) item(key = "header/$sectionGroup") {
+                    ClassHeader(access.groups.firstOrNull { it.id == sectionGroup }?.name ?: sectionGroup, rows.size)
+                }
+                classRows(rows, vm, state, canMark, editable, access)
             }
         }
+    }
+}
+
+/** "Tüm öğrenciler" bölüm başlığı: sınıf adı ve çocuk sayısı. */
+@Composable
+private fun ClassHeader(name: String, count: Int) {
+    Text(
+        "$name · ${AppText.akisCocukSayisi(count)}",
+        style = MaterialTheme.typography.titleSmall,
+        color = LocalSekerBulut.current.ink,
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp).semantics { heading() },
+    )
+}
+
+private fun androidx.compose.foundation.lazy.LazyListScope.classRows(
+    shown: List<AttendanceEntryDto>,
+    vm: AttendanceViewModel,
+    state: AttendanceViewModel.UiState,
+    canMark: Boolean,
+    editable: Boolean,
+    access: Access,
+) {
+    items(shown, key = { "${it.groupId}/${it.participantId}" }) { entry ->
+        val row = state.marks[vm.keyOf(entry)]
+        AttendanceRow(
+            entry = row?.entry ?: entry,
+            status = row?.status ?: entry.status,
+            saveState = row?.state,
+            canMark = canMark,
+            editable = editable,
+            zone = access.timeZone,
+            onMark = { vm.mark(entry, it) },
+            onRetry = { vm.retry(entry) },
+        )
     }
 }
 

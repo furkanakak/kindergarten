@@ -413,6 +413,8 @@ data class AttendanceEntryDto(
     val note: String? = null,
     /** Veli "bugün gelmiyor" bildirdiyse onun notu. */
     val guardianNote: String? = null,
+    /** Çocuğun sınıfı ("Tüm öğrenciler" listesinde bölümler ve kayıt için). */
+    val groupId: String? = null,
 )
 
 @Serializable

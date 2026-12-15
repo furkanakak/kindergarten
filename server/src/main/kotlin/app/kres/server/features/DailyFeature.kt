@@ -32,6 +32,14 @@ fun ApiRegistry.dailyFeature(s: Services) {
         }
     }
 
+    /** "Tüm öğrenciler": yetkili olunan bütün sınıfların çocukları, sınıf sırasıyla. */
+    handle(Api.allAttendance) {
+        dbQuery {
+            val day = dayOrToday()
+            attendanceFor(allClassGroups(context).flatMap { Access.visibleChildrenOf(context, it) }, day)
+        }
+    }
+
     handle(Api.saveAttendance) {
         val groupId = pathId("groupId")
         val req = body
@@ -434,6 +442,22 @@ private fun requireOwnMedication(context: UserContext, medicationId: UUID): Pair
     return med to child
 }
 
+/**
+ * "Tüm öğrenciler" listesinin sınıfları (ada göre): öğretmen yalnız atandığı sınıfları görür (ataması yoksa
+ * görebildiği hepsini; uygulamanın sınıf seçicisiyle aynı kural), diğer personel görebildiği bütün sınıfları.
+ */
+private fun allClassGroups(context: UserContext): List<UUID> {
+    val user = context.principal
+    var ids = Access.groupIds(context)
+    if (user.role == Role.TEACHER) {
+        val own = Access.assignedGroupIds(user.userId)
+        if (own.isNotEmpty()) ids = ids intersect own
+    }
+    if (ids.isEmpty()) return emptyList()
+    return Groups.select(Groups.id).where { (Groups.id inList ids) and (Groups.orgId eq user.orgId) }
+        .orderBy(Groups.name).map { it[Groups.id] }
+}
+
 fun orgTimezone(user: UserPrincipal): String = Access.organizationTimezone(user.orgId)
 
 fun attendanceFor(children: List<ResultRow>, day: LocalDate): List<AttendanceEntryDto> {
@@ -450,6 +474,7 @@ fun attendanceFor(children: List<ResultRow>, day: LocalDate): List<AttendanceEnt
             checkInAt = a?.get(Attendance.checkInAt),
             note = a?.get(Attendance.note),
             guardianNote = a?.get(Attendance.guardianNote),
+            groupId = child[Participants.groupId].toString(),
         )
     }
 }

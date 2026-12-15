@@ -24,6 +24,9 @@ interface ClassroomRepository {
     suspend fun attendance(groupId: String, date: LocalDate): List<AttendanceEntryDto>
     suspend fun saveAttendance(groupId: String, date: LocalDate, marks: List<AttendanceMark>): List<AttendanceEntryDto>
 
+    /** "Tüm öğrenciler": yetkili olunan bütün sınıfların yoklaması (sunucu süzer; satırlarda groupId dolu). */
+    suspend fun allAttendance(date: LocalDate): List<AttendanceEntryDto> = throw UnsupportedOperationException()
+
     /** Çevrimdışı kuyruktaki yoklamalar (opId ile tekrar güvenli). */
     suspend fun syncAttendance(ops: List<AttendanceSyncOp>): List<AttendanceSyncResultDto> = throw UnsupportedOperationException()
 
@@ -48,6 +51,9 @@ class RemoteClassroomRepository(private val api: ApiClient) : ClassroomRepositor
 
     override suspend fun saveAttendance(groupId: String, date: LocalDate, marks: List<AttendanceMark>) =
         api.send(Api.saveAttendance, BulkAttendanceRequest(date, marks), path = group(groupId))
+
+    override suspend fun allAttendance(date: LocalDate) =
+        api.get(Api.allAttendance, query = mapOf("date" to date))
 
     override suspend fun syncAttendance(ops: List<AttendanceSyncOp>) =
         api.send(Api.syncAttendance, AttendanceSyncRequest(ops))

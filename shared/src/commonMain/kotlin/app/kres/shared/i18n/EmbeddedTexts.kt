@@ -84,6 +84,8 @@ object EmbeddedTexts {
             "classroom.buyukanne" to "Grandmother",
             "classroom.buyukbaba" to "Grandfather",
             "classroom.baglanti_gelince_gonderilecek" to "Will be sent when online",
+            "classroom.tum_ogrenciler" to "All children",
+            "classroom.cocuk_bulunamadi" to "No children found",
             "classroom.gecmis_gunler_degistirilemez" to "Past days can't be changed",
             "classroom.gecmis_gunun_kayitlari_yeni_kayit_yalnizca" to "Records of a past day. New records can only be made for today.",
             "classroom.geldi" to "{0} / {1} present",
