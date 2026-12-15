@@ -91,7 +91,7 @@ function PaymentSummary({ payments }: { payments: PlatformPaymentDto[] }) {
   const upcoming = payments.filter((p) => p.upcoming).length;
   return (
     <p className="note" aria-label="Özet">
-      <strong className="text-[var(--danger)]">{unpaid.length} ödenmemiş</strong> · {paid.length} ödendi
+      <strong className="text-[var(--danger-ink)]">{unpaid.length} ödenmemiş</strong> · {paid.length} ödendi
       {upcoming > 0 && ` · ${upcoming} dönem henüz başlamadı`}
     </p>
   );
