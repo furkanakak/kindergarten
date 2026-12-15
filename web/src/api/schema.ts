@@ -373,6 +373,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Şifremi unuttum: hesap varsa e-postaya tek kullanımlık, 1 saat geçerli sıfırlama linki gider. Yanıt her durumda aynıdır (hesabın varlığı anlaşılmaz) */
+        post: operations["postAuthPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/guardians/{userId}/password-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hesabı açık veliye tek kullanımlık şifre sıfırlama bağlantısını yalnızca velinin kendi e-postasına gönderir; bağlantı personele dönmez (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postGuardiansUserIdPasswordReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/meta": {
         parameters: {
             query?: never;
@@ -4480,7 +4517,7 @@ export interface components {
             errorCode?: string | null;
         };
         /** @enum {string} */
-        AuditAction: "CREATED" | "UPDATED" | "CANCELLED" | "DELETED" | "RESTORED" | "UNLINKED" | "RELINKED" | "DEACTIVATED" | "REACTIVATED" | "REQUESTED" | "APPROVED" | "PROPOSED" | "ACCEPTED" | "REJECTED" | "HELD" | "SHARED" | "INVITED";
+        AuditAction: "CREATED" | "UPDATED" | "CANCELLED" | "DELETED" | "RESTORED" | "UNLINKED" | "RELINKED" | "DEACTIVATED" | "REACTIVATED" | "PASSWORD_RESET" | "REQUESTED" | "APPROVED" | "PROPOSED" | "ACCEPTED" | "REJECTED" | "HELD" | "SHARED" | "INVITED";
         /** @enum {string} */
         AuditEntity: "ATTENDANCE" | "FEE_PAYMENT" | "FEE_PLAN" | "MEDICATION" | "MEDICATION_DOSE" | "PARTICIPANT" | "GUARDIANSHIP" | "GUARDIAN_ACCOUNT" | "MEETING";
         AuditEntryDto: {
@@ -5083,6 +5120,9 @@ export interface components {
         };
         /** @enum {string} */
         FeeStatus: "PAID" | "UNPAID" | "OVERDUE";
+        ForgotPasswordRequest: {
+            email: string;
+        };
         GroupDto: {
             id: string;
             name: string;
@@ -5644,6 +5684,10 @@ export interface components {
             sentTo: string;
             /** Format: date-time */
             expiresAt: string;
+        };
+        PasswordResetSentResponse: {
+            maskedEmail: string;
+            message: string;
         };
         PasswordTokenPreview: {
             displayName: string;
@@ -6515,6 +6559,7 @@ export type FeePeriodDto = components['schemas']['FeePeriodDto'];
 export type FeePlanDto = components['schemas']['FeePlanDto'];
 export type FeeReportDto = components['schemas']['FeeReportDto'];
 export type FeeStatus = components['schemas']['FeeStatus'];
+export type ForgotPasswordRequest = components['schemas']['ForgotPasswordRequest'];
 export type GroupDto = components['schemas']['GroupDto'];
 export type GuardianActionRequest = components['schemas']['GuardianActionRequest'];
 export type GuardianChildDto = components['schemas']['GuardianChildDto'];
@@ -6594,6 +6639,7 @@ export type ParticipantDto = components['schemas']['ParticipantDto'];
 export type ParticipantFieldsOverride = components['schemas']['ParticipantFieldsOverride'];
 export type PasswordLinkDto = components['schemas']['PasswordLinkDto'];
 export type PasswordMailDto = components['schemas']['PasswordMailDto'];
+export type PasswordResetSentResponse = components['schemas']['PasswordResetSentResponse'];
 export type PasswordTokenPreview = components['schemas']['PasswordTokenPreview'];
 export type PasswordTokenPurpose = components['schemas']['PasswordTokenPurpose'];
 export type PaymentMethod = components['schemas']['PaymentMethod'];
@@ -7378,6 +7424,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postAuthPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OkResponse"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postGuardiansUserIdPasswordReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PasswordResetSentResponse"];
                 };
             };
             /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
@@ -15465,7 +15579,7 @@ type ReadonlyArray<T> = [
 export const allergySeverityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AllergySeverity"]> = ["MILD", "MODERATE", "SEVERE"];
 export const approvalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalKind"]> = ["TRIP", "PHOTO", "OTHER"];
 export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttendanceStatus"]> = ["PRESENT", "ABSENT", "REPORTED_ABSENT", "UNKNOWN"];
-export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED", "UNLINKED", "RELINKED", "DEACTIVATED", "REACTIVATED", "REQUESTED", "APPROVED", "PROPOSED", "ACCEPTED", "REJECTED", "HELD", "SHARED", "INVITED"];
+export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED", "UNLINKED", "RELINKED", "DEACTIVATED", "REACTIVATED", "PASSWORD_RESET", "REQUESTED", "APPROVED", "PROPOSED", "ACCEPTED", "REJECTED", "HELD", "SHARED", "INVITED"];
 export const auditEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEntity"]> = ["ATTENDANCE", "FEE_PAYMENT", "FEE_PLAN", "MEDICATION", "MEDICATION_DOSE", "PARTICIPANT", "GUARDIANSHIP", "GUARDIAN_ACCOUNT", "MEETING"];
 export const billingPeriodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BillingPeriod"]> = ["MONTHLY", "YEARLY"];
 export const bulletinStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BulletinStatus"]> = ["DRAFT", "PUBLISHED"];

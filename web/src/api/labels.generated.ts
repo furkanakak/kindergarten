@@ -8,7 +8,7 @@ export const enumLabels = {
   AllergySeverity: {"MILD":"Hafif","MODERATE":"Orta","SEVERE":"Ağır (acil müdahale)"},
   ApprovalKind: {"TRIP":"Gezi izni","PHOTO":"Fotoğraf izni","OTHER":"Diğer onay"},
   AttendanceStatus: {"PRESENT":"Geldi","ABSENT":"Gelmedi","REPORTED_ABSENT":"Veli bildirdi: gelmeyecek","UNKNOWN":"İşaretlenmedi"},
-  AuditAction: {"CREATED":"Oluşturuldu","UPDATED":"Değiştirildi","CANCELLED":"İptal edildi","DELETED":"Silindi","RESTORED":"Geri alındı","UNLINKED":"Çocuktan ayrıldı","RELINKED":"Yeniden bağlandı","DEACTIVATED":"Pasife alındı","REACTIVATED":"Yeniden açıldı","REQUESTED":"İstendi","APPROVED":"Onaylandı","PROPOSED":"Yeni saat önerildi","ACCEPTED":"Kabul edildi","REJECTED":"Reddedildi","HELD":"Görüşüldü","SHARED":"Veliyle paylaşıldı","INVITED":"Davet linki gönderildi"},
+  AuditAction: {"CREATED":"Oluşturuldu","UPDATED":"Değiştirildi","CANCELLED":"İptal edildi","DELETED":"Silindi","RESTORED":"Geri alındı","UNLINKED":"Çocuktan ayrıldı","RELINKED":"Yeniden bağlandı","DEACTIVATED":"Pasife alındı","REACTIVATED":"Yeniden açıldı","PASSWORD_RESET":"Şifre sıfırlama linki gönderildi","REQUESTED":"İstendi","APPROVED":"Onaylandı","PROPOSED":"Yeni saat önerildi","ACCEPTED":"Kabul edildi","REJECTED":"Reddedildi","HELD":"Görüşüldü","SHARED":"Veliyle paylaşıldı","INVITED":"Davet linki gönderildi"},
   AuditEntity: {"ATTENDANCE":"Yoklama","FEE_PAYMENT":"Aidat ödemesi","FEE_PLAN":"Aidat planı","MEDICATION":"İlaç talimatı","MEDICATION_DOSE":"İlaç dozu","PARTICIPANT":"Çocuk kaydı","GUARDIANSHIP":"Veli bağlantısı","GUARDIAN_ACCOUNT":"Veli hesabı","MEETING":"Görüşme"},
   BillingPeriod: {"MONTHLY":"Aylık","YEARLY":"Yıllık"},
   BulletinStatus: {"DRAFT":"Taslak","PUBLISHED":"Yayında"},
