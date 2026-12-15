@@ -185,6 +185,9 @@ Kısaltmalar: **M3** = hazır Material 3 bileşeni, **Özel** = bizim yazdığı
 
 ### 13. Kurum renklerinin uygulandığı yerler
 
+> **Güncel (15 Aralık 2026):** kurum rengi kaldırıldı. Uygulama her kurumda aynı sabit Şeker Bulut paletini kullanır;
+> aşağıdaki inceleme eski, kurum paletli tema içindir.
+
 Tema kurumun paletinden kuruluyor (`ui/theme/Theme.kt`, Platform Yönetimi → Marka). Paletteki ana renk, ikincil renk,
 yüzey ve yazı renkleri Material rollerine eşleniyor; açık zeminli "container" renkleri ana renkten türetiliyor.
 

@@ -9,7 +9,6 @@ import { contrast, defaultOnPrimary, defaultPrimary, forBrandConstants, kotlinDa
  */
 const repo = (path: string) => readFileSync(fileURLToPath(new URL(`../../../${path}`, import.meta.url)), "utf8");
 const sekerBulut = repo("composeApp/src/commonMain/kotlin/app/kres/app/ui/theme/SekerBulut.kt");
-const branding = repo("shared/src/commonMain/kotlin/app/kres/shared/model/Branding.kt");
 
 /** `val light = SekerBulutTokens(` ya da `val dark = light.copy(` bloğundaki `ad = Color(0xFFRRGGBB)` değerleri. */
 function kotlinBlock(start: string): Record<string, string> {
@@ -54,11 +53,10 @@ describe("Şeker Bulut renkleri uygulamayla aynı", () => {
     expect(sekerBulut).toContain("val soft: Color = mix(brand, 0.15f, tokens.surface)");
   });
 
-  it("ana renk varsayılan paletin (Orman yeşili) ana rengi", () => {
-    const first = branding.match(/templates: List<PaletteTemplate> = listOf\(\s*PaletteTemplate\("(\w+)", "[^"]+", BrandPalette\("(#[0-9A-F]{6})", "(#[0-9A-F]{6})"/);
-    expect(first?.[1]).toBe("orman");
-    expect(defaultPrimary).toBe(first?.[2]);
-    expect(defaultOnPrimary).toBe(first?.[3]);
+  it("ana renk uygulamanın sabit Şeker Bulut yeşili (SekerBulut.brand / onBrand)", () => {
+    expect(sekerBulut).toContain(`val brand = Color(0xFF${defaultPrimary.slice(1)})`);
+    expect(defaultOnPrimary).toBe("#FFFFFF");
+    expect(sekerBulut).toContain("val onBrand = Color.White");
   });
 
   it("üretilen landing-tokens.css güncel", () => {

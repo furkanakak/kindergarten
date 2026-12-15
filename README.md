@@ -5,6 +5,8 @@ fotoğraf, ilaç, mesaj, aidat...) tek yerde toplar. Tek sunucu, tek API sözle�
 
 > **Karar (15 Aralık 2026):** web artık uygulama platformu değil; tanıtım sitesine dönüşecek. Furkan site tasarımını onaylayana kadar `web/` altında geliştirme yapılmaz. Ayrıntı: [docs/oneriler/web-tanitim-sitesi.md](docs/oneriler/web-tanitim-sitesi.md).
 
+> **Karar (15 Aralık 2026):** renk kuruma göre değişmez. Uygulama ve web her kurumda aynı sabit Şeker Bulut paletini (yeşil ana renk, açık ve koyu tema) kullanır. Kurum başına palet seçimi ve logodan renk çıkarma iptal edildi; white label yalnız kurum adı, kısa ad ve logodan oluşur.
+
 **İçindekiler**
 
 1. [Ürün: üç taraf, roller ve izinler](#1-ürün-üç-taraf-roller-ve-izinler)
@@ -142,7 +144,7 @@ Kurum yöneticisi yalnızca **paketine dahil** modülleri açabilir; platform ek
 | Personel ve paket yönetimi | Personel hesabı, rol, paket, öğretmenin sınıfı, şifre linki, sistemden çıkarma / geri açma, değişiklik kaydı | Müdür | ✅ |
 | Servis rotaları | Müdür rotayı ve görevlisini kurar; servis yalnızca kendi rotasını, yoklama durumunu ve teslim zincirini görür | Müdür, servis paketi | ✅ (sunucu) |
 | Kayıt ve davet | Çocuk kaydı, veliye davet kodu | `ENROLLMENT` izni | ✅ |
-| Marka (white label) | Kurum adı, kısa ad (`/giris?kurum=...`), logo, renk paleti (kontrast denetimli); yeni sürüm gerekmez | Platform (destek) | ✅ |
+| Marka (white label) | Kurum adı, kısa ad (`/giris?kurum=...`) ve logo; renk her kurumda aynı (sabit Şeker Bulut paleti); yeni sürüm gerekmez | Platform (destek) | ✅ |
 | Uzaktan metin ve dil | Ekran metinleri sunucudan değişir, yeni dil eklenir; cihaz sürümlü paket indirir (bkz. [metinler ve diller](docs/metinler-ve-diller.md)) | Platform (destek, yönetici) | ✅ |
 | Kurum yaşam döngüsü | Deneme → Aktif / Pasif → Kapatıldı → 30 gün bekleme → kalıcı silme; bekleme süresinde yönetici verileri ZIP olarak dışa aktarır; uyarı e-postaları | Platform, kurum yöneticisi | ✅ |
 | Platform yönetimi | Kurumlar ve kullanım sayıları, paketler, kuruma özel modül, notlar, kurum yöneticisi açma, şifre linki, duyurular, faturalar, değişiklik kaydı, silme kayıtları | Platform ekibi | ✅ |
@@ -585,7 +587,6 @@ Yalnızca veli: personel bu uçlarda 403 alır (kurum tarafının bildirim alan�
 | POST | `/platform/organizations/{organizationId}/notes` | İç not |
 | GET / PUT | `/platform/organizations/{organizationId}/branding` | Marka |
 | PUT | `/platform/organizations/{organizationId}/logo` | Logo |
-| GET | `/platform/palette-templates` | Hazır paletler |
 | GET / POST | `/platform/languages` | Diller / dil ekle |
 | PUT | `/platform/languages/{locale}` | Dili düzenle, aç / kapat |
 | GET / PUT | `/platform/texts/{locale}` | Metinler / değiştir ve yayınla |

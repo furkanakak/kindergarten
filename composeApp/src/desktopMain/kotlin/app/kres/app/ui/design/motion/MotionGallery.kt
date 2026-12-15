@@ -35,7 +35,6 @@ import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.PathStep
 import app.kres.app.ui.theme.KresTheme
 import app.kres.app.ui.theme.LocalSekerBulut
-import app.kres.shared.model.BrandPalettes
 import kotlinx.coroutines.delay
 
 /*
@@ -45,7 +44,7 @@ import kotlinx.coroutines.delay
 
 fun main() = application {
     Window(onCloseRequest = ::exitApplication, title = "Hareket galerisi", state = rememberWindowState(width = 460.dp, height = 900.dp)) {
-        KresTheme(BrandPalettes.default.palette) { MotionGallery() }
+        KresTheme { MotionGallery() }
     }
 }
 

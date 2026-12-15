@@ -116,9 +116,9 @@ class SessionManager(
     }
 
     /**
-     * Seçicide bir çocuğa dokunuldu. Aynı kurumdaysa yalnızca seçili çocuk değişir (token, kurum ve tema aynı kalır);
-     * başka kurumdaysa önce o bağlama geçilir: sunucudan yeni token alınır, `me` yeniden okunur, tema o kurumun
-     * paletine geçer. Çıkış yapılmaz.
+     * Seçicide bir çocuğa dokunuldu. Aynı kurumdaysa yalnızca seçili çocuk değişir (token ve kurum aynı kalır);
+     * başka kurumdaysa önce o bağlama geçilir: sunucudan yeni token alınır, `me` yeniden okunur; kurum adı ve logosu
+     * değişir, renkler (sabit palet) aynı kalır. Çıkış yapılmaz.
      */
     fun selectChild(membershipId: String, childId: String?) {
         val current = _state.value as? SessionState.SignedIn ?: return

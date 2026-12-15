@@ -26,7 +26,7 @@ export function SettingsScreen() {
       <QueryView query={query}>
         {(settings) => (
           <>
-            {can(viewer, "PUT /api/organization/branding/palette") && <BrandingCard branding={me.organization.branding} />}
+            {can(viewer, "PUT /api/organization/branding/logo") && <BrandingCard branding={me.organization.branding} />}
             <FeaturesCard key={settings.enabledFeatures.join()} settings={settings} />
             {can(viewer, "GET /api/organization/notices") && <InstitutionNotices />}
             {can(viewer, "POST /api/legal/documents") && <PublishLegalDocument />}

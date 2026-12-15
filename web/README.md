@@ -66,8 +66,8 @@ Tarayıcı ──PUT (süreli imzalı link)──► S3 / R2 / yerel depolama
 - **KVKK:** `GET /api/me` `consentRequired: true` derse çerçeve diğer ekranlar yerine onay ekranını açar
   (`src/features/legal`). Kullanıcı kararlarını `/kvkk` ekranından sonradan değiştirebilir. Yönetici yeni metin sürümünü
   "Kurum ayarları" ekranından yayınlar.
-- **White label:** Tema tek değişkenle (`--brand`) çalışır ve kurumun `BrandingDto` rengi, adı ve logosuyla dolar.
-  Kuruma özel derlemede `NEXT_PUBLIC_ORGANIZATION_ID` verilir; giriş ekranı da o kurumun markasıyla açılır.
+- **White label:** Kurumun `BrandingDto` adı ve logosu gösterilir. Renk kuruma göre değişmez: tema her kurumda aynı
+  sabit Şeker Bulut paletidir (`--brand`, globals.css). Kuruma özel derlemede `NEXT_PUBLIC_ORGANIZATION_ID` verilir; giriş ekranı da o kurumun markasıyla açılır.
 - **Dış servisler adaptör arkasında:**
   - `src/lib/media/upload.ts`: `UploadTransport` (bugün: bilet adresine doğrudan PUT, ilerleme bilgisiyle).
   - `src/lib/media/video-player.tsx`: `VideoPlayer` (bugün: tarayıcının oynatıcısı; HLS ya da başka oynatıcıya geçişte yalnızca bu dosya değişir).

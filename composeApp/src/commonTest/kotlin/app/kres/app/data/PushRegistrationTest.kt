@@ -6,7 +6,6 @@ import app.kres.shared.model.RegisterDeviceRequest
 import app.kres.app.Fixtures
 import app.kres.app.session.Access
 import app.kres.app.session.SessionState
-import app.kres.shared.model.BrandPalettes
 import app.kres.shared.model.ContextDto
 import app.kres.shared.model.ContextOrganizationDto
 import app.kres.shared.model.Role
@@ -39,7 +38,7 @@ class PushRegistrationTest {
         assertTrue(sent.isEmpty())
 
         // Aynı hesabın veli bağlamına geçince kaydolur (bildirim yalnızca veli üyeliğine gider).
-        val org = ContextOrganizationDto("o1", "Papatya", null, BrandPalettes.default.palette.primary, BrandPalettes.default.palette)
+        val org = ContextOrganizationDto("o1", "Papatya", null)
         val guardian = Fixtures.me(Role.GUARDIAN)
         session.value = SessionState.SignedIn(Access(guardian.copy(user = guardian.user.copy(id = "u2"), contexts = listOf(ContextDto("u2", Role.GUARDIAN, org, current = true)))))
         runCurrent()

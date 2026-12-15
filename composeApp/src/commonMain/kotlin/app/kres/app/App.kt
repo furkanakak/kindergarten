@@ -66,8 +66,6 @@ fun KresApp(container: AppContainer) {
             loginBranding = it
         }
     }
-    val branding = signedInBranding ?: loginBranding
-
     // Dil paketi değişince (sunucudan yeni sürüm ya da kullanıcının dil seçimi) ekranlar yeniden kurulur;
     // Android'in dil değişince ekranı yeniden oluşturması gibi. Sağdan sola dillerde yerleşim de çevrilir.
     val textRevision by container.texts.revision.collectAsStateWithLifecycle()
@@ -87,7 +85,8 @@ fun KresApp(container: AppContainer) {
         dark,
         followSystem = app.kres.app.ui.theme.ForcedDarkTheme == null && themeMode == app.kres.app.data.storage.ThemeMode.SYSTEM,
     )
-    KresTheme(branding?.palette, dark = dark) {
+    // Renkler her kurumda aynıdır (sabit Şeker Bulut paleti); kurumdan yalnız ad ve logo gelir.
+    KresTheme(dark = dark) {
         key(textRevision) {
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

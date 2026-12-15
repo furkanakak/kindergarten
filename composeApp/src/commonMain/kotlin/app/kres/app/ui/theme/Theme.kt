@@ -1,8 +1,6 @@
 package app.kres.app.ui.theme
 
 import app.kres.app.ui.design.BackdropHost
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -14,26 +12,21 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import app.kres.shared.model.BrandPalette
-import app.kres.shared.model.BrandPalettes
 
-/**
- * Şeker Bulut teması. Kurumun paletinden yalnızca marka rengi ([BrandPalette.primary] ve üzerindeki yazı rengi) alınır;
- * zemin, yazı ve vurgu renkleri tasarımın kendi pastel tonlarıdır ([SekerBulut.light], koyu temada [SekerBulut.dark]).
- * Telefon koyu temadaysa uygulama da koyu açılır. Başka kurumdaki çocuğa geçince marka rengi [ThemeTransitionMillis]
- * içinde yeni kuruma döner (açılış ekranına dönmeden).
+/*
+ * Şeker Bulut teması. Renkler sabittir ve her kurumda aynıdır: yeşil ana renk ([SekerBulut.brand]) ve onun çevresindeki
+ * pastel zemin, yazı ve vurgu tonları ([SekerBulut.tokens]). Kurumdan yalnızca ad ve logo gelir; renk gelmez
+ * (kurum başına palet ve logodan renk çıkarma kaldırıldı). Telefon koyu temadaysa uygulama da koyu açılır.
  */
 /** Testler ve ekran görüntüleri için: null değilse sistem temasının yerine geçer. */
 var ForcedDarkTheme: Boolean? = null
 
 @Composable
-fun KresTheme(palette: BrandPalette?, dark: Boolean = ForcedDarkTheme ?: isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    val p = palette ?: BrandPalettes.default.palette
-    @Composable fun animated(color: Color) = animateColorAsState(color, tween(ThemeTransitionMillis)).value
-    val brand = animated(parseHexColor(p.primary) ?: DefaultBrand)
-    val onBrand = animated(parseHexColor(p.onPrimary) ?: Color.White)
-    val tokens = remember(brand, dark) { SekerBulut.forBrand(brand, dark) }
-    val colors = remember(brand, onBrand, tokens) { BrandColors(brand, onBrand, tokens) }
+fun KresTheme(dark: Boolean = ForcedDarkTheme ?: isSystemInDarkTheme(), content: @Composable () -> Unit) {
+    val tokens = SekerBulut.tokens(dark)
+    val colors = SekerBulut.colors(dark)
+    val brand = colors.brand
+    val onBrand = colors.onBrand
     val scheme = if (dark) {
         darkColorScheme(
             primary = brand, onPrimary = onBrand, primaryContainer = colors.soft, onPrimaryContainer = colors.ink,
@@ -71,12 +64,6 @@ fun KresTheme(palette: BrandPalette?, dark: Boolean = ForcedDarkTheme ?: isSyste
         )
     }
 }
-
-/** Kurumlar arası geçişte renklerin değişme süresi. */
-const val ThemeTransitionMillis = 450
-
-/** Marka rengi gelmeden (ortak uygulamanın giriş ekranı) kullanılan renk. */
-val DefaultBrand = Color(0xFF2F7D6D)
 
 /** Durum renkleri: yoklama, aidat, onay (rozetlerin yazı tonları; bkz. [app.kres.app.ui.design.Badge]). */
 object StatusColors {

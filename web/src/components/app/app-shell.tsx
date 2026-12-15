@@ -12,7 +12,6 @@ import { api, unwrap } from "@/lib/api/client";
 import { logout, switchContext } from "@/lib/api/session";
 import type { ContextDto } from "@/api/schema";
 import { contextLabel } from "@/lib/contexts";
-import { brandingStyle } from "@/lib/brand";
 import { rememberBrandSlug } from "@/lib/brand-slug";
 import { roleLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
@@ -66,7 +65,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   ) : null;
   return (
     <SessionProvider me={me.data}>
-      <SekerBulutRoot style={brandingStyle(organization.branding)}>
+      <SekerBulutRoot>
         {gated ? (
           <main className="sb-main nonav">
             <AccountStrip />

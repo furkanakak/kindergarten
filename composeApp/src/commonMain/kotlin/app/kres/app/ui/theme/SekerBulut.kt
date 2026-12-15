@@ -5,8 +5,8 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
 /**
- * Şeker Bulut tasarımının sabit tonları (onaylı artifact'teki `T.a.L` ve `T.a.D`). Marka rengi kurumdan gelir;
- * bunlar onun çevresindeki pastel zemin, yazı ve vurgu renkleridir. [c1]–[c5] tasarımın vurgu renkleridir
+ * Şeker Bulut tasarımının sabit tonları (onaylı artifact'teki `T.a.L` ve `T.a.D`). Ana renk sabit yeşildir
+ * ([SekerBulut.brand]); bunlar onun çevresindeki pastel zemin, yazı ve vurgu renkleridir. Hiçbiri kuruma göre değişmez. [c1]–[c5] tasarımın vurgu renkleridir
  * (nane, güneş, lavanta, gök, mercan); modüllerin kendi renkleri [app.kres.app.ui.design.ModuleColors] içindedir.
  */
 @Immutable
@@ -25,7 +25,7 @@ data class SekerBulutTokens(
     val danger: Color,
     val ok: Color,
     val dark: Boolean,
-    /** Zemin, çizgi ve gölgelerin boyandığı renk: kurumun marka rengi (bkz. [SekerBulut.forBrand]). */
+    /** Zemin, çizgi ve gölgelerin boyandığı renk: sabit ana renk (bkz. [SekerBulut.tokens]). */
     val tint: Color = Color(0xFF963C6E),
 ) {
     /** Kart, kutucuk ve modül gölgesi: markanın koyu tonunda, hafif ve yumuşak (koyu temada siyah). */
@@ -66,11 +66,27 @@ object SekerBulut {
         dark = true,
     )
 
+    /** Uygulamanın tek ana rengi: Şeker Bulut yeşili. Her kurumda aynıdır. */
+    val brand = Color(0xFF2F7D6D)
+
+    /** [brand] üzerindeki yazı ve simge rengi. */
+    val onBrand = Color.White
+
+    private val lightTokens = forBrand(brand, dark = false)
+    private val darkTokens = forBrand(brand, dark = true)
+    private val lightColors = BrandColors(brand, onBrand, lightTokens)
+    private val darkColors = BrandColors(brand, onBrand, darkTokens)
+
+    /** Sabit palet: açık ya da koyu tema. Kurumdan bağımsızdır. */
+    fun tokens(dark: Boolean): SekerBulutTokens = if (dark) darkTokens else lightTokens
+
+    /** Sabit ana renk ve ondan türetilen tonlar. Kurumdan bağımsızdır. */
+    fun colors(dark: Boolean): BrandColors = if (dark) darkColors else lightColors
+
     /**
-     * Tek renk sistemi: zemin, ikincil yüzey, çizgi ve gölge sabit pembe yerine kurumun marka renginden açılır. Böylece
-     * yeşil bir kurumda pembe düğmeler ya da beyaz/turuncu karışık zeminler oluşmaz; her ekran tek bir aileden renk alır.
+     * Tek renk sistemi: zemin, ikincil yüzey, çizgi ve gölge ana renkten açılır; her ekran tek bir aileden renk alır.
      */
-    fun forBrand(brand: Color, dark: Boolean): SekerBulutTokens = if (dark) {
+    private fun forBrand(brand: Color, dark: Boolean): SekerBulutTokens = if (dark) {
         val base = Color(0xFF17151F)
         val card = Color(0xFF23202C)
         this.dark.copy(
@@ -92,12 +108,9 @@ object SekerBulut {
             tint = brand,
         )
     }
-
-    /** Kurum rengi gelmeden (ortak giriş ekranı) kullanılan renk: Şeker Bulut'un kendi pembesi (`T.a.k[0]`). */
-    val defaultBrand = Color(0xFFF2557F)
 }
 
-val LocalSekerBulut = staticCompositionLocalOf { SekerBulut.light }
+val LocalSekerBulut = staticCompositionLocalOf { SekerBulut.tokens(dark = false) }
 
 /** CSS `color-mix(in srgb, a p%, b)`: [a] rengin [fraction] kadarı, [b] rengin kalanı. */
 fun mix(a: Color, fraction: Float, b: Color): Color {
@@ -138,4 +151,4 @@ data class BrandColors(val brand: Color, val onBrand: Color, val tokens: SekerBu
     fun header(headerColor: Color = brand): Color = mix(brand, 0.16f, tokens.bg)
 }
 
-val LocalBrand = staticCompositionLocalOf { BrandColors(SekerBulut.defaultBrand, Color.White, SekerBulut.light) }
+val LocalBrand = staticCompositionLocalOf { SekerBulut.colors(dark = false) }

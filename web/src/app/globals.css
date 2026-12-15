@@ -5,8 +5,7 @@
 
 
 /*
- * Tema. Değişkenler kurumun paletidir (BrandingDto.palette; Platform Yönetimi'nden yönetilir). Oturum açılınca
- * AppShell, giriş ekranında AuthFrame bunları kurumun renkleriyle değiştirir; aşağıdakiler varsayılan şablondur.
+ * Tema. Renkler sabittir ve her kurumda aynıdır (Şeker Bulut yeşili); kurumdan yalnız ad ve logo gelir, renk gelmez.
  */
 :root {
   --brand: #2f7d6d;

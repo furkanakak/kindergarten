@@ -11,14 +11,13 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
 import app.kres.app.ui.theme.KresTheme
-import app.kres.shared.model.BrandPalettes
 
 /**
  * Arayüz testlerinde ekranın çizildiği kap: uygulama teması, yaşam döngüsü ve ViewModel deposu.
  * Ekranlar `viewModel { ... }` ve `collectAsStateWithLifecycle()` kullandığı için ikisi de gerekir.
  */
 @Composable
-fun TestHost(content: @Composable () -> Unit) {
+fun TestHost(dark: Boolean? = null, content: @Composable () -> Unit) {
     val owner = remember {
         object : LifecycleOwner, ViewModelStoreOwner {
             override val lifecycle = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
@@ -26,6 +25,6 @@ fun TestHost(content: @Composable () -> Unit) {
         }
     }
     CompositionLocalProvider(LocalLifecycleOwner provides owner, LocalViewModelStoreOwner provides owner) {
-        KresTheme(BrandPalettes.default.palette, content = content)
+        if (dark == null) KresTheme(content = content) else KresTheme(dark = dark, content = content)
     }
 }

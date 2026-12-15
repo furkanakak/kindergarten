@@ -6,7 +6,7 @@ import kotlinx.serialization.json.Json
 
 /**
  * Son görülen kurum markası. Uygulama açılırken, sunucudan yanıt gelmeden ya da sunucuya ulaşılamadığında
- * giriş ekranı ve tema bununla açılır; her başarılı /me yanıtı önbelleği tazeler.
+ * giriş ekranı kurum adı ve logosuyla bununla açılır; her başarılı /me yanıtı önbelleği tazeler.
  */
 class BrandingCache(private val store: CacheStore, private val json: Json = Json { ignoreUnknownKeys = true }) {
     fun read(): BrandingDto? = store.read(KEY)?.let { runCatching { json.decodeFromString(BrandingDto.serializer(), it) }.getOrNull() }

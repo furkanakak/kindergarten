@@ -59,7 +59,7 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
 
     /**
      * Seçili çocuk: üstteki seçiciden. Aynı kurumdaki kardeşler arasında seçim yalnızca bunu değiştirir; başka
-     * kurumdaki çocuğa geçmek bağlamı (token, kurum, tema) değiştirir (bkz. [SessionManager.selectChild]).
+     * kurumdaki çocuğa geçmek bağlamı (token, kurum) değiştirir (bkz. [SessionManager.selectChild]).
      */
     val selectedChild: ParticipantDto? = children.firstOrNull { it.id == selectedChildId } ?: children.firstOrNull()
 

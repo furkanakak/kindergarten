@@ -73,7 +73,6 @@ object Contexts {
             // Çocuğu kalmamış veli bağlamı seçicide görünmez (müdür bütün çocuklarından ayırdı).
             .filter { it[Users.role] != Role.GUARDIAN.name || children[it[Users.id]].orEmpty().isNotEmpty() || it[Users.id] == current }
             .map { row ->
-                val palette = Branding.palette(row)
                 ContextDto(
                     membershipId = row[Users.id].toString(),
                     role = Role.valueOf(row[Users.role]),
@@ -81,8 +80,6 @@ object Contexts {
                         id = row[Organizations.id].toString(),
                         name = row[Organizations.name],
                         logoUrl = row[Organizations.logoKey]?.let { s.storage.presignDownload(it) },
-                        primaryColor = palette.primary,
-                        palette = palette,
                         brandVersion = row[Organizations.brandVersion],
                     ),
                     children = children[row[Users.id]].orEmpty(),

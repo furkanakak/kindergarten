@@ -4,7 +4,6 @@ import app.kres.app.Fixtures
 import app.kres.app.ui.main.Tab
 import app.kres.app.ui.main.tabsFor
 import app.kres.shared.api.Api
-import app.kres.shared.model.BrandPalettes
 import app.kres.shared.model.ContextDto
 import app.kres.shared.model.ContextOrganizationDto
 import app.kres.shared.model.Feature
@@ -147,7 +146,7 @@ class AccessTest {
 
     @Test
     fun guardianAndTeacherAccountSeesNotificationsOnlyInGuardianContext() {
-        val org = ContextOrganizationDto("o1", "Papatya", null, BrandPalettes.default.palette.primary, BrandPalettes.default.palette)
+        val org = ContextOrganizationDto("o1", "Papatya", null)
         val contexts = listOf(ContextDto("m-veli", Role.GUARDIAN, org), ContextDto("m-ogretmen", Role.TEACHER, org))
         val asTeacher = Access(Fixtures.me(Role.TEACHER).copy(contexts = contexts.map { it.copy(current = it.role == Role.TEACHER) }))
         val asGuardian = Access(Fixtures.me(Role.GUARDIAN).copy(contexts = contexts.map { it.copy(current = it.role == Role.GUARDIAN) }))

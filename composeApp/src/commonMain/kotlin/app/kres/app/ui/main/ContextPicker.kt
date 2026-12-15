@@ -35,7 +35,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.kres.app.session.Access
 import app.kres.app.ui.common.Avatar
-import app.kres.app.ui.theme.parseHexColor
 import app.kres.shared.i18n.AppText
 import app.kres.shared.model.ContextDto
 import app.kres.shared.model.Role
@@ -47,10 +46,9 @@ data class PickerEntry(
     val childId: String?,
     val label: String,
     val photoUrl: String?,
-    /** Bu girişin kurumu, şu an açık olandan farklıysa logosu ve rengi rozet olarak görünür. */
+    /** Bu girişin kurumu, şu an açık olandan farklıysa logosu (yoksa baş harfi) rozet olarak görünür. */
     val organizationName: String,
     val organizationLogo: String?,
-    val organizationColor: String,
     val otherOrganization: Boolean,
     val selected: Boolean,
 )
@@ -72,7 +70,6 @@ fun pickerEntries(access: Access): List<PickerEntry> {
                 photoUrl = photo,
                 organizationName = ctx.organization.name,
                 organizationLogo = ctx.organization.logoUrl,
-                organizationColor = ctx.organization.primaryColor,
                 otherOrganization = other,
                 selected = ctx.membershipId == currentMembership &&
                     (childId == null || childId == access.selectedChild?.id),
@@ -87,8 +84,8 @@ fun pickerEntries(access: Access): List<PickerEntry> {
 
 /**
  * Büyük başlığın üstündeki yuvarlak çocuk fotoğrafları. Seçili olan ana renkte halkalıdır ve hafifçe büyür;
- * başka kurumdaki çocuğun fotoğrafında o kurumun küçük logosu (ya da renginde baş harfi) rozet olarak durur.
- * Aynı kurumdaki kardeşe dokunmak yalnız seçili çocuğu değiştirir; başka kurumdakine dokunmak kurumu, temayı ve
+ * başka kurumdaki çocuğun fotoğrafında o kurumun küçük logosu (ya da baş harfi) rozet olarak durur.
+ * Aynı kurumdaki kardeşe dokunmak yalnız seçili çocuğu değiştirir; başka kurumdakine dokunmak kurumu ve
  * veriyi değiştirir.
  */
 @Composable
@@ -138,7 +135,8 @@ fun ContextPicker(access: Access, switching: Boolean, onSelect: (PickerEntry) ->
 
 @Composable
 private fun OrganizationBadge(entry: PickerEntry, modifier: Modifier = Modifier) {
-    val color = parseHexColor(entry.organizationColor) ?: MaterialTheme.colorScheme.secondary
+    // Renk kuruma göre değişmez: rozet her kurumda uygulamanın ana rengindedir.
+    val color = MaterialTheme.colorScheme.primary
     Box(
         modifier
             .size(22.dp)

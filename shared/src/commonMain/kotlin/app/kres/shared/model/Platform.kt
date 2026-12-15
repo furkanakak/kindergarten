@@ -11,8 +11,7 @@ import kotlinx.serialization.Serializable
  *
  *  1. Feature    → Kurumun satın aldığı / açtığı modüller. Kapalı modülün ekranı gizlenir, API'si 403 döner.
  *  2. Permission → Personelin yapabildikleri. Tek uygulama var; veli ile personeli ayıran rol + izinlerdir.
- *  3. Branding   → Kurumun adı, rengi ve logosu. Bugün ortak uygulama bu bilgiyle renklenir;
- *                  yarın aynı bilgi kuruma özel markalı uygulama derlemesinin girdisi olur.
+ *  3. Branding   → Kurumun adı ve logosu. Renk kuruma göre değişmez: her kurum sabit Şeker Bulut paletini kullanır.
  */
 
 /** Kurum bazında açılıp kapatılabilen modüller. */
@@ -123,48 +122,34 @@ fun effectiveRoles(role: Role, permissions: Collection<Permission>): Set<Role> =
     if (Permission.TRANSPORT in permissions && role != Role.GUARDIAN && role != Role.ADMIN) setOf(role, Role.DRIVER) else setOf(role)
 
 /**
- * Kurumun markası: ad, logo ve renk paleti. Uygulama ve web girişte ve her açılışta bunu sunucudan alır;
- * Platform Yönetimi'nde yapılan değişiklik yeni sürüm gerektirmeden görünür.
+ * Kurumun markası: ad ve logo. Uygulama ve web girişte ve her açılışta bunu sunucudan alır; Platform Yönetimi'nde
+ * yapılan değişiklik yeni sürüm gerektirmeden görünür. Renk yoktur: her kurum aynı sabit Şeker Bulut paletini kullanır
+ * (eski `primaryColor`, `palette`, `paletteId`, `paletteAuto`, `logoColor` alanları kaldırıldı).
  */
 @Serializable
 data class BrandingDto(
     /** Uygulamada görünen ad (ör. "Papatya Kreş"). */
     val displayName: String,
-    /** Ana renk, #RRGGBB. [palette]'in primary değeriyle aynıdır; eski istemciler için durur. */
-    val primaryColor: String,
     val logoUrl: String? = null,
-    val palette: BrandPalette,
-    /** Hazır şablonun kimliği ([BrandPalettes]); özel palette null. */
-    val paletteId: String? = null,
     /** Her marka değişikliğinde artar; istemci önbelleği bununla tazelenir. */
     val version: Int,
-    /** Palet logodan otomatik mi seçildi (müdür bir palet seçene kadar). */
-    val paletteAuto: Boolean = true,
-    /** Logodan çıkarılan baskın renk (beyaz, siyah ve gri sayılmaz); otomatik palet buna en yakın hazır palettir. */
-    val logoColor: String? = null,
     /** Kuruma özel giriş adresi için kısa ad (web: /giris?kurum=slug). */
     val slug: String? = null,
 )
 
 /**
- * Platform Yönetimi'nden marka güncelleme. [paletteId] verilirse o şablon kullanılır, verilmezse [palette] zorunludur.
- * Sunucu renkleri ve kontrastı denetler; okunmayan palet 400 ile reddedilir.
+ * Platform Yönetimi'nden marka güncelleme: ad ve kısa ad. Eski istemcilerin gönderdiği renk alanları
+ * (`paletteId`, `palette`) yok sayılır.
  */
 @Serializable
 data class UpdateBrandingRequest(
     val displayName: String,
     val slug: String? = null,
-    val paletteId: String? = null,
-    val palette: BrandPalette? = null,
 )
 
 /** Logo yükleme: base64 kodlu PNG, JPEG ya da WebP (en çok [BrandLogo.MAX_BYTES]). null logoyu kaldırır. */
 @Serializable
 data class UpdateLogoRequest(val dataBase64: String? = null)
-
-/** Müdürün palet seçimi: hazır paletlerden biri; null logodan otomatik seçime döner. */
-@Serializable
-data class SetPaletteRequest(val paletteId: String? = null)
 
 @Serializable
 data class UpdateFeaturesRequest(val enabled: List<Feature>)

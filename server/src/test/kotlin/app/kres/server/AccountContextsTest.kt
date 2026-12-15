@@ -1,8 +1,5 @@
 package app.kres.server
 
-import app.kres.server.core.LogoColors
-import app.kres.shared.model.BrandPalettes
-import app.kres.shared.model.contrastProblems
 import kotlinx.serialization.json.*
 import java.awt.Color
 import java.awt.image.BufferedImage
@@ -48,8 +45,9 @@ class AccountContextsTest {
         assertEquals(me.obj("children").arr.map { it.str("id") }.toSet(), papatya.obj("children").arr.map { it.str("id") }.toSet())
         assertEquals(2, papatya.obj("children").arr.size)
         assertEquals(listOf("Ece"), lale.obj("children").arr.map { it.str("firstName") })
-        // Her kurumun kendi markası gelir; tema bağlamla değişir.
-        assertNotEquals(papatya.obj("organization").str("primaryColor"), lale.obj("organization").str("primaryColor"))
+        // Her kurumun kendi adı gelir; renk gelmez (her kurumda aynı sabit palet).
+        assertNotEquals(papatya.obj("organization").str("name"), lale.obj("organization").str("name"))
+        contexts.forEach { c -> assertTrue(c.obj("organization").jsonObject.keys.none { it in setOf("primaryColor", "palette") }, c.toString()) }
         // Aynı yanıt tekrar gelir; yalnız süreli linklerin imzası ve bitişi (saniye) çağrıdan çağrıya değişebilir.
         assertEquals(unsigned(contexts.toString()), unsigned(contexts(veli).toString()))
     }
@@ -233,55 +231,29 @@ class AccountContextsTest {
     }
 
     @Test
-    fun `logo rengi cikarilir, en yakin palete oturur, mudur baska palet secebilir`() = TestServer.run {
+    fun `mudur logo yukler, logo rengi cikarilmaz, palet secimi yoktur`() = TestServer.run {
         val admin = login("mudur@lale.test")
         fun png(color: Color): String {
             val img = BufferedImage(120, 60, BufferedImage.TYPE_INT_ARGB)
             val g = img.createGraphics()
-            g.color = Color.WHITE; g.fillRect(0, 0, 120, 60)       // beyaz zemin: sayılmaz
-            g.color = Color.BLACK; g.fillRect(0, 40, 120, 20)      // siyah yazı: sayılmaz
-            g.color = color; g.fillRect(10, 5, 50, 30)             // marka rengi
+            g.color = Color.WHITE; g.fillRect(0, 0, 120, 60)
+            g.color = color; g.fillRect(10, 5, 50, 30)
             g.dispose()
             val out = ByteArrayOutputStream(); ImageIO.write(img, "png", out)
             return Base64.getEncoder().encodeToString(out.toByteArray())
         }
         assertEquals(403, send("PUT", "/api/organization/branding/logo", login("elif@papatya.test"), """{"dataBase64":"${png(Color.BLUE)}"}""").status.value)
-        // Müdür seçebileceği hazır paletleri görür; öğretmen göremez.
-        assertTrue(json(get("/api/organization/branding/palettes", admin)).arr.any { it.str("id") == "mercan" })
-        assertEquals(403, get("/api/organization/branding/palettes", login("elif@papatya.test")).status.value)
-        // Otomatiğe al, sonra mavi logo yükle: gök mavisi palete oturur.
-        assertEquals(200, send("PUT", "/api/organization/branding/palette", admin, "{}").status.value)
-        val blue = json(send("PUT", "/api/organization/branding/logo", admin, """{"dataBase64":"${png(Color(0x21, 0x5C, 0xC8))}"}"""))
-        assertEquals("gok", blue.str("paletteId"))
-        assertTrue(blue.jsonObject.getValue("paletteAuto").jsonPrimitive.boolean)
-        assertEquals("#215CC8", blue.str("logoColor"))
-        // Müdür başka bir palet seçer; yeni logo artık paleti değiştirmez.
-        val chosen = json(send("PUT", "/api/organization/branding/palette", admin, """{"paletteId":"mercan"}"""))
-        assertEquals("mercan", chosen.str("paletteId"))
-        assertFalse(chosen.jsonObject.getValue("paletteAuto").jsonPrimitive.boolean)
-        val green = json(send("PUT", "/api/organization/branding/logo", admin, """{"dataBase64":"${png(Color(0x2E, 0x9B, 0x4F))}"}"""))
-        assertEquals("mercan", green.str("paletteId"))
-        assertEquals(400, send("PUT", "/api/organization/branding/palette", admin, """{"paletteId":"yok"}""").status.value)
-        // Otomatiğe dönünce son logonun rengine göre seçilir; bağlam listesi yeni rengi verir.
-        val auto = json(send("PUT", "/api/organization/branding/palette", admin, "{}"))
-        assertTrue(auto.str("paletteId") in setOf("orman", "zeytin"), auto.str("paletteId"))
+        // Mavi logo yüklenir; yanıtta yalnız ad ve logo vardır, renk alanı yoktur.
+        val blue = json(send("PUT", "/api/organization/branding/logo", admin, """{"dataBase64":"${png(Color(0x21, 0x5C, 0xC8))}"}""")).jsonObject
+        assertTrue(blue.str("logoUrl").isNotBlank())
+        val colorKeys = setOf("primaryColor", "palette", "paletteId", "paletteAuto", "logoColor")
+        assertTrue(blue.keys.none { it in colorKeys }, blue.toString())
         val lale = contexts(login("veli@papatya.test")).single { it.obj("organization").str("name") == "Lale Anaokulu" }
-        assertEquals(auto.str("primaryColor"), lale.obj("organization").str("primaryColor"))
-        // Demo rengine geri dön (diğer testler etkilenmesin).
-        assertEquals(200, send("PUT", "/api/organization/branding/palette", admin, """{"paletteId":"gul"}""").status.value)
+        assertTrue(lale.obj("organization").jsonObject.keys.none { it in colorKeys }, lale.toString())
+        // Palet uç noktaları kaldırıldı.
+        assertEquals(404, get("/api/organization/branding/palettes", admin).status.value)
+        assertEquals(404, send("PUT", "/api/organization/branding/palette", admin, """{"paletteId":"mercan"}""").status.value)
+        // Demo hâline dön (diğer testler etkilenmesin).
         assertEquals(200, send("PUT", "/api/organization/branding/logo", admin, """{}""").status.value)
-    }
-
-    @Test
-    fun `logoda renk yoksa otomatik secim olmaz, yakin palet tonla secilir`() {
-        val grey = BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB).apply {
-            val g = createGraphics(); g.color = Color.WHITE; g.fillRect(0, 0, 40, 40); g.color = Color.GRAY; g.fillRect(0, 0, 20, 40); g.dispose()
-        }
-        assertNull(LogoColors.dominant(grey))
-        assertEquals("gok", BrandPalettes.nearest("#3D7BFF").id)
-        assertTrue(BrandPalettes.nearest("#F2557F").id in setOf("seker", "gul"))
-        assertEquals("kehribar", BrandPalettes.nearest("#E8A317").id)
-        // Bütün hazır paletler okunurluk denetiminden geçer.
-        BrandPalettes.templates.forEach { assertTrue(it.palette.contrastProblems().isEmpty(), it.id) }
     }
 }

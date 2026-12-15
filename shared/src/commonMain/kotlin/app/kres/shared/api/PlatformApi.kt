@@ -62,9 +62,8 @@ object PlatformApi {
     val addNote = psend<AddNoteRequest, OrganizationNoteDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/notes", "Kuruma iç not ekle")
 
     // ---- Marka ----
-    val paletteTemplates = pget<List<PaletteTemplate>>("/api/platform/palette-templates", "Hazır renk paletleri", SUPPORT_DESK)
-    val organizationBranding = pget<BrandingDto>("/api/platform/organizations/{organizationId}/branding", "Kurumun markası: ad, kısa ad, logo, palet", SUPPORT_DESK)
-    val updateBranding = psend<UpdateBrandingRequest, BrandingDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/branding", "Kurumun adını, kısa adını ve paletini değiştir (şablon ya da özel; kontrast denetlenir)", SUPPORT_DESK)
+    val organizationBranding = pget<BrandingDto>("/api/platform/organizations/{organizationId}/branding", "Kurumun markası: ad, kısa ad, logo", SUPPORT_DESK)
+    val updateBranding = psend<UpdateBrandingRequest, BrandingDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/branding", "Kurumun adını ve kısa adını değiştir (renk kuruma göre değişmez)", SUPPORT_DESK)
     val updateLogo = psend<UpdateLogoRequest, BrandingDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/logo", "Kurum logosunu yükle ya da kaldır (PNG, JPEG, WebP; en çok 512 KB)", SUPPORT_DESK)
 
     // ---- Diller ve metinler ----
@@ -123,7 +122,7 @@ object PlatformApi {
     val all: List<Endpoint<*, *>> = listOf(
         login, logout, me,
         organizations, organization, createOrganization, updateOrganization, closeOrganization, reopenOrganization, deleteOrganization, deletions, updateFeatureOverrides, addNote,
-        paletteTemplates, organizationBranding, updateBranding, updateLogo,
+        organizationBranding, updateBranding, updateLogo,
         platformLanguages, createLanguage, updateLanguage, texts, updateTexts,
         createInstitutionAdmin, organizationStaff, deactivateStaff, reactivateStaff, updateStaffAccess, organizationStaffLog, startPasswordReset,
         plans, createPlan, updatePlan,
