@@ -93,9 +93,25 @@ class LocalObjectStorage(
 
     override suspend fun deletePrefix(prefix: String): Int = withContext(Dispatchers.IO) {
         val dir = file(prefix.trimEnd('/'))
-        if (!Files.exists(dir)) return@withContext 0
-        val paths = Files.walk(dir).use { it.sorted(Comparator.reverseOrder()).toList() }
-        paths.count { Files.isRegularFile(it) }.also { paths.forEach(::deleteWithRetry) }
+        var deleted = 0
+        // Aynı klasörü aynı anda silen başka bir tur (ör. ikinci sunucu) dosyaları gezinti sırasında kaldırabilir:
+        // kaybolan yol hata değildir. Yalnızca bu çağrının gerçekten sildiği dosyalar sayılır.
+        Files.walkFileTree(dir, object : java.nio.file.SimpleFileVisitor<Path>() {
+            override fun visitFile(file: Path, attrs: java.nio.file.attribute.BasicFileAttributes): java.nio.file.FileVisitResult {
+                if (deleteWithRetry(file)) deleted++
+                return java.nio.file.FileVisitResult.CONTINUE
+            }
+
+            override fun visitFileFailed(file: Path, exc: java.io.IOException): java.nio.file.FileVisitResult =
+                if (exc is java.nio.file.NoSuchFileException) java.nio.file.FileVisitResult.CONTINUE else throw exc
+
+            override fun postVisitDirectory(dir: Path, exc: java.io.IOException?): java.nio.file.FileVisitResult {
+                if (exc != null && exc !is java.nio.file.NoSuchFileException) throw exc
+                deleteWithRetry(dir)
+                return java.nio.file.FileVisitResult.CONTINUE
+            }
+        })
+        deleted
     }
 
     /**
@@ -103,12 +119,11 @@ class LocalObjectStorage(
      * dosya "silinmeyi bekliyor" kalır ve üst klasör silinemez (AccessDenied / DirectoryNotEmpty). Kısa aralıklarla
      * birkaç kez yeniden denenir; Linux'ta ilk denemede başarılı olur.
      */
-    private fun deleteWithRetry(path: java.nio.file.Path) {
+    private fun deleteWithRetry(path: java.nio.file.Path): Boolean {
         var attempt = 0
         while (true) {
             try {
-                Files.deleteIfExists(path)
-                return
+                return Files.deleteIfExists(path)
             } catch (e: java.nio.file.AccessDeniedException) {
                 if (++attempt >= DELETE_ATTEMPTS) throw e
             } catch (e: java.nio.file.DirectoryNotEmptyException) {

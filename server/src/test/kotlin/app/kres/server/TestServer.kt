@@ -61,10 +61,17 @@ object TestServer {
     /** Gönderilen SMS'ler (sağlayıcı yok; testler içeriği buradan denetler). */
     val sms = RecordingSms()
 
-    /** Ktor'un bellek içi test sunucusunda [block]'u çalıştırır. */
-    fun run(block: suspend ApiClient.() -> Unit) = testApplication {
-        application { kresModule(services) }
-        ApiClient(client).block()
+    /**
+     * Ktor'un bellek içi test sunucusunda [block]'u çalıştırır. Paylaşılan kurulum (gömülü PostgreSQL, şema, demo
+     * kreş) `testApplication`'dan önce yapılır: yoksa ilk testin 1 dakikalık süre sınırına sayılır ve yavaş
+     * makinede ilk test zaman aşımına düşer.
+     */
+    fun run(block: suspend ApiClient.() -> Unit) {
+        val services = services
+        testApplication {
+            application { kresModule(services) }
+            ApiClient(client).block()
+        }
     }
 }
 
