@@ -1,10 +1,12 @@
 /**
- * Tanıtım sitesinin açık / koyu teması (uygulamadaki "Tema" ayarı gibi: Sistem, Açık, Koyu).
+ * Sitenin açık / koyu teması (uygulamadaki "Tema" ayarı gibi: Sistem, Açık, Koyu): tanıtım sitesi ve Platform Yönetimi.
  *
- * Seçim `localStorage`'da durur; "Sistem" (ya da hiç seçim yoksa) `prefers-color-scheme` izlenir ve sistem teması
- * değişince sayfa da değişir. Sonuç `<html data-lp-theme="light|dark">` olarak yazılır; bu özniteliği yalnızca
- * landing.css okur, Platform Yönetimi etkilenmez. Sayfa boyanmadan önce aynı işi `<head>` içindeki küçük betik
- * ([themeScript]) yapar, böylece koyu temada beyaz parlama olmaz.
+ * Tek tercih vardır: kişi temayı bir kez seçer, tanıtım sitesi de Platform Yönetimi paneli de ona uyar (anahtar
+ * geçmişle uyum için `lp-theme` olarak kalır). Seçim `localStorage`'da durur; "Sistem" (ya da hiç seçim yoksa)
+ * `prefers-color-scheme` izlenir ve sistem teması değişince sayfa da değişir. Sonuç `<html data-lp-theme="light|dark">`
+ * olarak yazılır; bunu landing.css (`.lp`) ve seker-bulut.css'teki panel kuralları (`#sb-app.pf`) okur. Uygulama
+ * ekranları ((app) rotaları) bu özniteliğe bakmaz, açık kalır. Sayfa boyanmadan önce aynı işi `<head>` içindeki küçük
+ * betik ([themeScript]) yapar, böylece koyu temada beyaz parlama olmaz.
  */
 export type ThemeChoice = "system" | "light" | "dark";
 export type ResolvedTheme = "light" | "dark";
@@ -82,6 +84,22 @@ export function subscribeChoice(onChange: () => void): () => void {
   return () => {
     window.removeEventListener(THEME_EVENT, onChange);
     window.removeEventListener("storage", onStorage);
+  };
+}
+
+/** Şu an geçerli tema (seçim + sistem teması). */
+export function readResolved(): ResolvedTheme {
+  return resolveTheme(readChoice(), systemDark());
+}
+
+/** Geçerli tema değişince haber verir: seçim değişince ya da "Sistem" seçiliyken sistem teması değişince. */
+export function subscribeResolved(onChange: () => void): () => void {
+  const unsubscribe = subscribeChoice(onChange);
+  const query = typeof window.matchMedia === "function" ? window.matchMedia(DARK_QUERY) : null;
+  query?.addEventListener?.("change", onChange);
+  return () => {
+    unsubscribe();
+    query?.removeEventListener?.("change", onChange);
   };
 }
 

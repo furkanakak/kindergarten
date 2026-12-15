@@ -160,7 +160,7 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
           <Field label="Abonelik bitişi">{(id) => <Input id={id} type="date" value={paidUntil} onChange={(e) => setPaidUntil(e.target.value)} />}</Field>
         </div>
         {closing && (
-          <p className="card flat" style={{ background: "color-mix(in srgb,var(--danger) 10%,var(--surface))", color: "var(--danger)", fontWeight: 700 }}>
+          <p className="card flat" style={{ background: "color-mix(in srgb,var(--danger) 10%,var(--surface))", color: "var(--danger-ink)", fontWeight: 700 }}>
             Kaydedince kurumdaki herkesin oturumu kapanır ve giriş yapamaz. Veriler silinmez; durumu Aktif ya da Deneme yapınca hesaplar yeniden açılır.
           </p>
         )}

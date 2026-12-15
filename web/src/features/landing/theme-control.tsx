@@ -12,8 +12,9 @@ const icons: Record<ThemeChoice, string> = {
 /**
  * Tema seçici: Sistem / Açık / Koyu. Erişilebilir tek seçimli grup (radiogroup): Tab ile gruba girilir, oklarla
  * seçenek değişir; seçili olan `aria-checked` taşır. Üst menüde ve mobil menüde iki kopya olabilir; ikisi eşit kalır.
+ * Platform Yönetimi paneli de aynı tercihi kullanır; orada `base="sb-theme"` ile Şeker Bulut görünümünü alır.
  */
-export function ThemeControl({ className = "" }: { className?: string }) {
+export function ThemeControl({ className = "", base = "lp-theme" }: { className?: string; base?: "lp-theme" | "sb-theme" }) {
   const choice = useSyncExternalStore(subscribeChoice, readChoice, () => "system" as ThemeChoice);
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
@@ -28,7 +29,7 @@ export function ThemeControl({ className = "" }: { className?: string }) {
   };
 
   return (
-    <div role="radiogroup" aria-label="Tema" className={`lp-theme ${className}`} onKeyDown={onKeyDown}>
+    <div role="radiogroup" aria-label="Tema" className={`${base} ${className}`} onKeyDown={onKeyDown}>
       {themeChoices.map((c, i) => {
         const checked = c.value === choice;
         return (
@@ -47,7 +48,7 @@ export function ThemeControl({ className = "" }: { className?: string }) {
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d={icons[c.value]} />
             </svg>
-            <span className="lp-theme-label">{c.label}</span>
+            <span className={`${base}-label`}>{c.label}</span>
           </button>
         );
       })}

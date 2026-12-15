@@ -250,7 +250,7 @@ function TextsTable(props: {
                   />
                   <div className="note flex flex-wrap items-center gap-2">
                     {current == null ? <span>Boş: uygulamadaki metin kullanılır</span> : <Badge tone="brand">Sunucudan</Badge>}
-                    {wrongPlaceholders && <span className="text-[var(--danger)]">Yer tutucular korunmalı: {expected || "yer tutucu olmamalı"}</span>}
+                    {wrongPlaceholders && <span className="text-[var(--danger-ink)]">Yer tutucular korunmalı: {expected || "yer tutucu olmamalı"}</span>}
                     {props.editable && r.value != null && !changed && (
                       <button type="button" className="link" onClick={() => props.onChange(r.key, null)}>
                         Uygulamadakine dön

@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Platform Yönetimi girişi" };
 
 export default function PlatformLoginPage() {
   return (
-    <AuthFrame title="Platform Yönetimi">
+    <AuthFrame title="Platform Yönetimi" platform>
       <LoginForm realm="platform" />
     </AuthFrame>
   );

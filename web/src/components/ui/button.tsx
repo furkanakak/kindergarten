@@ -12,7 +12,7 @@ const variants: Record<Variant, string> = {
   secondary: "s",
   danger: "d",
   /** Geri alınabilir ama dikkat isteyen işlemin ilk adımı (ör. "Sistemden çıkar"); onay ayrıca istenir. */
-  dangerOutline: "g text-[var(--danger)]",
+  dangerOutline: "g text-[var(--danger-ink)]",
   neutral: "g",
   ghost: "t",
 };
