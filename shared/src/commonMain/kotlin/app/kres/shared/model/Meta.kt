@@ -107,6 +107,7 @@ const val PASSWORD_MIN_LENGTH = 8
 object EnumLabels {
     val all: Map<String, Map<String, String>> = listOf(
         "Role" to Role.entries.associate { it.name to it.title },
+        "LoginAudience" to LoginAudience.entries.associate { it.name to it.title },
         "Permission" to Permission.entries.associate { it.name to it.title },
         "Feature" to Feature.entries.associate { it.name to it.title },
         "AllergySeverity" to AllergySeverity.entries.associate { it.name to it.title },

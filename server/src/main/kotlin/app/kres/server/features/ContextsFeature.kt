@@ -7,6 +7,7 @@ import app.kres.server.core.*
 import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
+import io.ktor.http.HttpStatusCode
 import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
@@ -105,8 +106,12 @@ object Contexts {
      * Girişte açılacak üyelik: istenen (bu hesabın açık üyeliği olmalı) ya da en son kullanılan. Hiç açık üyelik
      * yoksa kurum kapalıysa 403, değilse giriş bilgisi hatalıymış gibi 401.
      */
-    fun forLogin(accountId: UUID, requested: String?): ResultRow {
-        val open = AccountStore.openMemberships(accountId)
+    fun forLogin(accountId: UUID, requested: String?, audience: LoginAudience? = null): ResultRow {
+        val all = AccountStore.openMemberships(accountId)
+        // Sekme verildiyse yalnız ona uyan üyelikler (en son kullanılan önce). Hesapta açık üyelik olup hiçbiri uymuyorsa
+        // kişi yanlış sekmededir; bu, şifre doğrulandıktan sonra çağrıldığı için hesabın varlığını ayrıca ele vermez.
+        val open = if (audience == null) all else all.filter { audience.matches(Role.valueOf(it[Users.role])) }
+        if (open.isEmpty() && all.isNotEmpty()) wrongLoginTab(audience!!)
         if (open.isEmpty()) {
             val closedOrg = Users.join(Organizations, JoinType.INNER, Users.orgId, Organizations.id)
                 .select(Organizations.status, Users.role)
@@ -117,8 +122,20 @@ object Contexts {
         }
         if (requested == null) return open.first()
         val id = parseUuid(requested, "membershipId")
-        return open.firstOrNull { it[Users.id] == id } ?: notFound("Bağlam bulunamadı")
+        return open.firstOrNull { it[Users.id] == id }
+            ?: if (audience != null && all.any { it[Users.id] == id }) wrongLoginTab(audience) else notFound("Bağlam bulunamadı")
     }
+
+    private fun wrongLoginTab(audience: LoginAudience): Nothing = throw ApiException(
+        HttpStatusCode.Forbidden,
+        WRONG_LOGIN_TAB,
+        when (audience) {
+            LoginAudience.GUARDIAN -> "Bu hesap personel hesabı. Lütfen Personel girişini kullanın."
+            LoginAudience.STAFF -> "Bu hesap veli hesabı. Lütfen Veli girişini kullanın."
+        },
+    )
+
+    const val WRONG_LOGIN_TAB = "wrong_login_tab"
 }
 
 /**

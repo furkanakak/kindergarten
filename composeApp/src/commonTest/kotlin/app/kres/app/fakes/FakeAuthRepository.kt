@@ -6,6 +6,7 @@ import app.kres.shared.model.AuthResponse
 import app.kres.shared.model.BrandingDto
 import app.kres.shared.model.ContextDto
 import app.kres.shared.model.InvitePreviewResponse
+import app.kres.shared.model.LoginAudience
 import app.kres.shared.model.MeResponse
 import app.kres.shared.model.PendingInviteDto
 import app.kres.shared.model.PhoneCodeSentResponse
@@ -30,7 +31,7 @@ class FakeAuthRepository(
 ) : AuthRepository {
     val calls = mutableListOf<String>()
 
-    override suspend fun login(email: String, password: String): AuthResponse {
+    override suspend fun login(email: String, password: String, audience: LoginAudience?): AuthResponse {
         calls += "login:$email"
         return login.invoke(email, password)
     }

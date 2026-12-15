@@ -62,7 +62,7 @@ class ContextSwitchTest {
     private class FakeServer(private val meFor: (String) -> MeResponse) : AuthRepository {
         var membership = "m-papatya"
         val switches = mutableListOf<String>()
-        override suspend fun login(email: String, password: String) = error("kullanılmıyor")
+        override suspend fun login(email: String, password: String, audience: app.kres.shared.model.LoginAudience?) = error("kullanılmıyor")
         override suspend fun previewInvite(code: String): InvitePreviewResponse = error("kullanılmıyor")
         override suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse = error("kullanılmıyor")
         override suspend fun me() = meFor(membership)

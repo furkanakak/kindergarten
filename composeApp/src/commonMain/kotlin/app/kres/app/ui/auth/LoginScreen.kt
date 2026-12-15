@@ -23,9 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +36,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
+import app.kres.app.data.network.ApiException
 import app.kres.app.data.repository.AuthRepository
 import app.kres.app.session.SessionManager
 import app.kres.app.ui.common.Page
@@ -54,6 +52,7 @@ import app.kres.app.ui.design.KTabs
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.moduleColor
 import app.kres.app.ui.theme.LocalSekerBulut
+import app.kres.shared.model.LoginAudience
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,33 +75,60 @@ class LoginViewModel(
         val password: String = "",
         val busy: Boolean = false,
         val error: String? = null,
+        /** Personel girişi sekmesi seçili mi (değilse veli girişi). Sunucuya giriş kitlesi olarak gider. */
+        val staffTab: Boolean = false,
+        /** Hesap öbür sekmenin hesabı: hata satırının altında "… girişine geç" düğmesi görünür. */
+        val wrongTab: Boolean = false,
     ) {
         val canSubmit: Boolean get() = !busy && email.contains('@') && password.isNotEmpty()
+        val audience: LoginAudience get() = if (staffTab) LoginAudience.STAFF else LoginAudience.GUARDIAN
     }
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
 
-    fun onEmailChange(value: String) = _state.update { it.copy(email = value, error = null) }
-    fun onPasswordChange(value: String) = _state.update { it.copy(password = value, error = null) }
+    fun onEmailChange(value: String) = _state.update { it.copy(email = value, error = null, wrongTab = false) }
+    fun onPasswordChange(value: String) = _state.update { it.copy(password = value, error = null, wrongTab = false) }
+
+    /** Sekme değişince yazılan e-posta ve şifre korunur, eski hata silinir. */
+    fun onSelectTab(staff: Boolean) = _state.update {
+        if (it.staffTab == staff) it else it.copy(staffTab = staff, error = null, wrongTab = false)
+    }
+
+    /** "Personel / Veli girişine geç": öbür sekmeye geçer. */
+    fun switchToOtherTab() = onSelectTab(!_state.value.staffTab)
 
     fun submit() {
         val current = _state.value
         if (!current.canSubmit) return
         session.noticeShown()
-        _state.update { it.copy(busy = true, error = null) }
+        _state.update { it.copy(busy = true, error = null, wrongTab = false) }
         viewModelScope.launch {
-            attempt { auth.login(current.email, current.password) }
+            attempt { auth.login(current.email, current.password, current.audience) }
                 .onSuccess { session.onAuthenticated(it) } // oturum durumu değişince App.kt ana ekrana geçer
-                .onFailure { e -> _state.update { it.copy(busy = false, error = e.userMessage()) } }
+                .onFailure { e ->
+                    // Şifre doğru ama hesap öbür sekmenin: mesaj seçili dilde, doğru sekme önerilir.
+                    val wrongTab = e is ApiException && e.code == WRONG_LOGIN_TAB
+                    val message = when {
+                        !wrongTab -> e.userMessage()
+                        current.staffTab -> AppText.authVeliHesabi()
+                        else -> AppText.authPersonelHesabi()
+                    }
+                    _state.update { it.copy(busy = false, error = message, wrongTab = wrongTab) }
+                }
         }
+    }
+
+    companion object {
+        /** Sunucunun yanlış giriş sekmesi hata kodu (api/README.md). */
+        const val WRONG_LOGIN_TAB = "wrong_login_tab"
     }
 }
 
 /**
  * Şeker Bulut `login`: bulutlu başlıkta "Giriş" ve kurumun adı (logo varsa altında), veli / personel sekmeleri,
  * e-posta ve şifre kartı; veli sekmesinde davet koduyla hesap açma kartı. İki sekme de aynı e-posta girişini
- * kullanır, yalnızca açıklama değişir.
+ * kullanır; sekme sunucuya giriş kitlesi olarak gider, öbür sekmenin hesabı girmeye çalışırsa doğru sekme önerilir.
  */
 @Composable
 fun LoginScreen(
@@ -115,7 +141,7 @@ fun LoginScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     // Oturum sunucu tarafından bitirildiyse (ör. kurum askıya alındı) nedeni burada gösterilir.
     val notice by container.session.notice.collectAsStateWithLifecycle()
-    var staffTab by rememberSaveable { mutableStateOf(false) }
+    val staffTab = state.staffTab
     val t = LocalSekerBulut.current
     // Gönderince klavye kapanır; yoksa giriş başarılı olunca ana ekran klavyenin altında açılır.
     val keyboard = LocalSoftwareKeyboardController.current
@@ -150,7 +176,7 @@ fun LoginScreen(
                 KTabs(
                     titles = listOf(AppText.authVeliGirisi(), AppText.authPersonelGirisi()),
                     selected = if (staffTab) 1 else 0,
-                    onSelect = { staffTab = it == 1 },
+                    onSelect = { vm.onSelectTab(it == 1) },
                 )
                 Card(spacing = 14.dp) {
                     Text(
@@ -181,6 +207,15 @@ fun LoginScreen(
                     )
                     notice?.let { FormError(it) }
                     state.error?.let { FormError(it) }
+                    if (state.wrongTab) {
+                        KButton(
+                            if (staffTab) AppText.authVeliGirisineGec() else AppText.authPersonelGirisineGec(),
+                            onClick = vm::switchToOtherTab,
+                            kind = ButtonKind.Secondary,
+                            small = true,
+                            fill = true,
+                        )
+                    }
                     KButton(AppText.authGirisYap(), onClick = submit, fill = true, enabled = state.canSubmit, loading = state.busy)
                 }
                 if (container.config.isLocalServer) {

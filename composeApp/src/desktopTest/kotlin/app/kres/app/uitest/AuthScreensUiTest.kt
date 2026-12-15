@@ -24,6 +24,9 @@ import app.kres.shared.model.AuthResponse
 import app.kres.shared.model.ErrorResponse
 import app.kres.shared.model.InvitePreviewResponse
 import app.kres.shared.model.InvitedChild
+import app.kres.shared.model.LoginAudience
+import app.kres.shared.model.LoginRequest
+import io.ktor.http.content.TextContent
 import app.kres.shared.model.MeResponse
 import app.kres.shared.model.Role
 import io.ktor.client.engine.mock.MockEngine
@@ -115,6 +118,46 @@ class AuthScreensUiTest {
         waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText("E-posta ya da şifre hatalı")).fetchSemanticsNodes().isNotEmpty() }
         onNodeWithText(AppText.authGirisYap()).assertIsEnabled()
         assertTrue(container.session.state.value !is SessionState.SignedIn)
+    }
+
+    @Test
+    fun wrongLoginTabShowsMessageAndSwitchesTabKeepingEmail() = runComposeUiTest {
+        val audiences = CopyOnWriteArrayList<String>()
+        val container = container { request ->
+            when (request.url.encodedPath) {
+                "/api/auth/login" -> {
+                    val body = json.decodeFromString(LoginRequest.serializer(), (request.body as TextContent).text)
+                    audiences += body.audience.toString()
+                    if (body.audience == LoginAudience.STAFF) HttpStatusCode.OK to json.encodeToString(AuthResponse.serializer(), authResponse)
+                    else HttpStatusCode.Forbidden to json.encodeToString(
+                        ErrorResponse.serializer(),
+                        ErrorResponse("wrong_login_tab", "Bu hesap personel hesabı. Lütfen Personel girişini kullanın."),
+                    )
+                }
+                "/api/me" -> HttpStatusCode.OK to json.encodeToString(MeResponse.serializer(), me)
+                else -> notFound()
+            }
+        }
+        setContent { TestHost { LoginScreen(container, title = "Kreş", logoUrl = null, onInvite = {}) } }
+
+        // Veli sekmesi (varsayılan) personel hesabını reddeder: mesaj ve "Personel girişine geç" görünür.
+        onNodeWithText(AppText.authEPosta()).performTextInput("elif@papatya.test")
+        onNodeWithText(AppText.authSifre()).performTextInput("sifre1234")
+        onNodeWithText(AppText.authGirisYap()).performClick()
+        waitUntil(timeoutMillis = 5_000) { onAllNodes(hasText(AppText.authPersonelHesabi())).fetchSemanticsNodes().isNotEmpty() }
+        assertEquals(listOf("GUARDIAN"), audiences.toList())
+        assertTrue(container.session.state.value !is SessionState.SignedIn)
+
+        // Tek dokunuşla personel sekmesine geçilir; e-posta korunur, hata silinir.
+        onNodeWithText(AppText.authPersonelGirisineGec()).performClick()
+        onNodeWithText(AppText.authPersonelGirisAciklama()).assertIsDisplayed()
+        onNodeWithText("elif@papatya.test").assertIsDisplayed()
+        assertTrue(onAllNodes(hasText(AppText.authPersonelHesabi())).fetchSemanticsNodes().isEmpty())
+        assertTrue(onAllNodes(hasText(AppText.authPersonelGirisineGec())).fetchSemanticsNodes().isEmpty())
+
+        onNodeWithText(AppText.authGirisYap()).assertIsEnabled().performClick()
+        waitUntil(timeoutMillis = 5_000) { container.session.state.value is SessionState.SignedIn }
+        assertEquals(listOf("GUARDIAN", "STAFF"), audiences.toList())
     }
 
     @Test

@@ -7,6 +7,7 @@ import app.kres.shared.model.BrandingDto
 import app.kres.shared.model.DecideConsentRequest
 import app.kres.shared.model.InvitePreviewResponse
 import app.kres.shared.model.LegalDocumentDto
+import app.kres.shared.model.LoginAudience
 import app.kres.shared.model.LoginRequest
 import app.kres.shared.model.MeResponse
 import app.kres.shared.model.OkResponse
@@ -31,7 +32,8 @@ import app.kres.shared.model.StartEmailChangeRequest
  */
 
 interface AuthRepository {
-    suspend fun login(email: String, password: String): AuthResponse
+    /** [audience]: giriş sekmesi; sunucu yalnız ona uyan bağlamı açar, uymazsa 403 `wrong_login_tab`. */
+    suspend fun login(email: String, password: String, audience: LoginAudience? = null): AuthResponse
     suspend fun previewInvite(code: String): InvitePreviewResponse
     suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse
     suspend fun me(): MeResponse
@@ -68,8 +70,8 @@ interface AuthRepository {
 }
 
 class RemoteAuthRepository(private val api: ApiClient) : AuthRepository {
-    override suspend fun login(email: String, password: String) =
-        api.send(Api.login, LoginRequest(email.trim(), password))
+    override suspend fun login(email: String, password: String, audience: LoginAudience?) =
+        api.send(Api.login, LoginRequest(email.trim(), password, audience = audience))
 
     override suspend fun previewInvite(code: String) =
         api.get(Api.invitePreview, path = mapOf("code" to code.trim()))

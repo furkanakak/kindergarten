@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 class SessionManagerTest {
     /** `me()` cevabını testin belirlediği sahte oturum kaynağı. */
     private class FakeAuth(var me: () -> MeResponse) : AuthRepository {
-        override suspend fun login(email: String, password: String) =
+        override suspend fun login(email: String, password: String, audience: app.kres.shared.model.LoginAudience?) =
             AuthResponse("yeni-token", Instant.fromEpochSeconds(0), me().user)
         override suspend fun previewInvite(code: String): InvitePreviewResponse = error("kullanılmıyor")
         override suspend fun redeemInvite(request: RedeemInviteRequest): AuthResponse = error("kullanılmıyor")
