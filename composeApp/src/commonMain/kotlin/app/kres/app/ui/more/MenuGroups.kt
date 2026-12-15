@@ -10,7 +10,6 @@ import app.kres.app.ui.main.EventsRoute
 import app.kres.app.ui.main.FeesAdminRoute
 import app.kres.app.ui.main.MealListRoute
 import app.kres.app.ui.main.MessagesRoute
-import app.kres.app.ui.main.NotificationsRoute
 import app.kres.app.ui.main.OwnFeesRoute
 import app.kres.app.ui.main.ParentsRoute
 import app.kres.app.ui.main.PollsRoute
@@ -21,7 +20,7 @@ import app.kres.shared.i18n.AppText
 
 /** Menüdeki öğeler. Her modül tek bir grupta, bir kez durur (bkz. [menuGroupsFor]). */
 enum class MenuItem {
-    ANNOUNCEMENTS, MESSAGES, POLLS, NOTIFICATIONS,
+    ANNOUNCEMENTS, MESSAGES, POLLS,
     MEAL_LIST, EVENTS,
     CHILDREN, PARENTS,
     VACCINATIONS, OWN_FEES,
@@ -34,7 +33,7 @@ data class MenuGroup(val title: String, val items: List<MenuItem>)
 
 /**
  * Menü grupları (onaylanan akış). Menü ana sayfanın kartlarını (devam, yemek, ilaç, teslim, yoklama) tekrar etmez;
- * bildirimler velide alt sekmededir. Yönetim grubu yetkiye göre görünür; boş grup gösterilmez.
+ * bildirimler velide alt sekmededir, kurum tarafının (personel) bildirim alanı yok. Yönetim grubu yetkiye göre görünür; boş grup gösterilmez.
  *
  * Veli: İletişim · Planlama · <çocuk adı> · Hesap. Kurum: İletişim · Planlama · Kayıtlar · Yönetim · Hesap.
  */
@@ -61,8 +60,6 @@ fun menuGroupsFor(access: Access): List<MenuGroup> {
                 if (access.showAnnouncements) add(MenuItem.ANNOUNCEMENTS)
                 if (access.showMessages) add(MenuItem.MESSAGES)
                 if (access.showPolls) add(MenuItem.POLLS)
-                // Personelin alt menüsünde bildirim sekmesi yok: bildirimler burada.
-                add(MenuItem.NOTIFICATIONS)
             }),
             MenuGroup(AppText.akisPlanlama(), buildList {
                 if (access.showMenu) add(MenuItem.MEAL_LIST)
@@ -87,7 +84,6 @@ internal fun MenuItem.icon(): KI = when (this) {
     MenuItem.ANNOUNCEMENTS -> KI.Ann
     MenuItem.MESSAGES -> KI.Msg
     MenuItem.POLLS -> KI.Poll
-    MenuItem.NOTIFICATIONS -> KI.Bell
     MenuItem.MEAL_LIST -> KI.Meal
     MenuItem.EVENTS -> KI.Cal
     MenuItem.CHILDREN -> KI.Child
@@ -104,7 +100,6 @@ internal fun MenuItem.label(): String = when (this) {
     MenuItem.ANNOUNCEMENTS -> AppText.feedDuyurular()
     MenuItem.MESSAGES -> AppText.commonMesajlar()
     MenuItem.POLLS -> AppText.commonAnketler()
-    MenuItem.NOTIFICATIONS -> AppText.commonBildirimler()
     MenuItem.MEAL_LIST -> AppText.calendarYemekListesi()
     MenuItem.EVENTS -> AppText.akisEtkinlikTakvimi()
     MenuItem.CHILDREN -> AppText.akisCocuklar()
@@ -122,7 +117,6 @@ internal fun MenuItem.route(): Any = when (this) {
     MenuItem.ANNOUNCEMENTS -> AnnouncementsRoute
     MenuItem.MESSAGES -> MessagesRoute
     MenuItem.POLLS -> PollsRoute
-    MenuItem.NOTIFICATIONS -> NotificationsRoute
     MenuItem.MEAL_LIST -> MealListRoute
     MenuItem.EVENTS -> EventsRoute()
     MenuItem.CHILDREN -> ChildrenRoute

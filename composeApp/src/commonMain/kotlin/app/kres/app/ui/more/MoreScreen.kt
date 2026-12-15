@@ -76,8 +76,7 @@ fun MoreScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Uni
                         group.items.chunked(3).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 row.forEach { item ->
-                                    val badge = if (item == MenuItem.NOTIFICATIONS) me.unreadNotifications else 0
-                                    ModuleTile(item.icon(), item.label(), { onNavigate(item.route()) }, Modifier.weight(1f), badge = badge)
+                                    ModuleTile(item.icon(), item.label(), { onNavigate(item.route()) }, Modifier.weight(1f))
                                 }
                                 repeat(3 - row.size) { Box(Modifier.weight(1f)) }
                             }

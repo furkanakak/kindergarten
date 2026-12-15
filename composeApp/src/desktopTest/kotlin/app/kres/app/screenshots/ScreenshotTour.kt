@@ -30,7 +30,6 @@ import app.kres.app.ui.main.ChildVaccinationsRoute
 import app.kres.app.ui.main.ConversationRoute
 import app.kres.app.ui.main.FeesAdminRoute
 import app.kres.app.ui.main.MessagesRoute
-import app.kres.app.ui.main.NotificationsRoute
 import app.kres.app.ui.main.OwnFeesRoute
 import app.kres.app.ui.main.PollsRoute
 import app.kres.app.ui.main.PrivacyRoute
@@ -129,7 +128,6 @@ class ScreenshotTour {
             add(SubScreen("mesajlar", "Mesajlar", MessagesRoute))
             container.messagesRepository.threads().firstOrNull()?.let { add(SubScreen("konusma", "Mesaj: konuşma", ConversationRoute(it.id, it.titleFor(access)))) }
         }
-        if (!access.isGuardian) add(SubScreen("bildirimler", "Bildirimler", NotificationsRoute))
         if (access.isGuardian && access.showChildToday) {
             add(SubScreen("devam", "Devam", ChildAttendanceRoute))
             add(SubScreen("gunluk-rapor", "Günlük rapor", ChildReportRoute))

@@ -24,8 +24,6 @@ class MenuGroupsTest {
         assertEquals(listOf(MenuItem.EVENTS), groups[1].items)
         assertEquals(listOf(MenuItem.VACCINATIONS, MenuItem.OWN_FEES), groups[2].items)
         assertEquals(listOf(MenuItem.MY_CHILDREN, MenuItem.PROFILE, MenuItem.SETTINGS), groups[3].items)
-        // Bildirimler velide alt sekmede: menüde tekrar edilmez.
-        assertFalse(MenuItem.NOTIFICATIONS in items(access))
     }
 
     @Test

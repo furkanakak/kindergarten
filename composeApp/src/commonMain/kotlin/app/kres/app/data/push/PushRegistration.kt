@@ -29,7 +29,9 @@ fun interface DeviceRegistrar {
 }
 
 /**
- * Her oturum açılışında cihazı sunucuya kaydeder. Sunucu aynı token'ı tek kayıtta tutar; kayıt başarısız olursa
+ * Her oturum açılışında cihazı sunucuya kaydeder. Anlık bildirim yalnızca veliye gider (kurum tarafının bildirim alanı
+ * yok); bu yüzden veli bağlamı olmayan (yalnızca personel) hesap cihaz kaydetmez. Hem veli hem personel olan hesap
+ * kaydeder: cihaz hesabındır, sunucu yalnızca veli üyeliklerinin bildirimini gönderir. Sunucu aynı token'ı tek kayıtta tutar; kayıt başarısız olursa
  * uygulama etkilenmez, bir sonraki açılışta yeniden denenir.
  */
 class PushRegistration(
@@ -40,7 +42,7 @@ class PushRegistration(
         scope.launch {
             session.filterIsInstance<SessionState.SignedIn>()
                 .distinctUntilChangedBy { it.access.me.user.id }
-                .collect { registerOnce() }
+                .collect { if (it.access.hasGuardianContext) registerOnce() }
         }
     }
 
