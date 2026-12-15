@@ -6,6 +6,7 @@ import app.kres.app.ui.design.NavItem
 import app.kres.app.ui.design.FloatingNavBar
 import app.kres.app.ui.design.FloatingNavBarHeight
 import app.kres.app.ui.design.LocalBottomBarInset
+import app.kres.app.ui.design.LocalStartBarInset
 import app.kres.app.ui.more.LanguageScreen
 import app.kres.app.ui.common.AddActionOwners
 import app.kres.app.ui.common.LocalAddActionOwners
@@ -316,11 +317,16 @@ fun MainShell(container: AppContainer, access: Access) {
             val wide = maxWidth >= 840.dp
             val showNavigation = currentTab != null && tabs.size > 1
             if (wide) {
-                Row(Modifier.fillMaxSize()) {
+                // Sol menü, telefondaki alt menü gibi içeriğin üstünde yüzer: başlığın zemini ve bulutları menünün
+                // arkasından pencerenin kenarına kadar uzanır (telefondaki Şeker Bulut zeminiyle aynı); sayfalar
+                // yazı ve içeriği LocalStartBarInset kadar içeriden başlatır.
+                Box(Modifier.fillMaxSize()) {
+                    CompositionLocalProvider(LocalStartBarInset provides if (showNavigation) SideRailWidth else 0.dp) {
+                        pickedContent(Modifier.fillMaxSize())
+                    }
                     if (showNavigation) {
                         SideRail(tabs, currentTab, onTabSelected, onQuick = { quickOpen = true }.takeIf { showQuick })
                     }
-                    pickedContent(Modifier.weight(1f))
                 }
             } else {
                 // Cam alt menü içeriğin üstünde yüzer; sayfalar LocalBottomBarInset kadar alttan boşluk bırakır.
@@ -416,6 +422,9 @@ private fun QuickButton(q: Quick, modifier: Modifier, onClick: () -> Unit) {
 /** Sol menünün ilk sekmesinin üst boşluğu ve bir sekmenin en küçük yüksekliği (ekran görüntüsü turu da kullanır). */
 internal val SIDE_RAIL_TOP = 8.dp
 internal val SIDE_RAIL_ITEM = 76.dp
+
+/** Sol menünün kapladığı genişlik: 16 kenar boşluğu + 84 menü. */
+private val SideRailWidth = 100.dp
 
 /** Geniş ekranın sol menüsü: aynı cam yüzey, dikey; seçili sekmenin ikonu marka tonunda yuvarlakta. */
 @Composable

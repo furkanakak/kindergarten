@@ -59,6 +59,12 @@ val NavFabHeight: Dp = 64.dp
 val LocalBottomBarInset = staticCompositionLocalOf { 0.dp }
 
 /**
+ * Geniş ekranda soldaki yüzen menünün kapladığı genişlik; menü yoksa sıfır. Telefondaki alt menü gibi menü içeriğin
+ * üstünde yüzer: sayfanın zemini ve bulutlu başlığı pencerenin kenarına kadar uzanır, yazı ve içerik bu kadar içeriden başlar.
+ */
+val LocalStartBarInset = staticCompositionLocalOf { 0.dp }
+
+/**
  * Şeker Bulut alt menüsü (revizyon 2): ekranın altında yüzen 58 yüksekliğinde cam hap; yazı yok, seçili olmayan ikonlar
  * soluk. Seçili sekmenin arkasında içi boş cam küre kayar, kayarken ezilip esner (`sqm`); seçilen ikon jöle gibi zıplar.
  */
