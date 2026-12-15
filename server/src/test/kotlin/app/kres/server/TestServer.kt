@@ -39,7 +39,9 @@ object TestServer {
             mapOf(
                 "APP_ENV" to "local",
                 "LOCAL_DATA_DIR" to dir.toString(),
-                "EMBEDDED_DB_PORT" to "54339", // Yerelde çalışan sunucuyla (54329) çakışmasın.
+                // Boş bir port: yerelde çalışan sunucuyla (54329) ve aynı anda başka bir çalışma kopyasında koşan
+                // testlerle çakışmasın (sabit port, iki test sürecini aynı veritabanına bağlıyordu).
+                "EMBEDDED_DB_PORT" to java.net.ServerSocket(0).use { it.localPort }.toString(),
                 // Testler aynı adresten yüzlerce giriş yapar; sınır kendi testinde ayrı sunucuyla denenir (RateLimitTest).
                 "RATE_LIMIT_ENABLED" to "false",
                 // İletişim formu sınırı RATE_LIMIT_ENABLED'dan bağımsızdır; kendi testinde ayrı sunucuyla denenir (ContactRequestsTest).
