@@ -75,14 +75,14 @@ typealias Handler<Req, Res> = suspend ApiCall<Req>.() -> Res
  * yanıt kodlama burada yapılır. Böylece her özellik dosyası yalnızca kendi iş mantığını yazar.
  */
 class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter, private val trustedProxies: Set<String> = emptySet()) {
-    private class Entry(val endpoint: Endpoint<*, *>, val handler: Handler<Any, Any>)
+    private class Entry(val endpoint: Endpoint<*, *>, val handler: Handler<Any, Any?>)
 
     private val entries = LinkedHashMap<Endpoint<*, *>, Entry>()
 
     @Suppress("UNCHECKED_CAST")
-    fun <Req : Any, Res : Any> handle(endpoint: Endpoint<Req, Res>, handler: Handler<Req, Res>) {
+    fun <Req : Any, Res> handle(endpoint: Endpoint<Req, Res>, handler: Handler<Req, Res>) {
         check(endpoint !in entries) { "${endpoint.method} ${endpoint.path} iki kez tanımlandı" }
-        entries[endpoint] = Entry(endpoint, handler as Handler<Any, Any>)
+        entries[endpoint] = Entry(endpoint, handler as Handler<Any, Any?>)
     }
 
     /** Sözleşmedeki her uç noktanın bir işleyicisi olmalı; eksik varsa sunucu açılmaz. */
@@ -99,7 +99,7 @@ class ApiRegistry(private val clock: AppClock, private val limiter: RateLimiter,
 
     @Suppress("UNCHECKED_CAST")
     private fun Route.mount(entry: Entry) {
-        val ep = entry.endpoint as Endpoint<Any, Any>
+        val ep = entry.endpoint as Endpoint<Any, Any?>
         route(ep.path, ep.method.toKtor()) {
             handle {
                 val principal = call.principal<AuthPrincipal>()

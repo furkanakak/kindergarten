@@ -3,6 +3,7 @@ package app.kres.server
 import app.kres.server.core.MaintenanceJob
 import app.kres.server.db.*
 import app.kres.server.seed.DemoData
+import io.ktor.client.statement.bodyAsText
 import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.serialization.json.*
@@ -19,6 +20,12 @@ class ChildCareTest {
     private fun JsonElement.str(key: String) = jsonObject.getValue(key).jsonPrimitive.content
     private fun JsonElement.optStr(key: String) = jsonObject[key]?.takeIf { it !is JsonNull }?.jsonPrimitive?.content
     private val JsonElement.arr get() = jsonArray
+
+    /**
+     * Başka çocuğun velisi (veli2) çocuğu göremez: 404. veli2'nin KVKK onayını AuthorizationTest verir; test sırası
+     * değişip henüz onaylamadıysa istek daha önce 403 consent_required ile reddedilir. İkisi de "erişemez" demektir.
+     */
+    private fun assertStrangerBlocked(status: Int) = assertTrue(status == 404 || status == 403, "beklenen 404 (ya da onaysız 403), gelen $status")
 
     private suspend fun ApiClient.defne(veli: String): JsonElement =
         json(get("/api/me", veli)).jsonObject.getValue("children").arr.first { it.str("firstName") == "Defne" }
@@ -52,7 +59,7 @@ class ChildCareTest {
 
         assertEquals(403, get("/api/participants/$id/health-card", login("muhasebe@papatya.test")).status.value)
         assertEquals(403, get("/api/participants/$id/health-card", login("servis@papatya.test")).status.value)
-        assertEquals(404, get("/api/participants/$id/health-card", login("veli2@papatya.test")).status.value)
+        assertStrangerBlocked(get("/api/participants/$id/health-card", login("veli2@papatya.test")).status.value)
     }
 
     @Test
@@ -112,7 +119,84 @@ class ChildCareTest {
         assertTrue(json(get("/api/participants/$id/pickup-people", veli)).arr.none { it.str("id") == personId })
         assertTrue(json(get("/api/participants/$id/handovers", veli)).arr.any { it.optStr("personName") == "Hasan Demir" })
         // Başka veli dokunamaz.
-        assertEquals(404, send("POST", "/api/participants/$id/pickup-people", login("veli2@papatya.test"), """{"name":"X","relation":"Y"}""").status.value)
+        assertStrangerBlocked(send("POST", "/api/participants/$id/pickup-people", login("veli2@papatya.test"), """{"name":"X","relation":"Y"}""").status.value)
+    }
+
+    // ---------- Velinin bugünkü teslim planı ----------
+
+    @Test
+    fun `veli bugunku teslim planini kaydeder ve uzerine yazar, ogretmen sinif listesinde gorur`() = TestServer.run {
+        val veli = login("veli@papatya.test")
+        val child = defne(veli)
+        val id = child.str("id")
+        val group = child.str("groupId")
+
+        // Planı olmayan çocuk (velinin öbür çocuğu): null döner.
+        val sibling = json(get("/api/me", veli)).jsonObject.getValue("children").arr.first { it.str("firstName") != "Defne" }.str("id")
+        assertEquals("null", get("/api/participants/$sibling/pickup-plan", veli).bodyAsText().trim())
+
+        val mother = send("PUT", "/api/participants/$id/pickup-plan", veli, """{"who":"MOTHER","personName":"Yok sayılır"}""")
+        assertEquals(200, mother.status.value, mother.toString())
+        assertEquals("MOTHER", json(mother).str("who"))
+        assertNull(json(mother).optStr("personName"))
+        assertEquals("Ayşe Çelik", json(mother).str("setByName"))
+
+        // Aynı gün yeniden seçilince üzerine yazılır (gün başına tek kayıt).
+        val other = json(send("PUT", "/api/participants/$id/pickup-plan", veli, """{"who":"OTHER","personName":"  Fatma Demir ","relation":"Teyze"}"""))
+        assertEquals("OTHER", other.str("who"))
+        assertEquals("Fatma Demir", other.str("personName"))
+        assertEquals("Teyze", other.str("relation"))
+        val read = json(get("/api/participants/$id/pickup-plan", veli))
+        assertEquals("OTHER", read.str("who"))
+        assertEquals(read.str("date"), other.str("date"))
+        // Başka biri: ad ve yakınlık isteğe bağlı.
+        assertEquals(200, send("PUT", "/api/participants/$id/pickup-plan", veli, """{"who":"OTHER"}""").status.value)
+        assertEquals(200, send("PUT", "/api/participants/$id/pickup-plan", veli, """{"who":"FATHER"}""").status.value)
+
+        // Çocuğun gününde de görünür.
+        assertEquals("FATHER", json(get("/api/participants/$id/today", veli)).jsonObject.getValue("pickupPlan").str("who"))
+
+        // Sınıfın öğretmeni sınıf listesinde ve çocuk üzerinden okur; yalnız veli yazar.
+        val elif = login("elif@papatya.test")
+        val plans = json(get("/api/groups/$group/pickup-plans", elif)).arr
+        assertEquals(listOf("FATHER"), plans.filter { it.str("participantId") == id }.map { it.str("who") })
+        assertEquals("FATHER", json(get("/api/participants/$id/pickup-plan", elif)).str("who"))
+        assertEquals(403, send("PUT", "/api/participants/$id/pickup-plan", elif, """{"who":"MOTHER"}""").status.value)
+    }
+
+    @Test
+    fun `teslim planini baska veli ve kapsam disi personel goremez`() = TestServer.run {
+        val veli = login("veli@papatya.test")
+        val child = defne(veli)
+        val id = child.str("id")
+        val group = child.str("groupId")
+        assertEquals(200, send("PUT", "/api/participants/$id/pickup-plan", veli, """{"who":"MOTHER"}""").status.value)
+
+        // Başka çocuğun velisi: çocuğun varlığı da sızmaz.
+        val veli2 = login("veli2@papatya.test")
+        assertStrangerBlocked(send("PUT", "/api/participants/$id/pickup-plan", veli2, """{"who":"FATHER"}""").status.value)
+        assertStrangerBlocked(get("/api/participants/$id/pickup-plan", veli2).status.value)
+        // Veli sınıf listesini hiç çağıramaz.
+        assertEquals(403, get("/api/groups/$group/pickup-plans", veli).status.value)
+
+        // Teslim modülü kapalı personel (yalnız muhasebe) okuyamaz.
+        assertEquals(403, get("/api/groups/$group/pickup-plans", login("muhasebe@papatya.test")).status.value)
+        // Başka kurumun müdürü: grup ve çocuk bulunmaz (paketinde teslim modülü kapalıysa daha önce 403 alır).
+        val lale = login("mudur@lale.test")
+        for (path in listOf("/api/groups/$group/pickup-plans", "/api/participants/$id/pickup-plan")) {
+            val status = get(path, lale).status.value
+            assertTrue(status == 404 || status == 403, "$path: $status")
+        }
+        // Servis yalnızca rotasındaki çocukları görür: sınıf listesinde başka çocuğun planı yoktur, rotası dışındaki
+        // çocuğun planı açılmaz.
+        val servis = login("servis@papatya.test")
+        val route = json(get("/api/groups/$group/participants", servis)).arr.map { it.str("id") }.toSet()
+        val plans = json(get("/api/groups/$group/pickup-plans", servis)).arr.map { it.str("participantId") }
+        assertTrue(route.containsAll(plans), "servis rotası dışındaki planı gördü: $plans / $route")
+        if (id in route) assertTrue(id in plans) else assertFalse(id in plans)
+        val everyone = json(get("/api/groups/$group/participants", login("mudur@papatya.test"))).arr.map { it.str("id") }
+        val outside = everyone.first { it !in route }
+        assertEquals(404, get("/api/participants/$outside/pickup-plan", servis).status.value)
     }
 
     // ---------- Uyku ----------

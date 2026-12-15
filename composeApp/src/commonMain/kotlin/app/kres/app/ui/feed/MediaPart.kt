@@ -34,12 +34,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
+import kotlinx.datetime.toLocalDateTime
+import app.kres.app.ui.design.Tile
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.data.repository.MediaRepository
 import app.kres.app.data.repository.PickedFile
 import app.kres.app.session.Access
 import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
+import app.kres.app.ui.design.motion.motionItem
+import app.kres.app.ui.design.motion.rememberArrivals
+import app.kres.app.ui.design.motion.rememberIsNew
+import app.kres.app.ui.design.motion.springInFromTop
 import app.kres.app.ui.common.ErrorState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
@@ -93,6 +99,8 @@ class MediaFeedViewModel(
         val draftChildren: LoadState<List<ParticipantDto>> = LoadState.Loading,
         val uploading: Boolean = false,
         val message: String? = null,
+        /** Çekip yenile sürüyor: liste ekranda kalır. */
+        val pullRefreshing: Boolean = false,
     ) {
         val hasMore: Boolean get() = nextCursor != null
     }
@@ -112,6 +120,18 @@ class MediaFeedViewModel(
     fun refresh() {
         _state.update { it.copy(items = emptyList(), nextCursor = null, firstPageError = null) }
         loadMore(first = true)
+    }
+
+    /** Çekip yenile: liste görünür kalır; ilk sayfa gelince yerine konur (yeni fotoğraflar başta). */
+    fun pullRefresh() {
+        val s = _state.value
+        if (s.pullRefreshing || s.loading) return
+        _state.update { it.copy(pullRefreshing = true) }
+        viewModelScope.launch {
+            attempt { media.page(s.groupId, null) }
+                .onSuccess { page -> _state.update { it.copy(items = page.items, nextCursor = page.nextCursor, firstPageError = null, pullRefreshing = false) } }
+                .onFailure { e -> _state.update { it.copy(pullRefreshing = false, message = e.userMessage()) } }
+        }
     }
 
     /** Listenin sonuna gelindiğinde bir sonraki sayfayı ister. */
@@ -176,6 +196,9 @@ internal fun MediaPart(
     onOpenMedia: (MediaDto) -> Unit,
     setFab: (FeedFab?) -> Unit,
     showMessage: (String) -> Unit,
+    albums: Boolean = false,
+    album: String? = null,
+    onAlbum: (String?) -> Unit = {},
 ) {
     val vm = viewModel { MediaFeedViewModel(container.mediaRepository, container.classroomRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -193,6 +216,8 @@ internal fun MediaPart(
         onDispose { setFab(null) }
     }
 
+    // Açıkken gelen fotoğraf (yükleme ya da yenileme) üstten yaylanarak girer; ilk sayfa yüklenirken hiçbiri yeni sayılmaz.
+    val arrivals = rememberArrivals(if (state.loading && state.items.isEmpty()) null else state.items.map { it.id })
     val error = state.firstPageError
     if (error != null) {
         ErrorState(error, onRetry = vm::refresh, modifier = Modifier.padding(top = padding.calculateTopPadding()))
@@ -214,8 +239,33 @@ internal fun MediaPart(
                     }
                 }
             }
-            items(state.items, key = { it.id }) { item ->
-                MediaPost(item, access, onOpen = { onOpenMedia(item) })
+            // Albümler: yüklenen gönderiler aya göre gruplanır (sunucuda albüm yok; kaydırdıkça eski aylar gelir).
+            val zone = access.timeZone
+            fun MediaDto.monthKey() = createdAt.toLocalDateTime(zone).let { "${it.year}-${it.monthNumber.toString().padStart(2, '0')}" }
+            if (albums && album == null) {
+                val months = state.items.groupBy { it.monthKey() }
+                items(months.keys.toList(), key = { "album/$it" }) { key ->
+                    val list = months.getValue(key)
+                    val (y, m) = key.split("-").map { it.toInt() }
+                    Tile(
+                        Format.month(y, m),
+                        icon = KI.Gal,
+                        subtitle = AppText.akisMedyaSayisi(list.size),
+                        onClick = { onAlbum(key) },
+                    )
+                }
+            } else {
+                if (album != null) {
+                    item(key = "album-head") {
+                        val (y, m) = album.split("-").map { it.toInt() }
+                        ChipRow { KChip(Format.month(y, m), selected = true, icon = KI.Gal, onClick = { onAlbum(null) }) }
+                    }
+                }
+                val shown = if (album == null) state.items else state.items.filter { it.monthKey() == album }
+                items(shown, key = { it.id }) { item ->
+                    val fresh = arrivals.rememberIsNew(item.id)
+                    MediaPost(item, access, onOpen = { onOpenMedia(item) }, modifier = motionItem().springInFromTop(fresh))
+                }
             }
             item {
                 when {
@@ -257,9 +307,9 @@ internal fun MediaPart(
  * düğmesi), altta etiketlenen çocuklar. Görsele dokununca tam ekran açılır.
  */
 @Composable
-private fun MediaPost(item: MediaDto, access: Access, onOpen: () -> Unit) {
+private fun MediaPost(item: MediaDto, access: Access, onOpen: () -> Unit, modifier: Modifier = Modifier) {
     val t = LocalSekerBulut.current
-    Card(padding = PaddingValues(0.dp), spacing = 0.dp) {
+    Card(modifier, padding = PaddingValues(0.dp), spacing = 0.dp) {
         Row(
             Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,

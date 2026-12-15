@@ -28,6 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.testTag
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.shape.CircleShape
@@ -76,7 +78,20 @@ import app.kres.app.session.Access
 import app.kres.app.session.SessionState
 import app.kres.app.ui.calendar.CalendarScreen
 import app.kres.app.ui.calendar.MealListScreen
-import app.kres.app.ui.classroom.ClassroomScreen
+import app.kres.app.ui.classroom.ClassTopicScreen
+import app.kres.app.ui.classroom.LocalClassChoice
+import app.kres.app.ui.classroom.ClassChoice
+import app.kres.app.session.ClassroomSection
+import app.kres.app.ui.feed.AnnouncementsScreen
+import app.kres.app.ui.more.ChildrenScreen
+import app.kres.app.ui.more.MyChildrenScreen
+import app.kres.app.ui.more.ProfileScreen
+import app.kres.app.ui.more.SettingsScreen
+import app.kres.app.ui.more.ThemeScreen
+import app.kres.app.ui.today.ChildAttendanceScreen
+import app.kres.app.ui.today.ChildPickupScreen
+import app.kres.app.ui.today.ChildReportScreen
+import app.kres.app.ui.today.StaffTodayScreen
 import app.kres.app.ui.consent.ConsentScreen
 import app.kres.app.ui.feed.FeedScreen
 import app.kres.app.ui.fees.FeeChargesScreen
@@ -107,11 +122,11 @@ import kotlin.reflect.KClass
 
 /** Alt sekmeler. Hangilerinin görüneceği [tabsFor] içinde kullanıcının erişimine göre seçilir. */
 enum class Tab(private val text: TextKey, val icon: KI, val route: Any) {
-    TODAY(AppText.commonBugun, KI.Home, TodayRoute),
-    CLASSROOM(AppText.mainSinif, KI.Att, ClassroomRoute),
-    FEES(AppText.commonAidat, KI.Fee, FeesAdminRoute),
+    HOME(AppText.akisAnaSayfa, KI.Home, TodayRoute),
+    TODAY(AppText.commonBugun, KI.Home, StaffTodayRoute),
+    ATTENDANCE(AppText.classroomYoklama, KI.Att, AttendanceRoute),
     FEED(AppText.feedAkis, KI.Feed, FeedRoute),
-    CALENDAR(AppText.calendarTakvim, KI.Cal, CalendarRoute),
+    NOTIFICATIONS(AppText.akisBildirim, KI.Bell, NotificationsRoute),
     MORE(AppText.moreMenu, KI.Menu, MoreRoute),
     ;
 
@@ -120,19 +135,20 @@ enum class Tab(private val text: TextKey, val icon: KI, val route: Any) {
 }
 
 /**
- * Veli: Bugün · Akış · Takvim · Daha
- * Öğretmen / yönetici / servis: Sınıf · Akış · Takvim · Daha
- * Yalnızca aidat izni olan personel (muhasebe): Aidat · Akış · Takvim · Daha
- * Kapalı modüllerin sekmesi görünmez.
+ * Veli: Ana sayfa · Akış · Bildirim · Menü
+ * Kurum (öğretmen, müdür, servis, muhasebe): Bugün · Yoklama · Akış · Menü
+ * Kişinin açamadığı modülün sekmesi görünmez (ör. yoklama izni olmayan muhasebede Yoklama, medya kapalıysa Akış).
  */
 fun tabsFor(access: Access): List<Tab> = buildList {
-    if (access.showChildToday) add(Tab.TODAY)
-    // Muhasebenin asıl işi aidat: sekmesi başta durur. Müdür ve öğretmen aidata "Daha fazla"dan ulaşır.
-    val feesFirst = !access.isGuardian && access.role !in AccessRules.CLASSROOM && access.showFeesAdmin
-    if (feesFirst) add(Tab.FEES)
-    if (access.showClassroom) add(Tab.CLASSROOM)
-    if (access.showFeed) add(Tab.FEED)
-    if (access.showCalendar) add(Tab.CALENDAR)
+    if (access.isGuardian) {
+        if (access.showChildToday) add(Tab.HOME)
+        if (access.showMedia) add(Tab.FEED)
+        add(Tab.NOTIFICATIONS)
+    } else {
+        add(Tab.TODAY)
+        if (access.showAttendanceTab) add(Tab.ATTENDANCE)
+        if (access.showMedia) add(Tab.FEED)
+    }
     add(Tab.MORE)
 }
 
@@ -150,6 +166,11 @@ fun MainShell(container: AppContainer, access: Access) {
     val onTabSelected: (Tab) -> Unit = { tab -> navController.navigateToTab(tab) }
     val back: () -> Unit = { navController.popBackStack() }
     val openMedia: (MediaDto) -> Unit = { navController.navigate(it.toViewerRoute(access.timeZone)) }
+    // Bir hedef sekmeyse sekmeye geçilir (yığın büyümez), değilse sayfa açılır.
+    val go: (Any) -> Unit = { route ->
+        val tab = tabs.firstOrNull { it.route == route }
+        if (tab != null) onTabSelected(tab) else navController.navigate(route)
+    }
 
     // Ekran dışından gelen gezinme istekleri (bildirime dokunma, derin bağlantı); bkz. AppNavigator.
     LaunchedEffect(navController) {
@@ -161,26 +182,30 @@ fun MainShell(container: AppContainer, access: Access) {
 
     val content = @Composable { modifier: Modifier ->
         NavHost(navController, startDestination = tabs.first().route, modifier = modifier) {
-            composable<TodayRoute> {
-                TodayScreen(
-                    container,
-                    access,
-                    onOpenMedia = openMedia,
-                    onNavigate = { route -> tabs.firstOrNull { it.route == route }?.let(onTabSelected) ?: navController.navigate(route) },
-                )
+            composable<TodayRoute> { TodayScreen(container, access, onNavigate = go) }
+            composable<StaffTodayRoute> { StaffTodayScreen(container, access, onNavigate = go) }
+            composable<AttendanceRoute> { ClassTopicScreen(container, access, ClassroomSection.ATTENDANCE, onBack = null) }
+            composable<ClassTopicRoute> { entry ->
+                ClassTopicScreen(container, access, ClassroomSection.valueOf(entry.toRoute<ClassTopicRoute>().section), onBack = back)
             }
-            composable<ClassroomRoute> { ClassroomScreen(container, access) }
+            composable<ChildAttendanceRoute> { ChildAttendanceScreen(container, access, onBack = back) }
+            composable<ChildReportRoute> { ChildReportScreen(container, access, onBack = back, onOpenMealList = { navController.navigate(MealListRoute) }) }
+            composable<ChildPickupRoute> { ChildPickupScreen(container, access, onBack = back) }
             composable<FeesAdminRoute> {
-                FeesAdminScreen(
-                    container,
-                    onBack = if (currentTab == Tab.FEES) null else back,
-                    onOpenPeriod = { navController.navigate(FeeChargesRoute(it.id, it.name)) },
-                )
+                FeesAdminScreen(container, onBack = back, onOpenPeriod = { navController.navigate(FeeChargesRoute(it.id, it.name)) })
             }
             composable<FeedRoute> { FeedScreen(container, access, onOpenMedia = openMedia) }
-            composable<CalendarRoute> { CalendarScreen(container, access) }
-            composable<MoreRoute> {
-                MoreScreen(container, access, onNavigate = { navController.navigate(it) }, onSignOut = container.session::signOut)
+            composable<AnnouncementsRoute> { AnnouncementsScreen(container, access, onBack = back) }
+            composable<EventsRoute> { entry -> CalendarScreen(container, access, entry.toRoute<EventsRoute>().eventId, onBack = back) }
+            composable<MoreRoute> { MoreScreen(container, access, onNavigate = { navController.navigate(it) }) }
+            composable<ProfileRoute> { ProfileScreen(container, access, onBack = back, onNavigate = { navController.navigate(it) }) }
+            composable<SettingsRoute> {
+                SettingsScreen(container, onBack = back, onNavigate = { navController.navigate(it) }, onSignOut = container.session::signOut)
+            }
+            composable<ThemeRoute> { ThemeScreen(container, onBack = back) }
+            composable<MyChildrenRoute> { MyChildrenScreen(access, onBack = back, onNavigate = { navController.navigate(it) }) }
+            composable<ChildrenRoute> {
+                ChildrenScreen(container, access, onBack = back, onOpen = { navController.navigate(ChildDetailRoute(it.id, "${it.firstName} ${it.lastName}")) })
             }
 
             composable<PollsRoute> { PollsScreen(container, access, onBack = back) }
@@ -191,7 +216,9 @@ fun MainShell(container: AppContainer, access: Access) {
                 val route = entry.toRoute<ConversationRoute>()
                 ConversationScreen(container, access, route.threadId, route.title, onBack = back)
             }
-            composable<NotificationsRoute> { NotificationsScreen(container, access, onBack = back, onNavigate = { navController.navigate(it) }) }
+            composable<NotificationsRoute> {
+                NotificationsScreen(container, access, onBack = back.takeIf { currentTab != Tab.NOTIFICATIONS }, onNavigate = go)
+            }
             composable<AddChildRoute> {
                 // Çocuk eklenince oturum yeni bağlamla yeniden kurulur (başka kurumsa kabuk da yenilenir).
                 InviteScreen(container, onBack = back, signedIn = true, onAccepted = back)
@@ -239,6 +266,8 @@ fun MainShell(container: AppContainer, access: Access) {
 
     // Kendi ekleme düğmesi olan ekran açıkken hızlı işlem düğmesi gizlenir: bir ekranda iki "+" olmaz (bkz. ClaimAddAction).
     val addOwners = remember { AddActionOwners() }
+    // Seçili sınıf sekmeler ve sayfalar arasında ortak: Bugün'de seçilen sınıf Yoklama'da da seçili açılır.
+    val classChoice = remember { ClassChoice(null) }
 
     // Üstteki çocuk / kurum seçicisi yalnız sekme köklerinde görünür; alt sayfalar seçili çocukla açılır.
     val switching by container.session.switching.collectAsStateWithLifecycle()
@@ -256,6 +285,7 @@ fun MainShell(container: AppContainer, access: Access) {
         CompositionLocalProvider(
             app.kres.app.ui.common.LocalPageHeaderExtra provides extra,
             LocalAddActionOwners provides addOwners,
+            LocalClassChoice provides classChoice,
         ) {
             content(modifier)
         }
@@ -276,10 +306,9 @@ fun MainShell(container: AppContainer, access: Access) {
     var quickOpen by remember { mutableStateOf(false) }
     val quick = quickActionsFor(access)
     val showQuick = quick.isNotEmpty() && !addOwners.claimed
-    val go: (Any) -> Unit = { route ->
+    val quickGo: (Any) -> Unit = { route ->
         quickOpen = false
-        val tab = tabs.firstOrNull { it.route == route }
-        if (tab != null) onTabSelected(tab) else navController.navigate(route)
+        go(route)
     }
 
     Box(Modifier.fillMaxSize().background(LocalSekerBulut.current.bg)) {
@@ -331,7 +360,7 @@ fun MainShell(container: AppContainer, access: Access) {
         KSheet(visible = quickOpen, onDismiss = { quickOpen = false }, title = AppText.designHizliIslemler()) {
             quick.chunked(3).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { q -> QuickButton(q, Modifier.weight(1f)) { go(q.route) } }
+                    row.forEach { q -> QuickButton(q, Modifier.weight(1f)) { quickGo(q.route) } }
                     repeat(3 - row.size) { Box(Modifier.weight(1f)) }
                 }
             }
@@ -343,18 +372,21 @@ fun MainShell(container: AppContainer, access: Access) {
 /** Hızlı işlem: ikon, ad ve açılacak ekran. */
 private data class Quick(val icon: KI, val label: String, val route: Any)
 
-/** Veli için günlük işler (mesaj, ilaç, aşı, aidat, anket), personel için paylaşım ve yönetim işleri. */
+/** Hızlı işlemler: her biri menüde ya da bir kartta da açılır; burada yalnız kısayol. */
 private fun quickActionsFor(access: Access): List<Quick> = buildList {
     if (access.showMessages) add(Quick(KI.Msg, AppText.commonMesajlar(), MessagesRoute))
-    if (access.showFeed && !access.isGuardian && (access.canPublish || access.canUploadMedia)) add(Quick(KI.Ann, AppText.feedAkis(), FeedRoute))
-    if (access.showCalendar && !access.isGuardian) add(Quick(KI.Cal, AppText.calendarTakvim(), CalendarRoute))
-    if (access.showChildMedications) add(Quick(KI.Med, AppText.commonIlacTalimatlari(), ChildMedicationsRoute))
-    if (access.showChildVaccinations) add(Quick(KI.Vac, AppText.commonAsiKarti(), ChildVaccinationsRoute))
-    if (access.showOwnFees) add(Quick(KI.Fee, AppText.commonAidat(), OwnFeesRoute))
+    if (access.isGuardian) {
+        if (access.showChildMedications) add(Quick(KI.Med, AppText.commonIlacTalimatlari(), ChildMedicationsRoute))
+        if (access.has(app.kres.shared.model.Feature.HANDOVER) && access.showChildToday) add(Quick(KI.Pick, AppText.classroomTeslim(), ChildPickupRoute))
+        if (access.showChildVaccinations) add(Quick(KI.Vac, AppText.commonAsiKarti(), ChildVaccinationsRoute))
+        if (access.showOwnFees) add(Quick(KI.Fee, AppText.commonAidat(), OwnFeesRoute))
+    } else {
+        if (access.canPublish) add(Quick(KI.Ann, AppText.akisDuyuruYap(), AnnouncementsRoute))
+        if (access.showMedia && access.canUploadMedia) add(Quick(KI.Feed, AppText.feedAkis(), FeedRoute))
+        if (access.showEvents && access.canCreateEvent) add(Quick(KI.Cal, AppText.akisEtkinlikTakvimi(), EventsRoute()))
+        if (access.showFeesAdmin) add(Quick(KI.Fee, AppText.akisAidatTakibi(), FeesAdminRoute))
+    }
     if (access.showPolls) add(Quick(KI.Poll, AppText.commonAnketler(), PollsRoute))
-    if (access.showFeesAdmin && !access.isGuardian) add(Quick(KI.Fee, AppText.commonAidatYonetimi(), FeesAdminRoute))
-    if (access.showStaff) add(Quick(KI.Users, AppText.commonPersonel(), StaffRoute))
-    add(Quick(KI.Bell, AppText.commonBildirimler(), NotificationsRoute))
 }.take(9)
 
 /** `.qbt`: 52'lik beyaz kutuda 30'luk ikon, altında Baloo 13 ad; zemin modül renginin %6'sı. */
@@ -381,6 +413,10 @@ private fun QuickButton(q: Quick, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
+/** Sol menünün ilk sekmesinin üst boşluğu ve bir sekmenin en küçük yüksekliği (ekran görüntüsü turu da kullanır). */
+internal val SIDE_RAIL_TOP = 8.dp
+internal val SIDE_RAIL_ITEM = 76.dp
+
 /** Geniş ekranın sol menüsü: aynı cam yüzey, dikey; seçili sekmenin ikonu marka tonunda yuvarlakta. */
 @Composable
 private fun SideRail(tabs: List<Tab>, current: Tab?, onSelect: (Tab) -> Unit, onQuick: (() -> Unit)?) {
@@ -398,17 +434,20 @@ private fun SideRail(tabs: List<Tab>, current: Tab?, onSelect: (Tab) -> Unit, on
                 .padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Her sekme 60 yüksekliğinde (ekran görüntüsü turu da bu ölçüyle dokunur).
+            // Her sekme en az [SIDE_RAIL_ITEM] yüksekliğinde: 44'lük ikon + 4 boşluk + etiketin tam satır yüksekliği.
+            // Eskiden sabit 60 idi; etiketin alt yarısı kesiliyordu. Yazı büyütülürse satır uzar, kesilmez.
+            androidx.compose.foundation.layout.Spacer(Modifier.height(SIDE_RAIL_TOP))
             tabs.forEach { tab ->
                 val on = tab == current
                 androidx.compose.foundation.layout.Column(
                     Modifier
                         .fillMaxWidth()
-                        .height(60.dp)
+                        .heightIn(min = SIDE_RAIL_ITEM)
                         .selectable(on, onClick = { onSelect(tab) }, role = Role.Tab)
-                        .padding(top = 4.dp),
+                        .testTag("rail-${tab.name}")
+                        .padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Box(
                         Modifier.size(44.dp).clip(CircleShape).background(if (on) brand.soft else androidx.compose.ui.graphics.Color.Transparent),
@@ -416,7 +455,16 @@ private fun SideRail(tabs: List<Tab>, current: Tab?, onSelect: (Tab) -> Unit, on
                     ) {
                         KIcon(tab.icon, size = 24.dp, desaturate = if (on) 1f else 0.35f)
                     }
-                    Text(tab.title, style = KresType.quickLabel, color = if (on) brand.ink else t.muted, maxLines = 1)
+                    Text(
+                        tab.title,
+                        style = KresType.quickLabel,
+                        color = if (on) brand.ink else t.muted,
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
                 }
             }
             if (onQuick != null) {

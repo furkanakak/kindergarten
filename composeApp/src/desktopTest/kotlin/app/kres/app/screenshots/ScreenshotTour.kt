@@ -23,6 +23,8 @@ import app.kres.app.PlatformDependencies
 import app.kres.app.config.AppConfig
 import app.kres.app.data.storage.InMemoryTokenStore
 import app.kres.app.session.Access
+import app.kres.app.session.ClassroomSection
+import app.kres.app.ui.main.*
 import app.kres.app.ui.main.ChildMedicationsRoute
 import app.kres.app.ui.main.ChildVaccinationsRoute
 import app.kres.app.ui.main.ConversationRoute
@@ -127,16 +129,29 @@ class ScreenshotTour {
             add(SubScreen("mesajlar", "Mesajlar", MessagesRoute))
             container.messagesRepository.threads().firstOrNull()?.let { add(SubScreen("konusma", "Mesaj: konuşma", ConversationRoute(it.id, it.titleFor(access)))) }
         }
-        add(SubScreen("bildirimler", "Bildirimler", NotificationsRoute))
+        if (!access.isGuardian) add(SubScreen("bildirimler", "Bildirimler", NotificationsRoute))
+        if (access.isGuardian && access.showChildToday) {
+            add(SubScreen("devam", "Devam", ChildAttendanceRoute))
+            add(SubScreen("gunluk-rapor", "Günlük rapor", ChildReportRoute))
+            add(SubScreen("teslim", "Teslim", ChildPickupRoute))
+        }
+        for (section in access.classroomSections - ClassroomSection.ATTENDANCE) {
+            add(SubScreen("sinif-${section.name.lowercase()}", section.title, ClassTopicRoute(section.name)))
+        }
+        if (access.showAnnouncements) add(SubScreen("duyurular", "Duyurular", AnnouncementsRoute))
+        if (access.showEvents) add(SubScreen("etkinlikler", "Etkinlik takvimi", EventsRoute()))
         if (access.showPolls) add(SubScreen("anketler", "Anketler", PollsRoute))
         if (access.showChildMedications) add(SubScreen("ilac", "İlaç talimatları", ChildMedicationsRoute))
         if (access.showChildVaccinations) add(SubScreen("asi", "Aşı kartı", ChildVaccinationsRoute))
         if (access.showOwnFees) add(SubScreen("aidat", "Aidat", OwnFeesRoute))
-        if (access.showFeesAdmin && access.showClassroom) add(SubScreen("aidat-yonetimi", "Aidat yönetimi", FeesAdminRoute))
+        if (access.showFeesAdmin) add(SubScreen("aidat-yonetimi", "Aidat yönetimi", FeesAdminRoute))
         if (access.showStaff) add(SubScreen("personel", "Personel", StaffRoute))
         if (access.showMenu) add(SubScreen("yemek-listesi", "Yemek listesi", MealListRoute))
         add(SubScreen("kvkk", "KVKK ve gizlilik", PrivacyRoute))
+        add(SubScreen("profil", "Profil", ProfileRoute))
+        add(SubScreen("ayarlar", "Ayarlar", SettingsRoute))
         add(SubScreen("dil", "Dil seçimi", LanguageRoute))
+        add(SubScreen("tema", "Tema", ThemeRoute))
     }
 
     private fun capture(root: File, device: Device, persona: Persona) = runBlocking(Dispatchers.Main) {
@@ -161,30 +176,11 @@ class ScreenshotTour {
                 // Dar ekranda alt çubuk, genişte sol ray (bkz. MainShell). Koordinatlar dp cinsinden.
                 shot.tap(
                     if (device.phone) Offset((index + 0.5f) * device.width / tabs.size, device.height - 40f)
-                    else Offset(40f, 40f + index * 60f),
+                    else Offset(58f, RAIL_TOP + index * RAIL_ITEM + RAIL_ITEM / 2),
                 )
             }
             shot.settle()
             save(tab.name.lowercase(), tab.title)
-            if (tab == Tab.CLASSROOM) {
-                // Sınıf bölümleri (Yoklama, Yemek, İlaç, Teslim) sayfanın üstündeki sekmelerdir.
-                val sections = access.classroomSections
-                val contentLeft = if (device.phone) 0f else RAIL_WIDTH
-                val contentWidth = device.width - contentLeft
-                val rowWidth = minOf(contentWidth, 720f)
-                val rowLeft = contentLeft + (contentWidth - rowWidth) / 2
-                val y = TOP_BAR + (if (access.groups.size > 1) CHOICE_ROW else 0f) + DATE_ROW + 26f
-                sections.forEachIndexed { i, section ->
-                    if (i == 0) return@forEachIndexed
-                    shot.tap(Offset(rowLeft + (i + 0.5f) * rowWidth / sections.size, y))
-                    shot.settle()
-                    save("sinif-${section.name.lowercase()}", "${tab.title}: ${section.title}")
-                }
-                if (sections.size > 1) {
-                    shot.tap(Offset(rowLeft + 0.5f * rowWidth / sections.size, y))
-                    shot.settle()
-                }
-            }
         }
         subScreens(container, access).forEach { sub ->
             container.navigator.open(sub.route)
@@ -241,10 +237,8 @@ class ScreenshotTour {
         /** Yalnızca yerel demo verisinin şifresi (server/.../seed/DemoData.kt). */
         const val DEMO_PASSWORD = "Kres2026!"
 
-        // Sınıf bölüm sekmelerine dokunmak için yaklaşık yerleşim (dp): üst çubuk, sınıf seçimi, tarih satırı, sol ray.
-        const val TOP_BAR = 146f
-        const val CHOICE_ROW = 56f
-        const val DATE_ROW = 58f
-        const val RAIL_WIDTH = 100f
+        // Sol rayın yerleşimi (dp): dış boşluk 16 + ilk sekmenin üst boşluğu; her sekme SIDE_RAIL_ITEM (bkz. MainShell).
+        const val RAIL_TOP = 16f + 8f
+        const val RAIL_ITEM = 76f
     }
 }

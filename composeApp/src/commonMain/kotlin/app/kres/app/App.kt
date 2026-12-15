@@ -74,7 +74,20 @@ fun KresApp(container: AppContainer) {
     LaunchedEffect(Unit) { container.texts.refresh() }
     val rtl = container.texts.languages().firstOrNull { it.code == container.texts.locale }?.rtl == true
 
-    KresTheme(branding?.palette) {
+    // Cihazdaki tema seçimi (Ayarlar › Tema): sistem, açık ya da koyu; değişince hemen uygulanır.
+    val themeMode by container.themePreference.mode.collectAsStateWithLifecycle()
+    val systemDark = androidx.compose.foundation.isSystemInDarkTheme()
+    val dark = app.kres.app.ui.theme.ForcedDarkTheme ?: when (themeMode) {
+        app.kres.app.data.storage.ThemeMode.SYSTEM -> systemDark
+        app.kres.app.data.storage.ThemeMode.LIGHT -> false
+        app.kres.app.data.storage.ThemeMode.DARK -> true
+    }
+
+    app.kres.app.ui.theme.SystemBarAppearance(
+        dark,
+        followSystem = app.kres.app.ui.theme.ForcedDarkTheme == null && themeMode == app.kres.app.data.storage.ThemeMode.SYSTEM,
+    )
+    KresTheme(branding?.palette, dark = dark) {
         key(textRevision) {
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

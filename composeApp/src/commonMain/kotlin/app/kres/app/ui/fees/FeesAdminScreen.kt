@@ -1,5 +1,6 @@
 package app.kres.app.ui.fees
 
+import app.kres.app.ui.design.motion.MotionProgress
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -165,6 +166,8 @@ private fun PeriodCard(period: FeePeriodDto, onClick: () -> Unit) {
             Badge(AppText.feesOdenmedi(period.unpaidCount), BadgeKind.Warn)
             if (period.overdueCount > 0) Badge(AppText.feesGecikmis(period.overdueCount), BadgeKind.Bad)
         }
+        val total = period.paidCount + period.unpaidCount + period.overdueCount
+        if (total > 0) MotionProgress(period.paidCount.toFloat() / total, color = t.ok)
     }
 }
 

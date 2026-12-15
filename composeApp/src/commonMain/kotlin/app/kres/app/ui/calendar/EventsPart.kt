@@ -163,7 +163,14 @@ class EventsViewModel(
 }
 
 @Composable
-internal fun EventsPart(container: AppContainer, access: Access, padding: PaddingValues, chrome: CalendarChrome, showMessage: (String) -> Unit) {
+internal fun EventsPart(
+    container: AppContainer,
+    access: Access,
+    padding: PaddingValues,
+    chrome: CalendarChrome,
+    showMessage: (String) -> Unit,
+    initialEventId: String? = null,
+) {
     val vm = viewModel { EventsViewModel(container.communityRepository, access.today()) }
     val state by vm.state.collectAsStateWithLifecycle()
     var creating by remember { mutableStateOf(false) }
@@ -173,8 +180,9 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
     val firstMonth = today.minus(DatePeriod(days = 7)).firstOfMonth()
     val lastMonth = today.plus(DatePeriod(months = 3)).firstOfMonth()
     var month by remember { mutableStateOf(today.firstOfMonth()) }
-    // Takvimde dokunulan gün: o günün etkinlikleri listede vurgulanır.
+    // Takvimde dokunulan gün ve seçili etkinlik: ikisi birlikte vurgulanır; ayrıntı "Etkinliği aç" ile açılır.
     var highlighted by remember { mutableStateOf<LocalDate?>(null) }
+    var selectedId by remember { mutableStateOf(initialEventId) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -192,6 +200,16 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
     LoadStateView(state.events, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { events ->
         val zone = access.timeZone
         val eventDays = events.map { it.startsAt.toLocalDateTime(zone).date }.toSet()
+        // Ana sayfadaki etkinlik kartından gelindiyse: o etkinlik ve günü seçili, ayı ve satırı görünür.
+        LaunchedEffect(initialEventId, events.isNotEmpty()) {
+            val index = events.indexOfFirst { it.id == initialEventId }
+            if (index >= 0) {
+                val day = events[index].startsAt.toLocalDateTime(zone).date
+                highlighted = day
+                month = day.firstOfMonth().coerceIn(firstMonth, lastMonth)
+                listState.scrollToItem(index + 1)
+            }
+        }
         LazyColumn(
             Modifier.fillMaxSize(),
             state = listState,
@@ -210,6 +228,7 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
                     onDay = { day ->
                         highlighted = day
                         val index = events.indexOfFirst { it.startsAt.toLocalDateTime(zone).date == day }
+                        selectedId = events.getOrNull(index)?.id
                         if (index >= 0) scope.launch { listState.animateScrollToItem(index + 1) }
                     },
                 )
@@ -218,7 +237,18 @@ internal fun EventsPart(container: AppContainer, access: Access, padding: Paddin
             if (events.isEmpty()) item { EmptyState(AppText.calendarYaklasanEtkinlikYok()) }
             itemsIndexed(events, key = { _, it -> it.id }) { _, event ->
                 val day = event.startsAt.toLocalDateTime(zone).date
-                EventRow(event, access, highlighted = day == highlighted, onClick = { highlighted = day; openId = event.id })
+                val selected = event.id == selectedId
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    EventRow(
+                        event, access, highlighted = selected || (selectedId == null && day == highlighted),
+                        onClick = {
+                            highlighted = day
+                            selectedId = event.id
+                            if (day.firstOfMonth() in firstMonth..lastMonth) month = day.firstOfMonth()
+                        },
+                    )
+                    if (selected) KButton(AppText.akisEtkinligiAc(), { openId = event.id }, icon = KI.Chev, fill = true)
+                }
             }
             if (access.canCreateEvent) {
                 item {

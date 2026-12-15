@@ -26,10 +26,11 @@ import app.kres.app.ui.common.attempt
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
-import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.motion.MorphTickButton
+import app.kres.app.ui.design.motion.doneStripe
+import app.kres.app.ui.design.motion.motionItem
+import app.kres.app.ui.design.motion.pendingFirst
 import app.kres.app.ui.design.BadgeKind
-import app.kres.app.ui.design.ButtonKind
-import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.Tile
 import app.kres.shared.model.MedicationDoseDto
@@ -114,27 +115,27 @@ internal fun DosesSection(
         LazyColumn(Modifier.fillMaxSize(), contentPadding = listPadding(padding), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (doses.isEmpty()) item { EmptyState(AppText.classroomBuGunVerilecekIlacYok()) }
             // İlaç kutucuğu (artifact `ohome` › Yapılacaklar): "12:00 · Elif", ilaç ve doz; sağda "Verildi".
-            items(doses.sortedBy { it.medication.timeOfDay }, key = { it.medication.id }) { dose ->
+            // Verilmeyenler üstte; verilen ilaç düğmesi tike döner, satır yeşil şeritle kapanır ve listede aşağı kayar.
+            items(doses.sortedBy { it.medication.timeOfDay }.pendingFirst { it.givenAt != null }, key = { it.medication.id }) { dose ->
                 val med = dose.medication
                 val givenAt = dose.givenAt
                 Tile(
                     title = "${med.timeOfDay} · ${med.participantName}",
-                    subtitle = listOfNotNull("${med.name}, ${med.dosage}", med.instructions).joinToString(" · "),
+                    modifier = motionItem().doneStripe(givenAt != null, verticalInset = 14.dp),
+                    subtitle = listOfNotNull(
+                        "${med.name}, ${med.dosage}",
+                        med.instructions,
+                        givenAt?.let { "${dose.givenByName ?: AppText.classroomVerildi()} · ${Format.time(it, access.timeZone)}" },
+                    ).joinToString(" · "),
                     icon = KI.Med,
                     showChevron = false,
                     end = {
-                        if (givenAt != null) {
-                            Badge("${dose.givenByName ?: AppText.classroomVerildi()} · ${Format.time(givenAt, access.timeZone)}", BadgeKind.Ok)
-                        } else {
-                            KButton(
-                                AppText.classroomVerildi(),
-                                { vm.markGiven(dose) },
-                                kind = ButtonKind.Secondary,
-                                small = true,
-                                enabled = state.recordingId == null,
-                                loading = state.recordingId == med.id,
-                            )
-                        }
+                        MorphTickButton(
+                            AppText.classroomVerildi(),
+                            done = givenAt != null,
+                            onClick = { vm.markGiven(dose) },
+                            enabled = state.recordingId == null,
+                        )
                     },
                 )
             }

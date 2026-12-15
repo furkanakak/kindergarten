@@ -5,6 +5,9 @@ import app.kres.shared.api.Api
 import app.kres.shared.model.GuardianSummaryDto
 import app.kres.shared.model.ParticipantDetailDto
 import app.kres.shared.model.PickupPersonDto
+import app.kres.shared.model.PickupPlanDto
+import app.kres.shared.model.PickupPlanRequest
+import app.kres.shared.model.SavePickupPersonRequest
 
 /**
  * Personelin kişi ekranları: veli listesi, veli ve çocuk ayrıntısı, teslim alabilecek kişiler. Kapsam sunucudadır:
@@ -19,4 +22,20 @@ class PeopleRepository(private val api: ApiClient) {
 
     suspend fun pickupPeople(participantId: String): List<PickupPersonDto> =
         api.get(Api.pickupPeople, path = mapOf("participantId" to participantId))
+
+    /** Veli ya da sınıf personeli teslim alabilecek kişi ekler. */
+    suspend fun addPickupPerson(participantId: String, request: SavePickupPersonRequest): PickupPersonDto =
+        api.send(Api.addPickupPerson, request, path = mapOf("participantId" to participantId))
+
+    /** Velinin bugünkü teslim planı ("bugün kim alacak?"); yoksa null. */
+    suspend fun pickupPlan(participantId: String): PickupPlanDto? =
+        api.get(Api.pickupPlan, path = mapOf("participantId" to participantId))
+
+    /** Veli bugünkü planı kaydeder; aynı gün yeniden seçilince üzerine yazılır. */
+    suspend fun savePickupPlan(participantId: String, request: PickupPlanRequest): PickupPlanDto =
+        api.send(Api.savePickupPlan, request, path = mapOf("participantId" to participantId))
+
+    /** Sınıfın bugünkü teslim planları (personel). */
+    suspend fun groupPickupPlans(groupId: String): List<PickupPlanDto> =
+        api.get(Api.groupPickupPlans, path = mapOf("groupId" to groupId))
 }

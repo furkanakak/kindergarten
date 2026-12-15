@@ -89,6 +89,26 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
 
     val showClassroom: Boolean get() = !isGuardian && groups.isNotEmpty() && classroomSections.isNotEmpty()
 
+    /** Kurum sekmesi "Yoklama": yoklama modülü açık ve en az bir sınıfı olan personel. */
+    val showAttendanceTab: Boolean get() = !isGuardian && groups.isNotEmpty() && can(Api.groupAttendance)
+
+    /** Müdür: sınıf seçicide "Tüm sınıflar" ilk sırada durur. */
+    val canSeeAllClasses: Boolean get() = role == Role.ADMIN
+
+    /**
+     * Sınıf seçicide görünen sınıflar: öğretmen yalnızca kendi (müdürün atadığı) sınıflarını görür; ataması yoksa ya da
+     * başka rolde erişebildiği bütün sınıflar.
+     */
+    val pickerGroups: List<GroupDto>
+        get() {
+            if (role != Role.TEACHER) return groups
+            val own = me.assignedGroupIds.toSet()
+            return groups.filter { it.id in own }.ifEmpty { groups }
+        }
+
+    /** Veli: "bugün kim alacak?" seçimi (teslim modülü). */
+    val canSetPickupPlan: Boolean get() = isGuardian && can(Api.savePickupPlan)
+
     val showAnnouncements: Boolean get() = can(Api.announcements)
     val showMedia: Boolean get() = can(Api.media)
     val showFeed: Boolean get() = showAnnouncements || showMedia

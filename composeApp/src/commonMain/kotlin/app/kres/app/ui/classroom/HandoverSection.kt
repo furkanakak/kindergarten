@@ -43,6 +43,7 @@ import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
 import app.kres.app.ui.design.Badge
+import app.kres.app.ui.design.motion.HomeBadge
 import app.kres.app.ui.design.BadgeKind
 import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.Card
@@ -60,6 +61,12 @@ import app.kres.shared.model.HandoverType
 import app.kres.shared.model.ParticipantDto
 import app.kres.shared.model.PickupPersonDto
 import app.kres.shared.model.RecordHandoverRequest
+import app.kres.shared.model.PickupPersonKind
+import app.kres.shared.model.PickupPlanDto
+import app.kres.shared.model.PickupPlanWho
+import app.kres.app.ui.design.KIcon
+import app.kres.app.ui.design.Tile
+import app.kres.app.ui.design.moduleColor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -78,6 +85,7 @@ class HandoverViewModel(
     private val groupId: String,
     private val date: LocalDate,
     private val people: PeopleRepository? = null,
+    private val loadPlans: Boolean = false,
 ) : ViewModel() {
     /** Çocuk ve o günkü kayıtları. */
     data class Row(val child: ParticipantDto, val handovers: List<HandoverDto>) {
@@ -90,6 +98,8 @@ class HandoverViewModel(
         val message: String? = null,
         /** Teslim alabilecek kişiler (veliler ve yetkili kişiler), çocuk başına; teslim penceresi açılınca yüklenir. */
         val pickupPeople: Map<String, LoadState<List<PickupPersonDto>>> = emptyMap(),
+        /** Velilerin bugünkü teslim planları, çocuk başına (yalnız bugün; yüklenemezse boş). */
+        val plans: Map<String, PickupPlanDto> = emptyMap(),
     )
 
     private val _state = MutableStateFlow(UiState())
@@ -112,6 +122,15 @@ class HandoverViewModel(
                 }
             }
             _state.update { it.copy(rows = result) }
+        }
+        val repo = people
+        if (loadPlans && repo != null) {
+            viewModelScope.launch {
+                // Plan yalnızca bilgi: yüklenemezse liste yine açılır.
+                attempt { repo.groupPickupPlans(groupId) }.onSuccess { plans ->
+                    _state.update { s -> s.copy(plans = plans.associateBy { it.participantId }) }
+                }
+            }
         }
     }
 
@@ -153,7 +172,9 @@ internal fun HandoverSection(
     showMessage: (String) -> Unit,
     onBadges: (HeaderBadges) -> Unit,
 ) {
-    val vm = viewModel(key = "handover/$key") { HandoverViewModel(container.classroomRepository, groupId, date, container.peopleRepository) }
+    val vm = viewModel(key = "handover/$key") {
+        HandoverViewModel(container.classroomRepository, groupId, date, container.peopleRepository, loadPlans = isToday && access.can(Api.groupPickupPlans))
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     val editable = isToday && access.can(Api.recordHandover)
     var pickupFor by remember { mutableStateOf<ParticipantDto?>(null) }
@@ -182,6 +203,7 @@ internal fun HandoverSection(
             items(rows, key = { it.child.id }) { row ->
                 HandoverCard(
                     row = row,
+                    plan = state.plans[row.child.id],
                     access = access,
                     editable = editable,
                     busy = state.busy,
@@ -209,7 +231,7 @@ internal fun HandoverSection(
             PickupForm(
                 key = child.id,
                 people = state.pickupPeople[child.id],
-                onDismiss = { pickupFor = null },
+                plan = state.plans[child.id],
                 onConfirm = { request ->
                     pickupFor = null
                     vm.record(child, request)
@@ -223,6 +245,7 @@ internal fun HandoverSection(
 @Composable
 private fun HandoverCard(
     row: HandoverViewModel.Row,
+    plan: PickupPlanDto?,
     access: Access,
     editable: Boolean,
     busy: Boolean,
@@ -248,7 +271,13 @@ private fun HandoverCard(
                     style = KresType.tileSub,
                     color = t.muted,
                 )
+                // Velinin bugünkü planı (henüz teslim edilmediyse): "Veli: Baba alacak".
+                if (plan != null && last?.type != HandoverType.PICKED_UP) {
+                    Text(AppText.akisVeliPlani(plan.describe()), style = KresType.tileSub, color = t.ink)
+                }
             }
+            // Teslim edilince satırda küçük ev belirir.
+            HomeBadge(last?.type == HandoverType.PICKED_UP, size = 28.dp)
             if (last != null) {
                 Badge(last.type.label(), if (last.type == HandoverType.PICKED_UP) BadgeKind.Ok else BadgeKind.Info)
             }
@@ -263,83 +292,95 @@ private fun HandoverCard(
 }
 
 /**
- * Kim teslim aldı: çocuğun velileri ve yetkili kişileri listeden seçilir (kayıt doğrulanmış sayılır) ya da yakınlık
- * seçilir (Anne, Baba, servis …). Seçim yapılınca hemen kaydedilebilir; ad alanı her zaman görünür ama isteğe
- * bağlıdır. Sunucu da listeden kişi, ad ya da yakınlıktan en az birini ister.
+ * "<Çocuk> kime teslim edildi?": velinin bugünkü planı (varsa) üstte. Anne ya da baba çipi HEMEN kaydeder (listede o
+ * yakınlıkta veli varsa onun kaydıyla: doğrulanmış teslim); diğer yetkili kişilerin satırı dokununca kaydeder.
+ * "Başka biri" için ad isteğe bağlıdır, Kaydet ile kaydedilir. Sunucu kişi, ad ya da yakınlıktan birini ister.
  */
 @Composable
 private fun PickupForm(
     key: String,
     people: LoadState<List<PickupPersonDto>>?,
-    onDismiss: () -> Unit,
+    plan: PickupPlanDto?,
     onConfirm: (RecordHandoverRequest) -> Unit,
 ) {
-    var chosen by remember(key) { mutableStateOf<PickupPersonDto?>(null) }
     var person by remember(key) { mutableStateOf("") }
-    var relation by remember(key) { mutableStateOf("") }
     var note by remember(key) { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FieldLabel(AppText.v2peopleKimAldi())
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            people?.valueOrNull.orEmpty().forEach { p ->
-                KChip(
-                    "${p.name} · ${p.relation}",
-                    selected = chosen?.id == p.id,
-                    onClick = {
-                        chosen = p
-                        person = p.name
-                        relation = p.relation
-                    },
-                    role = Role.RadioButton,
-                )
-            }
-            listOf(AppText.classroomAnne(), AppText.classroomBaba(), AppText.classroomBuyukanne(), AppText.classroomBuyukbaba(), AppText.classroomServis()).forEach { option ->
-                KChip(
-                    option,
-                    selected = chosen == null && relation == option,
-                    onClick = {
-                        chosen = null
-                        relation = option
-                    },
-                    role = Role.RadioButton,
-                )
-            }
-        }
-        Note(AppText.v2peopleTeslimSecin())
+    val list = people?.valueOrNull.orEmpty()
+    val t = LocalSekerBulut.current
+    Card(tint = moduleColor(KI.Pick), padding = PaddingValues(12.dp)) {
+        Text(
+            if (plan != null) AppText.akisVeliPlani(plan.describe()) else AppText.akisVeliBildirimiYok(),
+            style = MaterialTheme.typography.bodyMedium,
+            color = t.ink,
+        )
     }
-    KField(
-        person,
-        { value ->
-            person = value
-            // Listeden seçilen kişinin adı değiştirilirse artık o kişi değildir.
-            if (chosen != null && value != chosen?.name) chosen = null
-        },
-        label = AppText.v2peopleTeslimAlaninAdiIstege(),
-        icon = KI.User,
+    fun guardianWith(relation: String) = list.firstOrNull { it.kind == PickupPersonKind.GUARDIAN && it.relation.equals(relation, ignoreCase = true) }
+    fun save(p: PickupPersonDto?, relation: String?) = onConfirm(
+        if (p != null) RecordHandoverRequest(type = HandoverType.PICKED_UP, pickupPersonId = p.id)
+        else RecordHandoverRequest(type = HandoverType.PICKED_UP, relation = relation),
     )
-    KField(note, { note = it }, label = AppText.commonNotIstegeBagli(), lines = 3)
+    val mother = guardianWith(AppText.classroomAnne()) ?: guardianWith("Anne")
+    val father = guardianWith(AppText.classroomBaba()) ?: guardianWith("Baba")
+    FieldLabel(AppText.akisAnneYaDaBaba())
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        KChip(
+            listOfNotNull(AppText.classroomAnne(), mother?.name).joinToString(" · "),
+            selected = plan?.who == PickupPlanWho.MOTHER,
+            onClick = { save(mother, AppText.classroomAnne()) },
+            role = Role.Button,
+        )
+        KChip(
+            listOfNotNull(AppText.classroomBaba(), father?.name).joinToString(" · "),
+            selected = plan?.who == PickupPlanWho.FATHER,
+            onClick = { save(father, AppText.classroomBaba()) },
+            role = Role.Button,
+        )
+    }
+    // Diğer yetkili kişiler (anne ve baba çipinde olanlar dışındaki veliler dahil): satıra dokununca kaydedilir.
+    val others = list.filter { it.id != mother?.id && it.id != father?.id }
+    if (people is LoadState.Loading) Note(AppText.feedYukleniyor())
+    if (others.isNotEmpty()) {
+        FieldLabel(AppText.akisDigerYetkililer())
+        others.forEach { p ->
+            Tile(
+                title = p.name,
+                icon = KI.Pick,
+                subtitle = listOfNotNull(p.relation, p.note).joinToString(" · "),
+                showChevron = false,
+                end = { KIcon(KI.Check, size = 20.dp) },
+                onClick = { save(p, null) },
+            )
+        }
+    }
+    FieldLabel(AppText.akisBaskaBiri())
+    KField(person, { person = it }, label = AppText.v2peopleTeslimAlaninAdiIstege(), icon = KI.User)
+    KField(note, { note = it }, label = AppText.commonNotIstegeBagli(), lines = 2)
     KButton(
         AppText.commonKaydet(),
         {
-            val picked = chosen
             onConfirm(
-                if (picked != null) {
-                    RecordHandoverRequest(type = HandoverType.PICKED_UP, pickupPersonId = picked.id, note = note.trim().ifBlank { null })
-                } else {
-                    RecordHandoverRequest(
-                        type = HandoverType.PICKED_UP,
-                        personName = person.trim().ifBlank { null },
-                        relation = relation.trim().ifBlank { null },
-                        note = note.trim().ifBlank { null },
-                    )
-                },
+                RecordHandoverRequest(
+                    type = HandoverType.PICKED_UP,
+                    personName = person.trim().ifBlank { null },
+                    relation = AppText.akisBaskaBiri().takeIf { person.isBlank() },
+                    note = note.trim().ifBlank { null },
+                ),
             )
         },
         icon = KI.Check,
         fill = true,
-        enabled = chosen != null || person.isNotBlank() || relation.isNotBlank(),
     )
-    KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Text, fill = true)
+}
+
+/** Velinin planı tek satırda: "Baba alacak", "Fatma Demir (Teyze) alacak". */
+internal fun PickupPlanDto.describe(): String {
+    val who = when (who) {
+        PickupPlanWho.MOTHER -> AppText.classroomAnne()
+        PickupPlanWho.FATHER -> AppText.classroomBaba()
+        PickupPlanWho.OTHER -> listOfNotNull(personName, relation?.let { if (personName != null) "($it)" else it })
+            .joinToString(" ").ifBlank { AppText.akisBaskaBiri() }
+    }
+    return AppText.akisAlacak(who)
 }
 
 /** Teslim türünün kullanıcının dilindeki adı (modeldeki [HandoverType.title] yalnızca Türkçedir). */

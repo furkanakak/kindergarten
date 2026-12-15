@@ -31,6 +31,18 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
+import app.kres.app.ui.main.*
+import app.kres.app.data.repository.CommunityRepository
+import app.kres.app.ui.classroom.describe
+import app.kres.shared.model.EventDto
+import app.kres.shared.model.AnnouncementDto
+import app.kres.shared.model.PollDto
+import app.kres.shared.model.HandoverType
+import app.kres.shared.model.Feature
+import kotlinx.datetime.Clock
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import app.kres.app.data.repository.ChildRepository
 import app.kres.app.session.Access
 import app.kres.app.ui.common.Avatar
@@ -62,15 +74,8 @@ import app.kres.app.ui.design.Section
 import app.kres.app.ui.design.Stat
 import app.kres.app.ui.design.Tile
 import app.kres.app.ui.design.moduleColor
-import app.kres.app.ui.main.CalendarRoute
-import app.kres.app.ui.main.ChildMedicationsRoute
-import app.kres.app.ui.main.ChildVaccinationsRoute
-import app.kres.app.ui.main.FeedRoute
-import app.kres.app.ui.main.MealListRoute
-import app.kres.app.ui.main.MessagesRoute
-import app.kres.app.ui.main.NotificationsRoute
-import app.kres.app.ui.main.OwnFeesRoute
-import app.kres.app.ui.main.PollsRoute
+import app.kres.app.ui.design.motion.CloudRefreshBox
+import app.kres.app.ui.design.topInset
 import app.kres.app.ui.calendar.MealSections
 import app.kres.app.ui.media.MediaThumbnail
 import app.kres.app.ui.theme.KresType
@@ -83,8 +88,6 @@ import app.kres.shared.i18n.AppText
 import app.kres.shared.model.AttendanceStatus
 import app.kres.shared.model.ChildTodayDto
 import app.kres.shared.model.DailyReportFields
-import app.kres.shared.model.Feature
-import app.kres.shared.model.HandoverType
 import app.kres.shared.model.MediaDto
 import app.kres.shared.model.ParticipantDto
 import kotlinx.coroutines.Job
@@ -93,27 +96,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
-import kotlinx.datetime.toLocalDateTime
 
 /**
- * Velinin ana ekranı: seçili çocuğun bugünü tek bakışta (ana sayfada gün seçici yok; hep bugün).
- * Yoklama, teslim/servis durumu, yemek ve uyku, ilaçlar, günün menüsü ve son fotoğraflar.
- * Kurumda kapalı olan modüllerin bölümleri gösterilmez.
+ * Velinin ana sayfası: seçili çocuğun BUGÜNÜ (tarih seçici yok). Çocuğun günü tek istekte gelir; etkinlik, duyuru ve
+ * anket kartları için ayrıca topluluk verisi yüklenir (yüklenemezse o kartlar görünmez).
  */
 class TodayViewModel(
     private val children: ChildRepository,
     private val today: LocalDate,
     firstChildId: String,
+    private val community: CommunityRepository? = null,
+    private val zone: TimeZone = TimeZone.UTC,
 ) : ViewModel() {
+    /** "Yeni" bölümü ve etkinlik kartı: en yakın etkinlik, son duyuru, yanıt bekleyen anket. */
+    data class Extras(val nextEvent: EventDto? = null, val latestAnnouncement: AnnouncementDto? = null, val openPoll: PollDto? = null)
+
     data class UiState(
         val childId: String,
         val date: LocalDate,
         val content: LoadState<ChildTodayDto> = LoadState.Loading,
+        val extras: Extras = Extras(),
         val reportingAbsence: Boolean = false,
         val message: String? = null,
+        /** Çekip yenile sürüyor: içerik ekranda kalır. */
+        val refreshing: Boolean = false,
     )
 
     private val _state = MutableStateFlow(UiState(childId = firstChildId, date = today))
@@ -122,6 +130,7 @@ class TodayViewModel(
 
     init {
         load()
+        loadExtras()
     }
 
     fun selectChild(id: String) {
@@ -132,10 +141,41 @@ class TodayViewModel(
     fun load() {
         val (childId, date) = _state.value.let { it.childId to it.date }
         _state.update { it.copy(content = LoadState.Loading) }
-        loadJob?.cancel() // hızlı gün değiştirmede eski istek yeni sonucun üstüne yazmasın
+        loadJob?.cancel() // hızlı çocuk değiştirmede eski istek yeni sonucun üstüne yazmasın
         loadJob = viewModelScope.launch {
             val result = loadState { children.today(childId, date) }
             _state.update { it.copy(content = result) }
+        }
+    }
+
+    /** Çekip yenile: eski gün görünür kalır, yenisi gelince yerine konur (başarısızsa eskisi korunur). */
+    fun refresh(quiet: Boolean = false) {
+        val s = _state.value
+        if (s.refreshing) return
+        if (!quiet) _state.update { it.copy(refreshing = true) }
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            val result = loadState { children.today(s.childId, s.date) }
+            _state.update {
+                val keep = result !is LoadState.Ready && it.content is LoadState.Ready
+                it.copy(content = if (keep) it.content else result, refreshing = false)
+            }
+        }
+        loadExtras()
+    }
+
+    private fun loadExtras() {
+        val repo = community ?: return
+        viewModelScope.launch {
+            val now = Clock.System.now()
+            val event = runCatching { repo.events(today, today.plus(DatePeriod(days = 60))) }.getOrNull()
+                ?.filter { (it.endsAt ?: it.startsAt) >= now || it.startsAt.toLocalDateTime(zone).date == today }
+                ?.minByOrNull { it.startsAt }
+            val announcement = runCatching { repo.announcements() }.getOrNull()?.maxByOrNull { it.createdAt }
+            val poll = runCatching { repo.polls() }.getOrNull()
+                ?.filter { it.myOptionIds.isEmpty() && (it.closesAt == null || it.closesAt!! > now) }
+                ?.maxByOrNull { it.createdAt }
+            _state.update { it.copy(extras = Extras(event, announcement, poll)) }
         }
     }
 
@@ -160,85 +200,148 @@ class TodayViewModel(
 }
 
 /**
- * Velinin ana ekranı (Şeker Bulut `home`): başlıkta selam, "<Çocuk> bugün" ve çocuk kartı; altında günün özet
- * kutuları (yemek, uyku, ruh hâli), hızlı işlemler, yoklama, "Bugün okulda" bulut yolu, ilaçlar, menü ve son fotoğraflar.
- * Kurumda kapalı olan modüllerin bölümleri gösterilmez.
+ * Ekran yığında bekleyip yeniden göründüğünde (alt sayfadan geri, sekmeye dönüş) [onReturn] çağrılır; ilk açılışta
+ * çağrılmaz (o zaman ViewModel zaten yükler). Bayrak ekranın kayıtlı durumunda tutulur: yığındaki ekran
+ * kompozisyondan çıkıp geri gelince de korunur.
  */
 @Composable
-fun TodayScreen(container: AppContainer, access: Access, onOpenMedia: (MediaDto) -> Unit, onNavigate: (Any) -> Unit = {}) {
+internal fun RefreshOnReturn(onReturn: () -> Unit) {
+    var shown by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (shown) onReturn() else shown = true }
+}
+
+/** Velinin sayfaları aynı çocuğu izler: üstteki seçici değişince sayfanın ViewModel'i de o çocuğa geçer. */
+@Composable
+internal fun rememberChildDay(container: AppContainer, access: Access, key: String, withExtras: Boolean = false): TodayViewModel {
     val today = remember { access.today() }
-    val vm = viewModel { TodayViewModel(container.childRepository, today, (access.selectedChild ?: access.children.first()).id) }
-    // Seçili çocuk tek yerden gelir (üstteki seçici ya da bu ekrandaki seçim); ekran onu izler.
+    val vm = viewModel(key = key) {
+        TodayViewModel(
+            container.childRepository, today, (access.selectedChild ?: access.children.first()).id,
+            community = container.communityRepository.takeIf { withExtras }, zone = access.timeZone,
+        )
+    }
     val selectedId = access.selectedChild?.id
     LaunchedEffect(selectedId) { if (selectedId != null && selectedId != vm.state.value.childId) vm.selectChild(selectedId) }
+    return vm
+}
+
+/**
+ * Velinin ana sayfası (Şeker Bulut `home`): başlıkta selam ve çocuk kartı; altında bugünün konu kartları (devam,
+ * yemek, günlük rapor, ilaç, teslim, etkinlik), sonra "Yeni" (son duyuru, açık anket, yeni fotoğraflar). Her kart
+ * kendi sayfasını açar. Kurumda kapalı modüllerin kartları görünmez.
+ */
+@Composable
+fun TodayScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Unit = {}) {
+    val vm = rememberChildDay(container, access, key = "home", withExtras = true)
     val state by vm.state.collectAsStateWithLifecycle()
-    var absenceSheet by remember { mutableStateOf(false) }
+    // Kartın sayfasından (teslim planı, devamsızlık bildirimi, ilaç) dönünce kartlar sessizce yenilenir.
+    RefreshOnReturn { vm.refresh(quiet = true) }
     val child = access.children.firstOrNull { it.id == state.childId } ?: access.selectedChild ?: access.children.first()
     val loaded = (state.content as? LoadState.Ready)?.value
 
-    Page(
-        title = AppText.todayCocukBugun(child.firstName),
-        subtitle = greeting(access),
-        message = state.message,
-        onMessageShown = vm::messageShown,
-        actions = {
-            BarAction(KI.Bell, AppText.commonBildirimler(), { onNavigate(NotificationsRoute) }, dot = access.me.unreadNotifications > 0)
-        },
-        header = { KidCard(child, access, loaded) },
-    ) { padding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            LoadStateView(state.content, onRetry = vm::load, modifier = Modifier.padding(padding)) { day ->
-                LazyColumn(
-                    Modifier.widthIn(max = 720.dp).fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        start = KresDims.screen,
-                        end = KresDims.screen,
-                        top = padding.calculateTopPadding() + 8.dp,
-                        bottom = padding.calculateBottomPadding() + 40.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(KresDims.gap),
-                ) {
-                    if (access.has(Feature.DAILY_REPORT)) dayStats(day)?.let { stats -> item { StatsRow(stats) } }
-                    quickActions(access).takeIf { it.isNotEmpty() }?.let { qa -> item { QuickGrid(qa, onNavigate) } }
-                    if (access.has(Feature.ATTENDANCE)) {
-                        item {
-                            AttendanceCard(
-                                day = day,
-                                zone = access.timeZone,
-                                canReportAbsence = access.canReportAbsence && vm.canReportAbsence(day),
-                                busy = state.reportingAbsence,
-                                onReportAbsence = { absenceSheet = true },
-                            )
+    CloudRefreshBox(state.refreshing, onRefresh = vm::refresh, indicatorTop = topInset(), contentDescription = AppText.feedYukleniyor()) {
+        Page(
+            title = AppText.todayCocukBugun(child.firstName),
+            subtitle = greeting(access),
+            message = state.message,
+            onMessageShown = vm::messageShown,
+            header = { KidCard(child, access, loaded) },
+        ) { padding ->
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                LoadStateView(state.content, onRetry = vm::load, modifier = Modifier.padding(padding)) { day ->
+                    LazyColumn(
+                        Modifier.widthIn(max = 720.dp).fillMaxSize(),
+                        contentPadding = PaddingValues(
+                            start = KresDims.screen,
+                            end = KresDims.screen,
+                            top = padding.calculateTopPadding() + 8.dp,
+                            bottom = padding.calculateBottomPadding() + 40.dp,
+                        ),
+                        verticalArrangement = Arrangement.spacedBy(KresDims.gap),
+                    ) {
+                        val cards = guardianCards(access, day, state.extras)
+                        if (cards.isNotEmpty()) item { HomeCardGrid(cards, onNavigate) }
+                        val news = guardianNews(access, day, state.extras)
+                        if (news.isNotEmpty()) {
+                            item {
+                                Section(AppText.akisYeni()) {
+                                    news.forEach { n -> Tile(n.title, icon = n.icon, subtitle = n.subtitle, onClick = { onNavigate(n.route) }) }
+                                }
+                            }
                         }
                     }
-                    if (access.has(Feature.ATTENDANCE) || access.has(Feature.HANDOVER)) {
-                        item {
-                            DayPath(
-                                day = day,
-                                zone = access.timeZone,
-                                showHandovers = access.has(Feature.HANDOVER),
-                                showMedications = access.has(Feature.MEDICATION),
-                            )
-                        }
-                    }
-                    if (access.has(Feature.DAILY_REPORT)) item { ReportCard(day) }
-                    if (access.has(Feature.MEDICATION) && day.medications.isNotEmpty()) item { MedicationSection(day, access.timeZone) }
-                    if (access.has(Feature.MENU)) item { MenuSection(day, onOpenList = { onNavigate(MealListRoute) }) }
-                    if (access.has(Feature.MEDIA) && day.latestMedia.isNotEmpty()) item { MediaSection(day.latestMedia, onOpenMedia) }
                 }
             }
         }
     }
+}
 
-    AbsenceSheet(
-        visible = absenceSheet,
-        date = state.date,
-        onDismiss = { absenceSheet = false },
-        onConfirm = { reason ->
-            absenceSheet = false
-            vm.reportAbsence(reason)
-        },
-    )
+/** Velinin bugün kartları. */
+internal fun guardianCards(access: Access, day: ChildTodayDto, extras: TodayViewModel.Extras): List<HomeCard> = buildList {
+    val zone = access.timeZone
+    if (access.has(Feature.ATTENDANCE)) {
+        val a = day.attendance
+        add(
+            HomeCard(
+                KI.Att, AppText.akisDevam(),
+                if (a.status == AttendanceStatus.UNKNOWN) AppText.akisHenuzIsaretlenmedi() else a.status.title,
+                a.checkInAt?.let { Format.time(it, zone) }, ChildAttendanceRoute,
+            ),
+        )
+    }
+    if (access.showMenu) {
+        val lunch = day.report?.fields?.lunch?.let { AppText.akisOgle(it.title) } ?: day.menu?.lunch
+        add(HomeCard(KI.Meal, AppText.classroomYemek(), lunch ?: AppText.todayBuGunIcinMenuGirilmemis(), AppText.akisListeyiAc(), MealListRoute))
+    }
+    if (access.has(Feature.DAILY_REPORT)) {
+        val f = day.report?.fields
+        val value = listOfNotNull(f?.napMinutes?.let { Format.napMinutes(it) }, f?.mood?.title).joinToString(" · ")
+        add(HomeCard(KI.Sleep, AppText.akisGunlukRapor(), value.ifBlank { AppText.todayOgretmenHenuzGirmedi() }, null, ChildReportRoute))
+    }
+    if (access.showChildMedications) {
+        val doses = day.medications
+        val given = doses.count { it.givenAt != null }
+        val value = when {
+            doses.isEmpty() -> AppText.akisBugunIlacYok()
+            given == doses.size -> AppText.akisDozlarVerildi()
+            else -> AppText.akisDozBekliyor(doses.size - given)
+        }
+        add(HomeCard(KI.Med, AppText.classroomIlac(), value, doses.firstOrNull()?.medication?.let { "${it.name} ${it.dosage}" }, ChildMedicationsRoute))
+    }
+    if (access.has(Feature.HANDOVER)) {
+        val picked = day.handovers.lastOrNull { it.type == HandoverType.PICKED_UP }
+        val value = when {
+            picked != null -> AppText.akisTeslimEdildiSaat(Format.time(picked.at, zone))
+            day.pickupPlan != null -> day.pickupPlan!!.describe()
+            else -> AppText.akisKimAlacakSec()
+        }
+        add(HomeCard(KI.Pick, AppText.classroomTeslim(), value, AppText.akisDegistir().takeIf { picked == null && access.canSetPickupPlan }, ChildPickupRoute, home = picked != null))
+    }
+    if (access.showEvents) {
+        val e = extras.nextEvent
+        add(
+            HomeCard(
+                KI.Event, AppText.akisEtkinlik(), e?.title ?: AppText.calendarYaklasanEtkinlikYok(),
+                e?.let { Format.dateTime(it.startsAt, zone) + (it.location?.let { l -> " · $l" } ?: "") }, EventsRoute(e?.id),
+            ),
+        )
+    }
+}
+
+/** "Yeni" bölümünün satırı. */
+internal data class NewsRow(val icon: KI, val title: String, val subtitle: String?, val route: Any)
+
+internal fun guardianNews(access: Access, day: ChildTodayDto, extras: TodayViewModel.Extras): List<NewsRow> = buildList {
+    val zone = access.timeZone
+    if (access.showAnnouncements) extras.latestAnnouncement?.let {
+        add(NewsRow(KI.Ann, AppText.akisDuyuruBaslik(it.title), "${it.createdByName} · ${Format.dateTime(it.createdAt, zone)}", AnnouncementsRoute))
+    }
+    if (access.showPolls) extras.openPoll?.let {
+        add(NewsRow(KI.Poll, AppText.akisAnketBaslik(it.question), it.closesAt?.let { c -> AppText.akisSonGun(Format.dateTime(c, zone)) }, PollsRoute))
+    }
+    if (access.showMedia && day.latestMedia.isNotEmpty()) {
+        add(NewsRow(KI.Gal, AppText.akisYeniFotograflar(), AppText.akisMedyaSayisi(day.latestMedia.size), FeedRoute))
+    }
 }
 
 /** Günün saatine göre selam: "Günaydın Ayşe". */
@@ -276,234 +379,3 @@ private fun KidCard(child: ParticipantDto, access: Access, day: ChildTodayDto?) 
     }
 }
 
-/** Günlük rapordan üç özet kutusu (`grid3 .stat`): öğle yemeği, uyku, ruh hâli. Rapor yoksa gösterilmez. */
-private data class DayStat(val icon: KI, val value: String, val label: String)
-
-private fun dayStats(day: ChildTodayDto): List<DayStat>? {
-    val f = day.report?.fields ?: return null
-    val list = listOfNotNull(
-        f.lunch?.let { DayStat(KI.Meal, it.title, AppText.commonOgleYemegi()) },
-        f.napMinutes?.let { DayStat(KI.Sleep, Format.napMinutes(it), AppText.todayUyku()) },
-        f.mood?.let { DayStat(KI.Child, it.title, AppText.commonRuhHali()) },
-    )
-    return list.ifEmpty { null }
-}
-
-@Composable
-private fun StatsRow(stats: List<DayStat>) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        stats.forEach { s -> Stat(s.value, s.label, color = moduleColor(s.icon), icon = s.icon, modifier = Modifier.weight(1f)) }
-        repeat(3 - stats.size) { Box(Modifier.weight(1f)) }
-    }
-}
-
-/** Hızlı işlemler (`grid4 .qa`): velinin açık modülleri. */
-private data class Qa(val icon: KI, val label: String, val route: Any)
-
-private fun quickActions(access: Access): List<Qa> = buildList {
-    if (access.showMessages) add(Qa(KI.Msg, AppText.commonMesajlar(), MessagesRoute))
-    if (access.showChildMedications) add(Qa(KI.Med, AppText.commonIlacTalimatlari(), ChildMedicationsRoute))
-    if (access.showChildVaccinations) add(Qa(KI.Vac, AppText.commonAsiKarti(), ChildVaccinationsRoute))
-    if (access.showOwnFees) add(Qa(KI.Fee, AppText.commonAidat(), OwnFeesRoute))
-    if (access.showPolls) add(Qa(KI.Poll, AppText.commonAnketler(), PollsRoute))
-    if (access.showCalendar) add(Qa(KI.Cal, AppText.calendarTakvim(), CalendarRoute))
-    if (access.showMedia) add(Qa(KI.Gal, AppText.feedAkis(), FeedRoute))
-    add(Qa(KI.Bell, AppText.commonBildirimler(), NotificationsRoute))
-}.take(8)
-
-@Composable
-private fun QuickGrid(items: List<Qa>, onNavigate: (Any) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items.chunked(4).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { q -> QuickAction(q.icon, q.label, { onNavigate(q.route) }, Modifier.weight(1f)) }
-                repeat(4 - row.size) { Box(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-/**
- * Yoklama kartı (ortak kart standardı: yüzey zemin, 26 köşe, yumuşak gölge). Yoklama henüz alınmadıysa dostça bir
- * "henüz alınmadı" kartı görünür; veli o gün gelmeyecekse buradan bildirir.
- */
-@Composable
-private fun AttendanceCard(
-    day: ChildTodayDto,
-    zone: TimeZone,
-    canReportAbsence: Boolean,
-    busy: Boolean,
-    onReportAbsence: () -> Unit,
-) {
-    val attendance = day.attendance
-    val t = LocalSekerBulut.current
-    Section(AppText.todayYoklama()) {
-        Card(spacing = 12.dp) {
-            if (attendance.status == AttendanceStatus.UNKNOWN) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    IconBubble(KI.Clock)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(AppText.v2homeYoklamaHenuzAlinmadi(), style = MaterialTheme.typography.titleSmall, color = t.ink)
-                        Text(AppText.v2homeYoklamaIsaretleninceGorunur(), style = KresType.tileSub, color = t.muted)
-                    }
-                }
-            } else {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    IconBubble(KI.Att)
-                    Column(Modifier.weight(1f)) {
-                        Text(attendance.status.title, style = MaterialTheme.typography.titleSmall, color = t.ink)
-                        attendance.checkInAt?.let {
-                            Text("${AppText.todayGelisSaati()} · ${Format.time(it, zone)}", style = KresType.tileSub, color = t.muted)
-                        }
-                    }
-                    Badge(attendance.status.title, attendance.status.badge())
-                }
-                val rows = listOfNotNull(
-                    attendance.guardianNote?.let { AppText.todayNotunuz() to it },
-                    attendance.note?.let { AppText.todayOgretmenNotu() to it },
-                )
-                if (rows.isNotEmpty()) KeyValues(rows)
-            }
-            if (canReportAbsence) {
-                KButton(AppText.todayBuGunGelmeyecek(), onReportAbsence, kind = ButtonKind.Secondary, icon = KI.Cal, small = true, enabled = !busy, loading = busy)
-            }
-        }
-    }
-}
-
-/** Kartın solundaki ikon: modül renginin açık tonunda yuvarlatılmış kutu (yalnız ikon modül renginde). */
-@Composable
-private fun IconBubble(icon: KI) {
-    val t = LocalSekerBulut.current
-    Box(
-        Modifier.size(52.dp).background(mix(moduleColor(icon), 0.16f, t.surface), RoundedCornerShape(18.dp)),
-        contentAlignment = Alignment.Center,
-    ) { KIcon(icon, size = 30.dp) }
-}
-
-/**
- * "Bugün okulda" bulut yolu: geliş, servis ve teslim kayıtları ve verilen ilaçlar saat sırasıyla; son durak "şimdi".
- */
-@Composable
-private fun DayPath(day: ChildTodayDto, zone: TimeZone, showHandovers: Boolean, showMedications: Boolean) {
-    val brand = LocalBrand.current
-    val steps = buildList {
-        day.attendance.checkInAt?.let {
-            add(it to PathStep(Format.time(it, zone), AppText.todayKreseGeldi(), day.attendance.guardianNote, moduleColor(KI.Att), KI.Att))
-        }
-        if (showHandovers) {
-            day.handovers.forEach { h ->
-                val who = listOfNotNull(h.personName, h.relation?.let { "($it)" }).joinToString(" ")
-                val detail = listOfNotNull(who.ifBlank { null }, h.note).joinToString(" · ").ifBlank { AppText.todayKaydeden(h.recordedByName) }
-                val icon = if (h.type == HandoverType.PICKED_UP) KI.Pick else KI.Bus
-                add(h.at to PathStep(Format.time(h.at, zone), h.type.label(), detail, moduleColor(icon), icon))
-            }
-        }
-        if (showMedications) {
-            day.medications.forEach { dose ->
-                dose.givenAt?.let { add(it to PathStep(Format.time(it, zone), dose.medication.name, dose.medication.dosage, moduleColor(KI.Med), KI.Med)) }
-            }
-        }
-    }.sortedBy { it.first }.map { it.second }
-    Section(AppText.todayBugunOkulda()) {
-        if (steps.isEmpty()) {
-            Note(AppText.commonHenuzKayitYok())
-        } else {
-            CloudPath(steps)
-        }
-    }
-}
-
-@Composable
-private fun ReportCard(day: ChildTodayDto) {
-    val fields = day.report?.fields
-    Section(AppText.todayYemekVeUyku()) {
-        Card {
-            if (fields == null || fields == DailyReportFields()) {
-                Note(AppText.todayOgretmenHenuzGirmedi())
-                return@Card
-            }
-            KeyValues(
-                listOfNotNull(
-                    fields.breakfast?.let { AppText.commonKahvalti2() to it.title },
-                    fields.lunch?.let { AppText.commonOgleYemegi() to it.title },
-                    fields.snack?.let { AppText.commonIkindi2() to it.title },
-                    fields.napMinutes?.let { AppText.todayUyku() to Format.napMinutes(it) },
-                    fields.mood?.let { AppText.commonRuhHali() to it.title },
-                ),
-            )
-            fields.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalSekerBulut.current.ink) }
-            day.report?.updatedBy?.let { Note(AppText.commonGiren(it)) }
-        }
-    }
-}
-
-@Composable
-private fun MedicationSection(day: ChildTodayDto, zone: TimeZone) {
-    Section(AppText.todayIlaclar()) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            day.medications.forEach { dose ->
-                val med = dose.medication
-                val given = dose.givenAt
-                Tile(
-                    title = "${med.timeOfDay} · ${med.name}",
-                    icon = KI.Med,
-                    subtitle = med.dosage,
-                    showChevron = false,
-                    end = {
-                        if (given != null) Badge(AppText.todayVerildi(Format.time(given, zone)), BadgeKind.Ok)
-                        else Badge(AppText.commonBekliyor(), BadgeKind.Warn)
-                    },
-                )
-            }
-        }
-    }
-}
-
-/** Günün menüsü: ortak kart, içinde öğün bölmeleri; "Yemek listesi" bağlantısı kendi ekranını açar. */
-@Composable
-private fun MenuSection(day: ChildTodayDto, onOpenList: () -> Unit) {
-    Section(AppText.todayGununMenusu(), action = { KLink(AppText.calendarYemekListesi(), onOpenList) }) {
-        val menu = day.menu
-        Card(onClick = onOpenList) {
-            if (menu == null) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    IconBubble(KI.Meal)
-                    Note(AppText.todayBuGunIcinMenuGirilmemis(), Modifier.weight(1f))
-                }
-            } else {
-                MealSections(menu)
-            }
-        }
-    }
-}
-
-@Composable
-private fun MediaSection(media: List<MediaDto>, onOpen: (MediaDto) -> Unit) {
-    Section(AppText.todaySonFotograflar()) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(media, key = { it.id }) { item ->
-                MediaThumbnail(item, onClick = { onOpen(item) }, modifier = Modifier.size(104.dp))
-            }
-        }
-    }
-}
-
-/** "Bu gün gelmeyecek" alt sayfası: isteğe bağlı kısa not, öğretmene bildirilir. */
-@Composable
-private fun AbsenceSheet(visible: Boolean, date: LocalDate, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
-    var reason by remember(visible) { mutableStateOf("") }
-    KSheet(visible = visible, onDismiss = onDismiss, title = AppText.todayGelmeyecek(Format.dayWithName(date))) {
-        Text(AppText.todayOgretmeneBildirilecekIstersenizKisaBir(), style = MaterialTheme.typography.bodyLarge, color = LocalSekerBulut.current.muted)
-        KField(reason, { reason = it }, label = AppText.commonNotIstegeBagli(), lines = 3, maxLength = 300)
-        KButton(AppText.todayBildir(), { onConfirm(reason) }, icon = KI.Send, fill = true)
-        KButton(AppText.commonVazgec(), onDismiss, kind = ButtonKind.Neutral, fill = true)
-    }
-}
-
-private fun AttendanceStatus.badge() = when (this) {
-    AttendanceStatus.PRESENT -> BadgeKind.Ok
-    AttendanceStatus.ABSENT -> BadgeKind.Bad
-    AttendanceStatus.REPORTED_ABSENT -> BadgeKind.Warn
-    AttendanceStatus.UNKNOWN -> BadgeKind.Neutral
-}

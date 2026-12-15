@@ -6391,6 +6391,186 @@
                 }
             }
         },
+        "/api/participants/{participantId}/pickup-plan": {
+            "get": {
+                "operationId": "getParticipantsParticipantIdPickupPlan",
+                "x-realm": "organization",
+                "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Velinin bugün için bildirdiği teslim planı (yoksa null; veli ya da kapsamdaki personel)",
+                "tags": [
+                    "Teslim zinciri"
+                ],
+                "description": "Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "anyOf": [
+                                        {
+                                            "$ref": "#/components/schemas/PickupPlanDto"
+                                        },
+                                        {
+                                            "type": "null"
+                                        }
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "put": {
+                "operationId": "putParticipantsParticipantIdPickupPlan",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli bugün çocuğu kimin alacağını bildirir (gün başına tek kayıt, üzerine yazılır)",
+                "tags": [
+                    "Teslim zinciri"
+                ],
+                "description": "Roller: GUARDIAN · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/PickupPlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/PickupPlanDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/groups/{groupId}/pickup-plans": {
+            "get": {
+                "operationId": "getGroupsGroupIdPickupPlans",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HANDOVER",
+                "x-kres-module": "PICKUP",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Sınıfın bugünkü teslim planları",
+                "tags": [
+                    "Teslim zinciri"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HANDOVER",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/PickupPlanDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/participants/{participantId}/health-card": {
             "get": {
                 "operationId": "getParticipantsParticipantIdHealthCard",
@@ -13510,6 +13690,16 @@
                         "items": {
                             "$ref": "#/components/schemas/SleepRecordDto"
                         }
+                    },
+                    "pickupPlan": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/PickupPlanDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -17907,6 +18097,99 @@
                 "x-enum-labels": {
                     "GUARDIAN": "Veli",
                     "AUTHORIZED": "Yetkili kişi"
+                }
+            },
+            "PickupPlanDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "date": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "who": {
+                        "$ref": "#/components/schemas/PickupPlanWho"
+                    },
+                    "personName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "relation": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "setByName": {
+                        "type": "string"
+                    },
+                    "setAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "date",
+                    "who",
+                    "setByName",
+                    "setAt"
+                ]
+            },
+            "PickupPlanRequest": {
+                "type": "object",
+                "properties": {
+                    "who": {
+                        "$ref": "#/components/schemas/PickupPlanWho"
+                    },
+                    "personName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "relation": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "who"
+                ]
+            },
+            "PickupPlanWho": {
+                "type": "string",
+                "enum": [
+                    "MOTHER",
+                    "FATHER",
+                    "OTHER"
+                ],
+                "x-enum-labels": {
+                    "MOTHER": "Anne",
+                    "FATHER": "Baba",
+                    "OTHER": "Başka biri"
                 }
             },
             "PlanDto": {

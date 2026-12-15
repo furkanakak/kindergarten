@@ -33,6 +33,14 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.roundToInt
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -91,12 +99,17 @@ private fun DrawScope.cloud(x: Float, y: Float, scale: Float, color: Color, alph
  * Bulutlar yavaşça sağa sola süzülür (`drift`); en üstteki küçük bulut kaydırınca ([progress]) solar.
  */
 @Composable
-fun HeaderClouds(color: Color, progress: Float, modifier: Modifier = Modifier) {
+fun HeaderClouds(color: Color, progress: () -> Float, modifier: Modifier = Modifier) {
     val drift = rememberInfiniteTransition()
-    val a by drift.animateFloat(-14f, 16f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-    val b by drift.animateFloat(-14f, 16f, infiniteRepeatable(tween(12000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
-    val c by drift.animateFloat(16f, -14f, infiniteRepeatable(tween(10000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    // Süzülme değerleri çizimde okunur (her karede yalnız yeniden çizim; sayfa yeniden oluşturulmaz).
+    val da = drift.animateFloat(-14f, 16f, infiniteRepeatable(tween(9000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    val db = drift.animateFloat(-14f, 16f, infiniteRepeatable(tween(12000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
+    val dc = drift.animateFloat(16f, -14f, infiniteRepeatable(tween(10000, easing = FastOutSlowInEasing), RepeatMode.Reverse))
     Canvas(modifier.fillMaxSize()) {
+        val a = da.value
+        val b = db.value
+        val c = dc.value
+        val progress = progress() // çizim aşamasında okunur: kaydırırken yeniden oluşturma yok
         val k = max(size.width / 390f, size.height / 230f)
         translate(size.width - 390f * k, 0f) {
             withTransform({ scale(k, k, Offset.Zero) }) {
@@ -109,22 +122,26 @@ fun HeaderClouds(color: Color, progress: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** Küçük başlık çubuğunun bulutları (artifact `RTB`): çubuk inerken üç bulut yanlardan ve alttan yerine kayar. */
+/**
+ * Küçük başlık çubuğunun bulutları (artifact `RTB`): çubuk inerken üç bulut yanlardan ve alttan yerine kayar.
+ *
+ * Çizim 390×100 birimdir ve alta yaslıdır. Telefonda (≈390 genişlik) artifact'teki gibi genişliğe göre ölçeklenir;
+ * geniş ekranda yükseklikle sınırlanır ve bulutlar kenarlara yaslanır. (Önceden genişlikle büyütüldüğü için masaüstünde
+ * çizim çubuğun çok üstüne taşıyor, kırpılınca küçük başlıkta hiç bulut görünmüyordu.)
+ */
 @Composable
 private fun BarClouds(color: Color, shown: Boolean, modifier: Modifier = Modifier) {
     val l by animateFloatAsState(if (shown) 0f else -60f, tween(800, delayMillis = if (shown) 80 else 0, easing = KresEase))
     val r by animateFloatAsState(if (shown) 0f else 70f, tween(800, delayMillis = if (shown) 120 else 0, easing = KresEase))
     val m by animateFloatAsState(if (shown) 0f else 30f, tween(800, delayMillis = if (shown) 180 else 0, easing = KresEase))
     Canvas(modifier) {
-        // 390×100, yatayda ortalı, alta yaslı.
-        val k = max(size.width / 390f, size.height / 100f)
-        translate((size.width - 390f * k) / 2f, size.height - 100f * k) {
-            withTransform({ scale(k, k, Offset.Zero) }) {
-                cloud(-14f + l, 44f, 1.25f, color, 0.9f)
-                cloud(300f + r, 30f, 1.6f, color, 0.95f)
-                cloud(196f, 58f + m, 0.7f, color, 0.6f)
-            }
-        }
+        val k = max(size.height / 100f, min(size.width / 390f, size.height * 1.25f / 100f))
+        val y0 = size.height - 100f * k
+        // Bulutlar soldan, sağdan ve ortadan konumlanır; telefonda (genişlik = 390k) artifact'le aynı yerlere düşer.
+        fun at(x: Float, y: Float, scale: Float, alpha: Float) = cloud(x, y0 + y * k, scale * k, color, alpha)
+        at((-14f + l) * k, 44f, 1.25f, 0.9f)
+        at(size.width - (390f - 300f - r) * k, 30f, 1.6f, 0.95f)
+        at(size.width * 196f / 390f, 58f + m, 0.7f, 0.6f)
     }
 }
 
@@ -208,12 +225,105 @@ fun BoxScope.ToastHost(state: ToastState, top: Dp) {
     }
 }
 
+/** Sayfa başlığının ölçümleri (test ve ekran görüntüsü turu için okunur). */
+object CloudHeaderTags {
+    const val HEADER = "cloud-header"
+    const val BAR = "cloud-bar"
+    const val BAR_CLOUDS = "cloud-bar-clouds"
+    const val HEADER_CLOUDS = "cloud-header-clouds"
+    const val TITLE = "cloud-header-title"
+}
+
+/**
+ * Büyük başlığın kaydırmayla toplanması. [offset] 0 (açık) ile [range] (toplanmış) arasındadır.
+ *
+ * İç içe kaydırma bağlantısı tam kullandığı kadarını tüketir:
+ *  - içerik yukarı kayarken (delta < 0) önce başlık toplanır ([onPreScroll]); kalan delta içeriğe geçer;
+ *  - aşağı kayarken önce içerik başına döner, artan delta başlığı açar ([onPostScroll]).
+ * Dokunma, fare tekerleği (masaüstünde büyük ve kesikli adımlar) ve dokunmatik yüzey aynı yoldan gelir; jest ortasında
+ * hiçbir şey kendiliğinden yerine oturmaz. Değer yalnızca yerleşim ve çizim aşamasında okunur: kaydırırken sayfa yeniden
+ * oluşturulmaz.
+ */
+@Stable
+class CloudHeaderState(initial: Float = 0f) {
+    var offset by mutableFloatStateOf(initial)
+        private set
+    var range by mutableFloatStateOf(0f)
+        internal set
+
+    /** 0 açık, 1 toplanmış. */
+    val fraction: Float get() = if (range <= 0f) 0f else (offset / range).coerceIn(0f, 1f)
+
+    internal fun clampToRange() {
+        offset = offset.coerceIn(0f, range.coerceAtLeast(0f))
+    }
+
+    /** Kaydırılamayan bir yerde (içerik başta ya da kısa) gelen tekerlek adımı: başlığı doğrudan açar ya da toplar. */
+    internal fun scrollBy(dy: Float) {
+        offset = (offset + dy).coerceIn(0f, range.coerceAtLeast(0f))
+    }
+
+    /** Son jestin yönü: > 0 açılıyor, < 0 toplanıyor. Jest bitince başlık bu yönde sonuna tamamlanır. */
+    private var lastDirection = 0f
+
+    /**
+     * Jest (sürükleme ya da savurma) bitti: başlık yarıda kaldıysa son yönde tamamlanır. Başlık yalnız içerik başta
+     * iken açıldığından ve içerik başlık toplanmadan kaymadığından, yarım başlık her zaman içerik baştayken olur;
+     * açılış böylece her seferinde ilk hâline (tam yükseklik, tam görünür yazı) varır.
+     */
+    internal suspend fun settle() {
+        val target = when {
+            offset <= 0f || offset >= range -> return
+            lastDirection > 0f -> 0f
+            lastDirection < 0f -> range
+            else -> if (offset < range / 2) 0f else range
+        }
+        androidx.compose.animation.core.animate(offset, target, animationSpec = tween(220, easing = FastOutSlowInEasing)) { v, _ ->
+            offset = v.coerceIn(0f, range.coerceAtLeast(0f))
+        }
+    }
+
+    internal val connection = object : NestedScrollConnection {
+        override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+            val dy = available.y
+            if (dy != 0f) lastDirection = dy
+            if (dy >= 0f || range <= 0f) return Offset.Zero
+            val next = (offset - dy).coerceAtMost(range)
+            val used = next - offset
+            offset = next
+            return Offset(0f, -used)
+        }
+
+        override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
+            val dy = available.y
+            if (dy <= 0f || offset <= 0f) return Offset.Zero
+            val next = (offset - dy).coerceAtLeast(0f)
+            val used = offset - next
+            offset = next
+            return Offset(0f, used)
+        }
+
+        // Savurmanın hızı başlığa harcanmaz (içerik kullanır); hız tükenince ya da parmak kalkınca başlık tamamlanır.
+        override suspend fun onPostFling(consumed: androidx.compose.ui.unit.Velocity, available: androidx.compose.ui.unit.Velocity): androidx.compose.ui.unit.Velocity {
+            settle()
+            return androidx.compose.ui.unit.Velocity.Zero
+        }
+    }
+
+    companion object {
+        val Saver = androidx.compose.runtime.saveable.Saver<CloudHeaderState, Float>({ it.offset }, { CloudHeaderState(it) })
+    }
+}
+
 /**
  * Şeker Bulut sayfası: bulutlu büyük başlık (alt satır, başlık, isteğe bağlı ek içerik) içerikle birlikte kayar;
- * 78'i geçince bulutlu küçük başlık çubuğu yaylanarak iner, büyük başlık eğilip küçülerek solar
+ * toplanınca bulutlu küçük başlık çubuğu yaylanarak iner, büyük başlık eğilip küçülerek solar
  * (artifact `.hd` / `.tb` / `.tb-deco`). Başlık zemini ekranın modül renginden ([headerColor]) açılır.
  *
- * İçerik kendi kaydırmasını yapar; ilettiği kaydırmayla başlık yukarı itilir. [content] üst boşluğu alır.
+ * Yerleşim: başlık üstte, içerik hemen altında. Kaydırınca başlık [CloudHeaderState] kadar yukarı itilir ve içerik
+ * aynı miktarda yukarı yerleşir (yalnız yerleştirme aşaması; içerik yeniden ölçülmez). Başlık küçük çubuk
+ * yüksekliğine kadar toplanır: zemini ve bulutları toplanmış hâlde de çubuğun arkasında durur.
+ * [content] üst boşluk almaz (0); alttaki boşluklar sayfaya aittir.
  */
 @Composable
 fun CloudPage(
@@ -237,79 +347,126 @@ fun CloudPage(
     val density = LocalDensity.current
     val top = topInset()
     val barHeight = top + 56.dp
-    var headerPx by remember { mutableIntStateOf(0) }
-    // Başlık içerikle birlikte kayar: [scrolled] içeriğin baştan beri kaydığı toplam mesafedir (iç içe kaydırmadan,
-    // içeriğin gerçekten tükettiği miktarla izlenir). İçeriğin üst boşluğu sabittir; başlık yalnızca çizimde ötelenir.
-    // Önceden başlık kaydırmayı kendisi yutup içeriğin üst boşluğunu her karede değiştiriyordu; liste her karede
-    // yeniden yerleştiği için kaydırma takılıyordu. Konum sekme değişince içerikle birlikte geri yüklenir.
-    var scrolled by rememberSaveable { mutableFloatStateOf(0f) }
-    var mini by rememberSaveable { mutableStateOf(false) }
-    val off = scrolled.coerceIn(0f, headerPx.toFloat())
-    val p = (off / with(density) { 90.dp.toPx() }).coerceIn(0f, 1f)
+    val barPx = with(density) { barHeight.roundToPx() }
+    val state = rememberSaveable(saver = CloudHeaderState.Saver) { CloudHeaderState() }
+    // Küçük çubuk, toplanma eşiği geçilince iner (artifact: 78'de iner, 54'te kalkar); kısa başlıkta eşik aralığa göre.
     val miniOn = with(density) { 78.dp.toPx() }
     val miniOff = with(density) { 54.dp.toPx() }
-    if (!mini && off > miniOn) mini = true else if (mini && off < miniOff) mini = false
-
-    val connection = remember {
-        object : NestedScrollConnection {
-            override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
-                scrolled = (scrolled - consumed.y).coerceAtLeast(0f)
-                // İçerik başa dayandıysa (aşağı çekiş artıyor) konum kesin sıfırdır; olası birikmiş sapmayı siler.
-                if (available.y > 0f) scrolled = 0f
-                return Offset.Zero
+    var mini by rememberSaveable { mutableStateOf(false) }
+    val wantMini by remember {
+        derivedStateOf {
+            val on = min(miniOn, state.range * 0.7f)
+            val off = min(miniOff, state.range * 0.45f)
+            when {
+                state.range <= 0f -> false
+                state.offset > on -> true
+                state.offset < off -> false
+                else -> null
             }
         }
     }
+    LaunchedEffect(state) { snapshotFlow { wantMini }.collect { v -> if (v != null) mini = v } }
+    // Başlığın büyük yazısı ilk 90 dp'de solar.
+    val fadePx = with(density) { 90.dp.toPx() }
+    val p = { (state.offset / fadePx).coerceIn(0f, 1f) }
 
-    Box(modifier.fillMaxSize().background(t.bg).nestedScroll(connection)) {
-        content(PaddingValues(top = with(density) { headerPx.toDp() }))
-
-        // Büyük başlık
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .graphicsLayer { translationY = -off }
-                .onSizeChanged { headerPx = it.height }
-                .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
-                .background(hdbg),
-        ) {
-            HeaderClouds(cloud, p, Modifier.matchParentSize())
-            Column(
-                Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = top + 60.dp, bottom = 26.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (subtitle != null) {
-                    Text(
-                        subtitle,
-                        style = KresType.headerSub,
-                        color = t.ink,
-                        modifier = Modifier.graphicsLayer {
-                            translationY = -14.dp.toPx() * p
-                            alpha = (0.9f * (1f - p * 1.4f)).coerceIn(0f, 1f)
-                        },
-                    )
-                }
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = t.ink,
-                    modifier = Modifier
-                        .semantics { heading() }
-                        .graphicsLayer {
-                            transformOrigin = TransformOrigin(0f, 1f)
-                            translationY = -10.dp.toPx() * p
-                            rotationZ = -3f * p
-                            val s = 1f - 0.22f * p
-                            scaleX = s; scaleY = s
-                            alpha = (1f - p * 1.15f).coerceIn(0f, 1f)
-                        },
-                )
-                if (header != null) {
-                    Box(Modifier.padding(top = 12.dp).graphicsLayer { alpha = (1f - p * 1.4f).coerceIn(0f, 1f) }) {
-                        CompositionLocalProvider(LocalContentColor provides t.ink) { header() }
+    Box(
+        modifier
+            .fillMaxSize()
+            .background(t.bg)
+            .nestedScroll(state.connection)
+            // Masaüstünde içerik başa dayanmışken (ya da kaydırılamıyorken) tekerlek olayı hiçbir kaydırıcıya ulaşmaz,
+            // iç içe kaydırma da çağrılmaz; tüketilmemiş tekerlek adımı burada başlığa uygulanır.
+            .pointerInput(state) {
+                val step = 64.dp.toPx()
+                awaitPointerEventScope {
+                    while (true) {
+                        val event = awaitPointerEvent(PointerEventPass.Final)
+                        if (event.type != PointerEventType.Scroll) continue
+                        val change = event.changes.firstOrNull() ?: continue
+                        if (change.isConsumed) continue
+                        val dy = change.scrollDelta.y
+                        if (dy != 0f) {
+                            state.scrollBy(dy * step)
+                            change.consume()
+                        }
                     }
                 }
+            },
+    ) {
+        androidx.compose.ui.layout.Layout(
+            content = {
+                // İçerik
+                Box { content(PaddingValues(0.dp)) }
+                // Büyük başlık
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .testTag(CloudHeaderTags.HEADER)
+                        .clip(RoundedCornerShape(bottomStart = 40.dp, bottomEnd = 40.dp))
+                        .background(hdbg),
+                ) {
+                    HeaderClouds(cloud, p, Modifier.matchParentSize().testTag(CloudHeaderTags.HEADER_CLOUDS))
+                    Column(
+                        Modifier.align(Alignment.TopCenter).widthIn(max = 760.dp).fillMaxWidth()
+                            .padding(start = 20.dp, end = 20.dp, top = top + 60.dp, bottom = 26.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        if (subtitle != null) {
+                            Text(
+                                subtitle,
+                                style = KresType.headerSub,
+                                color = t.ink,
+                                modifier = Modifier.graphicsLayer {
+                                    val q = p()
+                                    translationY = -14.dp.toPx() * q
+                                    alpha = (0.9f * (1f - q * 1.4f)).coerceIn(0f, 1f)
+                                },
+                            )
+                        }
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = t.ink,
+                            modifier = Modifier
+                                .semantics { heading() }
+                                .testTag(CloudHeaderTags.TITLE)
+                                .graphicsLayer {
+                                    val q = p()
+                                    transformOrigin = TransformOrigin(0f, 1f)
+                                    translationY = -10.dp.toPx() * q
+                                    rotationZ = -3f * q
+                                    val sc = 1f - 0.22f * q
+                                    scaleX = sc; scaleY = sc
+                                    alpha = (1f - q * 1.15f).coerceIn(0f, 1f)
+                                },
+                        )
+                        if (header != null) {
+                            Box(Modifier.padding(top = 12.dp).graphicsLayer { alpha = (1f - p() * 1.4f).coerceIn(0f, 1f) }) {
+                                CompositionLocalProvider(LocalContentColor provides t.ink) { header() }
+                            }
+                        }
+                    }
+                }
+            },
+        ) { measurables, constraints ->
+            val loose = constraints.copy(minHeight = 0)
+            val headerPlaceable = measurables[1].measure(loose)
+            val range = (headerPlaceable.height - barPx).coerceAtLeast(0).toFloat()
+            if (state.range != range) {
+                state.range = range
+                state.clampToRange()
+            }
+            // İçerik toplanmış başlığın altından ekranın sonuna kadar: açıkken alt kısmı ekranın dışında kalır
+            // (başlık toplandıkça görünür). Yükseklik kaydırmayla değişmez, yeniden ölçme olmaz.
+            val contentHeight = (constraints.maxHeight - barPx).coerceAtLeast(0)
+            val contentPlaceable = measurables[0].measure(
+                constraints.copy(minHeight = contentHeight, maxHeight = contentHeight),
+            )
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                val off = state.offset.roundToInt()
+                contentPlaceable.place(0, headerPlaceable.height - off)
+                headerPlaceable.place(0, -off)
             }
         }
 
@@ -317,7 +474,7 @@ fun CloudPage(
         val drop by animateFloatAsState(if (mini) 0f else -1.04f, tween(620, easing = KresEase))
         val titleAlpha by animateFloatAsState(if (mini) 1f else 0f, tween(200, delayMillis = if (mini) 60 else 0))
         val titleMove by animateFloatAsState(if (mini) 0f else 1f, tween(620, delayMillis = if (mini) 60 else 0, easing = KresEase))
-        Box(Modifier.fillMaxWidth().height(barHeight)) {
+        Box(Modifier.fillMaxWidth().height(barHeight).testTag(CloudHeaderTags.BAR)) {
             val barShape = RoundedCornerShape(bottomStart = 26.dp, bottomEnd = 26.dp)
             Box(
                 Modifier
@@ -332,7 +489,7 @@ fun CloudPage(
                     .clip(barShape)
                     .background(hdbg),
             ) {
-                BarClouds(cloud, mini, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(86.dp))
+                BarClouds(cloud, mini, Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(86.dp).testTag(CloudHeaderTags.BAR_CLOUDS))
             }
             Row(
                 Modifier.fillMaxSize().padding(top = top, start = 10.dp, end = 8.dp),
@@ -353,8 +510,8 @@ fun CloudPage(
                             alpha = titleAlpha
                             transformOrigin = TransformOrigin(0f, 0.5f)
                             translationY = 16.dp.toPx() * titleMove
-                            val s = 1f - 0.3f * titleMove
-                            scaleX = s; scaleY = s
+                            val sc = 1f - 0.3f * titleMove
+                            scaleX = sc; scaleY = sc
                             rotationZ = -4f * titleMove
                         },
                 )

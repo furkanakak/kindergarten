@@ -419,6 +419,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
                 menu = if (on(Feature.MENU)) menu?.toMenuDto() else null,
                 latestMedia = if (on(Feature.MEDIA)) mediaPage(s, context, groupId = null, participantId = participantId, cursor = null, limit = 6).items else emptyList(),
                 sleep = if (on(Feature.SLEEP)) Sleep.records(listOf(participantId), day, day) else emptyList(),
+                pickupPlan = if (on(Feature.HANDOVER)) PickupPlan.of(listOf(participantId), day).singleOrNull() else null,
             )
         }
     }

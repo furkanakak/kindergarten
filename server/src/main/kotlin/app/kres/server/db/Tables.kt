@@ -334,6 +334,18 @@ object Handovers : Table("handovers") {
     override val primaryKey = PrimaryKey(id)
 }
 
+/** Velinin bugünkü teslim planı (çocuk + gün başına tek kayıt). */
+object PickupPlans : Table("pickup_plans") {
+    val participantId = uuid("participant_id")
+    val day = date("day")
+    val who = text("who")
+    val personName = text("person_name").nullable()
+    val relation = text("relation").nullable()
+    val setBy = uuid("set_by")
+    val setAt = timestamp("set_at")
+    override val primaryKey = PrimaryKey(participantId, day)
+}
+
 object Polls : Table("polls") {
     val id = uuid("id")
     val orgId = uuid("org_id")
