@@ -689,6 +689,9 @@ data class ConsentDto(
     val decision: ConsentDecision? = null,
     val decidedByName: String? = null,
     val decidedAt: Instant? = null,
+    /** Çocuğun sınıfı: personelin izin listesi kurum geneli etkinlikte sınıf sınıf gruplanır. */
+    val groupId: String? = null,
+    val groupName: String? = null,
 )
 
 @Serializable

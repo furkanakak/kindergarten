@@ -655,6 +655,22 @@ object AppText {
     val feedGorduSaat = TextKey("feed.gordu_saat", "Gördü · {0}")
     val feedOkunduKurali = TextKey("feed.okundu_kurali", "Duyurunun gittiği sınıflardaki çocukların velileri; birden çok çocuğu olan veli bir kez sayılır.")
 
+    // ---- etkinlik izin listesi ----
+    val calendarIzinListesi = TextKey("calendar.izin_listesi", "İzin listesi")
+    val calendarIzinListesiniAc = TextKey("calendar.izin_listesini_ac", "{0}: {1}. İzin listesini aç")
+    val calendarIzinVerdiSekme = TextKey("calendar.izin_verdi_sekme", "İzin verdi ({0})")
+    val calendarVermediSekme = TextKey("calendar.vermedi_sekme", "Vermedi ({0})")
+    val calendarBekliyorSekme = TextKey("calendar.bekliyor_sekme", "Bekliyor ({0})")
+    val calendarCocukYaDaSinifAra = TextKey("calendar.cocuk_ya_da_sinif_ara", "Çocuk ya da sınıf ara")
+    val calendarHenuzIzinVerenYok = TextKey("calendar.henuz_izin_veren_yok", "Henüz izin veren yok")
+    val calendarIzinVermeyenYok = TextKey("calendar.izin_vermeyen_yok", "İzin vermeyen yok")
+    val calendarBekleyenYok = TextKey("calendar.bekleyen_yok", "Bekleyen yok; bütün veliler yanıtladı")
+    val calendarAramaylaEslesenCocukYok = TextKey("calendar.aramayla_eslesen_cocuk_yok", "Aramayla eşleşen çocuk yok")
+    val calendarYanitlayan = TextKey("calendar.yanitlayan", "{0} yanıtladı · {1}")
+    val calendarVelininYanitiBekleniyor = TextKey("calendar.velinin_yaniti_bekleniyor", "Velinin yanıtı bekleniyor")
+    val calendarEtkinlikteCocukYok = TextKey("calendar.etkinlikte_cocuk_yok", "Bu etkinliğin sınıflarında çocuk yok")
+    val calendarIzinListesiKurali = TextKey("calendar.izin_listesi_kurali", "Etkinliğin sınıflarındaki kayıtlı çocuklar. Karar etkinlik başlayana kadar değişebilir.")
+
     val all: List<TextKey> by lazy {
         LessonPlanText.all + listOf(
             akisAdSoyad,
@@ -1261,6 +1277,20 @@ object AppText {
             feedKitledeVeliYok,
             feedGorduSaat,
             feedOkunduKurali,
+            calendarIzinListesi,
+            calendarIzinListesiniAc,
+            calendarIzinVerdiSekme,
+            calendarVermediSekme,
+            calendarBekliyorSekme,
+            calendarCocukYaDaSinifAra,
+            calendarHenuzIzinVerenYok,
+            calendarIzinVermeyenYok,
+            calendarBekleyenYok,
+            calendarAramaylaEslesenCocukYok,
+            calendarYanitlayan,
+            calendarVelininYanitiBekleniyor,
+            calendarEtkinlikteCocukYok,
+            calendarIzinListesiKurali,
         ) + HomeworkText.all + MeetingTexts.all
     }
 }

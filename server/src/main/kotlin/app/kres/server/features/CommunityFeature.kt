@@ -178,8 +178,10 @@ fun ApiRegistry.communityFeature(s: Services) {
             val event = Events.selectAll().where { (Events.id eq eventId) and (Events.orgId eq user.orgId) }.singleOrNull() ?: notFound("Etkinlik bulunamadı")
             // Kurum geneli etkinlikte öğretmen yalnızca kendi sınıflarının durumunu görür (eventChildren süzer).
             event[Events.groupId]?.let { Access.requireStaffGroup(context, it) }
-            val children = eventChildren(context, event)
-            consentsFor(eventId, children)
+            // İzin formu istemeyen etkinlikte liste boştur (özet sayılar da sıfırdır).
+            if (!event[Events.requiresConsent]) return@dbQuery emptyList()
+            // Karar vermemiş çocuk da listede: kararı boş (bekliyor).
+            consentsFor(eventId, eventChildren(context, event))
         }
     }
 
@@ -420,11 +422,13 @@ private fun consentsFor(eventId: UUID, children: List<ResultRow>): List<ConsentD
     val rows = EventConsents.selectAll().where { (EventConsents.eventId eq eventId) and (EventConsents.participantId inList ids) }
         .associateBy { it[EventConsents.participantId] }
     val names = userNames(rows.values.map { it[EventConsents.decidedBy] })
+    val groups = groupNames(children.map { it[Participants.groupId] })
     return children.map { c ->
         val r = rows[c[Participants.id]]
         ConsentDto(
             c[Participants.id].toString(), c.participantName,
             r?.let { ConsentDecision.valueOf(it[EventConsents.decision]) }, r?.let { names[it[EventConsents.decidedBy]] }, r?.get(EventConsents.decidedAt),
+            groupId = c[Participants.groupId].toString(), groupName = groups[c[Participants.groupId]],
         )
     }
 }

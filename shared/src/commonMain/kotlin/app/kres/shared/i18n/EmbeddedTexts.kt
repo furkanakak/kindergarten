@@ -619,6 +619,20 @@ object EmbeddedTexts {
             "feed.kitlede_veli_yok" to "No parents with an account in this announcement's audience",
             "feed.gordu_saat" to "Seen · {0}",
             "feed.okundu_kurali" to "Parents of the children in the announcement's classes; a parent with several children counts once.",
+            "calendar.izin_listesi" to "Permission list",
+            "calendar.izin_listesini_ac" to "{0}: {1}. Open the permission list",
+            "calendar.izin_verdi_sekme" to "Approved ({0})",
+            "calendar.vermedi_sekme" to "Declined ({0})",
+            "calendar.bekliyor_sekme" to "Pending ({0})",
+            "calendar.cocuk_ya_da_sinif_ara" to "Search child or class",
+            "calendar.henuz_izin_veren_yok" to "No one has given permission yet",
+            "calendar.izin_vermeyen_yok" to "No one has declined",
+            "calendar.bekleyen_yok" to "No one pending; every parent has answered",
+            "calendar.aramayla_eslesen_cocuk_yok" to "No children match your search",
+            "calendar.yanitlayan" to "Answered by {0} · {1}",
+            "calendar.velinin_yaniti_bekleniyor" to "Waiting for the parent's answer",
+            "calendar.etkinlikte_cocuk_yok" to "No children in this event's classes",
+            "calendar.izin_listesi_kurali" to "Enrolled children in the event's classes. Parents can change their answer until the event starts.",
         ) + HomeworkText.english + MeetingTexts.english
     }
 }

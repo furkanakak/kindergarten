@@ -59,6 +59,7 @@ import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
 import app.kres.app.ui.common.AudiencePicker
+import app.kres.app.ui.common.Avatar
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
@@ -80,6 +81,11 @@ import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KSheet
 import app.kres.app.ui.design.KSwitch
+import app.kres.app.ui.design.KTabs
+import app.kres.app.ui.design.Illustration
+import app.kres.app.ui.design.Loader
+import app.kres.app.ui.design.StateMessage
+import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.KeyValues
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Stat
@@ -120,7 +126,12 @@ class EventsViewModel(
         val events: LoadState<List<EventDto>> = LoadState.Loading,
         val busy: Boolean = false,
         val message: String? = null,
+        /** Personel: açık izin listesi (alt sayfa); null ise kapalı. */
+        val consents: ConsentList? = null,
     )
+
+    /** İzin listesi: hangi etkinlik, açılıştaki sekme (0 verdi, 1 vermedi, 2 bekliyor) ve sunucudan gelen liste. */
+    data class ConsentList(val eventId: String, val tab: Int, val result: LoadState<List<ConsentDto>> = LoadState.Loading)
 
     private val _state = MutableStateFlow(UiState())
     val state: StateFlow<UiState> = _state.asStateFlow()
@@ -170,7 +181,39 @@ class EventsViewModel(
     }
 
     fun messageShown() = _state.update { it.copy(message = null) }
+
+    /** Personel: etkinliğin izin listesini [tab] sekmesiyle açar. */
+    fun openConsents(event: EventDto, tab: Int) {
+        _state.update { it.copy(consents = ConsentList(event.id, tab)) }
+        loadConsents()
+    }
+
+    fun loadConsents() {
+        val current = _state.value.consents ?: return
+        _state.update { it.copy(consents = current.copy(result = LoadState.Loading)) }
+        viewModelScope.launch {
+            val result = loadState { community.eventConsents(current.eventId) }
+            _state.update { s ->
+                val open = s.consents
+                if (open?.eventId != current.eventId) return@update s
+                // Ayrıntıdaki sayılar da listeyle aynı ana tazelenir.
+                val list = result.valueOrNull
+                val events = if (list == null) s.events else s.events.valueOrNull?.let { all ->
+                    LoadState.Ready(all.map { e -> if (e.id == current.eventId) e.withCounts(list) else e })
+                } ?: s.events
+                s.copy(consents = open.copy(result = result), events = events)
+            }
+        }
+    }
+
+    fun closeConsents() = _state.update { it.copy(consents = null) }
 }
+
+private fun EventDto.withCounts(list: List<ConsentDto>) = copy(
+    approvedCount = list.count { it.decision == ConsentDecision.APPROVED },
+    declinedCount = list.count { it.decision == ConsentDecision.DECLINED },
+    pendingCount = list.count { it.decision == null },
+)
 
 @Composable
 internal fun EventsPart(
@@ -274,7 +317,21 @@ internal fun EventsPart(
     if (opened != null) lastOpened = opened
     KSheet(visible = opened != null, onDismiss = { openId = null }, title = (opened ?: lastOpened)?.title) {
         val event = opened ?: lastOpened ?: return@KSheet
-        EventDetail(event, access, busy = state.busy, onDecide = { consent, decision -> vm.decide(event, consent, decision) })
+        EventDetail(
+            event, access, busy = state.busy,
+            onDecide = { consent, decision -> vm.decide(event, consent, decision) },
+            onOpenConsents = { tab -> vm.openConsents(event, tab) },
+        )
+    }
+
+    // İzin listesi (personel): ayrıntının üstünde ikinci alt sayfa.
+    val consents = state.consents
+    var lastConsents by remember { mutableStateOf<EventsViewModel.ConsentList?>(null) }
+    if (consents != null) lastConsents = consents
+    KSheet(visible = consents != null, onDismiss = vm::closeConsents, title = AppText.calendarIzinListesi()) {
+        val view = consents ?: lastConsents ?: return@KSheet
+        val event = state.events.valueOrNull?.firstOrNull { it.id == view.eventId } ?: return@KSheet
+        EventConsentList(event, view, access, onRetry = vm::loadConsents)
     }
 
     KSheet(visible = creating, onDismiss = { creating = false }, title = AppText.calendarYeniEtkinlik()) {
@@ -521,7 +578,13 @@ private fun EventCoverPreset?.icon(): KI = when (this) {
 
 /** Etkinlik ayrıntısı (`evd`): kapak kartı, açıklama ve bilgiler; altta izin formu. */
 @Composable
-private fun EventDetail(event: EventDto, access: Access, busy: Boolean, onDecide: (ConsentDto, ConsentDecision) -> Unit) {
+private fun EventDetail(
+    event: EventDto,
+    access: Access,
+    busy: Boolean,
+    onDecide: (ConsentDto, ConsentDecision) -> Unit,
+    onOpenConsents: (tab: Int) -> Unit,
+) {
     val t = LocalSekerBulut.current
     val zone = access.timeZone
     val start = event.startsAt.toLocalDateTime(zone)
@@ -539,10 +602,137 @@ private fun EventDetail(event: EventDto, access: Access, busy: Boolean, onDecide
         if (access.isGuardian) {
             event.myConsents.forEach { consent -> GuardianConsentRow(consent, busy, enabled = access.canGiveEventConsent, onDecide) }
         } else {
+            // Sayılara dokununca o sekmeyle izin listesi açılır (liste yetkisi olan personelde).
+            val canList = access.canSeeEventConsents
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Stat("${event.approvedCount}", AppText.calendarIzinVerildi(), Modifier.weight(1f), color = t.c1)
-                Stat("${event.declinedCount}", AppText.calendarIzinVerilmedi(), Modifier.weight(1f), color = t.c5)
-                Stat("${event.pendingCount}", AppText.commonBekliyor(), Modifier.weight(1f), color = t.c2)
+                listOf(
+                    Triple(event.approvedCount, AppText.calendarIzinVerildi(), t.c1),
+                    Triple(event.declinedCount, AppText.calendarIzinVerilmedi(), t.c5),
+                    Triple(event.pendingCount, AppText.commonBekliyor(), t.c2),
+                ).forEachIndexed { tab, (count, label, color) ->
+                    Stat(
+                        "$count", label,
+                        Modifier.weight(1f).testTag(EventConsentTags.stat(tab)).then(
+                            if (canList) Modifier.semantics { contentDescription = AppText.calendarIzinListesiniAc(label, count) } else Modifier,
+                        ),
+                        color = color,
+                        onClick = if (canList) ({ onOpenConsents(tab) }) else null,
+                    )
+                }
+            }
+            if (canList) {
+                KButton(
+                    AppText.calendarIzinListesi(), { onOpenConsents(if (event.pendingCount > 0) 2 else 0) },
+                    Modifier.testTag(EventConsentTags.OPEN), kind = ButtonKind.Secondary, icon = KI.Users, fill = true,
+                )
+            }
+        }
+    }
+}
+
+/** Arayüz testlerinin bulduğu işaretler. */
+object EventConsentTags {
+    /** Özet kutusu: 0 verdi, 1 vermedi, 2 bekliyor. */
+    fun stat(tab: Int) = "event-consent-stat-$tab"
+    const val OPEN = "event-consent-open"
+    const val ROW = "event-consent-row"
+    const val GROUP = "event-consent-group"
+    const val SEARCH = "event-consent-search"
+}
+
+/**
+ * Personelin izin listesi (alt sayfa): İzin verdi / Vermedi / Bekliyor sekmeleri, arama, çocuk satırları (ad, sınıf,
+ * kimin ne zaman yanıtladığı). Kurum geneli etkinlikte satırlar sınıf başlıklarıyla gruplanır. Sunucu yalnızca
+ * personelin kapsamındaki çocukları döndürür.
+ */
+@Composable
+private fun EventConsentList(event: EventDto, view: EventsViewModel.ConsentList, access: Access, onRetry: () -> Unit) {
+    val t = LocalSekerBulut.current
+    var tab by remember(view.eventId, view.tab) { mutableStateOf(view.tab) }
+    var query by remember(view.eventId) { mutableStateOf("") }
+    Text(event.title, style = MaterialTheme.typography.titleSmall, color = t.muted)
+    when (val result = view.result) {
+        LoadState.Loading -> Loader(AppText.feedYukleniyor(), Modifier.fillMaxWidth())
+        is LoadState.Failed -> StateMessage(Illustration.Error, AppText.designBirSorunOldu(), result.message) {
+            KButton(AppText.commonTekrarDene(), onRetry, icon = null)
+        }
+        is LoadState.Ready -> {
+            val all = result.value
+            if (all.isEmpty()) {
+                Note(AppText.calendarEtkinlikteCocukYok(), center = true)
+                return
+            }
+            val approved = all.filter { it.decision == ConsentDecision.APPROVED }
+            val declined = all.filter { it.decision == ConsentDecision.DECLINED }
+            val pending = all.filter { it.decision == null }
+            KTabs(
+                listOf(
+                    AppText.calendarIzinVerdiSekme(approved.size),
+                    AppText.calendarVermediSekme(declined.size),
+                    AppText.calendarBekliyorSekme(pending.size),
+                ),
+                selected = tab,
+                onSelect = { tab = it },
+            )
+            KField(query, { query = it }, label = AppText.calendarCocukYaDaSinifAra(), icon = KI.Search, modifier = Modifier.testTag(EventConsentTags.SEARCH))
+            val list = when (tab) {
+                0 -> approved.sortedByDescending { it.decidedAt }
+                1 -> declined.sortedByDescending { it.decidedAt }
+                else -> pending
+            }
+            val needle = query.trim().lowercase()
+            val shown = if (needle.isEmpty()) list else list.filter { c ->
+                c.participantName.lowercase().contains(needle) || c.groupName.orEmpty().lowercase().contains(needle)
+            }
+            // Kurum geneli etkinlik: sınıf sınıf; tek sınıfın etkinliğinde başlık yok, sınıf satırda yazar.
+            val grouped = event.groupId == null
+            when {
+                list.isEmpty() -> Note(
+                    when (tab) {
+                        0 -> AppText.calendarHenuzIzinVerenYok()
+                        1 -> AppText.calendarIzinVermeyenYok()
+                        else -> AppText.calendarBekleyenYok()
+                    },
+                    center = true,
+                )
+                shown.isEmpty() -> Note(AppText.calendarAramaylaEslesenCocukYok(), center = true)
+                grouped -> shown.groupBy { it.groupName.orEmpty() }.toSortedMap().forEach { (group, rows) ->
+                    Text(
+                        "$group (${rows.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = t.muted,
+                        modifier = Modifier.padding(top = 4.dp).semantics { heading() }.testTag(EventConsentTags.GROUP),
+                    )
+                    rows.forEach { ConsentRow(it, access, showGroup = false) }
+                }
+                else -> shown.forEach { ConsentRow(it, access, showGroup = true) }
+            }
+            Note(AppText.calendarIzinListesiKurali())
+        }
+    }
+}
+
+@Composable
+private fun ConsentRow(consent: ConsentDto, access: Access, showGroup: Boolean) {
+    val t = LocalSekerBulut.current
+    Card(flat = true, spacing = 4.dp, modifier = Modifier.testTag(EventConsentTags.ROW).semantics(mergeDescendants = true) {}) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Avatar(consent.participantName, null, size = 40)
+            Column(Modifier.weight(1f)) {
+                Text(consent.participantName, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = t.ink)
+                val answer = consent.decidedAt?.let { at ->
+                    AppText.calendarYanitlayan(consent.decidedByName ?: "—", Format.dateTime(at, access.timeZone))
+                } ?: AppText.calendarVelininYanitiBekleniyor()
+                Text(
+                    listOfNotNull(consent.groupName?.takeIf { showGroup }, answer).joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = t.muted,
+                )
+            }
+            when (consent.decision) {
+                ConsentDecision.APPROVED -> KIcon(KI.Check, size = 20.dp, color = t.c1)
+                ConsentDecision.DECLINED -> KIcon(KI.X, size = 20.dp, color = t.c5)
+                null -> Unit
             }
         }
     }

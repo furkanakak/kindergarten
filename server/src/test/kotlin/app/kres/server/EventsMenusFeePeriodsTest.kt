@@ -1,6 +1,12 @@
 package app.kres.server
 
+import app.kres.server.db.RouteDrivers
+import app.kres.server.db.RouteStops
+import app.kres.server.db.dbQuery
+import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Clock
+import org.jetbrains.exposed.sql.JoinType
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import kotlinx.serialization.json.*
 import kotlin.test.*
 import kotlin.time.Duration.Companion.days
@@ -73,6 +79,63 @@ class EventsMenusFeePeriodsTest {
         // İzin formunu yalnız veli verir; durum listesini yalnız personel görür.
         assertEquals(403, send("POST", "/api/events/$eventId/consents", elif, """{"participantId":"${child.str("id")}","decision":"APPROVED"}""").status.value)
         assertEquals(403, get("/api/events/$eventId/consents", veli).status.value)
+    }
+
+    @Test
+    fun `izin listesi - kurum geneli etkinlikte cocuklar sinifiyla, bekleyenler karsiz, kapsam servis rotasi`() = TestServer.run {
+        val admin = login("mudur@papatya.test")
+        val elif = login("elif@papatya.test")
+        val veli = login("veli@papatya.test")
+        val child = defne(veli)
+
+        val eventId = json(send("POST", "/api/events", admin, event("Planetaryum gezisi", null, 9.days, consent = true))).str("id")
+        assertEquals(200, send("POST", "/api/events/$eventId/consents", veli, """{"participantId":"${child.str("id")}","decision":"APPROVED"}""").status.value)
+
+        val all = json(get("/api/events/$eventId/consents", admin)).arr
+        val groups = json(get("/api/groups", admin)).arr.associate { it.str("id") to it.str("name") }
+        // Kurum geneli: bütün sınıfların aktif çocukları, her biri sınıfının adıyla; birden çok sınıf var.
+        assertTrue(all.map { it.str("groupId") }.toSet().size > 1)
+        all.forEach { assertEquals(groups[it.str("groupId")], it.str("groupName")) }
+        groups.keys.forEach { g ->
+            val active = json(get("/api/groups/$g/participants", admin)).arr.map { it.str("id") }.toSet()
+            assertEquals(active, all.filter { it.str("groupId") == g }.map { it.str("participantId") }.toSet(), "Sınıfın bütün aktif çocukları listede")
+        }
+        // Karar veren çocuk: kim ve ne zaman; geri kalanlar bekliyor (karar, karar veren ve an boş).
+        val defne = all.single { it.str("participantId") == child.str("id") }
+        assertEquals("APPROVED", defne.str("decision"))
+        assertNotNull(defne.optStr("decidedByName"))
+        assertNotNull(defne.optStr("decidedAt"))
+        val pending = all.filter { it.optStr("decision") == null }
+        assertEquals(all.size - 1, pending.size)
+        assertTrue(pending.all { it.optStr("decidedByName") == null && it.optStr("decidedAt") == null })
+        val summary = json(get("/api/events", admin)).arr.single { it.str("id") == eventId }
+        assertEquals(1, summary.int("approvedCount"))
+        assertEquals(pending.size, summary.int("pendingCount"))
+
+        // Öğretmen (öntanımlı kapsam: bütün sınıflar) müdürle aynı listeyi görür.
+        assertEquals(all.map { it.str("participantId") }.toSet(), json(get("/api/events/$eventId/consents", elif)).arr.map { it.str("participantId") }.toSet())
+
+        // Formsuz etkinlikte liste boş.
+        val noForm = json(send("POST", "/api/events", admin, event("Bahçe pikniği", null, 4.days, consent = false))).str("id")
+        assertEquals(0, json(get("/api/events/$noForm/consents", admin)).arr.size)
+
+        // Servis görevlisi (duyuru ve etkinlik herkese açık temel modül) yalnızca rotasındaki çocukları görür; sayılar da öyle.
+        val servis = login("servis@papatya.test")
+        val servisId = json(get("/api/me", servis)).jsonObject.getValue("user").str("id")
+        val route = runBlocking {
+            dbQuery {
+                RouteStops.join(RouteDrivers, JoinType.INNER, RouteStops.routeId, RouteDrivers.routeId)
+                    .select(RouteStops.participantId).where { RouteDrivers.userId eq java.util.UUID.fromString(servisId) }
+                    .map { it[RouteStops.participantId].toString() }.toSet()
+            }
+        }
+        val seen = json(get("/api/events/$eventId/consents", servis)).arr
+        assertTrue(seen.isNotEmpty() && seen.size < all.size, "Servis: ${seen.size} / ${all.size}")
+        assertTrue(seen.all { it.str("participantId") in route })
+        val servisSummary = json(get("/api/events", servis)).arr.single { it.str("id") == eventId }
+        assertEquals(seen.count { it.optStr("decision") == null }, servisSummary.int("pendingCount"))
+        assertEquals(200, send("DELETE", "/api/events/$eventId", admin, "").status.value)
+        assertEquals(200, send("DELETE", "/api/events/$noForm", admin, "").status.value)
     }
 
     @Test
