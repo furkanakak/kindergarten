@@ -63,6 +63,7 @@ class DemoSeeder(private val s: Services) {
         DemoGuardians.topUp(s)
         DemoAnnouncementReads(s.config.env, s.config.seedDemoData, s.clock::now).topUp() // Eski demo veritabanlarına da "gördü" kayıtları.
         DemoFees(s).topUp() // Önceden kurulmuş demo veritabanlarında da aidat planı ve geçmişi tamamlanır.
+        DemoHomework(s).topUp() // Ödev takibi: yeni ve önceden kurulmuş demo veritabanlarına (bkz. DemoHomework).
     }
 
     /** Paketler, ikinci (deneme) kurum, faturalar ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */
