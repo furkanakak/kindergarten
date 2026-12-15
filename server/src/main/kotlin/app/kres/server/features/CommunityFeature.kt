@@ -29,10 +29,16 @@ fun ApiRegistry.communityFeature(s: Services) {
                 .orderBy(Announcements.createdAt, SortOrder.DESC).limit(100).toList()
             val users = userNames(rows.map { it[Announcements.createdBy] })
             val groupNames = groupNames(rows.map { it[Announcements.groupId] })
+            // Okundu bilgisi: personele gören / kitle sayısı, veliye "gördüm mü" (bkz. AnnouncementReadsFeature).
+            val counts = if (user.isGuardian) emptyMap() else announcementReadCounts(context, rows)
+            val seenByMe = if (user.isGuardian) announcementsSeenBy(user.userId, rows.map { it[Announcements.id] }) else emptySet()
             rows.map {
+                val id = it[Announcements.id]
                 AnnouncementDto(
-                    it[Announcements.id].toString(), it[Announcements.groupId]?.toString(), it[Announcements.groupId]?.let(groupNames::get),
+                    id.toString(), it[Announcements.groupId]?.toString(), it[Announcements.groupId]?.let(groupNames::get),
                     it[Announcements.title], it[Announcements.body], it[Announcements.createdAt], users[it[Announcements.createdBy]].orEmpty(),
+                    seenCount = counts[id]?.first, audienceCount = counts[id]?.second,
+                    seenByMe = if (user.isGuardian) id in seenByMe else null,
                 )
             }
         }
@@ -58,7 +64,8 @@ fun ApiRegistry.communityFeature(s: Services) {
                 id.toString(), groupId?.toString(), groupId?.let { groupNames(listOf(it))[it] },
                 req.title.trim(), req.body.trim(), s.clock.now(), userNames(listOf(user.userId))[user.userId].orEmpty(),
             )
-            dto to guardiansOfAudience(user, groupId)
+            val audience = announcementReadCounts(context, Announcements.selectAll().where { Announcements.id eq id }.toList())[id]
+            dto.copy(seenCount = audience?.first, audienceCount = audience?.second) to guardiansOfAudience(user, groupId)
         }
         s.notifier.notify(recipients, NotificationType.ANNOUNCEMENT, dto.title, dto.body.take(140), mapOf("announcementId" to dto.id))
         dto

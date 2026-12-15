@@ -5156,6 +5156,127 @@
                 }
             }
         },
+        "/api/announcements/{announcementId}/seen": {
+            "post": {
+                "operationId": "postAnnouncementsAnnouncementIdSeen",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli duyuruyu gördü: ilk görme anı kaydedilir, tekrarı bir şey değiştirmez. Veli duyurunun kitlesinde olmalı",
+                "tags": [
+                    "Duyuru"
+                ],
+                "description": "Roller: GUARDIAN · Modül: ANNOUNCEMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "announcementId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/announcements/{announcementId}/reads": {
+            "get": {
+                "operationId": "getAnnouncementsAnnouncementIdReads",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "ANNOUNCEMENTS",
+                "x-kres-module": "ANNOUNCEMENTS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Okundu raporu: kitledeki velilerden görenler (ilk görme anıyla) ve henüz görmeyenler",
+                "tags": [
+                    "Duyuru"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: ANNOUNCEMENTS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "announcementId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/AnnouncementReadReportDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/events": {
             "get": {
                 "operationId": "getEvents",
@@ -13059,6 +13180,38 @@
                     },
                     "createdByName": {
                         "type": "string"
+                    },
+                    "seenCount": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "audienceCount": {
+                        "anyOf": [
+                            {
+                                "type": "integer",
+                                "format": "int32"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "seenByMe": {
+                        "anyOf": [
+                            {
+                                "type": "boolean"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
                     }
                 },
                 "required": [
@@ -13067,6 +13220,81 @@
                     "body",
                     "createdAt",
                     "createdByName"
+                ]
+            },
+            "AnnouncementReadReportDto": {
+                "type": "object",
+                "properties": {
+                    "announcementId": {
+                        "type": "string"
+                    },
+                    "audienceCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "seenCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "seen": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AnnouncementReaderDto"
+                        }
+                    },
+                    "notSeen": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AnnouncementReaderDto"
+                        }
+                    }
+                },
+                "required": [
+                    "announcementId",
+                    "audienceCount",
+                    "seenCount",
+                    "seen",
+                    "notSeen"
+                ]
+            },
+            "AnnouncementReaderDto": {
+                "type": "object",
+                "properties": {
+                    "guardianId": {
+                        "type": "string"
+                    },
+                    "guardianName": {
+                        "type": "string"
+                    },
+                    "childNames": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "groupNames": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    },
+                    "seenAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "guardianId",
+                    "guardianName",
+                    "childNames",
+                    "groupNames"
                 ]
             },
             "ApprovalKind": {

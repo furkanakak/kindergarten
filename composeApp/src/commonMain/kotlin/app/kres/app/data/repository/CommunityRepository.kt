@@ -3,6 +3,7 @@ package app.kres.app.data.repository
 import app.kres.app.data.network.ApiClient
 import app.kres.shared.api.Api
 import app.kres.shared.model.AnnouncementDto
+import app.kres.shared.model.AnnouncementReadReportDto
 import app.kres.shared.model.ConsentDecision
 import app.kres.shared.model.ConsentDto
 import app.kres.shared.model.ConsentRequest
@@ -11,6 +12,7 @@ import app.kres.shared.model.CreateEventRequest
 import app.kres.shared.model.CreatePollRequest
 import app.kres.shared.model.EventDto
 import app.kres.shared.model.MenuDayDto
+import app.kres.shared.model.OkResponse
 import app.kres.shared.model.PollDto
 import app.kres.shared.model.PollVotersDto
 import app.kres.shared.model.UpsertMenuRequest
@@ -21,6 +23,13 @@ import kotlinx.datetime.LocalDate
 interface CommunityRepository {
     suspend fun announcements(): List<AnnouncementDto>
     suspend fun createAnnouncement(request: CreateAnnouncementRequest): AnnouncementDto
+
+    /** Veli duyuruyu gördü (sunucuda tek kayıt; tekrarı zararsız). Duyuru okundu özelliğini kullanmayan sahte depolar için boş. */
+    suspend fun markAnnouncementSeen(announcementId: String) {}
+
+    /** Personel: okundu raporu (Gördü / Henüz görmedi). */
+    suspend fun announcementReads(announcementId: String): AnnouncementReadReportDto =
+        throw UnsupportedOperationException("announcementReads")
 
     suspend fun events(from: LocalDate, to: LocalDate): List<EventDto>
     suspend fun createEvent(request: CreateEventRequest): EventDto
@@ -42,6 +51,13 @@ class RemoteCommunityRepository(private val api: ApiClient) : CommunityRepositor
 
     override suspend fun createAnnouncement(request: CreateAnnouncementRequest) =
         api.send(Api.createAnnouncement, request)
+
+    override suspend fun markAnnouncementSeen(announcementId: String) {
+        api.send(Api.markAnnouncementSeen, OkResponse(), path = mapOf("announcementId" to announcementId))
+    }
+
+    override suspend fun announcementReads(announcementId: String) =
+        api.get(Api.announcementReads, path = mapOf("announcementId" to announcementId))
 
     override suspend fun events(from: LocalDate, to: LocalDate) =
         api.get(Api.events, query = mapOf("from" to from, "to" to to))

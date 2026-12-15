@@ -255,6 +255,16 @@ object Api {
     val createAnnouncement = send<CreateAnnouncementRequest, AnnouncementDto>(HttpVerb.POST, "/api/announcements", "Duyuru", "Duyuru yayınla (kurum geneli için ORG_BROADCAST izni)", ALL_STAFF, feature = ANNOUNCEMENTS)
     val updateAnnouncement = send<UpdateAnnouncementRequest, AnnouncementDto>(HttpVerb.PUT, "/api/announcements/{announcementId}", "Duyuru", "Duyuruyu düzelt (yazan ya da yönetici)", ALL_STAFF, feature = ANNOUNCEMENTS)
     val deleteAnnouncement = delete("/api/announcements/{announcementId}", "Duyuru", "Duyuruyu sil (yazan ya da yönetici)", ALL_STAFF, feature = ANNOUNCEMENTS)
+    val markAnnouncementSeen = send<OkResponse, OkResponse>(
+        HttpVerb.POST, "/api/announcements/{announcementId}/seen", "Duyuru",
+        "Veli duyuruyu gördü: ilk görme anı kaydedilir, tekrarı bir şey değiştirmez. Veli duyurunun kitlesinde olmalı",
+        setOf(GUARDIAN), feature = ANNOUNCEMENTS,
+    )
+    val announcementReads = get<AnnouncementReadReportDto>(
+        "/api/announcements/{announcementId}/reads", "Duyuru",
+        "Okundu raporu: kitledeki velilerden görenler (ilk görme anıyla) ve henüz görmeyenler",
+        ALL_STAFF, feature = ANNOUNCEMENTS,
+    )
     val events = get<List<EventDto>>("/api/events", "Etkinlik", "Etkinlik takvimi", feature = EVENTS, query = listOf(QueryParam("from", ParamType.DATE), QueryParam("to", ParamType.DATE)))
     val createEvent = send<CreateEventRequest, EventDto>(HttpVerb.POST, "/api/events", "Etkinlik", "Etkinlik oluştur (kurum geneli için ORG_BROADCAST izni)", ALL_STAFF, feature = EVENTS)
     val updateEvent = send<UpdateEventRequest, EventDto>(HttpVerb.PUT, "/api/events/{eventId}", "Etkinlik", "Etkinliği düzelt (oluşturan ya da yönetici)", ALL_STAFF, feature = EVENTS)
@@ -446,7 +456,7 @@ object Api {
         participantMedications, createMedication, updateMedication, cancelMedication, groupDoses, recordDose,
         participantVaccinations, createVaccination, updateVaccination, deleteVaccination,
         createUpload, completeUpload, deleteMedia, media,
-        announcements, createAnnouncement, updateAnnouncement, deleteAnnouncement,
+        announcements, createAnnouncement, updateAnnouncement, deleteAnnouncement, markAnnouncementSeen, announcementReads,
         events, createEvent, updateEvent, deleteEvent, eventConsents, giveConsent,
         menus, upsertMenus,
         groupHandovers, participantHandovers, recordHandover, deleteHandover,

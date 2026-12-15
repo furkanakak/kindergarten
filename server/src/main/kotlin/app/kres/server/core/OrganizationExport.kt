@@ -86,6 +86,7 @@ object OrganizationExport {
         Part(Media) { Media.orgId eq it },
         Part(MediaTags) { MediaTags.participantId inSubQuery participants(it) },
         Part(Announcements) { Announcements.orgId eq it },
+        Part(AnnouncementReads) { AnnouncementReads.userId inSubQuery users(it) },
         Part(Events) { Events.orgId eq it },
         Part(EventConsents) { EventConsents.participantId inSubQuery participants(it) },
         Part(MenuDays) { MenuDays.orgId eq it },

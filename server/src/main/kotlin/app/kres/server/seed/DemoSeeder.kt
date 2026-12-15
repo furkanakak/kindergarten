@@ -61,6 +61,7 @@ class DemoSeeder(private val s: Services) {
         }
         // Daha önce kurulmuş demo veritabanlarında velisi olmayan çocuklar tamamlanır (tekrar çalışınca bir şey eklemez).
         DemoGuardians.topUp(s)
+        DemoAnnouncementReads(s.config.env, s.config.seedDemoData, s.clock::now).topUp() // Eski demo veritabanlarına da "gördü" kayıtları.
     }
 
     /** Paketler, ikinci (deneme) kurum, faturalar ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */

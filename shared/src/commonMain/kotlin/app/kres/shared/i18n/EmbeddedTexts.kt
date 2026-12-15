@@ -543,6 +543,18 @@ object EmbeddedTexts {
             "akis.yeni_mesaj" to "New message: {0}",
             "akis.yoklamada_bekleniyor" to "Not marked in attendance",
             "akis.yoklamayi_ac" to "Open attendance",
+            "feed.gordu_sayisi" to "{0}/{1} seen",
+            "feed.gordu_aciklama" to "{0} of {1} parents have seen it. Open the list",
+            "feed.kimler_gordu" to "Who has seen it?",
+            "feed.gordu_sekme" to "Seen ({0})",
+            "feed.henuz_gormedi_sekme" to "Not yet ({0})",
+            "feed.okur_ara" to "Search parent, child or class",
+            "feed.henuz_kimse_gormedi" to "No one has seen it yet",
+            "feed.herkes_gordu" to "Everyone has seen it",
+            "feed.aramayla_eslesen_veli_yok" to "No parents match your search",
+            "feed.kitlede_veli_yok" to "No parents with an account in this announcement's audience",
+            "feed.gordu_saat" to "Seen · {0}",
+            "feed.okundu_kurali" to "Parents of the children in the announcement's classes; a parent with several children counts once.",
         )
     }
 }
