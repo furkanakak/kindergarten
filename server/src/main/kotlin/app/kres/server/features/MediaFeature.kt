@@ -20,7 +20,7 @@ import java.util.UUID
  *   1. [Api.createPost] gönderiyi PENDING açar ve her dosya için süreli yükleme linki verir,
  *   2. istemci dosyaları doğrudan depolamaya yükler,
  *   3. [Api.completePost] boyutları denetler, gönderiyi yayınlar ve kitledeki velilere bildirim gönderir.
- * Veli, çocuğunun (kaydı süren) sınıfına ve tüm okula giden gönderileri görür. Eski (V35 öncesi) etiketli
+ * Veli, çocuğunun (kaydı süren) sınıfına ve tüm okula giden gönderileri görür. Eski (V39 öncesi) etiketli
  * paylaşımlar ayrıca etiketli çocuğun velisine görünmeye devam eder.
  */
 fun ApiRegistry.mediaFeature(s: Services) {
@@ -215,7 +215,7 @@ internal fun requirePostEditable(context: UserContext, postId: UUID): ResultRow 
 /**
  * Kişinin görebildiği gönderiler; hiçbiri yoksa null.
  * - Veli: çocuklarının (kaydı süren) sınıflarına ve tüm okula gidenler ile çocuğunun etiketli olduğu gönderiler.
- *   Eski (V35 öncesi) paylaşımlar ([Posts.taggedOnly]) yalnızca etiketli çocuğun velisine görünür, kitle genişlemez.
+ *   Eski (V39 öncesi) paylaşımlar ([Posts.taggedOnly]) yalnızca etiketli çocuğun velisine görünür, kitle genişlemez.
  * - Personel: erişebildiği sınıflara ve tüm okula gidenler (geniş kapsamlı personel hepsini).
  * - [participantId]: o çocuğun sınıfına ve tüm okula gidenler ile çocuğun etiketli olduğu eski paylaşımlar.
  */

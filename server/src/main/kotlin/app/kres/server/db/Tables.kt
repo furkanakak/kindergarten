@@ -265,7 +265,7 @@ object Posts : Table("posts") {
     val orgId = uuid("org_id")
     val caption = text("caption").nullable()
     val wholeSchool = bool("whole_school")
-    /** Eski (V35 öncesi) paylaşım: veliye yalnızca etiketli çocuğunun velisi olarak görünür. */
+    /** Eski (V39 öncesi) paylaşım: veliye yalnızca etiketli çocuğunun velisi olarak görünür. */
     val taggedOnly = bool("tagged_only").default(false)
     val status = text("status")
     val uploadedBy = uuid("uploaded_by")
@@ -284,7 +284,7 @@ object Media : Table("media") {
     val orgId = uuid("org_id")
     val postId = uuid("post_id")
     val position = integer("position")
-    /** Eski (V35 öncesi) tek sınıflı medyada dolu; gönderinin kitlesi [PostGroups]'tadır. */
+    /** Eski (V39 öncesi) tek sınıflı medyada dolu; gönderinin kitlesi [PostGroups]'tadır. */
     val groupId = uuid("group_id").nullable()
     val kind = text("kind")
     val storageKey = text("storage_key")
