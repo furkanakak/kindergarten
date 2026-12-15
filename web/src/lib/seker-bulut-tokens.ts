@@ -2,9 +2,8 @@
  * Tanıtım sitesinin renkleri: uygulamanın Şeker Bulut renkleriyle BİREBİR aynı. Ayrı bir web paleti yoktur.
  *
  * Kaynak (asıl doğru): composeApp › ui/theme/SekerBulut.kt (`SekerBulut.light`, `SekerBulut.dark`, `forBrand`,
- * `BrandColors`) ve shared › model/Branding.kt (`BrandPalettes.default`, "Orman yeşili"). Uygulama temayı kurumun
- * marka renginden `SekerBulut.forBrand(brand, dark)` ile kurar; kurum rengi olmayan tanıtım sitesi varsayılan paletin
- * ana rengini kullanır. Aşağıdaki sabitler o dosyalardaki değerlerin kopyasıdır ve hesap aynı sırayla yapılır.
+ * `BrandColors`, `SekerBulut.brand`). Ana renk her kurumda aynı sabit Şeker Bulut yeşilidir; açık ve koyu
+ * token'lar `forBrand(brand, dark)` ile ondan hesaplanır. Aşağıdaki sabitler o dosyalardaki değerlerin kopyasıdır ve hesap aynı sırayla yapılır.
  * `seker-bulut-tokens.test.ts` Kotlin dosyalarını okuyup sabitlerin aynı kaldığını denetler; değişirse test düşer.
  *
  * CSS değişkenleri buradan üretilir: `npm run tokens:generate` → src/features/landing/landing-tokens.css
@@ -40,7 +39,7 @@ export const kotlinDark = {
   line: "#3D3254",
 } as const;
 
-/** BrandPalettes.default (Branding.kt): "Orman yeşili" ana rengi ve üzerindeki yazı. */
+/** SekerBulut.brand / onBrand (SekerBulut.kt): uygulamanın tek, sabit ana rengi ve üzerindeki yazı. */
 export const defaultPrimary = "#2F7D6D";
 export const defaultOnPrimary = "#FFFFFF";
 
