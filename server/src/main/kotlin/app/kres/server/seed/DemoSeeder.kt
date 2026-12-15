@@ -66,6 +66,7 @@ class DemoSeeder(private val s: Services) {
         DemoHomework(s).topUp() // Ödev takibi: yeni ve önceden kurulmuş demo veritabanlarına (bkz. DemoHomework).
         DemoMeetings.topUp(s)
         DemoLessonPlans.topUp(s)
+        DemoEventConsents.topUp(s) // İzin listesi: ileride, kararları karışık kurum geneli izinli bir etkinlik.
     }
 
     /** Paketler, ikinci (deneme) kurum, faturalar ve platform ekibi. Demo kurum "Tam" pakete bağlanır. */

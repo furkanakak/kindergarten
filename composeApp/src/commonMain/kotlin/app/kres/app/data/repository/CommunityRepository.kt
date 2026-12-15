@@ -35,6 +35,10 @@ interface CommunityRepository {
     suspend fun createEvent(request: CreateEventRequest): EventDto
     suspend fun decideEventConsent(eventId: String, participantId: String, decision: ConsentDecision): ConsentDto
 
+    /** Personel: izin formunun çocuk çocuk durumu (karar vermemiş çocuk da listede, kararı boş). */
+    suspend fun eventConsents(eventId: String): List<ConsentDto> =
+        throw UnsupportedOperationException("eventConsents")
+
     suspend fun polls(): List<PollDto>
     suspend fun createPoll(request: CreatePollRequest): PollDto
     suspend fun vote(pollId: String, optionIds: List<String>): PollDto
@@ -66,6 +70,8 @@ class RemoteCommunityRepository(private val api: ApiClient) : CommunityRepositor
 
     override suspend fun decideEventConsent(eventId: String, participantId: String, decision: ConsentDecision) =
         api.send(Api.giveConsent, ConsentRequest(participantId, decision), path = mapOf("eventId" to eventId))
+
+    override suspend fun eventConsents(eventId: String) = api.get(Api.eventConsents, path = mapOf("eventId" to eventId))
 
     override suspend fun polls() = api.get(Api.polls)
 
