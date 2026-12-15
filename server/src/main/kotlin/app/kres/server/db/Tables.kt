@@ -176,7 +176,18 @@ object InviteChildren : Table("invite_children") {
     override val primaryKey = PrimaryKey(code, participantId)
 }
 
-/** SMS doğrulama kodları (bkz. PhoneCodes). */
+/** Hesap düzeyindeki güvenlik kaydı: e-posta değişikliği isteği ve onayı (V24; adresler maskeli). */
+object AccountAuditLog : Table("account_audit_log") {
+    val id = uuid("id")
+    val accountId = uuid("account_id")
+    val action = text("action")
+    val detail = text("detail").nullable()
+    val actorUserId = uuid("actor_user_id").nullable()
+    val at = timestamp("at")
+    override val primaryKey = PrimaryKey(id)
+}
+
+/** SMS ve e-posta doğrulama kodları (bkz. PhoneCodes). */
 object PhoneCodesTable : Table("phone_codes") {
     val id = uuid("id")
     val purpose = text("purpose")

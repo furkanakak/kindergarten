@@ -107,6 +107,16 @@ object Api {
         HttpVerb.PUT, "/api/me/phone", "Oturum", "Yeni numaraya gelen kodla telefon numarasını değiştirir; hesap ve çocuklar aynı kalır",
         accountLevel = true, rateLimit = RateLimit.SENSITIVE,
     )
+    val emailChangeCode = send<StartEmailChangeRequest, EmailCodeSentResponse>(
+        HttpVerb.POST, "/api/me/email/code", "Oturum",
+        "Giriş e-postasını değiştirme: mevcut şifreyle yeni adrese 6 haneli doğrulama kodu gönderir (30 dakika geçerli)",
+        accountLevel = true, rateLimit = RateLimit.SENSITIVE,
+    )
+    val changeEmail = send<ConfirmEmailChangeRequest, OkResponse>(
+        HttpVerb.PUT, "/api/me/email", "Oturum",
+        "Yeni adrese gelen kodla giriş e-postasını değiştirir; eski adrese bilgi gider, oturumlar kalır",
+        accountLevel = true, rateLimit = RateLimit.SENSITIVE,
+    )
     val passwordTokenPreview = get<PasswordTokenPreview>("/api/auth/password-tokens/{token}", "Oturum", "Şifre belirleme linkinin kime ait olduğunu gösterir", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val completePassword = send<CompletePasswordRequest, AuthResponse>(HttpVerb.POST, "/api/auth/password-tokens/complete", "Oturum", "Linkle yeni şifre belirler; eski oturumlar kapanır", authenticated = false, rateLimit = RateLimit.SENSITIVE)
     val exportOrganization = send<OkResponse, OrganizationExportDto>(
@@ -437,7 +447,7 @@ object Api {
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(
-        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, invitePhoneCode, phoneChangeCode, changePhone, exportOrganization, passwordTokenPreview, completePassword, meta,
+        login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, invitePhoneCode, phoneChangeCode, changePhone, emailChangeCode, changeEmail, exportOrganization, passwordTokenPreview, completePassword, meta,
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, saveHealthScope, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,

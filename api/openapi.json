@@ -732,6 +732,102 @@
                 }
             }
         },
+        "/api/me/email/code": {
+            "post": {
+                "operationId": "postMeEmailCode",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Giriş e-postasını değiştirme: mevcut şifreyle yeni adrese 6 haneli doğrulama kodu gönderir (30 dakika geçerli)",
+                "tags": [
+                    "Oturum"
+                ],
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/StartEmailChangeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/EmailCodeSentResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/me/email": {
+            "put": {
+                "operationId": "putMeEmail",
+                "x-realm": "organization",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Yeni adrese gelen kodla giriş e-postasını değiştirir; eski adrese bilgi gider, oturumlar kalır",
+                "tags": [
+                    "Oturum"
+                ],
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmEmailChangeRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/organization/export": {
             "post": {
                 "operationId": "postOrganizationExport",
@@ -14170,6 +14266,17 @@
                     "smsSkippedNoPhone"
                 ]
             },
+            "ConfirmEmailChangeRequest": {
+                "type": "object",
+                "properties": {
+                    "code": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "code"
+                ]
+            },
             "ConfirmPhoneChangeRequest": {
                 "type": "object",
                 "properties": {
@@ -15627,6 +15734,22 @@
                 },
                 "required": [
                     "url",
+                    "expiresAt"
+                ]
+            },
+            "EmailCodeSentResponse": {
+                "type": "object",
+                "properties": {
+                    "maskedEmail": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "maskedEmail",
                     "expiresAt"
                 ]
             },
@@ -20742,6 +20865,21 @@
                         ]
                     }
                 }
+            },
+            "StartEmailChangeRequest": {
+                "type": "object",
+                "properties": {
+                    "newEmail": {
+                        "type": "string"
+                    },
+                    "currentPassword": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "newEmail",
+                    "currentPassword"
+                ]
             },
             "StartPasswordResetRequest": {
                 "type": "object",

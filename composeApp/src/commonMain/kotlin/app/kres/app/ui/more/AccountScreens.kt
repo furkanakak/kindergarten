@@ -54,6 +54,7 @@ import app.kres.app.ui.design.moduleColor
 import app.kres.app.ui.main.AddChildRoute
 import app.kres.app.ui.main.LanguageRoute
 import app.kres.app.ui.main.PhoneChangeRoute
+import app.kres.app.ui.main.EmailChangeRoute
 import app.kres.app.ui.main.PrivacyRoute
 import app.kres.app.ui.main.ThemeRoute
 import app.kres.app.ui.theme.KresType
@@ -106,7 +107,7 @@ fun ProfileScreen(container: AppContainer, access: Access, onBack: () -> Unit, o
     ) { padding ->
         SettingsColumn(padding) {
             Tile(AppText.akisProfilFotografi(), icon = KI.Cam, onClick = { editingPhoto = true })
-            me.user.email?.let { Tile(it, icon = KI.Msg, subtitle = AppText.akisEposta(), showChevron = false) }
+            Tile(AppText.moreEpostaAdresim(), icon = KI.Msg, subtitle = me.user.email, onClick = { onNavigate(EmailChangeRoute) })
             Tile(AppText.moreTelefonNumarami(), icon = KI.Phone, subtitle = me.user.phone, onClick = { onNavigate(PhoneChangeRoute) })
         }
     }

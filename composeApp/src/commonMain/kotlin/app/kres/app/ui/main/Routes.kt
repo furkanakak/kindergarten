@@ -50,6 +50,7 @@ import kotlinx.serialization.Serializable
 /** Girişli hesapla davet kodu: başka bir çocuğu (aynı ya da başka kurumdan) hesaba ekler. */
 @Serializable data object AddChildRoute
 @Serializable data object PhoneChangeRoute
+@Serializable data object EmailChangeRoute
 @Serializable data object LanguageRoute
 @Serializable data object ChildMedicationsRoute
 @Serializable data object ChildVaccinationsRoute

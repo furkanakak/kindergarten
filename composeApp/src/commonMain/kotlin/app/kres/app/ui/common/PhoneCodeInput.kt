@@ -34,6 +34,8 @@ fun PhoneCodeInput(
     busy: Boolean,
     onSend: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Kodun nereye gittiğini anlatan not (e-posta için ayrı metin). */
+    sentNote: (String) -> String = { AppText.authKodGonderildi(it) },
 ) {
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (!explanation.isNullOrBlank()) {
@@ -57,6 +59,6 @@ fun PhoneCodeInput(
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
-        sentTo?.let { Note(AppText.authKodGonderildi(it)) }
+        sentTo?.let { Note(sentNote(it)) }
     }
 }

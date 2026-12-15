@@ -24,6 +24,8 @@ import kotlin.time.Duration.Companion.seconds
  *
  *  - Davet kabulü ([Purpose.INVITE], konu = davet kodu): çocuk, ancak davetteki numaranın sahibi koda onay verince bağlanır.
  *  - Numara değiştirme ([Purpose.PHONE_CHANGE], konu = hesap kimliği): yeni numaraya gelen kodla hesap yeni numaraya geçer.
+ *  - E-posta değiştirme ([Purpose.EMAIL_CHANGE], konu = hesap kimliği): kod yeni adrese e-postayla gider; hedef adres
+ *    `phone` sütunundadır ([Verified.phone]). Geçerlilik [EMAIL_VALIDITY] (e-posta geç ulaşabilir).
  *
  * Kod 6 hanedir, 10 dakika geçerlidir, en çok 5 kez denenebilir ve bir kez kullanılır. Veritabanında yalnızca özeti durur.
  * Yeni kod istenince öncekiler geçersiz olur; iki istek arasında en az 60 saniye beklenir.
@@ -32,9 +34,10 @@ import kotlin.time.Duration.Companion.seconds
  * yanlış deneme. Davet bu sınıra takılırsa kilitlenir; müdür daveti yeniden gönderince (yeni link, yeni konu) açılır.
  */
 object PhoneCodes {
-    enum class Purpose { INVITE, PHONE_CHANGE }
+    enum class Purpose { INVITE, PHONE_CHANGE, EMAIL_CHANGE }
 
     val VALIDITY = 10.minutes
+    val EMAIL_VALIDITY = 30.minutes
     val RESEND_AFTER = 60.seconds
     const val MAX_ATTEMPTS = 5
     const val DAILY_CODES = 5
@@ -64,7 +67,7 @@ object PhoneCodes {
             (PhoneCodesTable.purpose eq purpose.name) and (PhoneCodesTable.subject eq subject) and PhoneCodesTable.consumedAt.isNull()
         }) { it[consumedAt] = now }
         val code = (1..6).map { random.nextInt(10) }.joinToString("")
-        val expiresAt = now + VALIDITY
+        val expiresAt = now + if (purpose == Purpose.EMAIL_CHANGE) EMAIL_VALIDITY else VALIDITY
         PhoneCodesTable.insert {
             it[id] = UUID.randomUUID()
             it[PhoneCodesTable.purpose] = purpose.name
@@ -95,7 +98,9 @@ object PhoneCodes {
      */
     suspend fun verify(purpose: Purpose, subject: String, code: String?, now: Instant): Verified {
         val digits = code?.filter(Char::isDigit).orEmpty()
-        if (digits.length != 6) badRequest("Telefonunuza gelen 6 haneli kodu yazın", "phone_code_required")
+        if (digits.length != 6) {
+            badRequest(if (purpose == Purpose.EMAIL_CHANGE) "E-postanıza gelen 6 haneli kodu yazın" else "Telefonunuza gelen 6 haneli kodu yazın", "phone_code_required")
+        }
         val outcome = dbQuery {
             val row = PhoneCodesTable.selectAll()
                 .where { (PhoneCodesTable.purpose eq purpose.name) and (PhoneCodesTable.subject eq subject) and PhoneCodesTable.consumedAt.isNull() }

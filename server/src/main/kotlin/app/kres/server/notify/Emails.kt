@@ -44,6 +44,20 @@ object Emails {
             "\n\nBu değişikliği beklemiyorsanız kurumunuzla iletişime geçin." + SIGNATURE,
     )
 
+    /** Kişinin kendi e-posta değişikliği: yeni adrese doğrulama kodu (uygulamada yazılır). */
+    fun emailChangeCode(to: String, name: String, code: String) = EmailMessage(
+        to, "E-posta doğrulama kodunuz",
+        "Merhaba $name,\n\nGiriş e-postanızı bu adres yapmak için uygulamada şu kodu yazın: $code\n\n" +
+            "Kod 30 dakika geçerlidir. Bu isteği siz yapmadıysanız e-postayı yok sayabilirsiniz; hesabınız değişmez." + SIGNATURE,
+    )
+
+    /** Kişinin kendi e-posta değişikliği onaylandı: eski adrese bilgi. */
+    fun emailChangedNotice(to: String, name: String, maskedNewEmail: String) = EmailMessage(
+        to, "E-postanız değişti",
+        "Merhaba $name,\n\nHesabınızın giriş e-postası $maskedNewEmail olarak değiştirildi. Bu adresle artık giriş yapılamaz." +
+            "\n\nBu değişikliği siz yapmadıysanız hemen kurumunuzla ya da destek ekibiyle iletişime geçin." + SIGNATURE,
+    )
+
     fun trialEndingForOrganization(to: String, orgName: String, endsOn: LocalDate) = EmailMessage(
         to, "$orgName: deneme süreniz ${day(endsOn)} tarihinde bitiyor",
         "Merhaba,\n\n$orgName için deneme süresi ${day(endsOn)} tarihinde bitiyor. Bu tarihten sonra hesap pasife alınır: " +

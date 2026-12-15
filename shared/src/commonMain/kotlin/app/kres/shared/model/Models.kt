@@ -287,6 +287,21 @@ data class StartPhoneChangeRequest(val phone: String)
 @Serializable
 data class ConfirmPhoneChangeRequest(val code: String)
 
+/**
+ * Kişinin kendi giriş e-postasını değiştirmesi, 1. adım: mevcut şifre ve yeni adres. Yeni adrese 6 haneli kod gider;
+ * giriş adresi ancak kod doğrulanınca değişir. Yeniden istemek bekleyen değişikliğin yerine geçer.
+ */
+@Serializable
+data class StartEmailChangeRequest(val newEmail: String, val currentPassword: String)
+
+/** Kodun gönderildiği adres (maskeli) ve son geçerlilik zamanı. */
+@Serializable
+data class EmailCodeSentResponse(val maskedEmail: String, val expiresAt: Instant)
+
+/** 2. adım: yeni adrese gelen kod; doğruysa giriş adresi değişir, eski adrese bilgi gider. */
+@Serializable
+data class ConfirmEmailChangeRequest(val code: String)
+
 @Serializable
 data class AuthResponse(val token: String, val expiresAt: Instant, val user: UserDto)
 

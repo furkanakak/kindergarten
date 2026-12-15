@@ -108,6 +108,7 @@ import app.kres.app.ui.messages.ThreadsScreen
 import app.kres.app.ui.messages.titleFor
 import app.kres.app.ui.more.MoreScreen
 import app.kres.app.ui.more.PhoneChangeScreen
+import app.kres.app.ui.more.EmailChangeScreen
 import app.kres.app.ui.auth.InviteScreen
 import app.kres.app.ui.notifications.NotificationsScreen
 import app.kres.app.ui.polls.PollCreateScreen
@@ -234,6 +235,7 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<PhoneChangeRoute> {
                 PhoneChangeScreen(container, PhoneNumbers.countryForTimeZone(access.me.organization.timezone), onBack = back)
             }
+            composable<EmailChangeRoute> { EmailChangeScreen(container, onBack = back) }
             composable<PrivacyRoute> { ConsentScreen(container, mandatory = false, onBack = back) }
             composable<LanguageRoute> { LanguageScreen(container, onBack = back) }
             composable<ChildMedicationsRoute> { ChildMedicationsScreen(container, access, onBack = back) }

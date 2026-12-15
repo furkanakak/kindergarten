@@ -34,6 +34,13 @@ object AppText {
     val moreNumaraAciklama = TextKey("more.numara_aciklama", "Yeni numaranıza bir kod gönderilir. Kodu yazınca hesabınız ve çocuklarınız yeni numarayla aynen sürer.")
     val moreNumaraDegisti = TextKey("more.numara_degisti", "Telefon numaranız değişti")
     val moreNumarayiDegistir = TextKey("more.numarayi_degistir", "Numarayı değiştir")
+    val moreEpostaAdresim = TextKey("more.eposta_adresim", "E-posta adresimi değiştir")
+    val moreYeniEposta = TextKey("more.yeni_eposta", "Yeni e-posta adresi")
+    val moreMevcutSifre = TextKey("more.mevcut_sifre", "Mevcut şifreniz")
+    val moreEpostaAciklama = TextKey("more.eposta_aciklama", "Yeni adresinize 6 haneli bir kod gönderilir. Kodu yazınca giriş adresiniz değişir; eski adresinize bilgi e-postası gider.")
+    val moreEpostaKodGonderildi = TextKey("more.eposta_kod_gonderildi", "Kod {0} adresine gönderildi.")
+    val moreEpostaDegisti = TextKey("more.eposta_degisti", "E-posta adresiniz değişti")
+    val moreEpostayiDegistir = TextKey("more.epostayi_degistir", "E-postayı değiştir")
     val authKoduKontrolEt = TextKey("auth.kodu_kontrol_et", "Kodu kontrol et")
     val authKresinizinSizeGonderdigiDavetKodunu = TextKey("auth.kresinizin_size_gonderdigi_davet_kodunu_girin", "Kreşinizin size gönderdiği davet kodunu girin.")
     val authSifre = TextKey("auth.sifre", "Şifre")
@@ -793,6 +800,13 @@ object AppText {
             moreNumaraAciklama,
             moreNumaraDegisti,
             moreNumarayiDegistir,
+            moreEpostaAdresim,
+            moreYeniEposta,
+            moreMevcutSifre,
+            moreEpostaAciklama,
+            moreEpostaKodGonderildi,
+            moreEpostaDegisti,
+            moreEpostayiDegistir,
             authKoduKontrolEt,
             authKresinizinSizeGonderdigiDavetKodunu,
             authSifre,
