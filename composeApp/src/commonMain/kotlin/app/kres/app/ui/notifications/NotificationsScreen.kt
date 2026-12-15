@@ -224,6 +224,7 @@ private fun NotificationTile(item: NotificationDto, time: String, onClick: () ->
 private fun notificationIcon(item: NotificationDto): KI = when (NotificationType.fromWire(item.type)) {
     NotificationType.ANNOUNCEMENT -> KI.Ann
     NotificationType.EVENT -> KI.Event
+    NotificationType.LESSON_PLAN -> KI.Book
     NotificationType.POLL -> KI.Poll
     NotificationType.MEDICATION_GIVEN -> KI.Med
     NotificationType.HANDOVER -> KI.Pick
