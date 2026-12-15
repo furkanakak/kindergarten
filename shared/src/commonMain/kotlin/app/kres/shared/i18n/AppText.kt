@@ -223,6 +223,10 @@ object AppText {
     val feedVideoPaylas = TextKey("feed.video_paylas", "Video paylaş")
     val feedYeniDuyuru = TextKey("feed.yeni_duyuru", "Yeni duyuru")
     val feedYukleniyor = TextKey("feed.yukleniyor", "Yükleniyor…")
+    val feedYeniGonderi = TextKey("feed.yeni_gonderi", "Yeni gönderi")
+    val feedAlbumeFotografEkle = TextKey("feed.albume_fotograf_ekle", "Albüme fotoğraf ekle")
+    val feedAlbumuneEklenir = TextKey("feed.albumune_eklenir", "{0} albümüne eklenir.")
+    val feedFotografVideoSec = TextKey("feed.fotograf_video_sec", "Fotoğraf ya da video seç")
 
     // ---- fees ----
     val feesAc = TextKey("fees.ac", "Aç")
@@ -757,6 +761,10 @@ object AppText {
             todayOkulda,
             designBirSorunOldu,
             designHizliIslemler,
+            feedYeniGonderi,
+            feedAlbumeFotografEkle,
+            feedAlbumuneEklenir,
+            feedFotografVideoSec,
             designHizliIslemNotu,
             designYeniIslem,
             designEkle,

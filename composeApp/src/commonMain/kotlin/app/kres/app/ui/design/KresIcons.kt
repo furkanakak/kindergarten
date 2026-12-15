@@ -82,6 +82,8 @@ enum class KI(
     Back(stroke = "M15 5l-7 7 7 7"),
     Chev(stroke = "M9 5l7 7-7 7"),
     Plus(stroke = "M12 5v14M5 12h14"),
+    /** Hızlı işlemler (Bugün'ün yuvarlak düğmesi): halka içinde şimşek; "+" yalnız yeni bir şey oluşturmak içindir. */
+    Quick(stroke = cir(12.0, 12.0, 9.0) + "M13.2 6.8 9.3 12.6h3.4l-1.9 4.6 3.9-5.8h-3.4z"),
     X(stroke = "M6 6l12 12M18 6 6 18"),
     Check(stroke = "M5 12.5l4.5 4.5L19 7"),
     Search(stroke = cir(11.0, 11.0, 6.0) + "M15.5 15.5 20 20"),

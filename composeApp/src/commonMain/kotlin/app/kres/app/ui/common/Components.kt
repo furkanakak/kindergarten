@@ -23,6 +23,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -137,11 +138,16 @@ fun Page(
 /** Alt menünün "+" düğmesinin menü çubuğunun üstünde kapladığı yükseklik (düğme 54 + boşluk). */
 internal val NavFabClearance = 64.dp
 
-/** Sayfanın kendi "ekle" düğmesi: alt menünün artısıyla aynı görünüm. Göründüğü sürece kabuğun artısı gizlenir. */
+/**
+ * Sayfanın kendi "ekle" düğmesi: alt menünün düğmesiyle aynı görünüm. Göründüğü sürece kabuğun hızlı işlem düğmesi
+ * gizlenir. Geniş ekranda sekme kökündeyse düğme sayfada çizilmez, sol menünün düğmesi aynı işi yapar.
+ */
 @Composable
 fun PageFab(label: String, onClick: () -> Unit, icon: KI = KI.Plus) {
-    ClaimAddAction()
-    NavFab(open = false, onClick = onClick, label = label, icon = icon)
+    val click by rememberUpdatedState(onClick)
+    val action = remember(label, icon) { PageAction(label, icon) { click() } }
+    ClaimAddAction(action = action)
+    if (!LocalFabInRail.current) NavFab(open = false, onClick = action.onClick, label = label, icon = icon)
 }
 
 /** Başlık çubuğundaki ikon düğmesi (`.tb-b`). */

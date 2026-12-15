@@ -35,6 +35,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import kotlinx.datetime.toLocalDateTime
+import kotlinx.datetime.Clock
 import app.kres.app.ui.design.Tile
 import app.kres.app.data.repository.ClassroomRepository
 import app.kres.app.data.repository.MediaRepository
@@ -94,7 +95,10 @@ class MediaFeedViewModel(
         val nextCursor: String? = null,
         val firstPageError: String? = null,
         val loading: Boolean = false,
-        /** Yükleme formu açıkken seçilen dosya. */
+        /** Yeni gönderi formu açık (Gönderiler'in düğmesi) ya da albüme ekleme formu açık ([composeToAlbum]). */
+        val composing: Boolean = false,
+        val composeToAlbum: Boolean = false,
+        /** Formda seçilen dosya (henüz seçilmediyse null). */
         val draft: PickedFile? = null,
         val draftChildren: LoadState<List<ParticipantDto>> = LoadState.Loading,
         val uploading: Boolean = false,
@@ -155,10 +159,14 @@ class MediaFeedViewModel(
 
     // ---- Yükleme ----
 
-    fun startUpload(file: PickedFile, groupId: String) {
-        _state.update { it.copy(draft = file) }
+    /** Yeni gönderi ya da albüme ekleme formunu açar; dosya formun içinden seçilir. */
+    fun openComposer(groupId: String, toAlbum: Boolean) {
+        _state.update { it.copy(composing = true, composeToAlbum = toAlbum, draft = null) }
         loadDraftChildren(groupId)
     }
+
+    /** Formda seçilen dosya. */
+    fun pickFile(file: PickedFile) = _state.update { it.copy(draft = file) }
 
     fun loadDraftChildren(groupId: String) {
         _state.update { it.copy(draftChildren = LoadState.Loading) }
@@ -168,7 +176,7 @@ class MediaFeedViewModel(
         }
     }
 
-    fun cancelUpload() = _state.update { it.copy(draft = null) }
+    fun cancelUpload() = _state.update { it.copy(composing = false, draft = null) }
 
     fun upload(groupId: String, caption: String, participantIds: List<String>) {
         val file = _state.value.draft ?: return
@@ -177,7 +185,7 @@ class MediaFeedViewModel(
             attempt { media.upload(groupId, file, caption.trim().ifBlank { null }, participantIds) }
                 .onSuccess { created ->
                     _state.update {
-                        it.copy(items = listOf(created) + it.items, draft = null, uploading = false, message = AppText.feedPaylasildiVelilereBildirimGitti())
+                        it.copy(items = listOf(created) + it.items, composing = false, draft = null, uploading = false, message = AppText.feedPaylasildiVelilereBildirimGitti())
                     }
                 }
                 .onFailure { e -> _state.update { it.copy(uploading = false, message = e.userMessage()) } }
@@ -202,17 +210,16 @@ internal fun MediaPart(
 ) {
     val vm = viewModel { MediaFeedViewModel(container.mediaRepository, container.classroomRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
-    val picker = rememberMediaPicker(
-        onPicked = { file -> access.groups.firstOrNull()?.let { vm.startUpload(file, state.groupId ?: it.id) } },
-        onError = vm::showMessage,
-    )
-    val currentPicker by rememberUpdatedState(picker)
+    val picker = rememberMediaPicker(onPicked = vm::pickFile, onError = vm::showMessage)
+    val composeGroup by rememberUpdatedState(state.groupId ?: access.groups.firstOrNull()?.id)
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
-    DisposableEffect(access.canUploadMedia) {
-        setFab(if (access.canUploadMedia) FeedFab(AppText.feedFotografVideo()) { currentPicker.launch() } else null)
+    // Gönderiler: yeni gönderi formu; Albümler: albüme fotoğraf ekleme formu. Dosya formun içinden seçilir.
+    DisposableEffect(access.canUploadMedia, albums) {
+        val label = if (albums) AppText.feedAlbumeFotografEkle() else AppText.feedYeniGonderi()
+        setFab(if (access.canUploadMedia) FeedFab(label) { composeGroup?.let { vm.openComposer(it, toAlbum = albums) } } else null)
         onDispose { setFab(null) }
     }
 
@@ -282,17 +289,17 @@ internal fun MediaPart(
         }
     }
 
-    var lastDraft by remember { mutableStateOf<PickedFile?>(null) }
-    state.draft?.let { lastDraft = it }
     KSheet(
-        visible = state.draft != null,
+        visible = state.composing,
         onDismiss = { if (!state.uploading) vm.cancelUpload() },
-        title = if (lastDraft?.kind == MediaKind.VIDEO) AppText.feedVideoPaylas() else AppText.feedFotografPaylas(),
+        title = if (state.composeToAlbum) AppText.feedAlbumeFotografEkle() else AppText.feedYeniGonderi(),
     ) {
-        val file = state.draft ?: lastDraft ?: return@KSheet
+        if (access.groups.isEmpty()) return@KSheet
         UploadForm(
             access = access,
-            file = file,
+            file = state.draft,
+            toAlbum = state.composeToAlbum,
+            onPick = picker::launch,
             initialGroupId = state.groupId ?: access.groups.first().id,
             children = state.draftChildren,
             uploading = state.uploading,
@@ -352,13 +359,16 @@ private fun MediaPost(item: MediaDto, access: Access, onOpen: () -> Unit, modifi
 }
 
 /**
- * Yükleme formu (`postnew`): sınıf, açıklama ve fotoğraftaki çocuklar. Velisi fotoğraf/video açık rızası
+ * Yeni gönderi formu (`postnew`): fotoğraf/video seçimi, sınıf, açıklama ve fotoğraftaki çocuklar. Albüme eklerken
+ * hangi albüme gideceği de yazılır (albümler aya göredir: yeni fotoğraf bu ayın albümüne girer). Velisi fotoğraf/video açık rızası
  * vermemiş çocuklar etiketlenemez (sunucu da reddeder); bu çocuklar seçilemez olarak gösterilir.
  */
 @Composable
 private fun UploadForm(
     access: Access,
-    file: PickedFile,
+    file: PickedFile?,
+    toAlbum: Boolean,
+    onPick: () -> Unit,
     initialGroupId: String,
     children: LoadState<List<ParticipantDto>>,
     uploading: Boolean,
@@ -370,9 +380,23 @@ private fun UploadForm(
     var tagged by remember { mutableStateOf(setOf<String>()) }
     val t = LocalSekerBulut.current
 
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        KIcon(if (file.kind == MediaKind.VIDEO) KI.Video else KI.Cam, size = 28.dp)
-        Text(AppText.feedKb(file.name, file.bytes.size / 1024), style = MaterialTheme.typography.bodyMedium, color = t.muted)
+    if (toAlbum) {
+        val now = Clock.System.now().toLocalDateTime(access.timeZone)
+        Note(AppText.feedAlbumuneEklenir(Format.month(now.year, now.monthNumber)))
+    }
+    if (file == null) {
+        KButton(AppText.feedFotografVideoSec(), onClick = onPick, icon = KI.Cam, kind = ButtonKind.Neutral, fill = true)
+    } else {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            KIcon(if (file.kind == MediaKind.VIDEO) KI.Video else KI.Cam, size = 28.dp)
+            Text(
+                AppText.feedKb(file.name, file.bytes.size / 1024),
+                style = MaterialTheme.typography.bodyMedium,
+                color = t.muted,
+                modifier = Modifier.weight(1f),
+            )
+            KButton(AppText.akisDegistir(), onClick = onPick, kind = ButtonKind.Neutral, small = true)
+        }
     }
     if (access.groups.size > 1) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -419,6 +443,6 @@ private fun UploadForm(
         icon = KI.Check,
         fill = true,
         loading = uploading,
-        enabled = tagged.isNotEmpty() && children.valueOrNull != null,
+        enabled = file != null && tagged.isNotEmpty() && children.valueOrNull != null,
     )
 }
