@@ -12,6 +12,7 @@ import app.kres.shared.model.CreatePollRequest
 import app.kres.shared.model.EventDto
 import app.kres.shared.model.MenuDayDto
 import app.kres.shared.model.PollDto
+import app.kres.shared.model.PollVotersDto
 import app.kres.shared.model.UpsertMenuRequest
 import app.kres.shared.model.VoteRequest
 import kotlinx.datetime.LocalDate
@@ -28,6 +29,8 @@ interface CommunityRepository {
     suspend fun polls(): List<PollDto>
     suspend fun createPoll(request: CreatePollRequest): PollDto
     suspend fun vote(pollId: String, optionIds: List<String>): PollDto
+    /** Personel: seçenek başına oy veren veliler (anonim ankette sunucu 403 `poll_anonymous` döner). */
+    suspend fun pollVoters(pollId: String): PollVotersDto
 
     /** [month] "2026-12" biçiminde. */
     suspend fun menus(month: String): List<MenuDayDto>
@@ -54,6 +57,8 @@ class RemoteCommunityRepository(private val api: ApiClient) : CommunityRepositor
 
     override suspend fun vote(pollId: String, optionIds: List<String>) =
         api.send(Api.vote, VoteRequest(optionIds), path = mapOf("pollId" to pollId))
+
+    override suspend fun pollVoters(pollId: String) = api.get(Api.pollVoters, path = mapOf("pollId" to pollId))
 
     override suspend fun menus(month: String) = api.get(Api.menus, query = mapOf("month" to month))
 

@@ -381,6 +381,10 @@ object Api {
     val createPoll = send<CreatePollRequest, PollDto>(HttpVerb.POST, "/api/polls", "Anket", "Anket oluştur (kurum geneli için ORG_BROADCAST izni)", ALL_STAFF, feature = POLLS)
     val deletePoll = delete("/api/polls/{pollId}", "Anket", "Anketi sil (oluşturan ya da yönetici)", ALL_STAFF, feature = POLLS)
     val vote = send<VoteRequest, PollDto>(HttpVerb.POST, "/api/polls/{pollId}/votes", "Anket", "Oy ver (önceki oy değiştirilir)", setOf(GUARDIAN), feature = POLLS)
+    val pollVoters = get<PollVotersDto>(
+        "/api/polls/{pollId}/voters", "Anket",
+        "Seçenek başına oy veren veliler ve çocukları; anonim ankette 403 poll_anonymous", ALL_STAFF, feature = POLLS,
+    )
 
     // ---- Mesajlaşma ----
     val threads = get<List<ThreadDto>>("/api/threads", "Mesaj", "Konuşmalar", feature = MESSAGES)
@@ -452,7 +456,7 @@ object Api {
         healthCard, saveHealthCard,
         groupSleep, startSleep, endSleep, updateSleep, deleteSleep, participantSleep,
         preRegistrationForm, submitPreRegistration, preRegistrations, approvePreRegistration, rejectPreRegistration,
-        polls, createPoll, deletePoll, vote,
+        polls, createPoll, deletePoll, vote, pollVoters,
         threads, openThread, threadMessages, sendMessage,
         feePeriods, createFeePeriod, feeCharges, setPayment, feeTemplates, sendFeeReminder, participantFees,
         recordPayment, cancelPayment, feePlans, saveFeePlan, endFeePlan, feeMonth, generateFeeMonth,

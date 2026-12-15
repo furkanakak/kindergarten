@@ -345,6 +345,18 @@ object AppText {
     val pollsSon = TextKey("polls.son", "Son: {0}")
     val pollsSoru = TextKey("polls.soru", "Soru")
     val pollsYeniAnket = TextKey("polls.yeni_anket", "Yeni anket")
+    val pollsOyVerenler = TextKey("polls.oy_verenler", "Oy verenler")
+    val pollsSecenekOySayisi = TextKey("polls.secenek_oy_sayisi", "{0} · {1} oy")
+    val pollsOyVerenleriGor = TextKey("polls.oy_verenleri_gor", "{0}: {1} oy. Oy verenleri gör")
+    val pollsVeliYaDaCocukAra = TextKey("polls.veli_ya_da_cocuk_ara", "Veli ya da çocuk ara")
+    val pollsBuSecenegeOyYok = TextKey("polls.bu_secenege_oy_yok", "Bu seçeneğe henüz oy veren yok")
+    val pollsEslesenVeliYok = TextKey("polls.eslesen_veli_yok", "Aramayla eşleşen veli yok")
+    val pollsAnonimYalnizcaSayilar = TextKey("polls.anonim_yalnizca_sayilar", "Anonim anket: kimin neye oy verdiği gösterilmez, yalnızca sayılar görünür")
+    val pollsKapsamDisiVeli = TextKey("polls.kapsam_disi_veli", "{0} veli, erişiminiz dışındaki çocuklara bağlı olduğu için listelenmedi")
+    val pollsOyTarihi = TextKey("polls.oy_tarihi", "Oy: {0}")
+    val pollsAnonimAnket = TextKey("polls.anonim_anket", "Anonim anket")
+    val pollsAnonimVeliNotu = TextKey("polls.anonim_veli_notu", "Oyunuz anonim: öğretmenler ve yönetim kimin neye oy verdiğini göremez")
+    val pollsAnonimAciklama = TextKey("polls.anonim_aciklama", "Kimin neye oy verdiği kimseye (yönetim dahil) gösterilmez, yalnızca sayılar görünür. Yayınlandıktan sonra değiştirilemez.")
 
     // ---- staff ----
     val staffDegisiklikKaydi = TextKey("staff.degisiklik_kaydi", "Değişiklik kaydı")
@@ -1040,6 +1052,18 @@ object AppText {
             pollsSon,
             pollsSoru,
             pollsYeniAnket,
+            pollsOyVerenler,
+            pollsSecenekOySayisi,
+            pollsOyVerenleriGor,
+            pollsVeliYaDaCocukAra,
+            pollsBuSecenegeOyYok,
+            pollsEslesenVeliYok,
+            pollsAnonimYalnizcaSayilar,
+            pollsKapsamDisiVeli,
+            pollsOyTarihi,
+            pollsAnonimAnket,
+            pollsAnonimVeliNotu,
+            pollsAnonimAciklama,
             staffDegisiklikKaydi,
             staffGerekceIstegeBagli,
             staffGeriAc,
