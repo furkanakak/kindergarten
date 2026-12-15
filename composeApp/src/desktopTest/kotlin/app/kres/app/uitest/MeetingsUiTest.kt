@@ -53,6 +53,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.datetime.Clock
+import kotlinx.datetime.toLocalDateTime
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import java.util.concurrent.CopyOnWriteArrayList
@@ -79,6 +80,7 @@ class MeetingsUiTest {
     fun tearDown() = scope.cancel()
 
     private val now = Clock.System.now()
+    private val today = now.toLocalDateTime(kotlinx.datetime.TimeZone.of("Europe/Istanbul")).date
     private val meetings = ConcurrentHashMap<String, MeetingDto>()
     private val calls = CopyOnWriteArrayList<Pair<String, String>>()
 
@@ -112,6 +114,18 @@ class MeetingsUiTest {
                     val r = json.decodeFromString(RequestMeetingRequest.serializer(), body(request))
                     ok(meeting("req", MeetingStatus.REQUESTED, r.topic, slots = r.slots.mapIndexed { i, s -> MeetingSlotDto("rs$i", s.startsAt, s.endsAt) }).copy(requestedByMe = true))
                 }
+                path == "/api/participants/p1/today" -> json.encodeToString(
+                    app.kres.shared.model.ChildTodayDto.serializer(),
+                    app.kres.shared.model.ChildTodayDto(
+                        participant = Fixtures.child,
+                        date = today,
+                        attendance = app.kres.shared.model.AttendanceEntryDto("p1", "Defne Çelik", today, app.kres.shared.model.AttendanceStatus.PRESENT),
+                        handovers = emptyList(),
+                        medications = emptyList(),
+                        latestMedia = emptyList(),
+                    ),
+                )
+                path == "/api/events" || path == "/api/announcements" || path == "/api/polls" || path == "/api/threads" -> "[]"
                 path == "/api/groups/g1/participants" ->
                     json.encodeToString(ListSerializer(ParticipantDto.serializer()), listOf(Fixtures.child))
                 path.startsWith("/api/meeting-follow-ups/") -> {
@@ -200,6 +214,26 @@ class MeetingsUiTest {
         assertTrue(sent.slots.single().startsAt > now)
         waitForText(MeetingText.durumIstek())
         onNodeWithText("Uyku düzeni").assertIsDisplayed()
+    }
+
+    @Test
+    fun guardianRequestsAMeetingFromTheChildPage() = runDesktopComposeUiTest(480, 1400) {
+        put(meeting("m4", MeetingStatus.HELD, "Uyum görüşmesi", startsIn = -3.days).copy(summary = "Uyum iyi gidiyor", summarySharedAt = now))
+        val c = container()
+        setContent { TestHost { app.kres.app.ui.today.TodayScreen(c, guardian) } }
+        // Çocuğun sayfasında görüşmeler ve paylaşılan özet.
+        waitForText("Uyum iyi gidiyor")
+        onNodeWithText(MeetingText.gorusmeIste()).performScrollTo().performClick()
+        waitForText(MeetingText.uygunZamanlar())
+        type(MeetingText.konu(), "Servis saati")
+        onNodeWithText(MeetingText.gonder()).performScrollTo().assertIsEnabled().performClick()
+
+        val sent = json.decodeFromString(RequestMeetingRequest.serializer(), waitForCall("/api/participants/p1/meetings"))
+        assertEquals("Servis saati", sent.topic)
+        assertEquals(1, sent.slots.size)
+        // İstek bölümde "onay bekliyor" olarak görünür.
+        waitForText("Servis saati")
+        waitForText(MeetingText.durumIstek())
     }
 
     @Test

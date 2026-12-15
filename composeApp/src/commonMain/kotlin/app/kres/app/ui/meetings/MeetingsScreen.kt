@@ -390,7 +390,7 @@ internal fun SummaryCard(summary: String) {
 
 /** Velinin görüşme isteği: konu, kısa not ve en fazla beş uygun zaman. */
 @Composable
-private fun RequestForm(access: Access, zone: TimeZone, busy: Boolean, onSend: (RequestMeetingRequest) -> Unit) {
+internal fun RequestForm(access: Access, zone: TimeZone, busy: Boolean, onSend: (RequestMeetingRequest) -> Unit) {
     var topic by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     val slots = remember { mutableStateListOf(TimeRange.suggested(access.today())) }
