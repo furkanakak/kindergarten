@@ -6,7 +6,7 @@ CREATE TABLE posts (
     org_id        UUID        NOT NULL REFERENCES organizations (id) ON DELETE CASCADE,
     caption       TEXT,
     whole_school  BOOLEAN     NOT NULL DEFAULT FALSE,
-    -- Eski (V35 öncesi) paylaşım: veliye yalnızca etiketli çocuğunun velisi olarak görünür (KVKK: göç kitleyi genişletmez).
+    -- Eski (V39 öncesi) paylaşım: veliye yalnızca etiketli çocuğunun velisi olarak görünür (KVKK: göç kitleyi genişletmez).
     tagged_only   BOOLEAN     NOT NULL DEFAULT FALSE,
     status        TEXT        NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'READY')),
     uploaded_by   UUID        NOT NULL REFERENCES users (id),
