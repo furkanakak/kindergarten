@@ -702,15 +702,16 @@ $env:PLATFORM_USER_PASSWORD='...'; .\gradlew.bat :server:createPlatformUser --ar
 
 ### CI (`.github/workflows`)
 
-İki iş akışı var; ikisi de yalnızca **main'e açılan PR'larda** (ilgili yollar değişince) ve elle çalışır, push'ta çalışmaz.
-Yalnızca belge değişen PR'larda CI koşmaz.
+PR'larda zorunlu kontroller `tests.yml` iş akışındadır: Kotlin (shared, Android dahil uygulama derlemesi, masaüstü testleri,
+sunucu testleri) ve Web (tip, lint, Vitest); sunucu imajı da ilgili yollar değişince derlenir. Apple derlemesi PR'larda
+**çalışmaz**: yalnızca main'e push'ta, her gece bir kez ve elle çalışır; main'de düşerse düzeltmesi önceliklidir.
 
 | İş akışı | Ne zaman | Ne yapar |
 | --- | --- | --- |
-| `apple.yml` (Apple, macOS) | `composeApp/`, `shared/`, `iosApp/`, `gradle/`, `*.gradle.kts` değişince | Masaüstü testleri, macOS `.app`, iOS simülatör testleri ve derlemesi, demo sunucuyla ekran görüntüleri |
+| `tests.yml` (Testler) | main'e açılan PR'larda | Kotlin: shared, uygulama (Android ve masaüstü), sunucu testleri; Web: tip, lint, Vitest |
+| `apple.yml` (Apple, macOS) | main'e push'ta (`composeApp/`, `shared/`, `iosApp/`, `gradle/`, `*.gradle.kts` değişince), her gece 01:17 UTC, elle | Masaüstü testleri, macOS `.app`, iOS simülatör testleri ve derlemesi, demo sunucuyla ekran görüntüleri |
 | `server-image.yml` (Sunucu imajı, Linux) | `server/`, `shared/`, `gradle/`, `*.gradle.kts`, `deploy/` değişince | Docker imajını Android SDK / Xcode olmadan derler; eksik canlı ayarla sunucunun açılmadığını denetler |
 
-Sunucu testleri (`:server:test`) ve web denetimleri (`npm test`, `typecheck`, `lint`) bugün CI'da yok; PR öncesi yerelde çalıştırılır.
 
 ---
 

@@ -1,12 +1,15 @@
 # iOS simülatör ve macOS masaüstü derlemesi + testleri.
 #
-# Repo özel olduğu için macOS dakikası kotadan 10 kat düşer: bu iş akışı yalnızca elle (Actions › Apple › Run workflow)
-# ve main'e açılan PR'larda çalışır; push'ta çalışmaz. Aynı PR'a yeni commit gelince eski koşu iptal edilir.
+# macOS koşusu uzun ve pahalı olduğu için PR'larda çalışmaz (PR'larda Android, sunucu, masaüstü ve web kontrolleri
+# yeterli). Yalnızca main'e push'ta (uygulama dosyaları değiştiyse), her gece bir kez ve elle
+# (Actions › Apple › Run workflow) çalışır. main'de düşerse düzeltmesi önceliklidir.
 name: Apple
 
 on:
   workflow_dispatch:
-  pull_request:
+  schedule:
+    - cron: "17 1 * * *" # Her gece 01:17 UTC (04:17 İstanbul).
+  push:
     branches: [main]
     paths:
       - "composeApp/**"

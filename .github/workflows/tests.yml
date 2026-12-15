@@ -35,6 +35,11 @@ jobs:
       - name: Testler
         run: ./gradlew :shared:allTests :composeApp:desktopTest :server:test --console=plain
 
+      # Android derlemesi (runner'daki Android SDK ile). Apple derlemesi PR'larda çalışmadığı için uygulamanın
+      # mobil derlemesi PR'da burada denetlenir.
+      - name: Android derlemesi
+        run: ./gradlew :composeApp:compileDebugKotlinAndroid --console=plain
+
       - name: Test raporları
         if: failure()
         uses: actions/upload-artifact@v4
