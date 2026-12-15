@@ -174,6 +174,9 @@ private object GuardianDirectory {
             .toList()
         val groups = groupNames(rows.map { it[Participants.groupId] })
         val showPhone = AccessRules.canSeeGuardianContact(user.role)
+        // Aidat özeti yalnızca tek velinin ayrıntısında ve aidat izni olana.
+        val fees = if (guardianId != null && FeeLedger.canSeeFees(context)) FeeLedger.childFees(s, user.orgId, rows.map { it[Participants.id] }.toSet())
+        else emptyMap()
         return rows.groupBy { it[Users.id] }.map { (id, links) ->
             val first = links.first()
             GuardianSummaryDto(
@@ -193,6 +196,7 @@ private object GuardianDirectory {
                             relation = it[Guardianships.relation],
                             photoUrl = it[Participants.photoKey]?.let { key -> s.storage.presignDownload(key) },
                             active = it[Participants.active],
+                            fee = fees[it[Participants.id]],
                         )
                     },
             )

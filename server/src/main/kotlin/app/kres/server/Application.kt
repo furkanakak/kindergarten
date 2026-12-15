@@ -24,6 +24,7 @@ import app.kres.server.notify.LogSmsSender
 import app.kres.server.notify.SmsSender
 import app.kres.server.openapi.OpenApi
 import app.kres.server.seed.DemoSeeder
+import app.kres.server.features.FeeScheduler
 import app.kres.server.storage.LocalObjectStorage
 import app.kres.server.storage.ObjectStorage
 import app.kres.server.storage.S3ObjectStorage
@@ -82,12 +83,13 @@ fun main() {
 
     embeddedServer(Netty, port = config.port, host = config.host) {
         kresModule(services)
-        // Saatlik işler: deneme bitişi, uyarılar ve zamanı gelen kalıcı silmeler; yarım kalan yüklemeler ve
-        // saklama süresi dolan kayıtların temizliği. Biri hata verse de diğeri çalışır.
+        // Saatlik işler (açılışta da hemen çalışır): deneme bitişi, uyarılar ve zamanı gelen kalıcı silmeler; yarım kalan
+        // yüklemeler ve saklama süresi dolan kayıtların temizliği; ayın aidat borçlarının yazılması. Biri hata verse de diğeri çalışır.
         launch {
             val jobs = listOf<Pair<String, suspend () -> Unit>>(
                 "Yaşam döngüsü" to { LifecycleJob(services).runOnce() },
                 "Bakım" to { MaintenanceJob(services).runOnce() },
+                "Aylık aidat" to { FeeScheduler(services).runOnce() },
             )
             while (isActive) {
                 for ((name, job) in jobs) {
