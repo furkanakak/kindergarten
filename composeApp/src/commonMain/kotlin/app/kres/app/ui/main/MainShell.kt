@@ -121,6 +121,7 @@ import app.kres.app.ui.people.ParentDetailScreen
 import app.kres.app.ui.people.ChildDetailScreen
 import app.kres.shared.model.PhoneNumbers
 import app.kres.app.ui.today.TodayScreen
+import app.kres.app.ui.meetings.meetingsGraph
 import app.kres.shared.model.AccessRules
 import app.kres.shared.model.MediaDto
 import kotlin.reflect.KClass
@@ -265,6 +266,7 @@ fun MainShell(container: AppContainer, access: Access) {
                 )
             }
             composable<MealListRoute> { MealListScreen(container, access, onBack = back) }
+            meetingsGraph(container, access, navController)
             composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
             composable<ChildFeesRoute> { entry ->
                 val route = entry.toRoute<ChildFeesRoute>()

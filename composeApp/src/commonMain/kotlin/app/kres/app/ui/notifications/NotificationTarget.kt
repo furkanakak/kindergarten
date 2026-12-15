@@ -21,5 +21,6 @@ fun notificationRoute(item: NotificationDto, access: Access): Any? = when (Notif
     NotificationType.MEDICATION_GIVEN -> ChildMedicationsRoute.takeIf { access.showChildMedications }
     NotificationType.FEE_REMINDER -> OwnFeesRoute.takeIf { access.showOwnFees }
     NotificationType.HOMEWORK -> item.data["homeworkId"]?.takeIf { access.showHomework }?.let { HomeworkDetailRoute(it, item.body) }
+    NotificationType.MEETING -> item.data["meetingId"]?.let { app.kres.app.ui.meetings.MeetingDetailRoute(it) }
     else -> null
 }

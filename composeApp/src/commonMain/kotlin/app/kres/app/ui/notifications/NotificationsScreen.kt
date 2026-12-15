@@ -236,5 +236,6 @@ private fun notificationIcon(item: NotificationDto): KI = when (NotificationType
     NotificationType.APPROVAL -> KI.Okay
     NotificationType.CHILD_INVITE -> KI.Child
     NotificationType.HOMEWORK -> KI.Form
+    NotificationType.MEETING -> KI.Users
     null -> KI.Bell
 }
