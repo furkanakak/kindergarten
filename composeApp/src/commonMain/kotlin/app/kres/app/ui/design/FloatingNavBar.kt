@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
@@ -202,7 +203,10 @@ private fun keyframe(p: Float, at: FloatArray, xs: FloatArray, ys: FloatArray): 
 fun NavFab(open: Boolean, onClick: () -> Unit, label: String, modifier: Modifier = Modifier, icon: KI = KI.Plus) {
     val b = LocalBrand.current
     val brand = b.brand
-    val rot by animateFloatAsState(if (open) 135f else 0f, tween(450, easing = KresEase))
+    // Artı açılınca dönerek × olur; başka ikonlar (ör. hızlı işlemler şimşeği) açıkken × gösterir.
+    val turns = icon == KI.Plus
+    val rot by animateFloatAsState(if (open && turns) 135f else 0f, tween(450, easing = KresEase))
+    val shown = if (open && !turns) KI.X else icon
     Box(
         modifier
             .size(54.dp)
@@ -233,9 +237,13 @@ fun NavFab(open: Boolean, onClick: () -> Unit, label: String, modifier: Modifier
             }
             .border(1.5.dp, Color.White.copy(alpha = 0.55f), CircleShape)
             .pressScale(0.9f, onClick)
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label }
+            .testTag(navFabTag(icon)),
         contentAlignment = Alignment.Center,
     ) {
-        KIcon(icon, size = 24.dp, tint = Color.White, color = Color.White, modifier = Modifier.graphicsLayer { rotationZ = rot })
+        KIcon(shown, size = 24.dp, tint = Color.White, color = Color.White, modifier = Modifier.graphicsLayer { rotationZ = rot })
     }
 }
+
+/** Yuvarlak düğmenin test etiketi: hangi ikonla çizildiğini söyler (ör. `fab-Quick`, `fab-Plus`). */
+fun navFabTag(icon: KI): String = "fab-${icon.name}"

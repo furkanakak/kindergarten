@@ -10,6 +10,7 @@ import app.kres.app.ui.design.LocalStartBarInset
 import app.kres.app.ui.more.LanguageScreen
 import app.kres.app.ui.common.AddActionOwners
 import app.kres.app.ui.common.LocalAddActionOwners
+import app.kres.app.ui.common.LocalFabInRail
 import app.kres.shared.i18n.TextKey
 import app.kres.shared.i18n.AppText
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -303,10 +304,11 @@ fun MainShell(container: AppContainer, access: Access) {
         }
     }
 
-    // Alt menünün artısı: erişime göre seçilmiş hızlı işlemler (her birinin menüde de kendi ekranı var).
+    // Hızlı işlemler: erişime göre seçilmiş kısayollar (her birinin menüde de kendi ekranı var). Personelde yalnız
+    // Bugün sekmesinde açılır; öbür sekmelerde düğme o sekmenin kendi "oluştur" işidir (Yoklama'da hiç düğme yok).
     var quickOpen by remember { mutableStateOf(false) }
     val quick = quickActionsFor(access)
-    val showQuick = quick.isNotEmpty() && !addOwners.claimed
+    val showQuick = quick.isNotEmpty() && if (access.isGuardian) !addOwners.claimed else currentTab == Tab.TODAY
     val quickGo: (Any) -> Unit = { route ->
         quickOpen = false
         go(route)
@@ -321,11 +323,14 @@ fun MainShell(container: AppContainer, access: Access) {
                 // arkasından pencerenin kenarına kadar uzanır (telefondaki Şeker Bulut zeminiyle aynı); sayfalar
                 // yazı ve içeriği LocalStartBarInset kadar içeriden başlatır.
                 Box(Modifier.fillMaxSize()) {
-                    CompositionLocalProvider(LocalStartBarInset provides if (showNavigation) SideRailWidth else 0.dp) {
+                    CompositionLocalProvider(
+                        LocalStartBarInset provides if (showNavigation) SideRailWidth else 0.dp,
+                        LocalFabInRail provides showNavigation,
+                    ) {
                         pickedContent(Modifier.fillMaxSize())
                     }
                     if (showNavigation) {
-                        SideRail(tabs, currentTab, onTabSelected, onQuick = { quickOpen = true }.takeIf { showQuick })
+                        SideRail(tabs, currentTab, onTabSelected, fab = railFab(showQuick, addOwners) { quickOpen = true })
                     }
                 }
             } else {
@@ -352,6 +357,7 @@ fun MainShell(container: AppContainer, access: Access) {
                                 open = quickOpen,
                                 onClick = { quickOpen = !quickOpen },
                                 label = AppText.designHizliIslemler(),
+                                icon = KI.Quick,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
                                     .navigationBarsPadding()
@@ -373,6 +379,16 @@ fun MainShell(container: AppContainer, access: Access) {
             Note(AppText.designHizliIslemNotu(), center = true)
         }
     }
+}
+
+/**
+ * Sol menünün düğmesi: hızlı işlemler açılacaksa şimşek, değilse açık sekmenin kendi düğmesi ([PageFab] bildirir;
+ * sayfa geniş ekranda kendi düğmesini çizmez). İkisi de yoksa düğme yok.
+ */
+private fun railFab(showQuick: Boolean, owners: AddActionOwners, onQuick: () -> Unit): (@Composable () -> Unit)? = when {
+    showQuick -> ({ NavFab(open = false, onClick = onQuick, label = AppText.designHizliIslemler(), icon = KI.Quick) })
+    owners.current != null -> ({ owners.current?.let { NavFab(open = false, onClick = it.onClick, label = it.label, icon = it.icon) } })
+    else -> null
 }
 
 /** Hızlı işlem: ikon, ad ve açılacak ekran. */
@@ -428,7 +444,7 @@ private val SideRailWidth = 100.dp
 
 /** Geniş ekranın sol menüsü: aynı cam yüzey, dikey; seçili sekmenin ikonu marka tonunda yuvarlakta. */
 @Composable
-private fun SideRail(tabs: List<Tab>, current: Tab?, onSelect: (Tab) -> Unit, onQuick: (() -> Unit)?) {
+private fun SideRail(tabs: List<Tab>, current: Tab?, onSelect: (Tab) -> Unit, fab: (@Composable () -> Unit)?) {
     val t = LocalSekerBulut.current
     val brand = LocalBrand.current
     val shape = RoundedCornerShape(29.dp)
@@ -476,9 +492,9 @@ private fun SideRail(tabs: List<Tab>, current: Tab?, onSelect: (Tab) -> Unit, on
                     )
                 }
             }
-            if (onQuick != null) {
+            if (fab != null) {
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                NavFab(open = false, onClick = onQuick, label = AppText.designHizliIslemler())
+                fab()
             }
         }
     }
