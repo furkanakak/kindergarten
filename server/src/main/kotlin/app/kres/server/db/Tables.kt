@@ -433,13 +433,22 @@ object Threads : Table("threads") {
     val staffUserId = uuid("staff_user_id").nullable()
     /** Personel ↔ personel birebir konuşmada çiftin büyük kimlikli tarafı; çocuk konuşmasında boş. */
     val peerUserId = uuid("peer_user_id").nullable()
+    /** Platform ↔ kurum yöneticisi konuşmasında mesajın alıcısı olan yönetici; diğer konuşmalarda boş. */
+    val platformRecipientId = uuid("platform_recipient_id").nullable()
+    /** Platform tarafının (ekip ortak kutusu) konuşmayı en son okuduğu an. */
+    val platformReadAt = timestamp("platform_read_at").nullable()
     override val primaryKey = PrimaryKey(id)
 }
 
 object Messages : Table("messages") {
     val id = uuid("id")
     val threadId = uuid("thread_id")
-    val senderId = uuid("sender_id")
+    /** Kurum kullanıcısı gönderdiyse dolu; platform mesajında boş ([platformSenderId] dolu). */
+    val senderId = uuid("sender_id").nullable()
+    /** Platform mesajını yazan platform çalışanı. */
+    val platformSenderId = uuid("platform_sender_id").nullable()
+    /** Karşı tarafın mesajı ilk gördüğü an (görüldü). */
+    val seenAt = timestamp("seen_at").nullable()
     val body = text("body")
     val createdAt = timestamp("created_at")
     override val primaryKey = PrimaryKey(id)
@@ -615,16 +624,6 @@ object OrganizationNotes : Table("organization_notes") {
     val body = text("body")
     val authorId = uuid("author_id")
     val createdAt = timestamp("created_at")
-    override val primaryKey = PrimaryKey(id)
-}
-
-object PlatformAnnouncements : Table("platform_announcements") {
-    val id = uuid("id")
-    val title = text("title")
-    val body = text("body")
-    val orgId = uuid("org_id").nullable()
-    val authorId = uuid("author_id")
-    val publishedAt = timestamp("published_at")
     override val primaryKey = PrimaryKey(id)
 }
 

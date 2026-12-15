@@ -151,7 +151,6 @@ object Api {
             QueryParam("before", description = "Sayfalama: önceki sayfanın son kaydının zamanı"), QueryParam("limit", ParamType.INT),
         ),
     )
-    val institutionNotices = get<List<InstitutionNoticeDto>>("/api/organization/notices", "Kurum", "Platform ekibinin kuruma duyuruları", ADMIN_ONLY)
 
     // ---- Personel ve paket yönetimi (yalnızca müdür: STAFF yetkisi rolden gelir, devredilemez) ----
     val staff = get<List<StaffMemberDto>>("/api/staff", "Personel", "Personel hesapları, izinleri ve sınıfları", ADMIN_ONLY, Permission.STAFF)
@@ -521,7 +520,7 @@ object Api {
     val organization: List<Endpoint<*, *>> = listOf(
         login, invitePreview, redeemInvite, branding, brandingBySlug, languages, textPack, me, registerDevice, logout, contexts, switchContext, acceptInvite, invitePhoneCode, phoneChangeCode, changePhone, emailChangeCode, changeEmail, exportOrganization, passwordTokenPreview, completePassword, forgotPassword, guardianPasswordReset, meta,
         legalDocuments, decideConsent, publishLegalDocument,
-        settings, updateFeatures, saveHealthScope, organizationLogo, recordAudit, institutionNotices,
+        settings, updateFeatures, saveHealthScope, organizationLogo, recordAudit,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
         groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, guardians, guardian, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, guardianInvite, invites, pendingInvites, declineInvite,
         childToday,

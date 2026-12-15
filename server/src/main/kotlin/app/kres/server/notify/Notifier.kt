@@ -18,6 +18,7 @@ import org.jetbrains.exposed.sql.JoinType
 import org.jetbrains.exposed.sql.deleteWhere
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
+import org.jetbrains.exposed.sql.SqlExpressionBuilder.neq
 import org.jetbrains.exposed.sql.and
 import org.jetbrains.exposed.sql.selectAll
 import org.slf4j.LoggerFactory
@@ -46,6 +47,8 @@ class LogPushSender : PushSender {
  *
  * Bildirim tek yönlüdür: kurum gönderir, veli alır. Kurum tarafının (müdür, öğretmen, bütün personel) bildirim
  * alanı yoktur; alıcılar arasındaki personel üyelikleri burada elenir. Aynı hesabın veli üyeliği bildirimini alır.
+ * Tek istisna [NotificationType.toStaff] türleridir (Platform Yönetimi'nin kurum yöneticisine mesajı): personele yalnızca
+ * anlık bildirim gider, bildirim kutusuna yazılmaz (personelin kutusu yok).
  */
 class Notifier(private val push: PushSender, private val clock: AppClock) {
     private val log = LoggerFactory.getLogger(Notifier::class.java)
@@ -59,8 +62,9 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
         val now = clock.now()
         val tokens = dbQuery {
             val recipients = guardiansAmong(userIds.toSet())
-            if (recipients.isEmpty()) return@dbQuery emptyList()
-            Notifications.batchInsert(recipients) { userId ->
+            val staff = if (type.toStaff) activeStaffAmong(userIds.toSet()) else emptySet()
+            if (recipients.isEmpty() && staff.isEmpty()) return@dbQuery emptyList()
+            if (recipients.isNotEmpty()) Notifications.batchInsert(recipients) { userId ->
                 this[Notifications.id] = UUID.randomUUID()
                 this[Notifications.userId] = userId
                 this[Notifications.type] = type.wire
@@ -71,9 +75,9 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
             }
             // Bu kategoride anlık bildirimi kapatanların telefonuna gönderilmez (kutuya yine yazıldı).
             val muted = NotificationPreferences.selectAll()
-                .where { (NotificationPreferences.userId inList recipients) and (NotificationPreferences.category eq type.category.name) and (NotificationPreferences.push eq false) }
+                .where { (NotificationPreferences.userId inList (recipients + staff)) and (NotificationPreferences.category eq type.category.name) and (NotificationPreferences.push eq false) }
                 .map { it[NotificationPreferences.userId] }.toSet()
-            val pushTo = recipients - muted
+            val pushTo = (recipients + staff) - muted
             if (pushTo.isEmpty()) emptyList()
             else {
                 // Cihaz hesabındır: kişinin bütün kurumlarındaki bildirimleri alır. Kapalı üyeliğe anlık bildirim gitmez.
@@ -104,6 +108,12 @@ class Notifier(private val push: PushSender, private val clock: AppClock) {
     private fun guardiansAmong(userIds: Set<UUID>): Set<UUID> =
         if (userIds.isEmpty()) emptySet()
         else Users.select(Users.id).where { (Users.id inList userIds) and (Users.role eq Role.GUARDIAN.name) }
+            .map { it[Users.id] }.toSet()
+
+    /** Hesabı açık personel üyelikleri (yalnızca [NotificationType.toStaff] türlerinde). */
+    private fun activeStaffAmong(userIds: Set<UUID>): Set<UUID> =
+        if (userIds.isEmpty()) emptySet()
+        else Users.select(Users.id).where { (Users.id inList userIds) and (Users.role neq Role.GUARDIAN.name) and (Users.active eq true) }
             .map { it[Users.id] }.toSet()
 
     fun decodeData(raw: String): Map<String, String> =

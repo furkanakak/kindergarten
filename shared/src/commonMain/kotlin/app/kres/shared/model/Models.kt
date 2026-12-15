@@ -941,6 +941,11 @@ data class ThreadDto(
     /** Birebir personel konuşmasında karşıdaki kişi (isteyene göre). */
     val peerId: String? = null,
     val peerName: String? = null,
+    /**
+     * Platform Yönetimi ↔ kurum yöneticisi konuşması mı ("Platform · Sistem mesajı")? Yalnızca alıcı yönetici görür;
+     * çocuk, veli ve karşı personel alanları boştur.
+     */
+    val platform: Boolean = false,
 )
 
 /** Personelin başka bir personelle birebir konuşması: [userId] karşıdaki kişi. Varsa var olan konuşma döner. */
@@ -960,9 +965,17 @@ data class MessageDto(
     val threadId: String,
     val senderId: String,
     val senderName: String,
-    val senderRole: Role,
+    /** Platform mesajında boş (gönderen kurum kullanıcısı değildir). */
+    val senderRole: Role? = null,
     val body: String,
     val createdAt: Instant,
+    /** Platform Yönetimi'nden gelen sistem mesajı: [senderId] "platform", [senderName] "Platform". */
+    val platform: Boolean = false,
+    /**
+     * Karşı tarafın mesajı ilk gördüğü an (görüldü); henüz görmediyse boş. Karşı taraf: veli ↔ personel konuşmasında veli
+     * ya da personel (sınıftaki öğretmenlerden biri), birebir konuşmada öbür kişi, platform konuşmasında platform / yönetici.
+     */
+    val seenAt: Instant? = null,
 )
 
 @Serializable

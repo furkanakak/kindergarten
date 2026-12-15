@@ -147,7 +147,7 @@ Kurum yöneticisi yalnızca **paketine dahil** modülleri açabilir; platform ek
 | Marka (white label) | Kurum adı, kısa ad (`/giris?kurum=...`) ve logo; renk her kurumda aynı (sabit Şeker Bulut paleti); yeni sürüm gerekmez | Platform (destek) | ✅ |
 | Uzaktan metin ve dil | Ekran metinleri sunucudan değişir, yeni dil eklenir; cihaz sürümlü paket indirir (bkz. [metinler ve diller](docs/metinler-ve-diller.md)) | Platform (destek, yönetici) | ✅ |
 | Kurum yaşam döngüsü | Deneme → Aktif / Pasif → Kapatıldı → 30 gün bekleme → kalıcı silme; bekleme süresinde yönetici verileri ZIP olarak dışa aktarır; uyarı e-postaları | Platform, kurum yöneticisi | ✅ |
-| Platform yönetimi | Kurumlar ve kullanım sayıları, paketler, kuruma özel modül, notlar, kurum yöneticisi açma, şifre linki, duyurular, ödeme takibi (aylık / yıllık dönemler, elle ödendi işareti; fatura yok), değişiklik kaydı, silme kayıtları | Platform ekibi | ✅ |
+| Platform yönetimi | Kurumlar ve kullanım sayıları, paketler, kuruma özel modül, notlar, kurum yöneticisi açma, şifre linki, kurum yöneticileriyle mesajlaşma, ödeme takibi (aylık / yıllık dönemler, elle ödendi işareti; fatura yok), değişiklik kaydı, silme kayıtları | Platform ekibi | ✅ |
 
 ### Geliştirilen modüller
 
@@ -350,7 +350,6 @@ biri diğerinde `401` alır. Kapalı modül `403`, eksik KVKK onayı `403 consen
 | --- | --- | --- |
 | GET | `/organization/settings` | Kurum bilgisi ve modüller (`SETTINGS`) |
 | PUT | `/organization/features` | Paketteki modülleri aç / kapat (`SETTINGS`) |
-| GET | `/organization/notices` | Platform ekibinin duyuruları (yönetici) |
 | GET | `/groups` | Erişilebilen sınıflar |
 | GET | `/groups/{groupId}/participants` | Sınıftaki çocuklar |
 | GET | `/participants/{participantId}` | Çocuk ayrıntısı ve velileri |
@@ -598,7 +597,9 @@ Yalnızca veli: personel bu uçlarda 403 alır (kurum tarafının bildirim alan�
 | POST | `/platform/organizations/{organizationId}/password-resets` | Personelin şifre linkini kendi e-postasına gönder (veli hariç; link yanıtta dönmez) |
 | GET / POST | `/platform/plans` | Paketler / paket oluştur |
 | PUT | `/platform/plans/{planId}` | Paketi güncelle |
-| GET / POST | `/platform/announcements` | Kurumlara duyurular |
+| GET | `/platform/organizations/{organizationId}/message-recipients` | Mesaj yazılabilecek kurum yöneticileri (ad, e-posta) |
+| GET / POST | `/platform/threads` | Kurum yöneticileriyle konuşmalar / seçilen yöneticilere mesaj (her yöneticiye ayrı konuşma, anlık bildirim) |
+| GET / POST | `/platform/threads/{threadId}/messages` | Konuşma geçmişi (okundu işaretler) / cevap yaz |
 | GET | `/platform/payments` | Ödeme dönemleri (aylık kurumda her ay, yıllıkta her yıl; deneme bitince başlar) |
 | POST | `/platform/payments/{paymentId}/status` | Ödendi / ödenmedi işaretle |
 | GET | `/platform/audit` | Değişiklik kaydı |

@@ -67,15 +67,11 @@ class StaffNoNotificationsTest {
         // veli sınıf konuşmasına yazar (öğretmene "message"),
         val thread = json(send("POST", "/api/threads", veli, """{"participantId":"$child"}""")).str("id")
         assertEquals(200, send("POST", "/api/threads/$thread/messages", veli, """{"body":"Bugün erken alacağım"}""").status.value)
-        // aday veli ön kayıt başvurusu yapar (müdüre "pre_registration"),
+        // aday veli ön kayıt başvurusu yapar (müdüre "pre_registration").
         val group = json(get("/api/public/${DemoData.ORG_SLUG}/pre-registration", "")).jsonObject.getValue("groups").arr.first().str("id")
         val application = """{"childFirstName":"Deniz","childLastName":"Bildirimsiz","childBirthDate":"2022-05-01","desiredGroupId":"$group",
             "guardianName":"Seda Test","guardianRelation":"Anne","guardianPhone":"0532 123 45 67","guardianEmail":"bildirimsiz@ornek.test","privacyNoticeAccepted":true}"""
         assertEquals(200, send("POST", "/api/public/${DemoData.ORG_SLUG}/pre-registration", "", application).status.value)
-        // platform kuruma duyuru yapar (müdüre "institution_notice").
-        val orgId = json(get("/api/me", elif)).jsonObject.getValue("organization").str("id")
-        assertEquals(200, send("POST", "/api/platform/announcements", platformLogin("platform@kres.test"),
-            """{"title":"Bakım","body":"Kısa bakım.","organizationId":"$orgId"}""").status.value)
 
         assertEquals(before, staffNotificationCount(), "Personele bildirim kaydı yazılmamalı")
 

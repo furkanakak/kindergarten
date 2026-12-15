@@ -229,6 +229,7 @@ data class PasswordTokenPreview(
 
 @Serializable
 data class CompletePasswordRequest(val token: String, val password: String)
+<<<<<<< HEAD
 
 /**
  * Müdür veli profilinden şifre sıfırlattı: bağlantı yalnızca velinin e-postasına gitti (yanıtta bağlantı yoktur,
@@ -250,3 +251,5 @@ data class InstitutionNoticeDto(
     val body: String,
     val publishedAt: Instant,
 )
+=======
+>>>>>>> 64470c1 (Platform mesajları (sunucu): kurum yöneticisiyle konuşma, görüldü, platform duyuruları kaldırıldı)

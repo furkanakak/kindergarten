@@ -232,6 +232,7 @@ fun Application.kresModule(s: Services) {
         developmentReportsFeature(s)
         textsFeature(s)
         platformFeature(s)
+        platformMessagesFeature(s)
         contactRequestsFeature(s)
         homeworkFeature(s)
         meetingsFeature(s)

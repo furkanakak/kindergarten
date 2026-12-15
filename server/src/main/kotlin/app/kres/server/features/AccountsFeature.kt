@@ -181,17 +181,6 @@ fun ApiRegistry.accountsFeature(s: Services) {
             PasswordLinks.create(s, id, PasswordTokenPurpose.RESET, createdByUser = user.userId)
         }
     }
-
-    // ---------- Platform duyuruları ----------
-
-    handle(Api.institutionNotices) {
-        dbQuery {
-            PlatformAnnouncements.selectAll()
-                .where { PlatformAnnouncements.orgId.isNull() or (PlatformAnnouncements.orgId eq user.orgId) }
-                .orderBy(PlatformAnnouncements.publishedAt, SortOrder.DESC).limit(50)
-                .map { InstitutionNoticeDto(it[PlatformAnnouncements.id].toString(), it[PlatformAnnouncements.title], it[PlatformAnnouncements.body], it[PlatformAnnouncements.publishedAt]) }
-        }
-    }
 }
 
 private fun requireOwnGroups(orgId: UUID, ids: List<String>): Set<UUID> {

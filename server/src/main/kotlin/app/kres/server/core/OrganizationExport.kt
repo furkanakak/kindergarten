@@ -146,7 +146,6 @@ object OrganizationExport {
         "organization_feature_overrides" to "platform ayarı: paket dışı modüller",
         "platform_payments" to "platformun kendi ödeme takibi (kurum adıyla platformda kalır)",
         "platform_audit_log" to "platform değişiklik kaydı",
-        "platform_announcements" to "platform duyurusu",
         "image_uploads" to "geçici kayıt: tamamlanmamış görsel yüklemesi, 24 saatte silinir",
     )
 

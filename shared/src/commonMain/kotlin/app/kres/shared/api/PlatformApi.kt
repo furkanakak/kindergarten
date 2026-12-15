@@ -87,9 +87,19 @@ object PlatformApi {
     val createPlan = psend<SavePlanRequest, PlanDto>(HttpVerb.POST, "/api/platform/plans", "Paket oluştur", setOf(ADMIN))
     val updatePlan = psend<SavePlanRequest, PlanDto>(HttpVerb.PUT, "/api/platform/plans/{planId}", "Paketi güncelle (mevcut kurumların açık modülleri değişmez)", setOf(ADMIN))
 
-    // ---- Duyurular ----
-    val announcements = pget<List<PlatformAnnouncementDto>>("/api/platform/announcements", "Kurumlara yapılan duyurular")
-    val createAnnouncement = psend<CreatePlatformAnnouncementRequest, PlatformAnnouncementDto>(HttpVerb.POST, "/api/platform/announcements", "Kurum yöneticilerine duyuru", SUPPORT_DESK)
+    // ---- Mesajlar (kurum yöneticileriyle uygulama içi mesajlaşma) ----
+    val messageRecipients = pget<List<PlatformMessageRecipientDto>>(
+        "/api/platform/organizations/{organizationId}/message-recipients", "Mesaj yazılabilecek kurum yöneticileri: hesabı açık müdürler (ad, e-posta; çocuk verisi yok)",
+    )
+    val platformThreads = pget<List<PlatformThreadDto>>(
+        "/api/platform/threads", "Kurum yöneticileriyle konuşmalar, son mesaja göre (okunmamış sayısıyla)",
+        query = listOf(QueryParam("organizationId")),
+    )
+    val platformThread = pget<PlatformThreadDetailDto>("/api/platform/threads/{threadId}", "Konuşma geçmişi; yöneticinin mesajları görüldü işaretlenir")
+    val sendPlatformMessage = psend<SendPlatformMessageRequest, List<PlatformThreadDto>>(
+        HttpVerb.POST, "/api/platform/threads", "Kurumun seçilen yöneticilerine mesaj: her yöneticiye ayrı konuşma, uygulamada \"Platform · Sistem mesajı\" olarak ve anlık bildirimle gider",
+    )
+    val replyPlatformThread = psend<SendMessageRequest, PlatformMessageDto>(HttpVerb.POST, "/api/platform/threads/{threadId}/messages", "Konuşmaya yaz (alıcı hâlâ hesabı açık yönetici olmalı)")
 
     // ---- Ödemeler ----
     // Fatura kesilmez, ödeme entegrasyonu yoktur: kurum havale / EFT yapar, platform ekibi dönemi elle işaretler.
@@ -133,7 +143,7 @@ object PlatformApi {
         platformLanguages, createLanguage, updateLanguage, texts, updateTexts,
         createInstitutionAdmin, organizationStaff, deactivateStaff, reactivateStaff, updateStaffAccess, organizationStaffLog, startPasswordReset,
         plans, createPlan, updatePlan,
-        announcements, createAnnouncement,
+        messageRecipients, platformThreads, platformThread, sendPlatformMessage, replyPlatformThread,
         payments, setPaymentStatus,
         submitContactRequest, contactRequests, updateContactRequestStatus,
         audit,

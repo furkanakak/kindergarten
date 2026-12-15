@@ -7,7 +7,6 @@ import { consentPurposeValues, featureValues, legalDocumentKindValues } from "@/
 import { useSession } from "@/components/app/session-context";
 import { can } from "@/lib/access";
 import { api, unwrap } from "@/lib/api/client";
-import { formatDateTime } from "@/lib/format";
 import { consentPurposeLabel, featureLabel, legalKindLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, QueryView, SuccessNotice } from "@/components/ui/feedback";
@@ -28,7 +27,6 @@ export function SettingsScreen() {
           <>
             {can(viewer, "PUT /api/organization/branding/logo") && <BrandingCard branding={me.organization.branding} />}
             <FeaturesCard key={settings.enabledFeatures.join()} settings={settings} />
-            {can(viewer, "GET /api/organization/notices") && <InstitutionNotices />}
             {can(viewer, "POST /api/legal/documents") && <PublishLegalDocument />}
           </>
         )}
@@ -169,33 +167,6 @@ function PublishLegalDocument() {
           </Button>
         </form>
       </Sheet>
-    </Card>
-  );
-}
-
-/** Platform ekibinin kurumlara duyuruları (yeni modül, bakım, sözleşme). */
-function InstitutionNotices() {
-  const { timeZone } = useSession();
-  const query = useQuery({ queryKey: ["institution-notices"], queryFn: () => unwrap(api.GET("/api/organization/notices")) });
-  return (
-    <Card title="Platform duyuruları">
-      <QueryView query={query}>
-        {(notices) =>
-          notices.length === 0 ? (
-            <p className="muted">Duyuru yok.</p>
-          ) : (
-            <ul className="list">
-              {notices.map((n) => (
-                <li key={n.id} className="card flat" style={{ background: "var(--surface2)", gap: 4 }}>
-                  <b style={{ fontFamily: "var(--fh)" }}>{n.title}</b>
-                  <small className="note">{formatDateTime(n.publishedAt, timeZone)}</small>
-                  <p className="whitespace-pre-line">{n.body}</p>
-                </li>
-              ))}
-            </ul>
-          )
-        }
-      </QueryView>
     </Card>
   );
 }
