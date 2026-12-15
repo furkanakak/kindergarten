@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import type { Feature, OrganizationStatus, PasswordMailDto, PlatformOrganizationDetailDto } from "@/api/schema";
+import type { BillingPeriod, Feature, OrganizationStatus, PasswordMailDto, PlatformOrganizationDetailDto } from "@/api/schema";
 import { featureValues, organizationStatusValues } from "@/api/schema";
 import { PasswordMailNotice } from "@/components/app/password-mail-notice";
 import { api, unwrap } from "@/lib/api/client";
@@ -19,6 +19,8 @@ import { detailKey, organizationsKey, statusTone } from "./organizations";
 import { OrganizationBrandingCard } from "./organization-branding";
 import { OrganizationLifecycleCard } from "./organization-lifecycle";
 import { OrganizationStaffCard, OrganizationStaffLogCard } from "./organization-staff";
+import { BillingPeriodSelect } from "./billing-period";
+import { OrganizationPaymentsCard, paymentsKey } from "./payments";
 import { formatBytes, PLATFORM_TIME_ZONE, usePlatformSession } from "./platform-shell";
 
 
@@ -81,6 +83,7 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
           {can("GET /api/platform/organizations/{organizationId}/staff") && <OrganizationStaffCard organizationId={o.id} />}
           <NotesCard detail={detail} />
           {can("GET /api/platform/organizations/{organizationId}/staff-log") && <OrganizationStaffLogCard organizationId={o.id} />}
+          {can("GET /api/platform/payments") && <OrganizationPaymentsCard organizationId={o.id} />}
           <OrganizationLifecycleCard organization={o} />
         </div>
       </div>
@@ -103,18 +106,20 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
   const [planId, setPlanId] = useState(o.planId ?? "");
   const [trialEndsAt, setTrialEndsAt] = useState(o.trialEndsAt ?? "");
   const [paidUntil, setPaidUntil] = useState(o.paidUntil ?? "");
+  const [billingPeriod, setBillingPeriod] = useState<BillingPeriod>(o.billingPeriod ?? "MONTHLY");
 
   const save = useMutation({
     mutationFn: () =>
       unwrap(
         api.PUT("/api/platform/organizations/{organizationId}", {
           params: { path: { organizationId: o.id } },
-          body: { name: name.trim(), city: city.trim() || null, status, planId: planId || null, trialEndsAt: trialEndsAt || null, paidUntil: paidUntil || null },
+          body: { name: name.trim(), city: city.trim() || null, status, planId: planId || null, trialEndsAt: trialEndsAt || null, paidUntil: paidUntil || null, billingPeriod },
         }),
       ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: detailKey(o.id) });
       void queryClient.invalidateQueries({ queryKey: organizationsKey });
+      void queryClient.invalidateQueries({ queryKey: paymentsKey });
     },
   });
   const closing = status === "SUSPENDED" && status !== o.status;
@@ -158,6 +163,12 @@ function AccountCard({ detail }: { detail: PlatformOrganizationDetailDto }) {
             {(id) => <Input id={id} type="date" value={trialEndsAt} onChange={(e) => setTrialEndsAt(e.target.value)} />}
           </Field>
           <Field label="Abonelik bitişi">{(id) => <Input id={id} type="date" value={paidUntil} onChange={(e) => setPaidUntil(e.target.value)} />}</Field>
+          <Field
+            label="Ücretlendirme"
+            hint={`Dönemler ${o.billingStartsOn ? formatDate(o.billingStartsOn) : "deneme bitişi"} tarihinden itibaren. Değişince ödenmemiş gelecek dönemler bir sonraki dönem başından yeniden kurulur; ödenenler kalır.`}
+          >
+            {(id) => <BillingPeriodSelect id={id} value={billingPeriod} onChange={setBillingPeriod} />}
+          </Field>
         </div>
         {closing && (
           <p className="card flat" style={{ background: "color-mix(in srgb,var(--danger) 10%,var(--surface))", color: "var(--danger-ink)", fontWeight: 700 }}>

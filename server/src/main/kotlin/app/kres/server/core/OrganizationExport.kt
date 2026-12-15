@@ -142,7 +142,7 @@ object OrganizationExport {
         "organization_deletions" to "platform kaydı: silme belgesi",
         "organization_notes" to "platform ekibinin iç notları",
         "organization_feature_overrides" to "platform ayarı: paket dışı modüller",
-        "platform_invoices" to "platform faturası (yasal saklama platformda)",
+        "platform_payments" to "platformun kendi ödeme takibi (kurum adıyla platformda kalır)",
         "platform_audit_log" to "platform değişiklik kaydı",
         "platform_announcements" to "platform duyurusu",
         "image_uploads" to "geçici kayıt: tamamlanmamış görsel yüklemesi, 24 saatte silinir",

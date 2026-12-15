@@ -90,7 +90,7 @@ class PlatformTest {
         val support = platformLogin("destek@kres.test")
         val finance = platformLogin("finans@kres.test")
         assertEquals(403, send("POST", "/api/platform/plans", support, """{"code":"x","name":"X","monthlyPriceKurus":1,"features":[]}""").status.value)
-        assertEquals(403, get("/api/platform/invoices", support).status.value)
+        assertEquals(403, get("/api/platform/payments", support).status.value)
 
         val lale = json(get("/api/platform/organizations", finance)).jsonArray.first { it.str("name") == "Lale Anaokulu" }
         val suspend = """{"name":"Lale Anaokulu","city":"İzmir, Bornova","status":"SUSPENDED","planId":"${lale.str("planId")}","trialEndsAt":"${lale.str("trialEndsAt")}"}"""

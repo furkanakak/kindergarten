@@ -103,6 +103,7 @@ class DemoGuardiansTest {
                 it[id] = otherOrg; it[name] = "Başka Kreş"; it[kind] = "kindergarten"; it[timezone] = "Europe/Istanbul"
                 it[slug] = "baska-kres-${otherOrg.toString().take(8)}"; it[createdAt] = now
                 it[status] = "ACTIVE"; it[teacherHealthOwnClass] = false
+                it[billingStartsOn] = kotlinx.datetime.LocalDate(2026, 1, 1)
             }
             val otherGroup = UUID.randomUUID()
             Groups.insert { it[id] = otherGroup; it[orgId] = otherOrg; it[name] = "Sınıf"; it[createdAt] = now }

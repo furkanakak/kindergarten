@@ -108,9 +108,9 @@ Diğer yetkiler kimseye ayrıca verilmez, rolden hesaplanır:
 
 | Rol | Ne yapar |
 | --- | --- |
-| `ADMIN` (Platform yöneticisi) | Her şey: kurum, paket, fatura, destek, kapatma ve silme |
+| `ADMIN` (Platform yöneticisi) | Her şey: kurum, paket, ödeme takibi, destek, kapatma ve silme |
 | `SUPPORT` (Destek) | Kurum durumu, notlar, destek işlemleri, duyurular, marka, metinler |
-| `FINANCE` (Finans) | Faturalar ve abonelik tarihleri |
+| `FINANCE` (Finans) | Ödeme takibi, ücretlendirme dönemi ve abonelik tarihleri |
 
 ---
 
@@ -147,7 +147,7 @@ Kurum yöneticisi yalnızca **paketine dahil** modülleri açabilir; platform ek
 | Marka (white label) | Kurum adı, kısa ad (`/giris?kurum=...`) ve logo; renk her kurumda aynı (sabit Şeker Bulut paleti); yeni sürüm gerekmez | Platform (destek) | ✅ |
 | Uzaktan metin ve dil | Ekran metinleri sunucudan değişir, yeni dil eklenir; cihaz sürümlü paket indirir (bkz. [metinler ve diller](docs/metinler-ve-diller.md)) | Platform (destek, yönetici) | ✅ |
 | Kurum yaşam döngüsü | Deneme → Aktif / Pasif → Kapatıldı → 30 gün bekleme → kalıcı silme; bekleme süresinde yönetici verileri ZIP olarak dışa aktarır; uyarı e-postaları | Platform, kurum yöneticisi | ✅ |
-| Platform yönetimi | Kurumlar ve kullanım sayıları, paketler, kuruma özel modül, notlar, kurum yöneticisi açma, şifre linki, duyurular, faturalar, değişiklik kaydı, silme kayıtları | Platform ekibi | ✅ |
+| Platform yönetimi | Kurumlar ve kullanım sayıları, paketler, kuruma özel modül, notlar, kurum yöneticisi açma, şifre linki, duyurular, ödeme takibi (aylık / yıllık dönemler, elle ödendi işareti; fatura yok), değişiklik kaydı, silme kayıtları | Platform ekibi | ✅ |
 
 ### Geliştirilen modüller
 
@@ -599,8 +599,8 @@ Yalnızca veli: personel bu uçlarda 403 alır (kurum tarafının bildirim alan�
 | GET / POST | `/platform/plans` | Paketler / paket oluştur |
 | PUT | `/platform/plans/{planId}` | Paketi güncelle |
 | GET / POST | `/platform/announcements` | Kurumlara duyurular |
-| GET / POST | `/platform/invoices` | Faturalar / fatura kaydı (fatura kesmez) |
-| POST | `/platform/invoices/{invoiceId}/payment` | Ödendi / ödenmedi |
+| GET | `/platform/payments` | Ödeme dönemleri (aylık kurumda her ay, yıllıkta her yıl; deneme bitince başlar) |
+| POST | `/platform/payments/{paymentId}/status` | Ödendi / ödenmedi işaretle |
 | GET | `/platform/audit` | Değişiklik kaydı |
 
 Sunucuda ayrıca `GET /health` (veritabanına ulaşılamıyorsa `503`) ve `GET /openapi.json` vardır.
@@ -651,9 +651,9 @@ Hepsinin şifresi: `Kres2026!` (`server/.../seed/DemoData.kt`).
 | `muhasebe@papatya.test` | Personel + `FEES` | Yalnızca aidat ekranları |
 | `servis@papatya.test` | Servis | Teslim zinciri (sağlık, rapor, fotoğraf, veli telefonu görünmez) |
 | `mudur@lale.test` | Yönetici, ikinci kurum | Denemedeki kurum |
-| `platform@kres.test` | Platform yöneticisi | Kurumlar, paketler, faturalar, değişiklik kaydı |
+| `platform@kres.test` | Platform yöneticisi | Kurumlar, paketler, ödemeler, değişiklik kaydı |
 | `destek@kres.test` | Platform destek | Kurum açma, yönetici hesabı, şifre linki |
-| `finans@kres.test` | Platform finans | Faturalar, abonelik tarihleri |
+| `finans@kres.test` | Platform finans | Ödemeler, ücretlendirme dönemi, abonelik tarihleri |
 
 > **Demo verisi yalnızca yereldir.** `server/.../seed/` altında durur, göç dosyalarında değildir. Canlıda
 > (`APP_ENV=production`) `SEED_DEMO_DATA=true` ile sunucu açılmaz. Uygulamadaki sahte (fake) depolar yalnızca test
@@ -773,8 +773,8 @@ Deneme ──(süre biter)──▶ Pasif ◀──(elle)──▶ Aktif
   (`POST /api/organization/export`: kayıtlar JSON, medya dosya olarak; şifre özetleri, oturumlar, davet kodları hariç).
   Bu sürede kurum geri açılabilir.
 - **Kalıcı silme:** 30 gün dolunca sistem kurumun bütün kayıtlarını ve depolamadaki dosyalarını siler (silmeden 3 gün
-  önce uyarı). Platform yöneticisi beklemeden de silebilir (kurum adını yazarak onaylar). Faturalar (vergi mevzuatı) ve
-  değişiklik kaydı kalır.
+  önce uyarı). Platform yöneticisi beklemeden de silebilir (kurum adını yazarak onaylar). Platformun ödeme takibi
+  kayıtları ve değişiklik kaydı kalır.
 - **Yedekler** 14 gün tutulur (`deploy/backup.sh`); silinen veri en geç bu sürede yedeklerden de çıkar.
 - Personel sistemden çıkarılınca hesap pasife alınır, kayıt silinmez.
 

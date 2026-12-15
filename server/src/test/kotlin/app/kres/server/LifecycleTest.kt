@@ -153,9 +153,9 @@ class LifecycleTest {
         val orgId = UUID.fromString(id)
         val mediaKey = StorageKeys.media(id, UUID.randomUUID().toString(), "image/jpeg", 2026, 12)
         s.storage.put(mediaKey, ByteArray(10), "image/jpeg")
-        val invoice = json(
-            send("POST", "/api/platform/invoices", platform, """{"organizationId":"$id","number":"YD-${id.take(8)}","periodLabel":"Aralık 2026","amountKurus":150000,"issuedOn":"2026-12-01","dueOn":"2026-12-15"}"""),
-        ).str("id")
+        // Denemesiz kurumun ilk ödeme dönemi hemen açılır; ödendi işaretlenir.
+        val payment = json(get("/api/platform/payments?organizationId=$id", platform)).jsonArray.single().str("id")
+        assertEquals(200, send("POST", "/api/platform/payments/$payment/status", platform, """{"paid":true}""").status.value)
 
         send("POST", "/api/platform/organizations/$id/close", platform, """{"reason":"Ayrıldı"}""")
         val closedAt = Clock.System.now()
@@ -183,8 +183,8 @@ class LifecycleTest {
         val audit = json(get("/api/platform/audit", platform)).jsonArray
         assertEquals(1, audit.count { it.str("action") == "organization.delete" && it.strOrNull("organizationName") == name })
         assertEquals(1, TestServer.mails.to("platform@kres.test").count { it.subject.startsWith("Kurum kalıcı silindi: $name") })
-        // Fatura yasal saklama için kalır, kurum adıyla.
-        val kept = json(get("/api/platform/invoices", platform)).jsonArray.single { it.str("id") == invoice }
+        // Ödeme kaydı platformda kalır, kurum adıyla.
+        val kept = json(get("/api/platform/payments", platform)).jsonArray.single { it.str("id") == payment }
         assertEquals(name, kept.str("organizationName"))
         assertNull(kept.strOrNull("organizationId"))
     }
