@@ -13063,7 +13063,7 @@
                     "SUPPORT"
                 ],
                 "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurum aç; yönetici hesabı ve şifre linki üretilir",
+                "summary": "Kurum aç; yönetici hesabı açılır, şifre belirleme linki yalnızca yöneticinin e-postasına gider",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -14027,8 +14027,8 @@
                     "ADMIN",
                     "SUPPORT"
                 ],
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurum yöneticisi hesabı aç",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Kurum yöneticisi hesabı aç; şifre belirleme linki yalnızca verilen adrese e-postayla gider",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -14412,8 +14412,8 @@
                     "ADMIN",
                     "SUPPORT"
                 ],
-                "x-kres-rate-limit": "STANDARD",
-                "summary": "Kurum personeli için şifre sıfırlama linki üret (veli hesapları hariç)",
+                "x-kres-rate-limit": "SENSITIVE",
+                "summary": "Kurum personeline şifre sıfırlama linkini kendi e-postasına gönder (veli hesapları hariç; link yanıtta dönmez)",
                 "tags": [
                     "Platform Yönetimi"
                 ],
@@ -14449,7 +14449,7 @@
                         "content": {
                             "application/json": {
                                 "schema": {
-                                    "$ref": "#/components/schemas/PasswordLinkDto"
+                                    "$ref": "#/components/schemas/PasswordMailDto"
                                 }
                             }
                         }
@@ -17279,13 +17279,13 @@
                     "organization": {
                         "$ref": "#/components/schemas/PlatformOrganizationDto"
                     },
-                    "adminPasswordLink": {
-                        "$ref": "#/components/schemas/PasswordLinkDto"
+                    "adminPasswordMail": {
+                        "$ref": "#/components/schemas/PasswordMailDto"
                     }
                 },
                 "required": [
                     "organization",
-                    "adminPasswordLink"
+                    "adminPasswordMail"
                 ]
             },
             "CreateParticipantRequest": {
@@ -19386,13 +19386,13 @@
                     "admin": {
                         "$ref": "#/components/schemas/InstitutionAdminDto"
                     },
-                    "passwordLink": {
-                        "$ref": "#/components/schemas/PasswordLinkDto"
+                    "passwordMail": {
+                        "$ref": "#/components/schemas/PasswordMailDto"
                     }
                 },
                 "required": [
                     "admin",
-                    "passwordLink"
+                    "passwordMail"
                 ]
             },
             "InstitutionNoticeDto": {
@@ -21471,6 +21471,22 @@
                 },
                 "required": [
                     "link",
+                    "expiresAt"
+                ]
+            },
+            "PasswordMailDto": {
+                "type": "object",
+                "properties": {
+                    "sentTo": {
+                        "type": "string"
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "sentTo",
                     "expiresAt"
                 ]
             },

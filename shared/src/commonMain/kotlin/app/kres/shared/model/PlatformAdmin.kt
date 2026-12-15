@@ -171,8 +171,11 @@ data class CreateOrganizationRequest(
 @Serializable
 data class CreateOrganizationResponse(
     val organization: PlatformOrganizationDto,
-    /** Kurum yöneticisinin şifresini belirleyeceği tek kullanımlık link; e-postayla gönderilmez, destek iletir. */
-    val adminPasswordLink: PasswordLinkDto,
+    /**
+     * Kurum yöneticisinin şifre belirleme linki yalnızca onun e-postasına gider; platform ekibi linki görmez
+     * (KVKK: platform kurum yöneticisinin hesabını devralıp çocuk verisine erişemez).
+     */
+    val adminPasswordMail: PasswordMailDto,
 )
 
 @Serializable
@@ -230,11 +233,25 @@ data class AddNoteRequest(val body: String)
 data class CreateInstitutionAdminRequest(val displayName: String, val email: String)
 
 @Serializable
-data class InstitutionAdminResponse(val admin: InstitutionAdminDto, val passwordLink: PasswordLinkDto)
+data class InstitutionAdminResponse(val admin: InstitutionAdminDto, val passwordMail: PasswordMailDto)
 
-/** Kurum personelinden birinin şifre sıfırlamasını başlatır. Veli hesapları için kullanılamaz. */
+/**
+ * Kurum personelinden birinin şifre sıfırlamasını başlatır. Veli hesapları için kullanılamaz.
+ * Link yalnızca hesap sahibinin e-postasına gider; yanıtta link ya da token yoktur ([PasswordMailDto]).
+ */
 @Serializable
 data class StartPasswordResetRequest(val email: String)
+
+/**
+ * Platformun başlattığı şifre belirleme / sıfırlama: link hesap sahibinin kendi e-postasına gönderildi.
+ * Platform ekibi linki hiçbir zaman görmez; yanıtta yalnızca maskeli adres ve linkin son geçerlilik anı bulunur.
+ */
+@Serializable
+data class PasswordMailDto(
+    /** Maskeli alıcı, ör. "m***@papatya.test". */
+    val sentTo: String,
+    val expiresAt: Instant,
+)
 
 // ---------- Duyurular ----------
 

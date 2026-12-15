@@ -45,7 +45,7 @@ object PlatformApi {
         query = listOf(QueryParam("status", description = "TRIAL, ACTIVE, SUSPENDED veya CANCELLED")),
     )
     val organization = pget<PlatformOrganizationDetailDto>("/api/platform/organizations/{organizationId}", "Kurum ayrıntısı: modüller, notlar, yöneticiler")
-    val createOrganization = psend<CreateOrganizationRequest, CreateOrganizationResponse>(HttpVerb.POST, "/api/platform/organizations", "Kurum aç; yönetici hesabı ve şifre linki üretilir", SUPPORT_DESK)
+    val createOrganization = psend<CreateOrganizationRequest, CreateOrganizationResponse>(HttpVerb.POST, "/api/platform/organizations", "Kurum aç; yönetici hesabı açılır, şifre belirleme linki yalnızca yöneticinin e-postasına gider", SUPPORT_DESK)
     val updateOrganization = psend<UpdateOrganizationRequest, PlatformOrganizationDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}", "Durum (askıya al / aç), paket, deneme ve abonelik tarihleri")
     val closeOrganization = psend<CloseOrganizationRequest, PlatformOrganizationDto>(
         HttpVerb.POST, "/api/platform/organizations/{organizationId}/close",
@@ -74,13 +74,13 @@ object PlatformApi {
     val updateTexts = psend<UpdateTextsRequest, LanguageDto>(HttpVerb.PUT, "/api/platform/texts/{locale}", "Metinleri değiştir ve yeni paket sürümü yayınla (yer tutucular korunmalı)", SUPPORT_DESK)
 
     // ---- Destek ----
-    val createInstitutionAdmin = psend<CreateInstitutionAdminRequest, InstitutionAdminResponse>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/admins", "Kurum yöneticisi hesabı aç", SUPPORT_DESK)
+    val createInstitutionAdmin = psend<CreateInstitutionAdminRequest, InstitutionAdminResponse>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/admins", "Kurum yöneticisi hesabı aç; şifre belirleme linki yalnızca verilen adrese e-postayla gider", SUPPORT_DESK, rateLimit = RateLimit.SENSITIVE)
     val organizationStaff = pget<List<PlatformStaffMemberDto>>("/api/platform/organizations/{organizationId}/staff", "Kurumun öğretmen ve personeli: ad, rol, son giriş, durum (çocuk verisi yok)", SUPPORT_DESK)
     val deactivateStaff = psend<StaffStatusRequest, PlatformStaffMemberDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/staff/{userId}/deactivate", "Personeli sistemden çıkar: hesap pasife alınır, oturumları hemen düşer", setOf(ADMIN))
     val reactivateStaff = psend<StaffStatusRequest, PlatformStaffMemberDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/staff/{userId}/reactivate", "Sistemden çıkarılan personelin hesabını geri aç", setOf(ADMIN))
     val updateStaffAccess = psend<StaffAccessRequest, PlatformStaffMemberDto>(HttpVerb.PUT, "/api/platform/organizations/{organizationId}/staff/{userId}/access", "Personelin rolünü ve izinlerini değiştir (ör. yeni müdür ata, personel yönetimi iznini ver / geri al)", setOf(ADMIN))
     val organizationStaffLog = pget<List<StaffAccessEventDto>>("/api/platform/organizations/{organizationId}/staff-log", "Kurumun personel yetki değişiklik kaydı", SUPPORT_DESK)
-    val startPasswordReset = psend<StartPasswordResetRequest, PasswordLinkDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/password-resets", "Kurum personeli için şifre sıfırlama linki üret (veli hesapları hariç)", SUPPORT_DESK)
+    val startPasswordReset = psend<StartPasswordResetRequest, PasswordMailDto>(HttpVerb.POST, "/api/platform/organizations/{organizationId}/password-resets", "Kurum personeline şifre sıfırlama linkini kendi e-postasına gönder (veli hesapları hariç; link yanıtta dönmez)", SUPPORT_DESK, rateLimit = RateLimit.SENSITIVE)
 
     // ---- Paketler ----
     val plans = pget<List<PlanDto>>("/api/platform/plans", "Paketler ve varsayılan modülleri")

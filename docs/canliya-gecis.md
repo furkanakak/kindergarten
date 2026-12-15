@@ -93,8 +93,9 @@ Canlıda demo kurum ve demo platform hesabı yoktur.
 1. İlk platform yöneticisi sunucunun veritabanı ayarlarıyla komut satırından açılır (uygulamadan açılamaz):
    `PLATFORM_USER_PASSWORD='...' ./gradlew :server:createPlatformUser --args="ad@firma.com 'Ad Soyad' ADMIN"`
 2. Platform Yönetimi'nde (web, `/platform`) önce paketler, sonra kurum açılır. Kurum açılınca kurum yöneticisi için
-   tek kullanımlık şifre linki döner ve yöneticinin e-postasına da gider (e-posta ayarlıysa). Link ayrıca ekranda
-   gösterilir; e-posta ulaşmazsa destek ekibi güvenli bir kanalla iletir.
+   tek kullanımlık şifre linki yalnızca yöneticinin e-postasına gider; platform ekibi linki görmez (KVKK: platform
+   kurum yöneticisinin hesabını devralamaz). Bu yüzden canlıda e-posta servisi (MAIL_DRIVER=resend) ayarlı olmalı;
+   e-posta ulaşmazsa destek ekibi Kurum detayından yeniden gönderir.
 3. Kurum yöneticisi şifresini belirler, Kurum Paneli'nden sınıfları, personeli ve KVKK metinlerini ekler.
    KVKK metinleri yayınlanmadan veliler fotoğraf ve sağlık rızası veremez; fotoğraf etiketlenemez, ilaç ve aşı girilemez
    (bkz. `docs/kvkk.md`).

@@ -113,10 +113,11 @@ fun ApiRegistry.platformFeature(s: Services) {
                 this[OrganizationFeatures.feature] = f.name
             }
             val adminId = insertInstitutionAdmin(s, orgId, req.adminName, email)
-            val link = PasswordLinks.create(s, adminId, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
-            audit(s, platform, "organization.create", orgId, "Kurum açıldı: ${req.name.trim()}")
+            // Şifre belirleme linki yalnızca yöneticinin e-postasına gider; platform ekibi linki görmez.
+            val mail = PasswordLinks.mailToOwner(s, adminId, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
+            audit(s, platform, "organization.create", orgId, "Kurum açıldı: ${req.name.trim()}; şifre belirleme linki yöneticinin e-postasına gönderildi")
             val org = platformOrganizationDtos(Organizations.selectAll().where { Organizations.id eq orgId }.toList(), now, today()).single()
-            CreateOrganizationResponse(org, link)
+            CreateOrganizationResponse(org, mail)
         }
     }
 
@@ -279,9 +280,10 @@ fun ApiRegistry.platformFeature(s: Services) {
             requireOrganization(orgId)
             if (AccountStore.emailTaken(email)) conflict("Bu e-posta başka bir hesapta kullanılıyor", "email_taken")
             val id = insertInstitutionAdmin(s, orgId, req.displayName, email)
-            val link = PasswordLinks.create(s, id, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
-            audit(s, platform, "support.admin_create", orgId, "Kurum yöneticisi hesabı açıldı")
-            InstitutionAdminResponse(institutionAdmins(orgId).single { it.id == id.toString() }, link)
+            // Şifre belirleme linki yalnızca verilen adrese e-postayla gider; platform ekibi linki görmez.
+            val mail = PasswordLinks.mailToOwner(s, id, PasswordTokenPurpose.SETUP, createdByPlatform = platform.principal.userId)
+            audit(s, platform, "support.admin_create", orgId, "Kurum yöneticisi hesabı açıldı; şifre belirleme linki kendi e-postasına gönderildi")
+            InstitutionAdminResponse(institutionAdmins(orgId).single { it.id == id.toString() }, mail)
         }
     }
 
@@ -361,9 +363,11 @@ fun ApiRegistry.platformFeature(s: Services) {
             val user = Users.selectAll().where {
                 (Users.orgId eq orgId) and (Users.email.lowerCase() eq email) and (Users.role neq Role.GUARDIAN.name) and (Users.active eq true)
             }.singleOrNull() ?: notFound("Bu kurumda bu e-postayla aktif bir personel hesabı yok")
-            val link = PasswordLinks.create(s, user[Users.id], PasswordTokenPurpose.RESET, createdByPlatform = platform.principal.userId)
-            audit(s, platform, "support.password_reset", orgId, "Personel için şifre sıfırlama linki üretildi (${Role.valueOf(user[Users.role]).title})")
-            link
+            // KVKK: link yalnızca hesap sahibinin kendi e-postasına gider, yanıtta dönmez. Platform ekibi bir kurum
+            // yöneticisinin hesabını devralıp çocuk verisini göremez. Başka kurumda da üyeliği olan hesaba dokunulmaz.
+            val mail = PasswordLinks.mailToOwner(s, user[Users.id], PasswordTokenPurpose.RESET, createdByPlatform = platform.principal.userId)
+            audit(s, platform, "support.password_reset", orgId, "Personelin şifre sıfırlama linki kendi e-postasına gönderildi (${Role.valueOf(user[Users.role]).title})")
+            mail
         }
     }
 

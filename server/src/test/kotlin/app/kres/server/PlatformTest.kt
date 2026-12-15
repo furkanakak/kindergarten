@@ -105,7 +105,10 @@ class PlatformTest {
         assertEquals(200, response.status.value, response.toString())
         val created = json(response).jsonObject
         assertEquals("TRIAL", created.getValue("organization").str("status"))
-        val token = created.getValue("adminPasswordLink").str("link").substringAfterLast("/sifre/")
+        // Link yanıtta yok; yalnızca yöneticinin e-postasına gider.
+        assertEquals(setOf("organization", "adminPasswordMail"), created.keys)
+        assertFalse("/sifre/" in created.toString())
+        val token = TestServer.mailedPasswordToken(email)
         assertEquals(200, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$token","password":"YeniSifre99"}""").status.value)
         val admin = loginWith(email, "YeniSifre99")
         assertEquals("Yeni Kreş", json(get("/api/me", admin)).jsonObject.getValue("organization").str("name"))

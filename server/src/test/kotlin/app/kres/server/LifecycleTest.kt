@@ -44,7 +44,7 @@ class LifecycleTest {
         val created = json(
             send("POST", "/api/platform/organizations", platform, """{"name":"$name","trialDays":$trialDays,"adminName":"Müdür $tag","adminEmail":"$email"}"""),
         )
-        val token = created.jsonObject.getValue("adminPasswordLink").str("link").substringAfterLast("/sifre/")
+        val token = TestServer.mailedPasswordToken(email)
         assertEquals(200, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$token","password":"Gizli-Sifre-2026"}""").status.value)
         val id = created.jsonObject.getValue("organization").str("id")
         return Triple(id, name, email)

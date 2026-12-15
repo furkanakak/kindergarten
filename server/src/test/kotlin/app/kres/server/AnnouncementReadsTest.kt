@@ -62,7 +62,7 @@ class AnnouncementReadsTest {
         val email = "okundu.$tag@kurum.test"
         val created = json(send("POST", "/api/platform/organizations", platformLogin("platform@kres.test"),
             """{"name":"Okundu Kreşi $tag","adminName":"Okundu Müdür","adminEmail":"$email","trialDays":14}""")).jsonObject
-        val token = created.getValue("adminPasswordLink").str("link").substringAfterLast("/sifre/")
+        val token = TestServer.mailedPasswordToken(email)
         assertEquals(200, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$token","password":"GizliSifre1"}""").status.value)
         val admin = loginWith(email, "GizliSifre1")
         acceptConsents(admin)

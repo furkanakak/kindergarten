@@ -59,6 +59,10 @@ object TestServer {
     /** Gönderilen e-postalar (testler gönderilmesi gerekeni buradan denetler). */
     val mails = RecordingMailer()
 
+    /** [email] adresine giden son şifre linkindeki token (platformun ürettiği linkler yalnızca e-postayla gider). */
+    fun mailedPasswordToken(email: String): String =
+        Regex("/sifre/(\\S+)").find(mails.to(email).last { "/sifre/" in it.text }.text)!!.groupValues[1]
+
     /** Gönderilen SMS'ler (sağlayıcı yok; testler içeriği buradan denetler). */
     val sms = RecordingSms()
 
