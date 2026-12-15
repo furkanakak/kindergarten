@@ -12,7 +12,7 @@ import java.util.UUID
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 
-/** Çıkış, şifre linkleri, sözleşme sabitleri (meta), personel yönetimi ve platform duyuruları. */
+/** Çıkış, şifre linkleri, sözleşme sabitleri (meta), personel yönetimi. */
 fun ApiRegistry.accountsFeature(s: Services) {
 
     handle(Api.logout) {

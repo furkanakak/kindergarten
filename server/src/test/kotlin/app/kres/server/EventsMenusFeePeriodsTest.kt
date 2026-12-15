@@ -14,7 +14,7 @@ import kotlin.time.Duration.Companion.hours
 
 /**
  * Daha önce testi olmayan uç noktalar: etkinlik takvimi ve izin formu, aylık yemek listesi, ek aidat dönemi ve eski
- * "ödendi işaretle" uç noktası, platform ekibinin kuruma duyuruları.
+ * "ödendi işaretle" uç noktası.
  */
 class EventsMenusFeePeriodsTest {
 

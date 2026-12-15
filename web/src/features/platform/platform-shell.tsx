@@ -39,7 +39,7 @@ export function usePlatformSession(): PlatformSession {
 const navigation: { href: string; label: string; icon: IconName; endpoint: Endpoint }[] = [
   { href: "/platform", label: "Kurumlar", icon: "home", endpoint: "GET /api/platform/organizations" },
   { href: "/platform/paketler", label: "Paketler", icon: "star", endpoint: "GET /api/platform/plans" },
-  { href: "/platform/mesajlar", label: "Mesajlar", icon: "msg", endpoint: "GET /api/platform/threads" },
+  { href: "/platform/mesajlar", label: "Mesajlar", icon: "send", endpoint: "GET /api/platform/threads" },
   { href: "/platform/odemeler", label: "Ödemeler", icon: "fee", endpoint: "GET /api/platform/payments" },
   { href: "/platform/talepler", label: "Talepler / İletişim", icon: "form", endpoint: "GET /api/platform/contact-requests" },
   { href: "/platform/metinler", label: "Diller ve metinler", icon: "msg", endpoint: "GET /api/platform/languages" },

@@ -294,9 +294,9 @@ data class PlatformThreadDto(
     val lastMessage: String? = null,
     val lastMessageAt: Instant? = null,
     /** Son mesajı platform mu yazdı? */
-    val lastFromPlatform: Boolean = false,
+    val lastFromPlatform: Boolean,
     /** Kurum yöneticisinin platformun henüz okumadığı mesajları. */
-    val unreadCount: Int = 0,
+    val unreadCount: Int,
 )
 
 /**
