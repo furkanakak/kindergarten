@@ -19893,6 +19893,17 @@
                     "weekStart"
                 ]
             },
+            "LoginAudience": {
+                "type": "string",
+                "enum": [
+                    "GUARDIAN",
+                    "STAFF"
+                ],
+                "x-enum-labels": {
+                    "GUARDIAN": "Veli girişi",
+                    "STAFF": "Personel girişi"
+                }
+            },
             "LoginRequest": {
                 "type": "object",
                 "properties": {
@@ -19906,6 +19917,16 @@
                         "anyOf": [
                             {
                                 "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "audience": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LoginAudience"
                             },
                             {
                                 "type": "null"

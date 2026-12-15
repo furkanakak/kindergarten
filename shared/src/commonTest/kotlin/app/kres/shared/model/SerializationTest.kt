@@ -44,6 +44,7 @@ class SerializationTest {
     fun login_request_round_trips_with_and_without_membership() {
         roundTrip(LoginRequest.serializer(), LoginRequest("a@b.c", "secret123"))
         roundTrip(LoginRequest.serializer(), LoginRequest("a@b.c", "secret123", membershipId = "m1"))
+        roundTrip(LoginRequest.serializer(), LoginRequest("a@b.c", "secret123", audience = LoginAudience.STAFF))
     }
 
     @Test

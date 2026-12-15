@@ -54,7 +54,8 @@ velinin telefonunu görmez; platform ekibi hiçbir çocuk verisini görmez.
   `consent_required`, `media_consent_missing`, `health_consent_missing`, `organization_suspended`, `upload_missing`,
   `invite_used`, `invite_expired`, `email_taken`, `poll_closed`, `token_used`, `token_expired`, `account_inactive`,
   `medication_has_doses`, `last_admin`, `self_demotion`, `plan_code_taken`, `invoice_number_taken`,
-  `past_day_locked` (409: yoklama, yemek, ilaç dozu ve teslim kayıtları yalnızca kendi gününde, kurumun saat diliminde
+  `wrong_login_tab` (403: şifre doğru ama hesapta giriş sekmesine (`LoginRequest.audience`) uyan üyelik yok; mesaj
+  doğru sekmeyi söyler), `past_day_locked` (409: yoklama, yemek, ilaç dozu ve teslim kayıtları yalnızca kendi gününde, kurumun saat diliminde
   gece yarısına kadar değişir), `future_day` (400: henüz gelmemiş gün için yoklama, yemek ya da doz).
 - Para tutarları kuruş cinsinden tam sayıdır (`amountKurus`). Tarihler `YYYY-MM-DD`, anlar ISO-8601 UTC'dir.
 - Medya yüklemesi üç adımlıdır: `POST /api/media/uploads` bir bilet döner → dosya `uploadUrl` adresine biletteki

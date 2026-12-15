@@ -49,7 +49,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 unauthorized("E-posta ya da şifre hatalı")
             }
             s.loginThrottle.succeeded(throttleKey)
-            openUserSession(s, Contexts.forLogin(account!![Accounts.id], requested), agent)
+            openUserSession(s, Contexts.forLogin(account!![Accounts.id], requested, body.audience), agent)
         }
     }
 

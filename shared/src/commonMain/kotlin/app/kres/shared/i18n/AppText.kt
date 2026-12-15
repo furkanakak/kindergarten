@@ -603,6 +603,10 @@ object AppText {
     val authGiris = TextKey("auth.giris", "Giriş")
     val authVeliGirisi = TextKey("auth.veli_girisi", "Veli girişi")
     val authPersonelGirisi = TextKey("auth.personel_girisi", "Personel girişi")
+    val authPersonelHesabi = TextKey("auth.personel_hesabi", "Bu hesap personel hesabı. Lütfen Personel girişini kullanın.")
+    val authVeliHesabi = TextKey("auth.veli_hesabi", "Bu hesap veli hesabı. Lütfen Veli girişini kullanın.")
+    val authPersonelGirisineGec = TextKey("auth.personel_girisine_gec", "Personel girişine geç")
+    val authVeliGirisineGec = TextKey("auth.veli_girisine_gec", "Veli girişine geç")
     val authHosGeldiniz = TextKey("auth.hos_geldiniz", "Hoş geldiniz")
     val authOgretmenVePersonel = TextKey("auth.ogretmen_ve_personel", "Öğretmen ve personel")
     val authVeliGirisAciklama = TextKey("auth.veli_giris_aciklama", "Okula kayıtlı e-posta adresiniz ve şifrenizle girin.")
@@ -788,6 +792,10 @@ object AppText {
             authGiris,
             authVeliGirisi,
             authPersonelGirisi,
+            authPersonelHesabi,
+            authVeliHesabi,
+            authPersonelGirisineGec,
+            authVeliGirisineGec,
             authHosGeldiniz,
             authOgretmenVePersonel,
             authVeliGirisAciklama,

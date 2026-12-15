@@ -205,7 +205,24 @@ data class LoginRequest(
     val password: String,
     /** Açılacak bağlam (üyelik); verilmezse bu hesapta en son kullanılan. Kurum sorulmaz. */
     val membershipId: String? = null,
+    /**
+     * Girişin yapıldığı sekme (veli / personel). Verilirse yalnız bu kitleye uyan üyelik açılır; hesapta uyan üyelik
+     * yoksa şifre doğrulandıktan sonra 403 `wrong_login_tab` döner. Verilmezse eski davranış (her üyelik).
+     */
+    val audience: LoginAudience? = null,
 )
+
+/** Giriş sekmesi: veli girişi ya da personel girişi (veli dışındaki bütün kurum rolleri, [AccessRules.ALL_STAFF]). */
+@Serializable
+enum class LoginAudience(val title: String) {
+    GUARDIAN("Veli girişi"),
+    STAFF("Personel girişi");
+
+    fun matches(role: Role): Boolean = when (this) {
+        GUARDIAN -> role == Role.GUARDIAN
+        STAFF -> role in AccessRules.ALL_STAFF
+    }
+}
 
 /** Bağlam değiştirme: hesabın açık üyeliklerinden biri. */
 @Serializable
