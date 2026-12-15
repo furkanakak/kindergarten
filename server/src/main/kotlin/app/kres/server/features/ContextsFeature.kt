@@ -86,7 +86,8 @@ object Contexts {
                         brandVersion = row[Organizations.brandVersion],
                     ),
                     children = children[row[Users.id]].orEmpty(),
-                    unreadNotifications = unread[row[Users.id]] ?: 0,
+                    // Personel bağlamının bildirim alanı yok; okunmamış sayısı yalnızca veli bağlamında.
+                    unreadNotifications = if (row[Users.role] == Role.GUARDIAN.name) unread[row[Users.id]] ?: 0 else 0,
                     current = row[Users.id] == current,
                 )
             }

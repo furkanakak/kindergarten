@@ -2,10 +2,11 @@ package app.kres.app.ui.notifications
 
 import app.kres.app.Fixtures
 import app.kres.app.session.Access
-import app.kres.app.ui.main.ChildVaccinationsRoute
+import app.kres.app.ui.main.ChildMedicationsRoute
 import app.kres.app.ui.main.ConversationRoute
 import app.kres.shared.model.Feature
 import app.kres.shared.model.NotificationDto
+import app.kres.shared.model.NotificationType
 import app.kres.shared.model.Role
 import kotlinx.datetime.Instant
 import kotlin.test.Test
@@ -25,9 +26,17 @@ class NotificationTargetTest {
     }
 
     @Test
-    fun vaccinationOpensCardOnlyForGuardian() {
-        assertEquals(ChildVaccinationsRoute, notificationRoute(notification("vaccination_added"), Access(Fixtures.me(Role.GUARDIAN))))
-        assertNull(notificationRoute(notification("vaccination_added"), Access(Fixtures.me(Role.TEACHER))))
+    fun medicationGivenOpensMedicationsOnlyForGuardian() {
+        assertEquals(ChildMedicationsRoute, notificationRoute(notification("medication_given"), Access(Fixtures.me(Role.GUARDIAN))))
+        assertNull(notificationRoute(notification("medication_given"), Access(Fixtures.me(Role.TEACHER))))
+    }
+
+    @Test
+    fun staffOnlyNotificationTypesAreGone() {
+        // Kurum tarafının bildirim alanı yok: personele giden türler sözleşmeden kaldırıldı (eski kayıtlar tanınmaz).
+        listOf("absence", "medication_added", "vaccination_added", "institution_notice", "pre_registration").forEach {
+            assertNull(NotificationType.fromWire(it), it)
+        }
     }
 
     @Test

@@ -120,6 +120,15 @@ class Access(val me: MeResponse, selectedChildId: String? = null) {
 
     val showPolls: Boolean get() = can(Api.polls)
 
+    /**
+     * Bildirim kutusu yalnızca velinin: bildirim tek yönlüdür (kurum gönderir, veli alır), kurum tarafının (müdür,
+     * öğretmen, bütün personel) bildirim alanı yok. Hem veli hem personel olan hesap bildirimlerini veli bağlamında görür.
+     */
+    val showNotifications: Boolean get() = isGuardian && can(Api.notifications)
+
+    /** Hesabın en az bir veli bağlamı var mı (anlık bildirim yalnızca veli üyeliklerine gider). */
+    val hasGuardianContext: Boolean get() = isGuardian || me.contexts.any { it.role == Role.GUARDIAN }
+
     /** Personel ↔ veli mesajlaşma (muhasebe ve servis veliyle birebir; sınıf konuşmasını görmez). */
     val showMessages: Boolean get() = can(Api.threads)
     val canStartThread: Boolean get() = can(Api.openThread) && (if (isGuardian) children.isNotEmpty() else groups.isNotEmpty())

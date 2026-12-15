@@ -138,14 +138,14 @@ enum class Tab(private val text: TextKey, val icon: KI, val route: Any) {
 
 /**
  * Veli: Ana sayfa · Akış · Bildirim · Menü
- * Kurum (öğretmen, müdür, servis, muhasebe): Bugün · Yoklama · Akış · Menü
+ * Kurum (öğretmen, müdür, servis, muhasebe): Bugün · Yoklama · Akış · Menü (kurum tarafının bildirim alanı yok)
  * Kişinin açamadığı modülün sekmesi görünmez (ör. yoklama izni olmayan muhasebede Yoklama, medya kapalıysa Akış).
  */
 fun tabsFor(access: Access): List<Tab> = buildList {
     if (access.isGuardian) {
         if (access.showChildToday) add(Tab.HOME)
         if (access.showMedia) add(Tab.FEED)
-        add(Tab.NOTIFICATIONS)
+        if (access.showNotifications) add(Tab.NOTIFICATIONS)
     } else {
         add(Tab.TODAY)
         if (access.showAttendanceTab) add(Tab.ATTENDANCE)

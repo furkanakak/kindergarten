@@ -218,7 +218,8 @@ class EventsMenusFeePeriodsTest {
 
         val notices = json(get("/api/organization/notices", admin)).arr
         assertEquals("Pazar 03.00'te kısa bakım.", notices.single { it.str("id") == notice.str("id") }.str("body"))
-        assertTrue(json(get("/api/notifications", admin)).arr.any { it.str("type") == "institution_notice" })
+        // Kurum tarafının bildirim alanı yok: duyuru bildirim olarak gitmez, kurum duyurularında görülür.
+        assertEquals(403, get("/api/notifications", admin).status.value)
         assertEquals(403, get("/api/organization/notices", login("elif@papatya.test")).status.value)
         assertEquals(403, get("/api/organization/notices", login("veli@papatya.test")).status.value)
     }

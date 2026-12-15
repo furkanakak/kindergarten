@@ -88,16 +88,11 @@ fun ApiRegistry.messagesFeature(s: Services) {
             }
             markRead(threadId, user.userId, now)
             val child = Participants.selectAll().where { Participants.id eq thread[Threads.participantId] }.single()
-            // Veli yazarsa sınıfın öğretmenlerine (birebir konuşmada o personele), personel yazarsa veliye bildirim gider.
-            val recipients = when {
-                // Veli çocuktan ayrıldıysa ya da hesabı kapandıysa konuşma geçmişi kalır ama bildirim gitmez.
-                !user.isGuardian -> setOf(thread[Threads.guardianId]) intersect Access.guardianIdsOf(listOf(child[Participants.id]))
-                // Birebir konuşmada personel o çocuğu artık göremiyorsa (rota değişti, hesap kapandı) bildirim gitmez.
-                thread[Threads.staffUserId] != null -> setOfNotNull(
-                    thread[Threads.staffUserId]!!.takeIf { staffReaches(user.orgId, it, child[Participants.id]) },
-                )
-                else -> Access.teacherIdsOf(child[Participants.groupId])
-            }
+            // Personel yazarsa veliye bildirim gider. Veli yazarsa bildirim gitmez: kurum tarafının bildirim alanı yok,
+            // personel yeni mesajı konuşma listesinde (okunmamış sayısıyla) görür.
+            // Veli çocuktan ayrıldıysa ya da hesabı kapandıysa konuşma geçmişi kalır ama bildirim gitmez.
+            val recipients = if (user.isGuardian) emptySet()
+            else setOf(thread[Threads.guardianId]) intersect Access.guardianIdsOf(listOf(child[Participants.id]))
             Triple(messageDtos(Messages.selectAll().where { Messages.id eq id }.toList()).single(), recipients - user.userId, child.participantName)
         }
         s.notifier.notify(

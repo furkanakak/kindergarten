@@ -87,7 +87,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
     handle(Api.reportAbsence) {
         val participantId = pathId("participantId")
         val req = body
-        val (entry, groupId, name) = dbQuery {
+        val entry = dbQuery {
             val row = Access.requireActiveParticipant(context, participantId)
             val today = s.clock.today(orgTimezone(user))
             ensure(req.date >= today) { "Geçmiş bir gün için bildirim yapılamaz" }
@@ -102,14 +102,9 @@ fun ApiRegistry.dailyFeature(s: Services) {
                 it[recordedBy] = user.userId
                 it[updatedAt] = s.clock.now()
             }
-            Triple(attendanceFor(listOf(row), req.date).single(), row[Participants.groupId], row.participantName)
+            attendanceFor(listOf(row), req.date).single()
         }
-        val teachers = dbQuery { Access.teacherIdsOf(groupId) }
-        s.notifier.notify(
-            teachers, NotificationType.ABSENCE, "$name gelmeyecek",
-            "${req.date} için devamsızlık bildirildi" + (req.reason?.let { ": $it" } ?: ""),
-            mapOf("participantId" to participantId.toString(), "date" to req.date.toString()),
-        )
+        // Personele bildirim gitmez (kurum tarafının bildirim alanı yok); öğretmen yoklamada veli notunu görür.
         entry
     }
 
@@ -198,7 +193,7 @@ fun ApiRegistry.dailyFeature(s: Services) {
         ensure(req.name.isNotBlank() && req.dosage.isNotBlank()) { "İlaç adı ve dozu gerekli" }
         ensure(TIME_OF_DAY.matches(req.timeOfDay)) { "Saat SS:DD biçiminde olmalı (ör. 12:30)" }
         ensure(req.startDate <= req.endDate) { "Bitiş tarihi başlangıçtan önce olamaz" }
-        val (dto, groupId) = dbQuery {
+        val dto = dbQuery {
             val row = Access.requireActiveParticipant(context, participantId)
             Access.requireHealthConsent(user.orgId, participantId, row.participantName)
             val id = UUID.randomUUID()
@@ -215,14 +210,9 @@ fun ApiRegistry.dailyFeature(s: Services) {
                 it[createdAt] = s.clock.now()
             }
             RecordAuditLog.write(context, AuditEntity.MEDICATION, id, AuditAction.CREATED, s.clock.now(), participantId, "${req.name.trim()} ${req.dosage.trim()}, ${req.timeOfDay}")
-            medicationsQuery { Medications.id eq id }.single().toMedicationDto(row.participantName) to row[Participants.groupId]
+            medicationsQuery { Medications.id eq id }.single().toMedicationDto(row.participantName)
         }
-        val teachers = dbQuery { Access.teacherIdsOf(groupId) }
-        s.notifier.notify(
-            teachers, NotificationType.MEDICATION_ADDED, "Yeni ilaç talimatı: ${dto.participantName}",
-            "${dto.name} ${dto.dosage}, her gün ${dto.timeOfDay}",
-            mapOf("participantId" to dto.participantId),
-        )
+        // Personele bildirim gitmez; öğretmen talimatı günün ilaç listesinde görür.
         dto
     }
 

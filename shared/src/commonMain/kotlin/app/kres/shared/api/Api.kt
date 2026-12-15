@@ -425,8 +425,9 @@ object Api {
     val participantFees = get<List<FeeChargeDto>>("/api/participants/{participantId}/fees", "Aidat", "Velinin kendi çocuğunun aidat durumu", setOf(GUARDIAN), feature = FEES)
 
     // ---- Bildirim ----
+    // Bildirim tek yönlüdür: kurum gönderir, veli alır. Kurum tarafının (personel) bildirim alanı yok; uçlar yalnızca velinin.
     val notifications = get<List<NotificationDto>>(
-        "/api/notifications", "Bildirim", "Uygulama içi bildirimler, yeniden eskiye (sayfalı)", allowWithoutConsent = true,
+        "/api/notifications", "Bildirim", "Uygulama içi bildirimler, yeniden eskiye (sayfalı)", setOf(GUARDIAN), allowWithoutConsent = true,
         query = listOf(
             QueryParam("before", description = "Bu bildirimden (id) eskiler; sonraki sayfa için son öğenin id'si"),
             QueryParam("limit", ParamType.INT, description = "1-100, varsayılan 50"),
@@ -434,12 +435,12 @@ object Api {
             QueryParam("unread", ParamType.BOOLEAN, description = "true: yalnızca okunmamışlar"),
         ),
     )
-    val notificationSummary = get<NotificationSummaryDto>("/api/notifications/summary", "Bildirim", "Okunmamış sayısı, kategorilere göre", allowWithoutConsent = true)
-    val deleteNotification = delete("/api/notifications/{notificationId}", "Bildirim", "Bildirimi sil", allowWithoutConsent = true)
-    val clearNotifications = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/notifications/clear", "Bildirim", "Okunmuş bildirimlerin hepsini sil", allowWithoutConsent = true)
-    val notificationPreferences = get<List<NotificationPreferenceDto>>("/api/me/notification-preferences", "Bildirim", "Kategori başına anlık bildirim tercihi", allowWithoutConsent = true)
-    val saveNotificationPreferences = send<SaveNotificationPreferencesRequest, List<NotificationPreferenceDto>>(HttpVerb.PUT, "/api/me/notification-preferences", "Bildirim", "Anlık bildirim tercihini kaydet", allowWithoutConsent = true)
-    val markNotificationsRead = send<MarkNotificationsReadRequest, OkResponse>(HttpVerb.POST, "/api/notifications/read", "Bildirim", "Okundu işaretle", allowWithoutConsent = true)
+    val notificationSummary = get<NotificationSummaryDto>("/api/notifications/summary", "Bildirim", "Okunmamış sayısı, kategorilere göre", setOf(GUARDIAN), allowWithoutConsent = true)
+    val deleteNotification = delete("/api/notifications/{notificationId}", "Bildirim", "Bildirimi sil", setOf(GUARDIAN), allowWithoutConsent = true)
+    val clearNotifications = send<OkResponse, OkResponse>(HttpVerb.POST, "/api/notifications/clear", "Bildirim", "Okunmuş bildirimlerin hepsini sil", setOf(GUARDIAN), allowWithoutConsent = true)
+    val notificationPreferences = get<List<NotificationPreferenceDto>>("/api/me/notification-preferences", "Bildirim", "Kategori başına anlık bildirim tercihi", setOf(GUARDIAN), allowWithoutConsent = true)
+    val saveNotificationPreferences = send<SaveNotificationPreferencesRequest, List<NotificationPreferenceDto>>(HttpVerb.PUT, "/api/me/notification-preferences", "Bildirim", "Anlık bildirim tercihini kaydet", setOf(GUARDIAN), allowWithoutConsent = true)
+    val markNotificationsRead = send<MarkNotificationsReadRequest, OkResponse>(HttpVerb.POST, "/api/notifications/read", "Bildirim", "Okundu işaretle", setOf(GUARDIAN), allowWithoutConsent = true)
 
     /** Kurum uç noktaları (Veli Uygulaması ve Kurum Paneli). */
     val organization: List<Endpoint<*, *>> = listOf(

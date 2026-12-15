@@ -109,7 +109,8 @@ fun ApiRegistry.authFeature(s: Services) {
                 if (ids.isEmpty()) emptyList()
                 else participantDtos(Participants.selectAll().where { Participants.id inList ids }.orderBy(Participants.firstName).toList(), s.storage, context)
             } else emptyList()
-            val unread = Notifications.selectAll()
+            // Kurum tarafının (personel) bildirim alanı yok; okunmamış sayısı yalnızca velide.
+            val unread = if (!u.isGuardian) 0 else Notifications.selectAll()
                 .where { (Notifications.userId eq u.userId) and Notifications.readAt.isNull() }.count().toInt()
             MeResponse(
                 user = userRow.toUserDto(s.storage),

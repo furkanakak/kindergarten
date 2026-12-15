@@ -4,6 +4,9 @@ import app.kres.app.Fixtures
 import app.kres.app.ui.main.Tab
 import app.kres.app.ui.main.tabsFor
 import app.kres.shared.api.Api
+import app.kres.shared.model.BrandPalettes
+import app.kres.shared.model.ContextDto
+import app.kres.shared.model.ContextOrganizationDto
 import app.kres.shared.model.Feature
 import app.kres.shared.model.Permission
 import app.kres.shared.model.Role
@@ -128,6 +131,31 @@ class AccessTest {
             assertEquals(Tab.MORE, tabs.last(), "$role")
             assertTrue(tabs.size <= 4, "$role: $tabs")
         }
+    }
+
+    @Test
+    fun onlyGuardianHasNotifications() {
+        // Bildirim tek yönlü: kurum gönderir, veli alır. Personelin hiçbir rolünde bildirim sekmesi/kutusu yok.
+        assertTrue(Access(Fixtures.me(Role.GUARDIAN)).showNotifications)
+        for (role in Role.entries - Role.GUARDIAN) {
+            val access = Access(Fixtures.me(role, permissions = Permission.entries))
+            assertFalse(access.showNotifications, "$role")
+            assertFalse(Tab.NOTIFICATIONS in tabsFor(access), "$role")
+            assertFalse(access.can(Api.notifications) || access.can(Api.notificationSummary) || access.can(Api.notificationPreferences), "$role")
+        }
+    }
+
+    @Test
+    fun guardianAndTeacherAccountSeesNotificationsOnlyInGuardianContext() {
+        val org = ContextOrganizationDto("o1", "Papatya", null, BrandPalettes.default.palette.primary, BrandPalettes.default.palette)
+        val contexts = listOf(ContextDto("m-veli", Role.GUARDIAN, org), ContextDto("m-ogretmen", Role.TEACHER, org))
+        val asTeacher = Access(Fixtures.me(Role.TEACHER).copy(contexts = contexts.map { it.copy(current = it.role == Role.TEACHER) }))
+        val asGuardian = Access(Fixtures.me(Role.GUARDIAN).copy(contexts = contexts.map { it.copy(current = it.role == Role.GUARDIAN) }))
+        assertFalse(Tab.NOTIFICATIONS in tabsFor(asTeacher))
+        assertTrue(Tab.NOTIFICATIONS in tabsFor(asGuardian))
+        // Cihaz hesabındır: veli bağlamı olan hesap, öğretmen bağlamındayken de anlık bildirim için kaydolur.
+        assertTrue(asTeacher.hasGuardianContext)
+        assertFalse(Access(Fixtures.me(Role.TEACHER)).hasGuardianContext)
     }
 
     @Test

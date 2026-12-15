@@ -35,16 +35,15 @@ fun ApiRegistry.childCareFeature(s: Services) {
     handle(Api.saveHealthCard) {
         val participantId = pathId("participantId")
         val req = body.validated()
-        val (card, groupId, name) = dbQuery {
+        val (card, name) = dbQuery {
             val child = Access.requireHealthScope(context, participantId).also(Access::requireActive)
             Access.requireHealthConsent(user.orgId, participantId, child.participantName)
             HealthCard.write(participantId, req, user.userId, s.clock.now())
-            Triple(HealthCard.read(participantId), child[Participants.groupId], child.participantName)
+            HealthCard.read(participantId) to child.participantName
         }
-        // Karşı tarafa haber ver: veli güncellediyse sınıfın öğretmenleri, personel güncellediyse veliler.
-        val recipients = dbQuery {
-            if (user.isGuardian) Access.teacherIdsOf(groupId) else Access.guardianIdsOf(listOf(participantId))
-        } - user.userId
+        // Personel güncellediyse velilere haber verilir; veli güncellediyse kimseye bildirim gitmez
+        // (kurum tarafının bildirim alanı yok, öğretmen kartı çocuğun sayfasında görür).
+        val recipients = if (user.isGuardian) emptySet() else dbQuery { Access.guardianIdsOf(listOf(participantId)) } - user.userId
         s.notifier.notify(recipients, NotificationType.HEALTH_CARD, "Sağlık kartı güncellendi: $name", "Alerji ve acil durum bilgilerine göz atın.", mapOf("participantId" to participantId.toString()))
         card
     }

@@ -225,15 +225,11 @@ private fun notificationIcon(item: NotificationDto): KI = when (NotificationType
     NotificationType.ANNOUNCEMENT -> KI.Ann
     NotificationType.EVENT -> KI.Event
     NotificationType.POLL -> KI.Poll
-    NotificationType.ABSENCE -> KI.Cal
-    NotificationType.MEDICATION_ADDED, NotificationType.MEDICATION_GIVEN -> KI.Med
-    NotificationType.VACCINATION_ADDED -> KI.Vac
+    NotificationType.MEDICATION_GIVEN -> KI.Med
     NotificationType.HANDOVER -> KI.Pick
     NotificationType.MEDIA -> KI.Cam
     NotificationType.MESSAGE, NotificationType.CLASS_MESSAGE -> KI.Msg
     NotificationType.FEE_REMINDER -> KI.Fee
-    NotificationType.INSTITUTION_NOTICE -> KI.Ann
-    NotificationType.PRE_REGISTRATION -> KI.Form
     NotificationType.HEALTH_CARD -> KI.Health
     NotificationType.BULLETIN -> KI.News
     NotificationType.DOCUMENT -> KI.Doc

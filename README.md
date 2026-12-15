@@ -137,7 +137,7 @@ Kurum yöneticisi yalnızca **paketine dahil** modülleri açabilir; platform ek
 | Anket (`POLLS`) | Seçenekli anket (tek ya da çok seçim, kapanış tarihi); veli oy verir, oyunu değiştirebilir | Personel, veli | ✅ |
 | Mesajlaşma (`MESSAGES`) | Veli ile sınıf personeli arasında konuşmalar, okundu bilgisi | Veli, öğretmen, yönetici | ✅ |
 | Aidat (`FEES`) | Dönem açma (tüm aktif çocuklara borç yazılır), ödendi/ödenmedi, şablonlu hatırlatma; veli kendi borcunu görür | `FEES` izni, veli | ✅ |
-| Bildirimler | Uygulama içi bildirim kutusu + anlık bildirim altyapısı (12 bildirim türü, `NotificationType`) | Herkes | ✅ |
+| Bildirimler | Uygulama içi bildirim kutusu + anlık bildirim altyapısı (`NotificationType`). Tek yönlü: kurum gönderir, veli alır; kurum tarafının (personel) bildirim alanı yok | Veli | ✅ |
 | KVKK onayları | Aydınlatma metni ve açık rıza (`MEDIA`, `HEALTH`); sürümlü, onaylanmadan uygulama açılmaz | Herkes; `SETTINGS` yayınlar | ✅ |
 | Personel ve paket yönetimi | Personel hesabı, rol, paket, öğretmenin sınıfı, şifre linki, sistemden çıkarma / geri açma, değişiklik kaydı | Müdür | ✅ |
 | Servis rotaları | Müdür rotayı ve görevlisini kurar; servis yalnızca kendi rotasını, yoklama durumunu ve teslim zincirini görür | Müdür, servis paketi | ✅ (sunucu) |
@@ -547,6 +547,8 @@ değilse son ödeme günü geçtiyse Gecikti, geçmediyse Bekliyor.
 | GET | `/reports/development?from&to&groupId` | Gelişim raporu (müdür, öğretmen) |
 
 ### Bildirim
+
+Yalnızca veli: personel bu uçlarda 403 alır (kurum tarafının bildirim alanı yok).
 
 | Metot | Yol | Ne yapar |
 | --- | --- | --- |
