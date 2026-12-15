@@ -109,6 +109,7 @@ import app.kres.app.ui.more.MoreScreen
 import app.kres.app.ui.more.PhoneChangeScreen
 import app.kres.app.ui.auth.InviteScreen
 import app.kres.app.ui.notifications.NotificationsScreen
+import app.kres.app.ui.polls.PollCreateScreen
 import app.kres.app.ui.polls.PollsScreen
 import app.kres.app.ui.staff.StaffScreen
 import app.kres.app.ui.staff.StaffDetailScreen
@@ -209,7 +210,12 @@ fun MainShell(container: AppContainer, access: Access) {
                 ChildrenScreen(container, access, onBack = back, onOpen = { navController.navigate(ChildDetailRoute(it.id, "${it.firstName} ${it.lastName}")) })
             }
 
-            composable<PollsRoute> { PollsScreen(container, access, onBack = back) }
+            composable<PollsRoute> { PollsScreen(container, access, onBack = back, onCreatePoll = { navController.navigate(PollCreateRoute) }) }
+            composable<PollCreateRoute> { entry ->
+                // Liste ile aynı ViewModel: yayınlanan anket geri dönülen listede hemen görünür.
+                val listEntry = remember(entry) { runCatching { navController.getBackStackEntry<PollsRoute>() }.getOrNull() }
+                PollCreateScreen(container, access, onBack = back, listOwner = listEntry ?: entry)
+            }
             composable<MessagesRoute> {
                 ThreadsScreen(container, access, onBack = back, onOpenThread = { navController.navigate(ConversationRoute(it.id, it.titleFor(access))) })
             }

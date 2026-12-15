@@ -55,7 +55,7 @@ private val BackdropBlur = 12.dp
 /** CSS `saturate(1.4)`. */
 private const val BackdropSaturation = 1.4f
 
-/** Uygulamanın kökü: içeriği, açık alt sayfa varken bulanıklaştırır. */
+/** Uygulamanın kökü: içeriği, açık alt sayfa varken bulanıklaştırır; boş yere dokununca odağı bırakır ([clearFocusOnTap]). */
 @Composable
 fun BackdropHost(content: @Composable () -> Unit) {
     val state = remember { BackdropState() }
@@ -63,6 +63,8 @@ fun BackdropHost(content: @Composable () -> Unit) {
         Box(
             Modifier
                 .fillMaxSize()
+                // Boş yere dokununca yazı alanı odağı bırakır, klavye kapanır (tüm ekranlar için bir kez).
+                .clearFocusOnTap()
                 .graphicsLayer {
                     val p = state.level
                     val r = BackdropBlur.toPx() * p

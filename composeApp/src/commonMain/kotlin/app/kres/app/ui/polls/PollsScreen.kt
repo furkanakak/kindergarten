@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,7 +38,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.AudiencePicker
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
 import app.kres.app.ui.common.LoadState
@@ -47,23 +45,17 @@ import app.kres.app.ui.common.LoadStateView
 import app.kres.app.ui.common.Page
 import app.kres.app.ui.common.PageFab
 import app.kres.app.ui.common.attempt
-import app.kres.app.ui.common.defaultAudience
 import app.kres.app.ui.common.loadState
 import app.kres.app.ui.common.userMessage
 import app.kres.app.ui.common.valueOrNull
 import app.kres.app.ui.design.Badge
 import app.kres.app.ui.design.BadgeKind
-import app.kres.app.ui.design.ButtonKind
 import app.kres.app.ui.design.Card
 import app.kres.app.ui.design.KButton
 import app.kres.app.ui.design.KCheckbox
-import app.kres.app.ui.design.KField
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KIcon
 import app.kres.app.ui.design.KRadio
-import app.kres.app.ui.design.KSheet
-import app.kres.app.ui.design.KDateField
-import app.kres.app.ui.design.KTimeField
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.Note
 import app.kres.app.ui.design.OptionBox
@@ -81,10 +73,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.LocalDateTime
-import kotlinx.datetime.LocalTime
-import kotlinx.datetime.toInstant
 
 /** Anketler. Veli oy verir (oyunu sonradan değiştirebilir), personel anket açar ve sonuçları görür. */
 class PollsViewModel(private val community: CommunityRepository) : ViewModel() {
@@ -158,10 +146,9 @@ class PollsViewModel(private val community: CommunityRepository) : ViewModel() {
 }
 
 @Composable
-fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
+fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit, onCreatePoll: () -> Unit = {}) {
     val vm = viewModel { PollsViewModel(container.communityRepository) }
     val state by vm.state.collectAsStateWithLifecycle()
-    var creating by remember { mutableStateOf(false) }
 
     Page(
         title = AppText.commonAnketler(),
@@ -170,7 +157,7 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
         onMessageShown = vm::messageShown,
         headerColor = moduleColor(KI.Poll),
         floatingActionButton = {
-            if (access.canCreatePoll) PageFab(AppText.pollsAnket(), { creating = true })
+            if (access.canCreatePoll) PageFab(AppText.pollsAnket(), onCreatePoll)
         },
     ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
@@ -204,10 +191,6 @@ fun PollsScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                 visible = state.votersOpen, onDismiss = vm::closeVoters, onRetry = vm::retryVoters,
             )
         }
-    }
-
-    if (access.canCreatePoll) {
-        PollSheet(access, visible = creating, busy = state.busy, onDismiss = { creating = false }, onCreate = { vm.create(it, onDone = { creating = false }) })
     }
 }
 
@@ -317,75 +300,5 @@ private fun PollCard(poll: PollDto, access: Access, busy: Boolean, onVote: (List
                 modifier = Modifier.padding(top = 4.dp),
             )
         }
-    }
-}
-
-/** Yeni anket: alt sayfada hedef, soru, seçenekler ve "birden çok seçilebilsin". */
-@Composable
-private fun PollSheet(access: Access, visible: Boolean, busy: Boolean, onDismiss: () -> Unit, onCreate: (CreatePollRequest) -> Unit) {
-    var question by remember { mutableStateOf("") }
-    var options by remember { mutableStateOf(listOf("", "")) }
-    var multiple by remember { mutableStateOf(false) }
-    var anonymous by remember { mutableStateOf(false) }
-    var groupId by remember { mutableStateOf(access.defaultAudience()) }
-    // İsteğe bağlı kapanış: gün seçilmezse anket elle kapatılana kadar açık kalır; saat seçilmezse gün sonunda kapanır.
-    var closeDate by remember { mutableStateOf<LocalDate?>(null) }
-    var closeTime by remember { mutableStateOf<LocalTime?>(null) }
-    // Her açılışta boş formla başlar.
-    LaunchedEffect(visible) {
-        if (visible) {
-            question = ""
-            options = listOf("", "")
-            multiple = false
-            anonymous = false
-            groupId = access.defaultAudience()
-            closeDate = null
-            closeTime = null
-        }
-    }
-    val filled = options.map { it.trim() }.filter { it.isNotEmpty() }
-    val closesAt = closeDate?.let { LocalDateTime(it, closeTime ?: LocalTime(23, 59)).toInstant(access.timeZone) }
-    val closesValid = closesAt == null || closesAt > Clock.System.now()
-
-    KSheet(visible = visible, onDismiss = onDismiss, title = AppText.pollsYeniAnket()) {
-        AudiencePicker(access, groupId, onChange = { groupId = it })
-        KField(question, { question = it }, label = AppText.pollsSoru())
-        options.forEachIndexed { index, text ->
-            KField(
-                value = text,
-                onValueChange = { value -> options = options.toMutableList().also { it[index] = value } },
-                label = AppText.pollsSecenek(index + 1),
-            )
-        }
-        KButton(AppText.pollsSecenekEkle(), onClick = { options = options + "" }, kind = ButtonKind.Secondary, icon = KI.Plus, fill = true)
-        KCheckbox(AppText.pollsBirdenCokSecilebilsin(), multiple, onCheckedChange = { multiple = it })
-        KCheckbox(AppText.pollsAnonimAnket(), anonymous, onCheckedChange = { anonymous = it }, modifier = Modifier.testTag(PollTags.ANONYMOUS_CHECK))
-        if (anonymous) Note(AppText.pollsAnonimAciklama())
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            KDateField(
-                closeDate, { closeDate = it },
-                label = AppText.v2formsKapanisIstegeBagli(),
-                min = access.today(),
-                onClear = { closeDate = null; closeTime = null },
-                modifier = Modifier.weight(1f),
-            )
-            if (closeDate != null) {
-                KTimeField(
-                    closeTime, { closeTime = it },
-                    label = AppText.v2formsSaat(),
-                    optional = true,
-                    error = if (closesValid) null else AppText.designGecersizDeger(),
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-        KButton(
-            AppText.commonYayinla(),
-            onClick = { onCreate(CreatePollRequest(question.trim(), filled, multiple, groupId, closesAt = closesAt, anonymous = anonymous)) },
-            enabled = question.isNotBlank() && filled.size >= 2 && closesValid,
-            loading = busy,
-            fill = true,
-        )
-        KButton(AppText.commonVazgec(), onClick = onDismiss, kind = ButtonKind.Text, fill = true)
     }
 }

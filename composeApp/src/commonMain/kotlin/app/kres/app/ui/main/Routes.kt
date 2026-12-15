@@ -42,6 +42,8 @@ import kotlinx.serialization.Serializable
 
 // ---- "Daha" menüsünden açılan ekranlar ----
 @Serializable data object PollsRoute
+/** Yeni anket sayfası; anket listesinin ViewModel'ini paylaşır (bkz. PollCreateScreen). */
+@Serializable data object PollCreateRoute
 @Serializable data object MessagesRoute
 @Serializable data object NotificationsRoute
 @Serializable data object PrivacyRoute
