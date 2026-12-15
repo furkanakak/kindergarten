@@ -5747,6 +5747,395 @@
                 }
             }
         },
+        "/api/groups/{groupId}/lesson-plan": {
+            "get": {
+                "operationId": "getGroupsGroupIdLessonPlan",
+                "x-realm": "organization",
+                "x-kres-feature": "LESSON_PLAN",
+                "x-kres-module": "LESSON_PLAN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Sınıfın haftalık ders programı (veli yalnız yayındaki haftayı görür)",
+                "tags": [
+                    "Ders programı"
+                ],
+                "description": "Modül: LESSON_PLAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "week",
+                        "in": "query",
+                        "required": false,
+                        "description": "Haftanın herhangi bir günü; verilmezse kurumun bu haftası",
+                        "schema": {
+                            "type": "string",
+                            "format": "date"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LessonPlanWeekDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/groups/{groupId}/lesson-plan/entries": {
+            "post": {
+                "operationId": "postGroupsGroupIdLessonPlanEntries",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "LESSON_PLAN",
+                "x-kres-feature": "LESSON_PLAN",
+                "x-kres-module": "LESSON_PLAN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Satır ekle (hafta yoksa taslak açılır)",
+                "tags": [
+                    "Ders programı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: LESSON_PLAN · Modül: LESSON_PLAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveLessonEntryRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LessonPlanWeekDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/lesson-plan-entries/{entryId}": {
+            "put": {
+                "operationId": "putLessonPlanEntriesEntryId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "LESSON_PLAN",
+                "x-kres-feature": "LESSON_PLAN",
+                "x-kres-module": "LESSON_PLAN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Satırı düzelt (aynı hafta içinde)",
+                "tags": [
+                    "Ders programı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: LESSON_PLAN · Modül: LESSON_PLAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveLessonEntryRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LessonPlanWeekDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteLessonPlanEntriesEntryId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "LESSON_PLAN",
+                "x-kres-feature": "LESSON_PLAN",
+                "x-kres-module": "LESSON_PLAN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Satırı sil",
+                "tags": [
+                    "Ders programı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: LESSON_PLAN · Modül: LESSON_PLAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "entryId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/groups/{groupId}/lesson-plan/copy-previous": {
+            "post": {
+                "operationId": "postGroupsGroupIdLessonPlanCopyPrevious",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "LESSON_PLAN",
+                "x-kres-feature": "LESSON_PLAN",
+                "x-kres-module": "LESSON_PLAN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Boş haftayı önceki haftadan başlat (tarihler bir hafta kaydırılır, taslak)",
+                "tags": [
+                    "Ders programı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: LESSON_PLAN · Modül: LESSON_PLAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LessonWeekRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LessonPlanWeekDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/groups/{groupId}/lesson-plan/publish": {
+            "post": {
+                "operationId": "postGroupsGroupIdLessonPlanPublish",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-permission": "LESSON_PLAN",
+                "x-kres-feature": "LESSON_PLAN",
+                "x-kres-module": "LESSON_PLAN",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yayınla ya da değişiklikleri bildir; sınıfın velileri bildirim alır (bitmiş hafta hariç, saatte en çok bir)",
+                "tags": [
+                    "Ders programı"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · İzin: LESSON_PLAN · Modül: LESSON_PLAN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LessonWeekRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/LessonPlanWeekDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/groups/{groupId}/handovers": {
             "get": {
                 "operationId": "getGroupsGroupIdHandovers",
@@ -17731,7 +18120,8 @@
                     "DOCUMENTS",
                     "APPROVALS",
                     "HOMEWORK",
-                    "MEETINGS"
+                    "MEETINGS",
+                    "LESSON_PLAN"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -17754,7 +18144,8 @@
                     "DOCUMENTS": "Döküman paylaşımı",
                     "APPROVALS": "Veli onayları",
                     "HOMEWORK": "Ödev takibi",
-                    "MEETINGS": "Görüşme defteri"
+                    "MEETINGS": "Görüşme defteri",
+                    "LESSON_PLAN": "Ders programı"
                 }
             },
             "FeatureOverrideDto": {
@@ -19204,6 +19595,164 @@
                     "PRIVACY_NOTICE": "Aydınlatma metni",
                     "EXPLICIT_CONSENT": "Açık rıza"
                 }
+            },
+            "LessonArea": {
+                "type": "string",
+                "enum": [
+                    "LANGUAGE",
+                    "ART",
+                    "MUSIC",
+                    "PLAY",
+                    "SCIENCE",
+                    "MATH",
+                    "MOVEMENT",
+                    "DRAMA",
+                    "VALUES",
+                    "OTHER"
+                ],
+                "x-enum-labels": {
+                    "LANGUAGE": "Türkçe dil",
+                    "ART": "Sanat",
+                    "MUSIC": "Müzik",
+                    "PLAY": "Oyun",
+                    "SCIENCE": "Fen",
+                    "MATH": "Matematik",
+                    "MOVEMENT": "Hareket",
+                    "DRAMA": "Drama",
+                    "VALUES": "Değerler",
+                    "OTHER": "Diğer"
+                }
+            },
+            "LessonEntryDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "startTime": {
+                        "type": "string"
+                    },
+                    "endTime": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "area": {
+                        "$ref": "#/components/schemas/LessonArea"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "day",
+                    "startTime",
+                    "area",
+                    "title"
+                ]
+            },
+            "LessonPlanStatus": {
+                "type": "string",
+                "enum": [
+                    "DRAFT",
+                    "PUBLISHED"
+                ],
+                "x-enum-labels": {
+                    "DRAFT": "Taslak",
+                    "PUBLISHED": "Yayında"
+                }
+            },
+            "LessonPlanWeekDto": {
+                "type": "object",
+                "properties": {
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "weekStart": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "status": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/LessonPlanStatus"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "publishedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "lastNotifiedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "hasUnpublishedChanges": {
+                        "type": "boolean"
+                    },
+                    "canEdit": {
+                        "type": "boolean"
+                    },
+                    "entries": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/LessonEntryDto"
+                        }
+                    }
+                },
+                "required": [
+                    "groupId",
+                    "weekStart"
+                ]
+            },
+            "LessonWeekRequest": {
+                "type": "object",
+                "properties": {
+                    "weekStart": {
+                        "type": "string",
+                        "format": "date"
+                    }
+                },
+                "required": [
+                    "weekStart"
+                ]
             },
             "LoginRequest": {
                 "type": "object",
@@ -20813,6 +21362,7 @@
                     "ENROLLMENT",
                     "ORG_BROADCAST",
                     "MENU",
+                    "LESSON_PLAN",
                     "REPORTS",
                     "SETTINGS",
                     "STAFF"
@@ -20823,6 +21373,7 @@
                     "ENROLLMENT": "Kayıt bilgisi ve davet",
                     "ORG_BROADCAST": "Kurum geneli paylaşım",
                     "MENU": "Yemek listesi düzenleme",
+                    "LESSON_PLAN": "Ders programı düzenleme",
                     "REPORTS": "Raporlar",
                     "SETTINGS": "Kurum ayarları",
                     "STAFF": "Personel yönetimi"
@@ -22592,6 +23143,50 @@
                     "teacherOwnClassOnly"
                 ]
             },
+            "SaveLessonEntryRequest": {
+                "type": "object",
+                "properties": {
+                    "day": {
+                        "type": "string",
+                        "format": "date"
+                    },
+                    "startTime": {
+                        "type": "string"
+                    },
+                    "endTime": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "area": {
+                        "$ref": "#/components/schemas/LessonArea"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "day",
+                    "startTime",
+                    "area",
+                    "title"
+                ]
+            },
             "SaveMeetingRecordRequest": {
                 "type": "object",
                 "properties": {
@@ -23308,7 +23903,8 @@
                     "REPORTS",
                     "PRE_REGISTRATION",
                     "HOMEWORK",
-                    "MEETINGS"
+                    "MEETINGS",
+                    "LESSON_PLAN"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -23327,7 +23923,8 @@
                     "REPORTS": "Raporlar",
                     "PRE_REGISTRATION": "Ön kayıt",
                     "HOMEWORK": "Ödev takibi",
-                    "MEETINGS": "Görüşme defteri"
+                    "MEETINGS": "Görüşme defteri",
+                    "LESSON_PLAN": "Ders programı"
                 }
             },
             "StaffStatusChangeDto": {
