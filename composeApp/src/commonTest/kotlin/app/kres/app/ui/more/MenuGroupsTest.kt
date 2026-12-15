@@ -22,7 +22,7 @@ class MenuGroupsTest {
         assertEquals(listOf(AppText.akisIletisim(), AppText.akisPlanlama(), access.selectedChild!!.firstName, AppText.akisHesap()), groups.map { it.title })
         assertEquals(listOf(MenuItem.ANNOUNCEMENTS, MenuItem.MESSAGES, MenuItem.POLLS), groups[0].items)
         assertEquals(listOf(MenuItem.EVENTS), groups[1].items)
-        assertEquals(listOf(MenuItem.VACCINATIONS, MenuItem.OWN_FEES), groups[2].items)
+        assertEquals(listOf(MenuItem.HOMEWORK, MenuItem.VACCINATIONS, MenuItem.OWN_FEES), groups[2].items)
         assertEquals(listOf(MenuItem.MY_CHILDREN, MenuItem.PROFILE, MenuItem.SETTINGS), groups[3].items)
     }
 
@@ -71,5 +71,17 @@ class MenuGroupsTest {
         assertFalse(MenuItem.EVENTS in all)
         assertFalse(MenuItem.MEAL_LIST in all)
         assertFalse(MenuItem.POLLS in all)
+    }
+
+    @Test
+    fun homeworkIsInPlanningForStaffAndUnderTheChildForGuardians() {
+        val teacher = menuGroupsFor(Access(Fixtures.me(Role.TEACHER)))
+        assertTrue(MenuItem.HOMEWORK in teacher.first { it.title == AppText.akisPlanlama() }.items)
+        val guardian = Access(Fixtures.me(Role.GUARDIAN))
+        assertTrue(MenuItem.HOMEWORK in menuGroupsFor(guardian).first { it.title == guardian.selectedChild!!.firstName }.items)
+        // Kurumda kapalıysa ya da kişinin modülü yoksa (muhasebe) menüde yok.
+        assertFalse(MenuItem.HOMEWORK in items(Access(Fixtures.me(Role.ADMIN, features = Feature.entries - Feature.HOMEWORK))))
+        assertFalse(MenuItem.HOMEWORK in items(Access(Fixtures.me(Role.GUARDIAN, features = Feature.entries - Feature.HOMEWORK))))
+        assertFalse(MenuItem.HOMEWORK in items(Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES)))))
     }
 }

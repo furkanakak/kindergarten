@@ -1234,5 +1234,6 @@ object AppText {
             feedGorduSaat,
             feedOkunduKurali,
         )
+        ) + HomeworkText.all
     }
 }

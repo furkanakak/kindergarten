@@ -5,6 +5,8 @@ import app.kres.app.ui.main.ChildMedicationsRoute
 import app.kres.app.ui.main.ConversationRoute
 import app.kres.app.ui.main.OwnFeesRoute
 import app.kres.app.ui.main.PollsRoute
+import app.kres.app.ui.homework.HomeworkDetailRoute
+import app.kres.app.ui.homework.showHomework
 import app.kres.shared.model.NotificationDto
 import app.kres.shared.model.NotificationType
 
@@ -18,5 +20,6 @@ fun notificationRoute(item: NotificationDto, access: Access): Any? = when (Notif
     NotificationType.POLL -> PollsRoute.takeIf { access.showPolls }
     NotificationType.MEDICATION_GIVEN -> ChildMedicationsRoute.takeIf { access.showChildMedications }
     NotificationType.FEE_REMINDER -> OwnFeesRoute.takeIf { access.showOwnFees }
+    NotificationType.HOMEWORK -> item.data["homeworkId"]?.takeIf { access.showHomework }?.let { HomeworkDetailRoute(it, item.body) }
     else -> null
 }
