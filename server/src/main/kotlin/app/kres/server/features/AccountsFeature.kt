@@ -51,9 +51,10 @@ fun ApiRegistry.accountsFeature(s: Services) {
             val userId = row[PasswordTokens.userId]
             val user = Users.selectAll().where { Users.id eq userId }.single()
             if (!user[Users.active]) conflict("Hesap kapatılmış", "account_inactive")
-            // Kurumun ürettiği link, hesap o arada başka bir kuruma da bağlandıysa artık kullanılamaz: bir kurum,
-            // başka kurumdaki çocuklara da erişen hesabın şifresini belirleyemez (link üretilirken de denetlenir).
-            if (row[PasswordTokens.createdByUser] != null && !AccountStore.orgMayManagePassword(userId)) {
+            // Kurumun ya da platformun ürettiği link, hesap o arada başka bir kuruma da bağlandıysa artık kullanılamaz:
+            // başka kurumdaki çocuklara da erişen hesabın şifresi böyle belirlenemez (link üretilirken de denetlenir).
+            val issuedForHolder = row[PasswordTokens.createdByUser] != null || row[PasswordTokens.createdByPlatform] != null
+            if (issuedForHolder && !AccountStore.orgMayManagePassword(userId)) {
                 conflict("Bu hesap başka kurumlarda da kullanılıyor; şifreyi hesap sahibi kendisi sıfırlamalı", "account_shared")
             }
             val accountId = user[Users.accountId]

@@ -164,7 +164,7 @@ object StaffAccess {
      *    olan kişiye iki adrese de bilgi e-postası gider.
      *  - Kayda eski → yeni adres maskeli yazılır.
      */
-    fun changeEmail(s: Services, orgId: UUID, userId: UUID, actor: AccessActor, newEmail: String, createdByUser: UUID?) {
+    fun changeEmail(s: Services, orgId: UUID, userId: UUID, actor: AccessActor, newEmail: String, createdByUser: UUID) {
         val member = requireManageable(actor, orgId, userId)
         val accountId = member[Users.accountId]
         val account = Accounts.selectAll().where { Accounts.id eq accountId }.single()

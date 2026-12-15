@@ -4,9 +4,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState, type FormEvent } from "react";
-import type { Feature, OrganizationStatus, PasswordLinkDto, PlatformOrganizationDetailDto } from "@/api/schema";
+import type { Feature, OrganizationStatus, PasswordMailDto, PlatformOrganizationDetailDto } from "@/api/schema";
 import { featureValues, organizationStatusValues } from "@/api/schema";
-import { PasswordLinkNotice } from "@/components/app/password-link-notice";
+import { PasswordMailNotice } from "@/components/app/password-mail-notice";
 import { api, unwrap } from "@/lib/api/client";
 import { formatDate, formatDateTime } from "@/lib/format";
 import { featureLabel, organizationStatusLabel } from "@/lib/labels";
@@ -37,7 +37,7 @@ export function OrganizationDetailScreen() {
 
 function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
   const { can } = usePlatformSession();
-  const [link, setLink] = useState<{ link: PasswordLinkDto; recipient: string } | null>(null);
+  const [mail, setMail] = useState<{ mail: PasswordMailDto; recipient: string } | null>(null);
   const o = detail.organization;
   return (
     <>
@@ -60,7 +60,7 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
         }
       />
       <div className="grid gap-[18px]">
-        {link && <PasswordLinkNotice link={link.link} recipient={link.recipient} timeZone={PLATFORM_TIME_ZONE} />}
+        {mail && <PasswordMailNotice mail={mail.mail} recipient={mail.recipient} timeZone={PLATFORM_TIME_ZONE} />}
         <div className="grid gap-[18px] lg:grid-cols-2">
           <Card title="Kullanım">
             <dl>
@@ -74,7 +74,7 @@ function Detailed({ detail }: { detail: PlatformOrganizationDetailDto }) {
           </Card>
           <AccountCard detail={detail} />
           <FeaturesCard detail={detail} editable={can("PUT /api/platform/organizations/{organizationId}/features")} />
-          <AdminsCard detail={detail} onLink={(l, recipient) => setLink({ link: l, recipient })} />
+          <AdminsCard detail={detail} onMailed={(m, recipient) => setMail({ mail: m, recipient })} />
           {can("GET /api/platform/organizations/{organizationId}/branding") && (
             <OrganizationBrandingCard organizationId={o.id} editable={can("PUT /api/platform/organizations/{organizationId}/branding")} />
           )}
@@ -249,8 +249,11 @@ function FeaturesCard({ detail, editable }: { detail: PlatformOrganizationDetail
   );
 }
 
-/** Kurum yöneticileri ve destek işlemleri: yeni yönetici hesabı, personel için şifre sıfırlama linki. */
-function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto; onLink: (link: PasswordLinkDto, recipient: string) => void }) {
+/**
+ * Kurum yöneticileri ve destek işlemleri: yeni yönetici hesabı, personel için şifre sıfırlama. Şifre bağlantısı yalnızca
+ * hesap sahibinin e-postasına gider; platform ekibi bağlantıyı görmez.
+ */
+function AdminsCard({ detail, onMailed }: { detail: PlatformOrganizationDetailDto; onMailed: (mail: PasswordMailDto, recipient: string) => void }) {
   const { can } = usePlatformSession();
   const queryClient = useQueryClient();
   const organizationId = detail.organization.id;
@@ -261,7 +264,7 @@ function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto;
   const createAdmin = useMutation({
     mutationFn: () => unwrap(api.POST("/api/platform/organizations/{organizationId}/admins", { params: { path: { organizationId } }, body: { displayName: displayName.trim(), email: email.trim() } })),
     onSuccess: (result) => {
-      onLink(result.passwordLink, result.admin.displayName);
+      onMailed(result.passwordMail, result.admin.displayName);
       setDisplayName("");
       setEmail("");
       void queryClient.invalidateQueries({ queryKey: detailKey(organizationId) });
@@ -269,8 +272,8 @@ function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto;
   });
   const reset = useMutation({
     mutationFn: () => unwrap(api.POST("/api/platform/organizations/{organizationId}/password-resets", { params: { path: { organizationId } }, body: { email: resetEmail.trim() } })),
-    onSuccess: (link) => {
-      onLink(link, resetEmail.trim());
+    onSuccess: (sent) => {
+      onMailed(sent, resetEmail.trim());
       setResetEmail("");
     },
   });
@@ -310,7 +313,7 @@ function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto;
           </div>
           {createAdmin.isError && <ErrorNotice error={createAdmin.error} />}
           <Button type="submit" size="sm" busy={createAdmin.isPending}>
-            Hesap aç ve link üret
+            Hesap aç ve davet e-postası gönder
           </Button>
         </form>
       )}
@@ -323,11 +326,14 @@ function AdminsCard({ detail, onLink }: { detail: PlatformOrganizationDetailDto;
           }}
         >
           <h3>Şifre sıfırlama başlat</h3>
-          <p className="note">Yalnızca kurum personeli için. Veli hesapları kapsam dışıdır: platform ekibi veli hesabına dokunmaz.</p>
+          <p className="note">
+            Yalnızca kurum personeli için. Bağlantı personelin kendi e-postasına gider, burada gösterilmez. Veli hesapları ve başka kurumda da kullanılan
+            hesaplar kapsam dışıdır.
+          </p>
           <div className="flex gap-2">
             <Input className={bareControl} aria-label="Personelin e-postası" placeholder="Personelin e-postası" type="email" required value={resetEmail} onChange={(e) => setResetEmail(e.target.value)} />
             <Button type="submit" size="sm" variant="secondary" busy={reset.isPending}>
-              Link üret
+              E-postayla gönder
             </Button>
           </div>
           {reset.isError && <ErrorNotice error={reset.error} />}

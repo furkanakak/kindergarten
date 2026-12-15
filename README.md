@@ -590,12 +590,12 @@ Yalnızca veli: personel bu uçlarda 403 alır (kurum tarafının bildirim alan�
 | GET / POST | `/platform/languages` | Diller / dil ekle |
 | PUT | `/platform/languages/{locale}` | Dili düzenle, aç / kapat |
 | GET / PUT | `/platform/texts/{locale}` | Metinler / değiştir ve yayınla |
-| POST | `/platform/organizations/{organizationId}/admins` | Kurum yöneticisi aç |
+| POST | `/platform/organizations/{organizationId}/admins` | Kurum yöneticisi aç (şifre linki yalnızca onun e-postasına gider) |
 | GET | `/platform/organizations/{organizationId}/staff` | Kurum personeli (çocuk verisi yok) |
 | POST | `/platform/organizations/{organizationId}/staff/{userId}/deactivate` · `/reactivate` | Personeli çıkar / geri aç |
 | PUT | `/platform/organizations/{organizationId}/staff/{userId}/access` | Rol ve izin değiştir |
 | GET | `/platform/organizations/{organizationId}/staff-log` | Personel yetki kaydı |
-| POST | `/platform/organizations/{organizationId}/password-resets` | Personele şifre linki (veli hariç) |
+| POST | `/platform/organizations/{organizationId}/password-resets` | Personelin şifre linkini kendi e-postasına gönder (veli hariç; link yanıtta dönmez) |
 | GET / POST | `/platform/plans` | Paketler / paket oluştur |
 | PUT | `/platform/plans/{planId}` | Paketi güncelle |
 | GET / POST | `/platform/announcements` | Kurumlara duyurular |

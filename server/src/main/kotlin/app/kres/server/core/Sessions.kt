@@ -7,6 +7,7 @@ import app.kres.server.auth.PlatformPrincipal
 import app.kres.server.auth.UserPrincipal
 import app.kres.server.db.*
 import app.kres.shared.model.PasswordLinkDto
+import app.kres.shared.model.PasswordMailDto
 import app.kres.shared.model.PasswordTokenPurpose
 import kotlinx.datetime.Instant
 import org.jetbrains.exposed.sql.*
@@ -102,23 +103,58 @@ object Sessions {
 }
 
 /**
- * Tek kullanımlık şifre belirleme / sıfırlama linkleri. Link onu üreten kişiye (kurum yöneticisi ya da platform
- * destek ekibi) döner; kullanıcının e-postası varsa ayrıca e-postayla da gönderilir.
+ * Tek kullanımlık şifre belirleme / sıfırlama linkleri.
+ *
+ * - Kurum yöneticisinin ürettiği link ([create], `createdByUser`) ona döner; kullanıcının e-postası varsa ayrıca
+ *   e-postayla da gönderilir.
+ * - Platform ekibinin başlattığı link ([mailToOwner], `createdByPlatform`) YALNIZCA hesap sahibinin e-postasına
+ *   gider; platform kullanıcısına link ya da token dönmez. Aksi hâlde platform ekibi kurum yöneticisinin hesabını
+ *   devralıp çocuk verisini görebilirdi (KVKK).
+ *
+ * Her iki yolda da başka kurumlarda üyeliği olan hesabın şifresine dokunulmaz (bkz. [AccountStore.orgMayManagePassword]).
  */
 object PasswordLinks {
     private val SETUP_TTL = 7.days
     private val RESET_TTL = 24.hours
 
+    /** Kurum yöneticisinin ürettiği link: link yanıtta ona döner, e-posta varsa ayrıca gönderilir. */
     fun create(
         s: Services,
         userId: UUID,
         purpose: PasswordTokenPurpose,
-        createdByUser: UUID? = null,
-        createdByPlatform: UUID? = null,
+        createdByUser: UUID,
     ): PasswordLinkDto {
-        // Kurumun ürettiği link, başka kurumlarda da üyeliği olan bir hesabın şifresini değiştiremez.
-        if (createdByUser != null && !AccountStore.orgMayManagePassword(userId))
+        ensureMayManage(userId)
+        val issued = issue(s, userId, purpose, createdByUser = createdByUser, createdByPlatform = null)
+        ownerOf(userId)?.let { (email, name) -> s.mail.enqueue(Emails.passwordLink(email, name, issued.link, purpose == PasswordTokenPurpose.SETUP)) }
+        return issued
+    }
+
+    /**
+     * Platform ekibinin başlattığı şifre belirleme / sıfırlama: link yalnızca hesap sahibinin e-postasına gider.
+     * Yanıtta link yoktur; yalnızca maskeli adres ve son geçerlilik anı döner.
+     */
+    fun mailToOwner(s: Services, userId: UUID, purpose: PasswordTokenPurpose, createdByPlatform: UUID): PasswordMailDto {
+        ensureMayManage(userId)
+        val (email, name) = ownerOf(userId)
+            ?: conflict("Bu hesabın e-posta adresi yok; şifre linki gönderilemez", "no_email")
+        val issued = issue(s, userId, purpose, createdByUser = null, createdByPlatform = createdByPlatform)
+        s.mail.enqueue(Emails.passwordLink(email, name, issued.link, purpose == PasswordTokenPurpose.SETUP))
+        return PasswordMailDto(AccountStore.maskEmail(email), issued.expiresAt)
+    }
+
+    // Kurumun ya da platformun ürettiği link, başka kurumlarda da üyeliği olan bir hesabın şifresini değiştiremez.
+    private fun ensureMayManage(userId: UUID) {
+        if (!AccountStore.orgMayManagePassword(userId))
             conflict("Bu kişinin hesabı başka kurumlarda da kullanılıyor; şifresini kendisi değiştirmeli", "account_shared")
+    }
+
+    private fun ownerOf(userId: UUID): Pair<String, String>? =
+        Users.join(Accounts, JoinType.INNER, Users.accountId, Accounts.id).select(Accounts.email, Users.displayName)
+            .where { Users.id eq userId }.singleOrNull()
+            ?.let { row -> row[Accounts.email]?.let { it to row[Users.displayName] } }
+
+    private fun issue(s: Services, userId: UUID, purpose: PasswordTokenPurpose, createdByUser: UUID?, createdByPlatform: UUID?): PasswordLinkDto {
         val now = s.clock.now()
         val token = Codes.secretToken()
         val expiresAt = now + if (purpose == PasswordTokenPurpose.SETUP) SETUP_TTL else RESET_TTL
@@ -133,15 +169,8 @@ object PasswordLinks {
             it[PasswordTokens.createdByUser] = createdByUser
             it[PasswordTokens.createdByPlatform] = createdByPlatform
         }
-        val link = PasswordLinkDto("${s.config.webBaseUrl}/sifre/$token", expiresAt)
-        // E-posta adresi varsa link ayrıca e-postayla gider (MAIL_DRIVER=log iken yalnızca günlüğe yazılır).
-        Users.join(Accounts, JoinType.INNER, Users.accountId, Accounts.id).select(Accounts.email, Users.displayName)
-            .where { Users.id eq userId }.singleOrNull()?.let { user ->
-            user[Accounts.email]?.let { email ->
-                s.mail.enqueue(Emails.passwordLink(email, user[Users.displayName], link.link, setup = purpose == PasswordTokenPurpose.SETUP))
-            }
-        }
-        return link
+        // MAIL_DRIVER=log iken e-posta yalnızca günlüğe yazılır.
+        return PasswordLinkDto("${s.config.webBaseUrl}/sifre/$token", expiresAt)
     }
 
     /** Geçerli (kullanılmamış, süresi dolmamış) token satırı; yoksa 404/409. */

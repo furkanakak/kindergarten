@@ -3,9 +3,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import type { OrganizationStatus, PasswordLinkDto, PlatformOrganizationDto } from "@/api/schema";
+import type { OrganizationStatus, PasswordMailDto, PlatformOrganizationDto } from "@/api/schema";
 import { organizationStatusValues } from "@/api/schema";
-import { PasswordLinkNotice } from "@/components/app/password-link-notice";
+import { PasswordMailNotice } from "@/components/app/password-mail-notice";
 import { api, unwrap } from "@/lib/api/client";
 import { dateIn, formatDate, formatDateTime, todayIn } from "@/lib/format";
 import { organizationStatusLabel } from "@/lib/labels";
@@ -31,7 +31,7 @@ export const detailKey = (id: string) => ["platform-organization", id] as const;
 export function OrganizationsScreen() {
   const { can } = usePlatformSession();
   const [status, setStatus] = useState<OrganizationStatus | "">("");
-  const [created, setCreated] = useState<{ link: PasswordLinkDto; name: string } | null>(null);
+  const [created, setCreated] = useState<{ mail: PasswordMailDto; name: string } | null>(null);
   const query = useQuery({
     queryKey: [...organizationsKey, status],
     queryFn: () => unwrap(api.GET("/api/platform/organizations", { params: { query: { status: status || undefined } } })),
@@ -57,7 +57,7 @@ export function OrganizationsScreen() {
         }
       />
       <div className="grid gap-[18px]">
-        {created && <PasswordLinkNotice link={created.link} recipient={`${created.name} yöneticisi`} timeZone={PLATFORM_TIME_ZONE} />}
+        {created && <PasswordMailNotice mail={created.mail} recipient={`${created.name} yöneticisi`} timeZone={PLATFORM_TIME_ZONE} />}
         <QueryView query={query}>
           {(organizations) =>
             organizations.length === 0 ? (
@@ -70,7 +70,7 @@ export function OrganizationsScreen() {
             )
           }
         </QueryView>
-        {can("POST /api/platform/organizations") && <NewOrganization onCreated={(link, name) => setCreated({ link, name })} />}
+        {can("POST /api/platform/organizations") && <NewOrganization onCreated={(mail, name) => setCreated({ mail, name })} />}
       </div>
     </>
   );
@@ -150,7 +150,7 @@ function OrganizationTable({ organizations }: { organizations: PlatformOrganizat
   );
 }
 
-function NewOrganization({ onCreated }: { onCreated: (link: PasswordLinkDto, name: string) => void }) {
+function NewOrganization({ onCreated }: { onCreated: (mail: PasswordMailDto, name: string) => void }) {
   const queryClient = useQueryClient();
   const plans = useQuery({ queryKey: ["platform-plans"], queryFn: () => unwrap(api.GET("/api/platform/plans")) });
   const [name, setName] = useState("");
@@ -175,7 +175,7 @@ function NewOrganization({ onCreated }: { onCreated: (link: PasswordLinkDto, nam
         }),
       ),
     onSuccess: (result) => {
-      onCreated(result.adminPasswordLink, result.organization.name);
+      onCreated(result.adminPasswordMail, result.organization.name);
       setName("");
       setCity("");
       setAdminName("");
@@ -212,7 +212,7 @@ function NewOrganization({ onCreated }: { onCreated: (link: PasswordLinkDto, nam
             {(id) => <Input id={id} type="number" min={0} max={90} required value={trialDays} onChange={(e) => setTrialDays(e.target.value)} />}
           </Field>
           <Field label="Yöneticinin adı">{(id) => <Input id={id} required value={adminName} onChange={(e) => setAdminName(e.target.value)} />}</Field>
-          <Field label="Yöneticinin e-postası" hint="Şifreyi kendisi, oluşacak linkle belirler.">
+          <Field label="Yöneticinin e-postası" hint="Şifre belirleme bağlantısı yalnızca bu adrese e-postayla gider.">
             {(id) => <Input id={id} type="email" required value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} />}
           </Field>
         </div>

@@ -19,7 +19,7 @@ class BrandingTest {
     private suspend fun ApiClient.newOrganization(platform: String): Org {
         val email = "marka.${System.nanoTime()}@kurum.test"
         val created = json(send("POST", "/api/platform/organizations", platform, """{"name":"Marka Kreşi","adminName":"Marka Müdür","adminEmail":"$email","trialDays":0}""")).jsonObject
-        val token = created.getValue("adminPasswordLink").str("link").substringAfterLast("/sifre/")
+        val token = TestServer.mailedPasswordToken(email)
         assertEquals(200, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$token","password":"MarkaSifre1"}""").status.value)
         return Org(created.getValue("organization").str("id"), loginWith(email, "MarkaSifre1"))
     }
