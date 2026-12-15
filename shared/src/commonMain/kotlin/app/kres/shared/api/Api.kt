@@ -199,6 +199,12 @@ object Api {
     val cancelInvite = send<OkResponse, InviteDto>(
         HttpVerb.POST, "/api/invites/{code}/cancel", "Kurum", "Kullanılmamış daveti iptal et (yalnızca müdür)", ADMIN_ONLY,
     )
+    val guardianInvite = send<ResendInviteRequest, InviteDto>(
+        HttpVerb.POST, "/api/guardians/{userId}/invite", "Kurum",
+        "Hesabı kapalı (sistemden çıkarılmış) veliye yeni, tek kullanımlık davet linki: velinin kayıtlı çocuklarını kapsar, " +
+            "önceki kullanılmamış linki geçersiz olur. Hesabı açık veliye şifre sıfırlama linki gönderilir (yalnızca müdür)",
+        ADMIN_ONLY,
+    )
     val invites = get<List<InviteDto>>("/api/participants/{participantId}/invites", "Kurum", "Çocuğun davet kodları", permission = Permission.ENROLLMENT)
     val pendingInvites = get<List<PendingInviteDto>>(
         "/api/me/invites", "Kurum", "Velinin uygulamada onayını bekleyen çocuk ekleme istekleri (bu kurumda)", setOf(GUARDIAN),
@@ -499,7 +505,7 @@ object Api {
         legalDocuments, decideConsent, publishLegalDocument,
         settings, updateFeatures, saveHealthScope, organizationLogo, recordAudit, institutionNotices,
         staff, createStaff, updateStaff, staffPasswordReset, deactivateStaff, reactivateStaff, saveStaffModules, staffAccessLog,
-        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, guardians, guardian, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, invites, pendingInvites, declineInvite,
+        groups, groupParticipants, participant, createParticipant, updateParticipant, deleteParticipant, deletedParticipants, restoreParticipant, guardians, guardian, unlinkGuardian, relinkGuardian, deactivateGuardian, reactivateGuardian, createInvite, resendInvite, cancelInvite, guardianInvite, invites, pendingInvites, declineInvite,
         childToday,
         groupAttendance, allAttendance, saveAttendance, syncAttendance, reportAbsence,
         uploadMyPhoto, deleteMyPhoto, uploadParticipantPhoto, deleteParticipantPhoto, uploadEventCover, setEventCoverPreset,

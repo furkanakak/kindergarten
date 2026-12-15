@@ -64,6 +64,30 @@ fun ApiRegistry.invitesFeature(s: Services) {
         }
     }
 
+    // Veli profilinden yeni davet linki: hesabı kapatılmış (sistemden çıkarılmış) veli yeniden kayıt olur.
+    handle(Api.guardianInvite) {
+        val guardianId = pathId("userId")
+        val req = body
+        val invite = dbQuery {
+            val guardian = Users.selectAll()
+                .where { (Users.id eq guardianId) and (Users.orgId eq user.orgId) and (Users.role eq Role.GUARDIAN.name) }
+                .forUpdate().singleOrNull() ?: notFound("Veli bulunamadı")
+            if (guardian[Users.active]) {
+                conflict("Velinin hesabı açık; davet yerine şifre sıfırlama linki gönderin", "guardian_account_active")
+            }
+            val phone = req.phone?.let { SmsText.normalizeMobile(it) ?: badRequest("Geçerli bir telefon numarası girin", "invalid_phone") }
+                ?: guardian[Users.phone]?.let(SmsText::normalizeMobile)
+                ?: badRequest("Velinin kayıtlı cep numarası yok; numarayı yazın", "invalid_phone")
+            val dto = GuardianInvites.reinviteGuardian(s, guardian, phone, createdBy = user.userId)
+            RecordAuditLog.write(
+                context, AuditEntity.GUARDIAN_ACCOUNT, guardianId, AuditAction.INVITED, s.clock.now(),
+                detail = "${guardian[Users.displayName]} · ${dto.children.joinToString(", ") { it.firstName }}",
+            )
+            dto
+        }
+        GuardianInvites.deliver(s, invite, sms = req.sendSms)
+    }
+
     handle(Api.invites) {
         val participantId = pathId("participantId")
         dbQuery {
@@ -222,7 +246,38 @@ object GuardianInvites {
         return toDtos(s, Invites.selectAll().where { Invites.code eq code }.toList()).single()
     }
 
-    private fun insert(s: Services, orgId: UUID, phone: String?, guardianName: String?, target: UUID?, createdBy: UUID): String {
+    /**
+     * Hesabı kapatılmış veliye yeni davet linki (veli profilinden). Davet velinin kayıtlı (silinmemiş, arşivlenmemiş)
+     * çocuklarını aynı yakınlıkla kapsar. Velinin önceki kullanılmamış linkleri ve bu numaranın kurumdaki açık daveti
+     * iptal olur: geçerli tek link yenisidir. Uygulama içi onay değildir; link paylaşılır ya da SMS ile gider.
+     */
+    fun reinviteGuardian(s: Services, guardian: ResultRow, phone: String, createdBy: UUID): InviteDto {
+        val now = s.clock.now()
+        val orgId = guardian[Users.orgId]
+        val guardianId = guardian[Users.id]
+        val children = Guardianships.join(Participants, JoinType.INNER, Guardianships.participantId, Participants.id)
+            .select(Guardianships.participantId, Guardianships.relation)
+            .where {
+                (Guardianships.userId eq guardianId) and (Participants.orgId eq orgId) and Participants.active and Participants.deletedAt.isNull()
+            }
+            .map { it[Guardianships.participantId] to it[Guardianships.relation] }
+        if (children.isEmpty()) conflict("Velinin kayıtlı çocuğu yok; çocuğun sayfasından veli ekleyin", "invite_no_children")
+        Invites.update({
+            (Invites.orgId eq orgId) and Invites.usedAt.isNull() and Invites.canceledAt.isNull() and
+                ((Invites.phone eq phone) or (Invites.guardianUserId eq guardianId))
+        }) { it[canceledAt] = now }
+        val code = insert(s, orgId, phone, guardian[Users.displayName], target = null, createdBy = createdBy, guardianUserId = guardianId)
+        InviteChildren.batchInsert(children) { (participantId, relation) ->
+            this[InviteChildren.code] = code
+            this[InviteChildren.participantId] = participantId
+            this[InviteChildren.relation] = relation
+        }
+        return toDtos(s, Invites.selectAll().where { Invites.code eq code }.toList()).single()
+    }
+
+    private fun insert(
+        s: Services, orgId: UUID, phone: String?, guardianName: String?, target: UUID?, createdBy: UUID, guardianUserId: UUID? = null,
+    ): String {
         val now = s.clock.now()
         val code = generateSequence { Codes.invite() }.first { c -> Invites.selectAll().where { Invites.code eq c }.empty() }
         Invites.insert {
@@ -231,6 +286,7 @@ object GuardianInvites {
             it[Invites.phone] = phone
             it[Invites.guardianName] = guardianName
             it[targetUserId] = target
+            it[Invites.guardianUserId] = guardianUserId
             it[Invites.createdBy] = createdBy
             it[createdAt] = now
             it[expiresAt] = now + VALIDITY

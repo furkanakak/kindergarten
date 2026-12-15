@@ -1000,6 +1000,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/guardians/{userId}/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hesabı kapalı (sistemden çıkarılmış) veliye yeni, tek kullanımlık davet linki: velinin kayıtlı çocuklarını kapsar, önceki kullanılmamış linki geçersiz olur. Hesabı açık veliye şifre sıfırlama linki gönderilir (yalnızca müdür)
+         * @description Roller: ADMIN
+         */
+        post: operations["postGuardiansUserIdInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/participants/{participantId}/invites": {
         parameters: {
             query?: never;
@@ -4460,7 +4480,7 @@ export interface components {
             errorCode?: string | null;
         };
         /** @enum {string} */
-        AuditAction: "CREATED" | "UPDATED" | "CANCELLED" | "DELETED" | "RESTORED" | "UNLINKED" | "RELINKED" | "DEACTIVATED" | "REACTIVATED" | "REQUESTED" | "APPROVED" | "PROPOSED" | "ACCEPTED" | "REJECTED" | "HELD" | "SHARED";
+        AuditAction: "CREATED" | "UPDATED" | "CANCELLED" | "DELETED" | "RESTORED" | "UNLINKED" | "RELINKED" | "DEACTIVATED" | "REACTIVATED" | "REQUESTED" | "APPROVED" | "PROPOSED" | "ACCEPTED" | "REJECTED" | "HELD" | "SHARED" | "INVITED";
         /** @enum {string} */
         AuditEntity: "ATTENDANCE" | "FEE_PAYMENT" | "FEE_PLAN" | "MEDICATION" | "MEDICATION_DOSE" | "PARTICIPANT" | "GUARDIANSHIP" | "GUARDIAN_ACCOUNT" | "MEETING";
         AuditEntryDto: {
@@ -8493,6 +8513,41 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OkResponse"];
+            };
+        };
+        responses: {
+            /** @description Başarılı */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InviteDto"];
+                };
+            };
+            /** @description Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın) */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    postGuardiansUserIdInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendInviteRequest"];
             };
         };
         responses: {
@@ -15410,7 +15465,7 @@ type ReadonlyArray<T> = [
 export const allergySeverityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AllergySeverity"]> = ["MILD", "MODERATE", "SEVERE"];
 export const approvalKindValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["ApprovalKind"]> = ["TRIP", "PHOTO", "OTHER"];
 export const attendanceStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AttendanceStatus"]> = ["PRESENT", "ABSENT", "REPORTED_ABSENT", "UNKNOWN"];
-export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED", "UNLINKED", "RELINKED", "DEACTIVATED", "REACTIVATED", "REQUESTED", "APPROVED", "PROPOSED", "ACCEPTED", "REJECTED", "HELD", "SHARED"];
+export const auditActionValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditAction"]> = ["CREATED", "UPDATED", "CANCELLED", "DELETED", "RESTORED", "UNLINKED", "RELINKED", "DEACTIVATED", "REACTIVATED", "REQUESTED", "APPROVED", "PROPOSED", "ACCEPTED", "REJECTED", "HELD", "SHARED", "INVITED"];
 export const auditEntityValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["AuditEntity"]> = ["ATTENDANCE", "FEE_PAYMENT", "FEE_PLAN", "MEDICATION", "MEDICATION_DOSE", "PARTICIPANT", "GUARDIANSHIP", "GUARDIAN_ACCOUNT", "MEETING"];
 export const billingPeriodValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BillingPeriod"]> = ["MONTHLY", "YEARLY"];
 export const bulletinStatusValues: ReadonlyArray<FlattenedDeepRequired<components>["schemas"]["BulletinStatus"]> = ["DRAFT", "PUBLISHED"];

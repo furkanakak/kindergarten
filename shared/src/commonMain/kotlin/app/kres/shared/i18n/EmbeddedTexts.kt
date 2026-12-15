@@ -633,6 +633,6 @@ object EmbeddedTexts {
             "calendar.velinin_yaniti_bekleniyor" to "Waiting for the parent's answer",
             "calendar.etkinlikte_cocuk_yok" to "No children in this event's classes",
             "calendar.izin_listesi_kurali" to "Enrolled children in the event's classes. Parents can change their answer until the event starts.",
-        ) + HomeworkText.english + MeetingTexts.english
+        ) + HomeworkText.english + MeetingTexts.english + GuardianInviteTexts.english
     }
 }
