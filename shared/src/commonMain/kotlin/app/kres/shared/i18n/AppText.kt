@@ -68,6 +68,11 @@ object AppText {
     val calendarYemekListesi = TextKey("calendar.yemek_listesi", "Yemek listesi")
     val calendarYeniEtkinlik = TextKey("calendar.yeni_etkinlik", "Yeni etkinlik")
     val calendarYerIstegeBagli = TextKey("calendar.yer_istege_bagli", "Yer (isteğe bağlı)")
+    val calendarGunEtkinlikSayisi = TextKey("calendar.gun_etkinlik_sayisi", "{0} · {1} etkinlik")
+    val calendarGunTekEtkinlik = TextKey("calendar.gun_tek_etkinlik", "{0} · 1 etkinlik")
+    val calendarBuGunEtkinlikYok = TextKey("calendar.bu_gun_etkinlik_yok", "Bu gün için etkinlik yok")
+    val calendarEtkinlikSayisi = TextKey("calendar.etkinlik_sayisi", "{0} etkinlik")
+    val calendarTekEtkinlik = TextKey("calendar.tek_etkinlik", "1 etkinlik")
 
     // ---- classroom ----
     val classroomAnne = TextKey("classroom.anne", "Anne")
@@ -762,6 +767,11 @@ object AppText {
             todayOkulda,
             designBirSorunOldu,
             designHizliIslemler,
+            calendarGunEtkinlikSayisi,
+            calendarGunTekEtkinlik,
+            calendarBuGunEtkinlikYok,
+            calendarEtkinlikSayisi,
+            calendarTekEtkinlik,
             feedYeniGonderi,
             feedAlbumeFotografEkle,
             feedAlbumuneEklenir,

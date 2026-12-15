@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -17,8 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -30,7 +31,6 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,6 +40,17 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import app.kres.app.ui.design.motion.rememberReduceMotion
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
@@ -47,7 +58,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import app.kres.app.AppContainer
 import app.kres.app.data.repository.CommunityRepository
 import app.kres.app.session.Access
-import app.kres.app.ui.common.ClaimAddAction
 import app.kres.app.ui.common.AudiencePicker
 import app.kres.app.ui.common.EmptyState
 import app.kres.app.ui.common.Format
@@ -180,81 +190,80 @@ internal fun EventsPart(
     val firstMonth = today.minus(DatePeriod(days = 7)).firstOfMonth()
     val lastMonth = today.plus(DatePeriod(months = 3)).firstOfMonth()
     var month by remember { mutableStateOf(today.firstOfMonth()) }
-    // Takvimde dokunulan gün ve seçili etkinlik: ikisi birlikte vurgulanır; ayrıntı "Etkinliği aç" ile açılır.
-    var highlighted by remember { mutableStateOf<LocalDate?>(null) }
-    var selectedId by remember { mutableStateOf(initialEventId) }
-    val listState = rememberLazyListState()
-    val scope = rememberCoroutineScope()
+    // Seçili gün: o günün bütün etkinlikleri takvimin altında saat sırasıyla listelenir. Açılışta bugün.
+    var selected by remember { mutableStateOf(today) }
+    val reduceMotion = rememberReduceMotion()
 
     LaunchedEffect(state.message) {
         state.message?.let { showMessage(it); vm.messageShown() }
     }
     SideEffect { chrome.subtitle = Format.month(month.year, month.monthNumber) }
+    // Etkinlik oluşturmak sağ alttaki yuvarlak düğmeyle (yalnız oluşturma izni olanlarda).
     DisposableEffect(access.canCreateEvent) {
-        chrome.action = if (access.canCreateEvent) BarSpec(KI.Plus, AppText.calendarYeniEtkinlik()) { creating = true } else null
-        onDispose { chrome.action = null }
+        chrome.fab = if (access.canCreateEvent) FabSpec(AppText.calendarYeniEtkinlik()) { creating = true } else null
+        onDispose { chrome.fab = null }
     }
-    // Başlıktaki "+" bu ekranın kendi ekleme düğmesi: alt menünün hızlı işlem düğmesi gizlenir.
-    ClaimAddAction(access.canCreateEvent)
 
     LoadStateView(state.events, onRetry = vm::load, modifier = Modifier.padding(top = padding.calculateTopPadding())) { events ->
         val zone = access.timeZone
-        val eventDays = events.map { it.startsAt.toLocalDateTime(zone).date }.toSet()
-        // Ana sayfadaki etkinlik kartından gelindiyse: o etkinlik ve günü seçili, ayı ve satırı görünür.
+        val byDay = events.groupBy { it.startsAt.toLocalDateTime(zone).date }.mapValues { (_, list) -> list.sortedBy { it.startsAt } }
+        // Ana sayfadaki etkinlik kartından gelindiyse: o günü seçili, ayı görünür ve ayrıntısı açık.
         LaunchedEffect(initialEventId, events.isNotEmpty()) {
-            val index = events.indexOfFirst { it.id == initialEventId }
-            if (index >= 0) {
-                val day = events[index].startsAt.toLocalDateTime(zone).date
-                highlighted = day
-                month = day.firstOfMonth().coerceIn(firstMonth, lastMonth)
-                listState.scrollToItem(index + 1)
-            }
+            val event = events.firstOrNull { it.id == initialEventId } ?: return@LaunchedEffect
+            val day = event.startsAt.toLocalDateTime(zone).date
+            selected = day
+            month = day.firstOfMonth().coerceIn(firstMonth, lastMonth)
+            openId = event.id
         }
+        val dayEvents = byDay[selected].orEmpty()
         LazyColumn(
             Modifier.fillMaxSize(),
-            state = listState,
             contentPadding = calendarListPadding(padding),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            item {
+            item(key = "month") {
                 MonthCard(
                     month = month,
                     today = today,
-                    eventDays = eventDays,
-                    highlighted = highlighted,
+                    counts = byDay.mapValues { it.value.size },
+                    selected = selected,
+                    reduceMotion = reduceMotion,
                     canPrev = month > firstMonth,
                     canNext = month < lastMonth,
-                    onMonth = { month = month.plus(DatePeriod(months = it)) },
-                    onDay = { day ->
-                        highlighted = day
-                        val index = events.indexOfFirst { it.startsAt.toLocalDateTime(zone).date == day }
-                        selectedId = events.getOrNull(index)?.id
-                        if (index >= 0) scope.launch { listState.animateScrollToItem(index + 1) }
+                    onMonth = { step ->
+                        val m = month.plus(DatePeriod(months = step))
+                        month = m
+                        // Ay değişince: o ayda bugün varsa bugün, yoksa ayın ilk etkinlikli günü, o da yoksa ayın 1'i.
+                        selected = when {
+                            today.firstOfMonth() == m -> today
+                            else -> byDay.keys.filter { it.firstOfMonth() == m }.minOrNull() ?: m
+                        }
                     },
+                    onDay = { selected = it },
                 )
-                Spacer(Modifier.size(8.dp))
             }
-            if (events.isEmpty()) item { EmptyState(AppText.calendarYaklasanEtkinlikYok()) }
-            itemsIndexed(events, key = { _, it -> it.id }) { _, event ->
-                val day = event.startsAt.toLocalDateTime(zone).date
-                val selected = event.id == selectedId
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    EventRow(
-                        event, access, highlighted = selected || (selectedId == null && day == highlighted),
-                        onClick = {
-                            highlighted = day
-                            selectedId = event.id
-                            if (day.firstOfMonth() in firstMonth..lastMonth) month = day.firstOfMonth()
-                        },
-                    )
-                    if (selected) KButton(AppText.akisEtkinligiAc(), { openId = event.id }, icon = KI.Chev, fill = true)
-                }
+            item(key = "day-header") {
+                val title = Format.dayWithName(selected)
+                Text(
+                    when (dayEvents.size) {
+                        0 -> title
+                        1 -> AppText.calendarGunTekEtkinlik(title)
+                        else -> AppText.calendarGunEtkinlikSayisi(title, dayEvents.size)
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    color = LocalSekerBulut.current.ink,
+                    modifier = Modifier.padding(top = 8.dp, start = 4.dp).semantics { heading() }.testTag("day-header"),
+                )
             }
-            if (access.canCreateEvent) {
-                item {
-                    Spacer(Modifier.size(8.dp))
-                    KButton(AppText.calendarYeniEtkinlik(), { creating = true }, icon = KI.Plus, fill = true)
-                }
+            if (dayEvents.isEmpty()) {
+                item(key = "day-empty") { EmptyState(AppText.calendarBuGunEtkinlikYok()) }
+            }
+            items(dayEvents, key = { it.id }) { event ->
+                EventRow(
+                    event, access,
+                    onClick = { openId = event.id },
+                    modifier = if (reduceMotion) Modifier else Modifier.animateItem(),
+                )
             }
         }
     }
@@ -271,6 +280,7 @@ internal fun EventsPart(
     KSheet(visible = creating, onDismiss = { creating = false }, title = AppText.calendarYeniEtkinlik()) {
         EventForm(
             access = access,
+            initialDate = selected.takeIf { it >= today } ?: today,
             busy = state.busy,
             onCreate = { vm.create(it, onDone = { creating = false }) },
         )
@@ -279,20 +289,27 @@ internal fun EventsPart(
 
 private fun LocalDate.firstOfMonth() = LocalDate(year, month, 1)
 
-/** Ay takvimi kartı (`.card` + `.cal`): ay değiştirici, 7 sütunlu gün ızgarası; bugün marka renginde, etkinlikli günlerde nokta. */
+/** Bir günde en çok bu kadar nokta çizilir; fazlası "+N" ile yazılır. */
+private const val MAX_DOTS = 3
+
+/**
+ * Ay takvimi kartı (`.card` + `.cal`): ay değiştirici, 7 sütunlu gün ızgarası. Bugün marka renginde dolu; seçili gün
+ * marka çerçeveli. Her etkinlik bir nokta (en çok [MAX_DOTS]); daha fazlasında noktaların yanında "+N".
+ * Her güne dokunulabilir; ekran okuyucu günü, etkinlik sayısını ve bugün olduğunu okur.
+ */
 @Composable
 private fun MonthCard(
     month: LocalDate,
     today: LocalDate,
-    eventDays: Set<LocalDate>,
-    highlighted: LocalDate?,
+    counts: Map<LocalDate, Int>,
+    selected: LocalDate,
+    reduceMotion: Boolean,
     canPrev: Boolean,
     canNext: Boolean,
     onMonth: (Int) -> Unit,
     onDay: (LocalDate) -> Unit,
 ) {
     val t = LocalSekerBulut.current
-    val b = LocalBrand.current
     Card {
         Row(verticalAlignment = Alignment.CenterVertically) {
             KButton(null, { onMonth(-1) }, kind = ButtonKind.Text, icon = KI.Back, small = true, enabled = canPrev, contentDescription = AppText.calendarOncekiAy())
@@ -322,37 +339,13 @@ private fun MonthCard(
                 }
             }
             cells.chunked(7).forEach { week ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                // Haftanın günleri aynı yükseklikte: yazı büyütülünce satır uzar, hücreler kesilmez.
+                Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                     (0 until 7).forEach { col ->
                         val day = week.getOrNull(col)
-                        Box(Modifier.weight(1f).heightIn(min = 40.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp), contentAlignment = Alignment.Center) {
                             if (day != null) {
-                                val on = day == today
-                                val ev = day in eventDays
-                                val picked = day == highlighted && !on
-                                val cell = RoundedCornerShape(12.dp)
-                                Box(
-                                    Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = 40.dp)
-                                        .clip(cell)
-                                        .background(if (on) b.brand else if (picked) b.soft else Color.Transparent)
-                                        .then(if (picked) Modifier.border(2.dp, b.brand, cell) else Modifier)
-                                        .then(if (ev) Modifier.pressScale(0.94f, { onDay(day) }) else Modifier),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        "${day.dayOfMonth}",
-                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
-                                        color = if (on) b.onBrand else t.ink,
-                                    )
-                                    if (ev) {
-                                        Box(
-                                            Modifier.align(Alignment.BottomCenter).padding(bottom = 5.dp).size(6.dp)
-                                                .background(if (on) b.onBrand else t.c3, CircleShape),
-                                        )
-                                    }
-                                }
+                                DayCell(day, today, counts[day] ?: 0, day == selected, reduceMotion, onDay)
                             }
                         }
                     }
@@ -362,25 +355,96 @@ private fun MonthCard(
     }
 }
 
-/**
- * Etkinlik satırı (`.evr`): solda 96'lık kapak, ad, tarih-saat, yer; izin formu varsa durum rozeti.
- * Takvimde günü seçilen etkinlik [highlighted]: marka çerçevesi ve açık marka zemini.
- */
 @Composable
-private fun EventRow(event: EventDto, access: Access, highlighted: Boolean, onClick: () -> Unit) {
+private fun DayCell(day: LocalDate, today: LocalDate, count: Int, picked: Boolean, reduceMotion: Boolean, onDay: (LocalDate) -> Unit) {
     val t = LocalSekerBulut.current
     val b = LocalBrand.current
+    val isToday = day == today
+    val cell = RoundedCornerShape(12.dp)
+    val spec = if (reduceMotion) snap<Color>() else tween(250)
+    val bg by animateColorAsState(if (isToday) b.brand else if (picked) b.soft else Color.Transparent, spec)
+    val ring by animateColorAsState(
+        when {
+            picked && isToday -> t.ink
+            picked -> b.brand
+            else -> Color.Transparent
+        },
+        spec,
+    )
+    val description = listOfNotNull(
+        Format.dayWithName(day),
+        when (count) {
+            0 -> null
+            1 -> AppText.calendarTekEtkinlik()
+            else -> AppText.calendarEtkinlikSayisi(count)
+        },
+        if (isToday) AppText.commonBugun() else null,
+    ).joinToString(", ")
+    val dot = if (isToday) b.onBrand else t.c3
+    Column(
+        Modifier
+            .fillMaxSize()
+            .clip(cell)
+            .background(bg)
+            .border(2.dp, ring, cell)
+            .pressScale(0.94f, { onDay(day) })
+            .semantics {
+                contentDescription = description
+                selected = picked
+            }
+            .testTag("day-$day")
+            .padding(vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
+    ) {
+        Text(
+            "${day.dayOfMonth}",
+            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
+            color = if (isToday) b.onBrand else t.ink,
+            maxLines = 1,
+            modifier = Modifier.clearAndSetSemantics { },
+        )
+        if (count > 0) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.clearAndSetSemantics { },
+            ) {
+                repeat(minOf(count, MAX_DOTS)) {
+                    Box(Modifier.size(5.dp).background(dot, CircleShape).testTag("dot-$day"))
+                }
+                if (count > MAX_DOTS) {
+                    Text(
+                        "+${count - MAX_DOTS}",
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 9.sp, lineHeight = 9.sp, fontWeight = FontWeight.ExtraBold),
+                        color = dot,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(start = 1.dp).testTag("more-$day"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Etkinlik satırı (`.evr`): solda 96'lık kapak, ad, saat, yer; izin formu varsa durum rozeti.
+ * Tarih satırın üstündeki gün başlığındadır; dokununca ayrıntı açılır.
+ */
+@Composable
+private fun EventRow(event: EventDto, access: Access, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val t = LocalSekerBulut.current
     val zone = access.timeZone
-    val start = event.startsAt.toLocalDateTime(zone)
     val shape = RoundedCornerShape(KresDims.card)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .cardShadow(shape, t.shadow)
             .clip(shape)
-            .background(if (highlighted) b.soft else t.surface)
-            .then(if (highlighted) Modifier.border(2.5.dp, b.brand, shape) else Modifier)
+            .background(t.surface)
             .pressScale(0.98f, onClick)
+            .testTag("event-${event.id}")
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -389,7 +453,7 @@ private fun EventRow(event: EventDto, access: Access, highlighted: Boolean, onCl
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(event.title, style = MaterialTheme.typography.titleSmall, color = t.ink)
             Text(
-                "${Format.dayWithName(start.date)} ${Format.time(event.startsAt, zone)}",
+                Format.time(event.startsAt, zone) + (event.endsAt?.let { " – ${Format.time(it, zone)}" } ?: ""),
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                 color = t.ink,
             )
@@ -517,10 +581,10 @@ private fun GuardianConsentRow(
 
 /** Yeni etkinlik formu (`eventnew`). Tarih ve saat seçicilerle girilir; saat kurumun saat dilimindedir. */
 @Composable
-private fun EventForm(access: Access, busy: Boolean, onCreate: (CreateEventRequest) -> Unit) {
+private fun EventForm(access: Access, initialDate: LocalDate, busy: Boolean, onCreate: (CreateEventRequest) -> Unit) {
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var date by remember { mutableStateOf<LocalDate?>(access.today()) }
+    var date by remember { mutableStateOf<LocalDate?>(initialDate) }
     var start by remember { mutableStateOf<LocalTime?>(LocalTime(10, 0)) }
     var end by remember { mutableStateOf<LocalTime?>(null) }
     var location by remember { mutableStateOf("") }

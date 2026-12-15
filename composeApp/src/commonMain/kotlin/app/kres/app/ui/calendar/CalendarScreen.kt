@@ -16,20 +16,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.kres.app.AppContainer
 import app.kres.app.session.Access
-import app.kres.app.ui.common.BarAction
 import app.kres.app.ui.common.Page
+import app.kres.app.ui.common.PageFab
 import app.kres.app.ui.design.KI
 import app.kres.app.ui.design.KresDims
 import app.kres.app.ui.design.moduleColor
 
-/** Başlık çubuğundaki bir düğme (`.tb-b`). */
-internal class BarSpec(val icon: KI, val label: String, val onClick: () -> Unit)
+/** Sayfanın yuvarlak "oluştur" düğmesi (ad ve dokununca olan). */
+internal class FabSpec(val label: String, val onClick: () -> Unit)
 
-/** Bölümün sayfa başlığına verdiği parçalar: başlık üstündeki küçük satır (gösterilen ay) ve çubuk düğmesi. */
+/**
+ * Bölümün sayfaya verdiği parçalar: başlık üstündeki küçük satır (gösterilen ay) ve sağ alttaki "oluştur" düğmesi.
+ * Oluşturmak her zaman yuvarlak düğmeyledir; başlık çubuğunda "+" yoktur.
+ */
 @Stable
 internal class CalendarChrome {
     var subtitle by mutableStateOf<String?>(null)
-    var action by mutableStateOf<BarSpec?>(null)
+    var fab by mutableStateOf<FabSpec?>(null)
 }
 
 /** Bölüm listelerinin iç boşluğu: başlığın altından başlar, alt menünün arkasında kalmaz. */
@@ -37,7 +40,7 @@ internal fun calendarListPadding(padding: PaddingValues) = PaddingValues(
     start = KresDims.screen,
     end = KresDims.screen,
     top = padding.calculateTopPadding() + KresDims.screen,
-    bottom = padding.calculateBottomPadding() + 40.dp,
+    bottom = padding.calculateBottomPadding() + 96.dp,
 )
 
 /**
@@ -56,7 +59,7 @@ fun CalendarScreen(container: AppContainer, access: Access, initialEventId: Stri
         headerColor = moduleColor(KI.Cal),
         message = message,
         onMessageShown = { message = null },
-        actions = { chrome.action?.let { BarAction(it.icon, it.label, it.onClick) } },
+        floatingActionButton = { chrome.fab?.let { PageFab(it.label, it.onClick) } },
     ) { padding ->
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
             Box(Modifier.widthIn(max = 720.dp).fillMaxSize()) {
