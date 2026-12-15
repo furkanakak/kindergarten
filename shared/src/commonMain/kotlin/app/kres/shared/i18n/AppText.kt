@@ -389,6 +389,14 @@ object AppText {
     val staffSonGiris = TextKey("staff.son_giris", "Son giriş: ")
     val staffYenidenGirisYapabilir = TextKey("staff.yeniden_giris_yapabilir", "{0} yeniden giriş yapabilir.")
     val staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir = TextKey("staff.yonetici_hesabini_yalnizca_yonetici_degistirebilir", "Yönetici hesabını yalnızca yönetici değiştirebilir.")
+    val staffEpostaProfilden = TextKey("staff.eposta_profilden", "Bu kişi e-postasını kendi profilinden değiştirebilir")
+    val staffEpostaKullaniliyor = TextKey("staff.eposta_kullaniliyor", "Bu e-posta başka bir hesapta kullanılıyor")
+    val staffGecerliEposta = TextKey("staff.gecerli_eposta", "Geçerli bir e-posta adresi yazın")
+    val staffBilgileriDuzenle = TextKey("staff.bilgileri_duzenle", "Bilgileri düzenle")
+    val staffKaydedildi = TextKey("staff.kaydedildi", "{0} kaydedildi")
+    val staffAdSoyad = TextKey("staff.ad_soyad", "Ad soyad")
+    val staffAdGerekli = TextKey("staff.ad_gerekli", "Ad gerekli")
+    val staffEpostaNotu = TextKey("staff.eposta_notu", "E-posta değişirse kişi bundan sonra yeni adresle giriş yapar; iki adrese de bilgi e-postası gider.")
 
     // ---- today ----
     val todayAlerji = TextKey("today.alerji", "Alerji: {0}")
@@ -1103,6 +1111,14 @@ object AppText {
             staffSonGiris,
             staffYenidenGirisYapabilir,
             staffYoneticiHesabiniYalnizcaYoneticiDegistirebilir,
+            staffEpostaProfilden,
+            staffEpostaKullaniliyor,
+            staffGecerliEposta,
+            staffBilgileriDuzenle,
+            staffKaydedildi,
+            staffAdSoyad,
+            staffAdGerekli,
+            staffEpostaNotu,
             todayAlerji,
             todayBildir,
             todayBuGunGelmeyecek,

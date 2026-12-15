@@ -35,6 +35,15 @@ object Emails {
             "\n$link\n\nBu linki siz istemediyseniz e-postayı yok sayabilirsiniz." + SIGNATURE,
     )
 
+    /** Müdür personelin giriş e-postasını değiştirdi: yeni adrese onay, eski adrese bilgi. */
+    fun loginEmailChanged(to: String, name: String, orgName: String, maskedNewEmail: String, toNewAddress: Boolean) = EmailMessage(
+        to, "Giriş e-postanız değişti",
+        "Merhaba $name,\n\n" +
+            (if (toNewAddress) "$orgName yöneticisi hesabınızın giriş e-postasını bu adres yaptı. Bundan sonra bu adresle giriş yaparsınız; şifreniz değişmedi."
+            else "$orgName yöneticisi hesabınızın giriş e-postasını $maskedNewEmail olarak değiştirdi. Bu adresle artık giriş yapılamaz.") +
+            "\n\nBu değişikliği beklemiyorsanız kurumunuzla iletişime geçin." + SIGNATURE,
+    )
+
     fun trialEndingForOrganization(to: String, orgName: String, endsOn: LocalDate) = EmailMessage(
         to, "$orgName: deneme süreniz ${day(endsOn)} tarihinde bitiyor",
         "Merhaba,\n\n$orgName için deneme süresi ${day(endsOn)} tarihinde bitiyor. Bu tarihten sonra hesap pasife alınır: " +

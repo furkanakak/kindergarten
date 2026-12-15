@@ -26,6 +26,14 @@ object AccountStore {
 
     fun emailTaken(email: String): Boolean = byEmail(email) != null
 
+    /** Kayıtlarda ve günlükte e-postanın maskeli hâli: "ayse@ornek.com" → "a***@ornek.com". */
+    fun maskEmail(email: String?): String {
+        if (email.isNullOrBlank()) return "—"
+        val local = email.substringBefore('@')
+        val domain = email.substringAfter('@', "")
+        return "${local.take(1)}***@$domain"
+    }
+
     fun accountIdOf(userId: UUID): UUID =
         Users.select(Users.accountId).where { Users.id eq userId }.singleOrNull()?.get(Users.accountId) ?: notFound("Kullanıcı bulunamadı")
 

@@ -148,7 +148,7 @@ object Api {
     // ---- Personel ve paket yönetimi (yalnızca müdür: STAFF yetkisi rolden gelir, devredilemez) ----
     val staff = get<List<StaffMemberDto>>("/api/staff", "Personel", "Personel hesapları, izinleri ve sınıfları", ADMIN_ONLY, Permission.STAFF)
     val createStaff = send<CreateStaffRequest, StaffAccountResponse>(HttpVerb.POST, "/api/staff", "Personel", "Personel hesabı açar; şifre belirleme linki döner", ADMIN_ONLY, Permission.STAFF)
-    val updateStaff = send<UpdateStaffRequest, StaffMemberDto>(HttpVerb.PUT, "/api/staff/{userId}", "Personel", "Rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)", ADMIN_ONLY, Permission.STAFF)
+    val updateStaff = send<UpdateStaffRequest, StaffMemberDto>(HttpVerb.PUT, "/api/staff/{userId}", "Personel", "Ad, telefon, e-posta, rol, izin ve sınıf (sistemden çıkarma ayrı uç noktadadır)", ADMIN_ONLY, Permission.STAFF)
     val staffPasswordReset = send<OkResponse, PasswordLinkDto>(HttpVerb.POST, "/api/staff/{userId}/password-reset", "Personel", "Personel için şifre sıfırlama linki üretir", ADMIN_ONLY, Permission.STAFF)
     val deactivateStaff = send<StaffStatusRequest, StaffMemberDto>(HttpVerb.POST, "/api/staff/{userId}/deactivate", "Personel", "Kişiyi sistemden çıkarır: hesap pasife alınır, oturumları hemen düşer; kayıt silinmez", ADMIN_ONLY, Permission.STAFF)
     val reactivateStaff = send<StaffStatusRequest, StaffMemberDto>(HttpVerb.POST, "/api/staff/{userId}/reactivate", "Personel", "Sistemden çıkarılan kişinin hesabını geri açar", ADMIN_ONLY, Permission.STAFF)
