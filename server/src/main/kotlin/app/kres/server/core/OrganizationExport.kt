@@ -116,6 +116,10 @@ object OrganizationExport {
         Part(ConsentDecisions) { ConsentDecisions.userId inSubQuery users(it) },
         Part(StaffAccessLog) { StaffAccessLog.orgId eq it },
         Part(RecordAudit) { RecordAudit.orgId eq it },
+        Part(Homework) { Homework.orgId eq it },
+        Part(HomeworkTargets) { HomeworkTargets.participantId inSubQuery participants(it) },
+        Part(HomeworkPhotos) { org -> HomeworkPhotos.homeworkId inSubQuery Homework.select(Homework.id).where { Homework.orgId eq org } },
+        Part(HomeworkCompletions) { HomeworkCompletions.participantId inSubQuery participants(it) },
     )
 
     /** ZIP'e giren tablolar. */
@@ -193,7 +197,8 @@ object OrganizationExport {
             Events.select(Events.coverKey).where { Events.orgId eq orgId }.mapNotNull { it[Events.coverKey] } +
             Users.select(Users.photoKey).where { Users.orgId eq orgId }.mapNotNull { it[Users.photoKey] } +
             Participants.select(Participants.photoKey).where { Participants.orgId eq orgId }.mapNotNull { it[Participants.photoKey] } +
-            Organizations.select(Organizations.logoKey).where { Organizations.id eq orgId }.mapNotNull { it[Organizations.logoKey] }
+            Organizations.select(Organizations.logoKey).where { Organizations.id eq orgId }.mapNotNull { it[Organizations.logoKey] } +
+            app.kres.server.features.HomeworkData.exportKeys(orgId)
 
     private suspend fun writeZip(s: Services, target: Path, tables: Map<String, JsonArray>, keys: List<String>, now: Instant): Int {
         var files = 0

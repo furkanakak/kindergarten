@@ -28,6 +28,7 @@ enum class StaffModule(val title: String) {
     FEES("Aidat takibi ve muhasebe özeti"),
     REPORTS("Raporlar"),
     PRE_REGISTRATION("Ön kayıt"),
+    HOMEWORK("Ödev takibi"),
 }
 
 object StaffModules {
@@ -76,6 +77,7 @@ val Feature.staffModule: StaffModule
         Feature.MESSAGES -> StaffModule.MESSAGES
         Feature.FEES -> StaffModule.FEES
         Feature.PRE_REGISTRATION -> StaffModule.PRE_REGISTRATION
+        Feature.HOMEWORK -> StaffModule.HOMEWORK
     }
 
 /** Müdürün bir kişide gizli modülleri açması: istenen tam küme (rol ve paketten gelenler ayrıca yazılmaz). */

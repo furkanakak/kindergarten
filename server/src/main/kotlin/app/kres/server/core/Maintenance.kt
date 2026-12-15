@@ -92,7 +92,8 @@ class MaintenanceJob(private val s: Services) {
         if (due.isEmpty()) return 0
         val files = dbQuery {
             due.mapValues { (id, photo) ->
-                listOfNotNull(photo) + Documents.select(Documents.storageKey).where { Documents.participantId eq id }.map { it[Documents.storageKey] }
+                listOfNotNull(photo) + Documents.select(Documents.storageKey).where { Documents.participantId eq id }.map { it[Documents.storageKey] } +
+                    app.kres.server.features.HomeworkData.proofKeysOf(id)
             }
         }
         val cleared = files.filter { (_, keys) -> keys.all { key -> runCatching { s.storage.delete(key) }.isSuccess } }.keys

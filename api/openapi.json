@@ -10808,6 +10808,705 @@
                 }
             }
         },
+        "/api/homework": {
+            "get": {
+                "operationId": "getHomework",
+                "x-realm": "organization",
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ödevler, yeniden eskiye (personel: kapsamındaki sınıflar; veli: yalnız kendi çocuklarına verilenler)",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "groupId",
+                        "in": "query",
+                        "required": false,
+                        "description": "Yalnızca bu sınıfın ödevleri (personel)",
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/HomeworkDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postHomework",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ödev ver: sınıfa ya da sınıftan seçilen çocuklara; hedef çocukların velilerine bildirim",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateHomeworkRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/homework/{homeworkId}": {
+            "get": {
+                "operationId": "getHomeworkHomeworkId",
+                "x-realm": "organization",
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ödev ayrıntısı: fotoğraflar ve çocuk çocuk yaptı / henüz yapmadı",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteHomeworkHomeworkId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ödevi sil (veren ya da sınıf personeli); fotoğrafları da silinir",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/OkResponse"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/homework/{homeworkId}/photos": {
+            "post": {
+                "operationId": "postHomeworkHomeworkIdPhotos",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ödeve fotoğraf için süreli yükleme linki",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImageUploadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/homework/{homeworkId}/photos/{photoId}/complete": {
+            "post": {
+                "operationId": "postHomeworkHomeworkIdPhotosPhotoIdComplete",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Fotoğraf yüklendi: boyutu denetle ve ödevde göster",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "photoId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/homework/{homeworkId}/photos/{photoId}": {
+            "delete": {
+                "operationId": "deleteHomeworkHomeworkIdPhotosPhotoId",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER",
+                    "STAFF",
+                    "DRIVER"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Ödevin fotoğrafını kaldır",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: ADMIN, TEACHER, STAFF, DRIVER · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "photoId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/homework/{homeworkId}/children/{participantId}/done": {
+            "put": {
+                "operationId": "putHomeworkHomeworkIdChildrenParticipantIdDone",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli: çocuğu için \"Yaptık\" (tekrar çağrılabilir)",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: GUARDIAN · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "delete": {
+                "operationId": "deleteHomeworkHomeworkIdChildrenParticipantIdDone",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli: \"Yaptık\" işaretini geri al (eklediği fotoğraf da silinir)",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: GUARDIAN · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/homework/{homeworkId}/children/{participantId}/photo": {
+            "post": {
+                "operationId": "postHomeworkHomeworkIdChildrenParticipantIdPhoto",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli: \"Yaptık\" fotoğrafı için süreli yükleme linki (önce işaretlenmeli)",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: GUARDIAN · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ImageUploadRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkUploadTicket"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/homework/{homeworkId}/children/{participantId}/photo/complete": {
+            "post": {
+                "operationId": "postHomeworkHomeworkIdChildrenParticipantIdPhotoComplete",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "HOMEWORK",
+                "x-kres-module": "HOMEWORK",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli: fotoğraf yüklendi; öncekinin yerine geçer",
+                "tags": [
+                    "Ödev"
+                ],
+                "description": "Roller: GUARDIAN · Modül: HOMEWORK",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "homeworkId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HomeworkDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/platform/auth/login": {
             "post": {
                 "operationId": "postPlatformAuthLogin",
@@ -14848,6 +15547,41 @@
                     "dueDate"
                 ]
             },
+            "CreateHomeworkRequest": {
+                "type": "object",
+                "properties": {
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "dueDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "participantIds": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
+                    }
+                },
+                "required": [
+                    "groupId",
+                    "title"
+                ]
+            },
             "CreateInstitutionAdminRequest": {
                 "type": "object",
                 "properties": {
@@ -16052,7 +16786,8 @@
                     "DEVELOPMENT",
                     "BULLETIN",
                     "DOCUMENTS",
-                    "APPROVALS"
+                    "APPROVALS",
+                    "HOMEWORK"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -16073,7 +16808,8 @@
                     "DEVELOPMENT": "Gelişim takibi",
                     "BULLETIN": "Bülten",
                     "DOCUMENTS": "Döküman paylaşımı",
-                    "APPROVALS": "Veli onayları"
+                    "APPROVALS": "Veli onayları",
+                    "HOMEWORK": "Ödev takibi"
                 }
             },
             "FeatureOverrideDto": {
@@ -16850,6 +17586,178 @@
                 },
                 "required": [
                     "participantId"
+                ]
+            },
+            "HomeworkChildDto": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "firstName": {
+                        "type": "string"
+                    },
+                    "lastName": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "type": "string"
+                    },
+                    "done": {
+                        "type": "boolean"
+                    },
+                    "doneAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "doneByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "proofPhotoUrl": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "firstName",
+                    "lastName",
+                    "groupName",
+                    "done"
+                ]
+            },
+            "HomeworkDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "type": "string"
+                    },
+                    "title": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "dueDate": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "wholeClass": {
+                        "type": "boolean"
+                    },
+                    "photos": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HomeworkPhotoDto"
+                        }
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "createdByName": {
+                        "type": "string"
+                    },
+                    "targetCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "doneCount": {
+                        "type": "integer",
+                        "format": "int32"
+                    },
+                    "children": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/HomeworkChildDto"
+                        }
+                    }
+                },
+                "required": [
+                    "id",
+                    "groupId",
+                    "groupName",
+                    "title",
+                    "createdAt"
+                ]
+            },
+            "HomeworkPhotoDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "url": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "url"
+                ]
+            },
+            "HomeworkUploadTicket": {
+                "type": "object",
+                "properties": {
+                    "photoId": {
+                        "type": "string"
+                    },
+                    "uploadUrl": {
+                        "type": "string"
+                    },
+                    "method": {
+                        "type": "string"
+                    },
+                    "headers": {
+                        "type": "object",
+                        "additionalProperties": {
+                            "type": "string"
+                        }
+                    },
+                    "expiresAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "photoId",
+                    "uploadUrl",
+                    "method",
+                    "headers",
+                    "expiresAt"
                 ]
             },
             "ImageDto": {
@@ -20925,7 +21833,8 @@
                     "MESSAGES",
                     "FEES",
                     "REPORTS",
-                    "PRE_REGISTRATION"
+                    "PRE_REGISTRATION",
+                    "HOMEWORK"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -20942,7 +21851,8 @@
                     "MESSAGES": "Mesaj",
                     "FEES": "Aidat takibi ve muhasebe özeti",
                     "REPORTS": "Raporlar",
-                    "PRE_REGISTRATION": "Ön kayıt"
+                    "PRE_REGISTRATION": "Ön kayıt",
+                    "HOMEWORK": "Ödev takibi"
                 }
             },
             "StaffStatusChangeDto": {

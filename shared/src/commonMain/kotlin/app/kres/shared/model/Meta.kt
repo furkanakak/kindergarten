@@ -45,6 +45,8 @@ enum class NotificationType(val wire: String, val title: String, val dataKeys: L
     CHILD_INVITE("child_invite", "Çocuk ekleme onayı", listOf("inviteCode"), NotificationCategory.INSTITUTION),
     /** Öğretmenin mesaj oluşturucuyla gönderdiği kişiye özel bildirim. */
     CLASS_MESSAGE("class_message", "Öğretmeninizden mesaj", listOf("participantId"), NotificationCategory.COMMUNITY),
+    /** Öğretmen veliye (yalnızca hedeflenen çocukların velilerine) yeni ödev verdi. */
+    HOMEWORK("homework", "Yeni ödev", listOf("homeworkId"), NotificationCategory.DAILY),
     ;
 
     companion object {

@@ -1,5 +1,6 @@
 package app.kres.app.ui.main
 
+import app.kres.app.ui.homework.homeworkScreens
 import app.kres.app.ui.design.moduleColor
 import app.kres.app.ui.theme.mix
 import app.kres.app.ui.design.NavItem
@@ -269,6 +270,7 @@ fun MainShell(container: AppContainer, access: Access) {
                 val route = entry.toRoute<ChildFeesRoute>()
                 ChildFeesScreen(container, route.participantId, route.name, onBack = back)
             }
+            homeworkScreens(container, access, navController) // Ödev takibi (bkz. ui/homework)
         }
     }
 
