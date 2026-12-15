@@ -5,13 +5,18 @@ import app.kres.server.db.*
 import app.kres.shared.api.Api
 import app.kres.shared.model.*
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.toLocalDateTime
 import org.jetbrains.exposed.sql.*
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.eq
 import org.jetbrains.exposed.sql.SqlExpressionBuilder.inList
 import java.util.UUID
+import kotlin.time.Duration.Companion.hours
 
 /** Eski "ödenmedi" işaretinin ödemeleri iptal ederken yazdığı gerekçe. */
 private const val UNPAID_REASON = "Ödenmedi olarak işaretlendi"
@@ -19,11 +24,12 @@ private const val UNPAID_REASON = "Ödenmedi olarak işaretlendi"
 /*
  * Aidat TAKİBİ. Para uygulama dışında alınır (nakit, havale, kart); burada kaydedilir. Ödeme entegrasyonu yoktur.
  *
- *  - Plan: çocuk başına aylık tutar ve ödeme günü ([FeePlans]).
- *  - Ay: "ayı oluştur" planı süren her çocuğa o ayın borcunu yazar; tekrar çağrılırsa yalnızca eksikleri yazar.
+ *  - Aidat: çocuk kaydındaki aylık tutar ve ödeme günü ([FeePlans]; ödeme günü 1-31, ayda yoksa ayın son günü).
+ *  - Ay: borçları [FeeScheduler] her ay kendisi yazar (kurumun saat dilimiyle "bu ay"); elle "ayı oluştur" yoktur.
  *  - Tek seferlik dönem (ör. kayıt ücreti): bütün aktif çocuklara aynı tutar (eski "dönem aç").
- *  - Ödeme: tarih, yöntem, not; kısmi ödeme olur. Durum ödemelerden hesaplanır ([FeeLedger.status]).
- *  - Hatırlat: gecikenlerin velilerine uygulama bildirimi.
+ *  - Ödeme: tarih, yöntem, not; kısmi ödeme olur. Durum ödemelerden hesaplanır ([FeeLedger.status]). Geçmiş aylar
+ *    kilitlenmez: ödendi / ödenmedi her zaman değiştirilebilir, her değişiklik işlem kaydına yazılır.
+ *  - Hatırlat: "hepsine hatırlat" ayın ödenmemiş borçları için her veliye kişisel tek mesaj gönderir.
  *
  * Erişim: muhasebe paketi (FEES; müdür kendiliğinden). Veli yalnızca kendi çocuğunun borcunu görür.
  */
@@ -73,11 +79,20 @@ fun ApiRegistry.feesFeature(s: Services) {
 
     handle(Api.feeCharges) {
         val status = query("status")?.let { v -> FeeStatus.entries.find { it.name == v } ?: badRequest("status PAID, UNPAID ya da OVERDUE olmalı") }
+        val month = query("month")?.let(FeeMonth::parse)
         dbQuery {
             val periodId = queryId("periodId")
-            FeeLedger.charges(s, user.orgId) { if (periodId != null) FeeCharges.periodId eq periodId else Op.TRUE }
-                .filter { status == null || it.status == status }
-                .sortedWith(compareBy({ it.status != FeeStatus.OVERDUE }, { it.groupName }, { it.participantName }))
+            val participantId = queryId("participantId")
+            val list = FeeLedger.charges(s, user.orgId) {
+                var op: Op<Boolean> = Op.TRUE
+                if (periodId != null) op = op and (FeeCharges.periodId eq periodId)
+                if (participantId != null) op = op and (FeeCharges.participantId eq participantId)
+                if (month != null) op = op and FeeLedger.inMonth(month)
+                op
+            }.filter { status == null || it.status == status }
+            // Bir çocuğun geçmişi yeniden eskiye; diğer listeler gecikenler önde, sınıf ve ada göre.
+            if (participantId != null) list.sortedByDescending { it.dueDate }
+            else list.sortedWith(compareBy({ it.status != FeeStatus.OVERDUE }, { it.groupName }, { it.participantName }))
         }
     }
 
@@ -174,22 +189,13 @@ fun ApiRegistry.feesFeature(s: Services) {
     handle(Api.saveFeePlan) {
         val participantId = pathId("participantId")
         val req = body
-        ensure(req.amountKurus > 0) { "Tutar sıfırdan büyük olmalı" }
-        ensure(req.dueDay in 1..28) { "Ödeme günü 1-28 arasında olmalı (her ayda bulunsun)" }
+        FeeLedger.validatePlan(req.amountKurus, req.dueDay)
         val note = req.note?.trim()?.ifBlank { null }
         ensure(note == null || note.length <= FeeLedger.MAX_NOTE) { "Not en fazla ${FeeLedger.MAX_NOTE} karakter olabilir" }
+        val start = req.startMonth?.let { FeeMonth.parse(it) }
         dbQuery {
             val child = Access.requireActiveParticipant(context, participantId)
-            val start = req.startMonth?.let { FeeMonth.parse(it) } ?: FeeMonth.of(today())
-            FeePlans.upsert {
-                it[FeePlans.participantId] = participantId
-                it[amountKurus] = req.amountKurus
-                it[dueDay] = req.dueDay
-                it[startMonth] = start
-                it[FeePlans.note] = note
-                it[updatedBy] = user.userId
-                it[updatedAt] = s.clock.now()
-            }
+            FeeLedger.savePlan(s, context, child, req.amountKurus, req.dueDay, start, note, replaceNote = true)
             val withGroup = Participants.join(Groups, JoinType.INNER, Participants.groupId, Groups.id)
                 .selectAll().where { Participants.id eq child[Participants.id] }.single()
             FeeLedger.planDto(withGroup, FeePlans.selectAll().where { FeePlans.participantId eq participantId }.single())
@@ -199,8 +205,11 @@ fun ApiRegistry.feesFeature(s: Services) {
     handle(Api.endFeePlan) {
         val participantId = pathId("participantId")
         dbQuery {
-            Access.requireParticipant(context, participantId)
-            FeePlans.deleteWhere { FeePlans.participantId eq participantId }
+            val child = Access.requireParticipant(context, participantId)
+            val removed = FeePlans.deleteWhere { FeePlans.participantId eq participantId }
+            if (removed > 0) {
+                RecordAuditLog.write(context, AuditEntity.FEE_PLAN, participantId, AuditAction.DELETED, s.clock.now(), participantId, child.participantName)
+            }
         }
         OkResponse()
     }
@@ -212,15 +221,6 @@ fun ApiRegistry.feesFeature(s: Services) {
         dbQuery { FeeLedger.monthSummary(s, user.orgId, month) }
     }
 
-    handle(Api.generateFeeMonth) {
-        val month = FeeMonth.parse(pathString("month"))
-        dbQuery {
-            val limit = FeeMonth.of(today()).plus(DatePeriod(months = FeeLedger.MAX_MONTHS_AHEAD))
-            ensure(month <= limit) { "En fazla ${FeeLedger.MAX_MONTHS_AHEAD} ay ilerisi oluşturulabilir" }
-            FeeLedger.generate(s, user.orgId, month)
-            FeeLedger.monthSummary(s, user.orgId, month)
-        }
-    }
 
     // ---------- Hatırlatma ----------
 
@@ -266,6 +266,71 @@ fun ApiRegistry.feesFeature(s: Services) {
         }
         SendFeeReminderResponse(notifiedGuardians = notified, charges = targets.size)
     }
+
+    /*
+     * "Hepsine hatırlat": ayın ödenmemiş (bekleyen ya da geciken) borçları. Her veliye TEK mesaj gider; mesaj o velinin
+     * çocuklarının o aydaki ödenmemiş borçlarını tek tek sayar (çocuk, ay, kalan tutar, son ödeme günü, gecikme).
+     * Aynı borç 24 saat içinde ikinci kez hatırlatılmaz (çift dokunma, iki personelin aynı anda göndermesi).
+     */
+    handle(Api.remindUnpaid) {
+        val month = FeeMonth.parse(pathString("month"))
+        // Veritabanı zamanı mikro saniyeye yuvarlar; "bu turda kapılan borçlar" eşitlikle bulunsun diye milisaniyeye indirilir.
+        val now = Instant.fromEpochMilliseconds(s.clock.now().toEpochMilliseconds())
+        val zoneToday = dbQuery { s.clock.today(orgTimezone(user)) }
+        val (messages, reminded, skipped) = dbQuery {
+            val unpaid = FeeLedger.charges(s, user.orgId) { FeeLedger.inMonth(month) }.filter { it.status != FeeStatus.PAID }
+            val (recent, due) = unpaid.partition { c -> c.lastReminderAt?.let { it > now - FeeReminders.THROTTLE } == true }
+            val guardians = Guardianships.join(Users, JoinType.INNER, Guardianships.userId, Users.id)
+                .select(Guardianships.participantId, Users.id, Users.displayName)
+                .where { (Guardianships.participantId inList due.map { UUID.fromString(it.participantId) }) and (Users.active eq true) }
+                .groupBy({ it[Guardianships.participantId] }, { it[Users.id] to it[Users.displayName] })
+            val reached = due.filter { !guardians[UUID.fromString(it.participantId)].isNullOrEmpty() }
+            if (reached.isNotEmpty()) {
+                // Koşullu güncelleme: aynı anda iki istek gelirse borcu yalnızca biri "kapar", diğeri onu atlar.
+                FeeCharges.update({
+                    (FeeCharges.id inList reached.map { UUID.fromString(it.id) }) and
+                        (FeeCharges.lastReminderAt.isNull() or (FeeCharges.lastReminderAt lessEq now - FeeReminders.THROTTLE))
+                }) { it[lastReminderAt] = now }
+            }
+            val claimed = FeeCharges.select(FeeCharges.id)
+                .where { (FeeCharges.id inList reached.map { UUID.fromString(it.id) }) and (FeeCharges.lastReminderAt eq now) }
+                .map { it[FeeCharges.id].toString() }.toSet()
+            val sent = reached.filter { it.id in claimed }
+            val perGuardian = sent.flatMap { c -> guardians.getValue(UUID.fromString(c.participantId)).map { g -> g to c } }
+                .groupBy({ it.first }, { it.second })
+            Triple(perGuardian, sent.size, recent.size + (reached.size - sent.size))
+        }
+        messages.forEach { (guardian, charges) ->
+            val (guardianId, guardianName) = guardian
+            val first = charges.first()
+            s.notifier.notify(
+                listOf(guardianId), NotificationType.FEE_REMINDER, FeeReminders.TITLE, FeeReminders.message(guardianName, charges, zoneToday),
+                mapOf("participantId" to first.participantId, "chargeId" to first.id),
+            )
+        }
+        RemindUnpaidResponse(messages = messages.size, charges = reminded, skippedRecent = skipped)
+    }
+}
+
+/** "Hepsine hatırlat" mesajının metni ve tekrar sınırı. */
+object FeeReminders {
+    const val TITLE = "Aidat hatırlatması"
+    val THROTTLE = 24.hours
+
+    /** Velinin adıyla başlayan, her borcu bir satırda sayan mesaj (tek borçta tek cümle). */
+    fun message(guardianName: String, charges: List<FeeChargeDto>, today: LocalDate): String {
+        fun line(c: FeeChargeDto): String {
+            val late = FeeLedger.overdueDays(c.status, c.dueDate, today).takeIf { it > 0 }?.let { " ($it gün gecikti)" }.orEmpty()
+            return "${c.participantName} · ${c.periodName}: ${formatTry(c.remainingKurus)}, son ödeme ${formatDate(c.dueDate)}$late"
+        }
+        val sorted = charges.sortedWith(compareBy({ it.participantName }, { it.dueDate }))
+        return if (sorted.size == 1) {
+            "Sayın $guardianName, ödenmemiş aidat: ${line(sorted.single())}. Ödemeyi yaptıysanız bu mesajı dikkate almayın."
+        } else {
+            "Sayın $guardianName, ödenmemiş aidatlar:\n" + sorted.joinToString("\n") { "• ${line(it)}" } +
+                "\nÖdemeyi yaptıysanız bu mesajı dikkate almayın."
+        }
+    }
 }
 
 /** "2027-01" ↔ 2027-01-01. Aylar her yerde ayın ilk günüyle tutulur. */
@@ -288,7 +353,6 @@ object FeeMonth {
 /** Borçların, ödemelerin ve ay özetlerinin hesabı. Hepsi bir `dbQuery` içinden çağrılır. */
 object FeeLedger {
     const val MAX_NOTE = 300
-    const val MAX_MONTHS_AHEAD = 3
 
     fun status(amount: Long, paid: Long, dueDate: LocalDate, today: LocalDate): FeeStatus = when {
         paid >= amount -> FeeStatus.PAID
@@ -296,7 +360,117 @@ object FeeLedger {
         else -> FeeStatus.UNPAID
     }
 
-    fun addPayment(chargeId: UUID, amount: Long, paidOn: LocalDate, method: PaymentMethod?, note: String?, by: UUID, now: kotlinx.datetime.Instant): UUID {
+    /** Ödenmemiş borcun son ödeme gününden bu yana geçen gün; ödenmişse ya da günü gelmemişse 0. */
+    fun overdueDays(status: FeeStatus, dueDate: LocalDate, today: LocalDate): Int =
+        if (status == FeeStatus.PAID) 0 else dueDate.daysUntil(today).coerceAtLeast(0)
+
+    /**
+     * Ayın son ödeme günü: ödeme günü ayda yoksa (ör. 31, Şubat) ayın son günü. Çocuk ay içinde, ödeme gününden SONRA
+     * kaydolduysa son ödeme günü kayıt günüdür (yeni gelen çocuğun borcu yazıldığı anda gecikmiş görünmesin).
+     */
+    fun dueDateFor(month: LocalDate, dueDay: Int, enrolledOn: LocalDate? = null): LocalDate {
+        val lastDay = month.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1)).dayOfMonth
+        val due = LocalDate(month.year, month.monthNumber, dueDay.coerceIn(1, lastDay))
+        return if (enrolledOn != null && FeeMonth.of(enrolledOn) == month && enrolledOn > due) enrolledOn else due
+    }
+
+    /** Aidat bilgisini görme ve değiştirme: aidat izni ve kurumda açık aidat modülü. */
+    fun canSeeFees(ctx: UserContext): Boolean = ctx.has(Permission.FEES) && ctx.has(Feature.FEES)
+
+    /**
+     * Çocuk kaydıyla gelen aidat: ikisi birlikte verilir; biri bile verildiyse aidat izni gerekir. İkisi de boşsa null
+     * (aidat değişmez).
+     */
+    fun requestedPlan(ctx: UserContext, amountKurus: Long?, dueDay: Int?): Pair<Long, Int>? {
+        if (amountKurus == null && dueDay == null) return null
+        if (!canSeeFees(ctx)) forbidden("Aidat bilgisini yalnızca \"${Permission.FEES.title}\" izni olan personel girebilir")
+        ensure(amountKurus != null && dueDay != null) { "Aylık aidat ve ödeme günü birlikte girilmeli" }
+        validatePlan(amountKurus!!, dueDay!!)
+        return amountKurus to dueDay
+    }
+
+    fun validatePlan(amountKurus: Long, dueDay: Int) {
+        ensure(amountKurus > 0) { "Tutar sıfırdan büyük olmalı" }
+        ensure(dueDay in 1..31) { "Ödeme günü 1-31 arasında olmalı (ayda o gün yoksa ayın son günü)" }
+    }
+
+    /** Ayın borçları: o ayın aylık aidatları ve son ödeme günü o aya düşen tek seferlik borçlar. */
+    fun inMonth(month: LocalDate): Op<Boolean> {
+        val last = month.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
+        return with(SqlExpressionBuilder) {
+            (FeePeriods.month eq month) or
+                (FeePeriods.month.isNull() and (FeeCharges.dueDate greaterEq month) and (FeeCharges.dueDate lessEq last))
+        }
+    }
+
+    /**
+     * Çocuğun aidatını kaydeder (çocuk kaydı ya da aidat ekranı). Değişiklik ileriki aylara uygulanır; bu ayın borcu
+     * henüz hiç ödeme almadıysa o da yeni tutar ve güne çekilir. Bu ayın borcu yoksa hemen yazılır (ay içinde kaydolan
+     * ya da aidatı yeni girilen çocuk). Başlangıç ayı verilmezse var olan plan başlangıcı korunur, yoksa bu ay.
+     */
+    fun savePlan(
+        s: Services, ctx: UserContext, child: ResultRow, amountKurus: Long, dueDay: Int,
+        startMonth: LocalDate? = null, note: String? = null, replaceNote: Boolean = false,
+    ) {
+        val participantId = child[Participants.id]
+        val orgId = child[Participants.orgId]
+        val today = s.clock.today(Access.organizationTimezone(orgId))
+        val now = s.clock.now()
+        val existing = FeePlans.selectAll().where { FeePlans.participantId eq participantId }.singleOrNull()
+        val start = startMonth ?: existing?.get(FeePlans.startMonth) ?: FeeMonth.of(today)
+        FeePlans.upsert {
+            it[FeePlans.participantId] = participantId
+            it[FeePlans.amountKurus] = amountKurus
+            it[FeePlans.dueDay] = dueDay
+            it[FeePlans.startMonth] = start
+            it[FeePlans.note] = if (replaceNote) note else existing?.get(FeePlans.note)
+            it[updatedBy] = ctx.principal.userId
+            it[updatedAt] = now
+        }
+        val changed = existing == null || existing[FeePlans.amountKurus] != amountKurus || existing[FeePlans.dueDay] != dueDay
+        if (changed) {
+            RecordAuditLog.write(
+                ctx, AuditEntity.FEE_PLAN, participantId, if (existing == null) AuditAction.CREATED else AuditAction.UPDATED, now, participantId,
+                "${formatTry(amountKurus)}, ayın $dueDay. günü",
+            )
+        }
+        val month = FeeMonth.of(today)
+        val current = FeeCharges.join(FeePeriods, JoinType.INNER, FeeCharges.periodId, FeePeriods.id)
+            .select(FeeCharges.id)
+            .where { (FeePeriods.orgId eq orgId) and (FeePeriods.month eq month) and (FeeCharges.participantId eq participantId) }
+            .singleOrNull()?.get(FeeCharges.id)
+        if (current == null) {
+            if (child[Participants.active] && start <= month) generate(s, orgId, month, setOf(participantId))
+        } else if (changed && start <= month) {
+            val paid = !FeePayments.selectAll().where { (FeePayments.chargeId eq current) and FeePayments.cancelledAt.isNull() }.empty()
+            if (!paid) {
+                val enrolled = child[Participants.createdAt].toLocalDateTime(TimeZone.of(Access.organizationTimezone(orgId))).date
+                FeeCharges.update({ FeeCharges.id eq current }) {
+                    it[FeeCharges.amountKurus] = amountKurus
+                    it[dueDate] = dueDateFor(month, dueDay, enrolled)
+                }
+            }
+        }
+    }
+
+    /** Çocukların aidat özeti: tutar, gün, ödenmemiş ay sayısı, gecikmiş borç sayısı ve kalan toplam. */
+    fun childFees(s: Services, orgId: UUID, participantIds: Collection<UUID>): Map<UUID, ChildFeeDto> {
+        if (participantIds.isEmpty()) return emptyMap()
+        val plans = FeePlans.selectAll().where { FeePlans.participantId inList participantIds }.associateBy { it[FeePlans.participantId] }
+        val charges = charges(s, orgId) { FeeCharges.participantId inList participantIds }.groupBy { it.participantId }
+        return participantIds.associateWith { id ->
+            val list = charges[id.toString()].orEmpty()
+            ChildFeeDto(
+                monthlyFeeKurus = plans[id]?.get(FeePlans.amountKurus),
+                dueDay = plans[id]?.get(FeePlans.dueDay),
+                unpaidMonths = list.count { it.month != null && it.status != FeeStatus.PAID },
+                overdueCount = list.count { it.status == FeeStatus.OVERDUE },
+                outstandingKurus = list.sumOf { it.remainingKurus },
+            )
+        }
+    }
+
+    fun addPayment(chargeId: UUID, amount: Long, paidOn: LocalDate, method: PaymentMethod?, note: String?, by: UUID, now: Instant): UUID {
         val paymentId = UUID.randomUUID()
         FeePayments.insert {
             it[id] = paymentId
@@ -311,7 +485,7 @@ object FeeLedger {
         return paymentId
     }
 
-    fun cancelPayment(paymentId: UUID, reason: String, by: UUID, now: kotlinx.datetime.Instant) {
+    fun cancelPayment(paymentId: UUID, reason: String, by: UUID, now: Instant) {
         FeePayments.update({ FeePayments.id eq paymentId }) {
             it[cancelledAt] = now
             it[cancelledBy] = by
@@ -355,6 +529,7 @@ object FeeLedger {
                 remainingKurus = (amount - paid).coerceAtLeast(0),
                 payments = list,
                 month = it[FeePeriods.month]?.let(FeeMonth::format),
+                overdueDays = overdueDays(status, it[FeeCharges.dueDate], today),
             )
         }
     }
@@ -399,42 +574,56 @@ object FeeLedger {
         note = plan?.get(FeePlans.note),
     )
 
-    /** Planı bu ayı kapsayan aktif çocuklar ve planları. */
-    private fun plansFor(orgId: UUID, month: LocalDate): List<ResultRow> =
+    /** Planı bu ayı kapsayan aktif (arşivlenmemiş, silinmemiş) çocuklar ve planları. */
+    private fun plansFor(orgId: UUID, month: LocalDate, only: Collection<UUID>? = null): List<ResultRow> =
         FeePlans.join(Participants, JoinType.INNER, FeePlans.participantId, Participants.id)
             .selectAll()
-            .where { (Participants.orgId eq orgId) and (Participants.active eq true) and (FeePlans.startMonth lessEq month) }
+            .where {
+                var op = (Participants.orgId eq orgId) and (Participants.active eq true) and Participants.deletedAt.isNull() and
+                    (FeePlans.startMonth lessEq month)
+                if (only != null) op = op and (Participants.id inList only)
+                op
+            }
             .toList()
 
     private fun monthPeriod(orgId: UUID, month: LocalDate): ResultRow? =
         FeePeriods.selectAll().where { (FeePeriods.orgId eq orgId) and (FeePeriods.month eq month) }.singleOrNull()
 
-    /** Ayın dönemini (yoksa) açar ve planı olup borcu yazılmamış çocuklara borç yazar. */
-    fun generate(s: Services, orgId: UUID, month: LocalDate) {
-        val plans = plansFor(orgId, month)
+    /**
+     * Ayın dönemini (yoksa) açar ve aidatı olup o ay borcu yazılmamış aktif çocuklara borç yazar; yazılan borç sayısını
+     * döner. Tekrar çağrılması güvenlidir: çocuk + ay tektir (dönem kurum + ay başına tek, borç dönem + çocuk başına tek);
+     * iki sunucu aynı anda çalışsa da çakışan satır yazılmaz ([insertIgnore]).
+     */
+    fun generate(s: Services, orgId: UUID, month: LocalDate, only: Collection<UUID>? = null): Int {
+        val plans = plansFor(orgId, month, only)
+        if (plans.isEmpty() && monthPeriod(orgId, month) == null) return 0
         val lastDay = month.plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
-        val periodId = monthPeriod(orgId, month)?.get(FeePeriods.id) ?: UUID.randomUUID().also { id ->
-            FeePeriods.insert {
-                it[FeePeriods.id] = id
-                it[FeePeriods.orgId] = orgId
-                it[name] = "${FeeMonth.title(month)} aidatı"
-                // Aylık dönemde tutar çocuktan çocuğa değişir; dönemin kendi tutarı yoktur.
-                it[amountKurus] = 0
-                it[dueDate] = lastDay
-                it[createdAt] = s.clock.now()
-                it[FeePeriods.month] = month
-            }
+        FeePeriods.insertIgnore {
+            it[FeePeriods.id] = UUID.randomUUID()
+            it[FeePeriods.orgId] = orgId
+            it[name] = "${FeeMonth.title(month)} aidatı"
+            // Aylık dönemde tutar çocuktan çocuğa değişir; dönemin kendi tutarı yoktur.
+            it[amountKurus] = 0
+            it[dueDate] = lastDay
+            it[createdAt] = s.clock.now()
+            it[FeePeriods.month] = month
         }
+        val periodId = monthPeriod(orgId, month)!![FeePeriods.id]
         val existing = FeeCharges.select(FeeCharges.participantId).where { FeeCharges.periodId eq periodId }
             .map { it[FeeCharges.participantId] }.toSet()
-        val missing = plans.filter { it[FeePlans.participantId] !in existing }
-        FeeCharges.batchInsert(missing) { plan ->
-            this[FeeCharges.id] = UUID.randomUUID()
-            this[FeeCharges.periodId] = periodId
-            this[FeeCharges.participantId] = plan[FeePlans.participantId]
-            this[FeeCharges.amountKurus] = plan[FeePlans.amountKurus]
-            this[FeeCharges.dueDate] = LocalDate(month.year, month.monthNumber, plan[FeePlans.dueDay])
+        val zone = TimeZone.of(Access.organizationTimezone(orgId))
+        var created = 0
+        plans.filter { it[FeePlans.participantId] !in existing }.forEach { plan ->
+            val enrolled = plan[Participants.createdAt].toLocalDateTime(zone).date
+            created += FeeCharges.insertIgnore {
+                it[FeeCharges.id] = UUID.randomUUID()
+                it[FeeCharges.periodId] = periodId
+                it[FeeCharges.participantId] = plan[FeePlans.participantId]
+                it[FeeCharges.amountKurus] = plan[FeePlans.amountKurus]
+                it[FeeCharges.dueDate] = dueDateFor(month, plan[FeePlans.dueDay], enrolled)
+            }.insertedCount
         }
+        return created
     }
 
     fun monthSummary(s: Services, orgId: UUID, month: LocalDate): FeeMonthSummaryDto {

@@ -112,7 +112,7 @@ fun OwnFeesScreen(container: AppContainer, access: Access, onBack: () -> Unit) {
                         style = MaterialTheme.typography.headlineLarge.copy(fontSize = 30.sp, lineHeight = 34.sp, fontWeight = FontWeight.ExtraBold),
                         color = LocalSekerBulut.current.ink,
                     )
-                    Badge("${charge.periodName} · ${charge.status.title}", charge.status.badgeKind())
+                    Badge("${charge.periodName} · ${charge.statusText()}", charge.status.badgeKind())
                 }
             }
         },
@@ -176,7 +176,7 @@ private fun ChargeTile(charge: FeeChargeDto, access: Access) {
         end = {
             Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(Format.money(charge.amountKurus), style = MaterialTheme.typography.titleSmall, color = t.ink)
-                Badge(charge.status.title, charge.status.badgeKind())
+                Badge(charge.statusText(), charge.status.badgeKind())
             }
         },
     )

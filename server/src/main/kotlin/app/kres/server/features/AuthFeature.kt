@@ -200,6 +200,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 guardians = guardians,
                 emergencyContacts = if (showPhone) HealthCard.emergencyContacts(id) else emptyList(),
                 endedGuardians = ended,
+                fee = if (FeeLedger.canSeeFees(context)) FeeLedger.childFees(s, user.orgId, listOf(id))[id] else null,
             )
         }
     }
@@ -219,6 +220,7 @@ fun ApiRegistry.authFeature(s: Services) {
             Triple(g.relation.trim(), phone, g.name?.trim()?.ifBlank { null })
         }
         ensure(guardians.map { it.second }.toSet().size == guardians.size) { "Aynı numara iki kez yazılmış" }
+        val fee = FeeLedger.requestedPlan(context, req.monthlyFeeKurus, req.feeDueDay)
         val (dto, invites) = dbQuery {
             Access.requireStaffGroup(context, parseUuid(req.groupId, "groupId"))
             val id = UUID.randomUUID()
@@ -233,6 +235,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 it[active] = true
                 it[createdAt] = s.clock.now()
             }
+            fee?.let { (amount, day) -> FeeLedger.savePlan(s, context, Participants.selectAll().where { Participants.id eq id }.single(), amount, day) }
             val invites = guardians.map { (relation, phone, name) ->
                 GuardianInvites.addGuardian(s, user.orgId, id, relation, phone, name, createdBy = user.userId)
             }
@@ -320,6 +323,7 @@ fun ApiRegistry.authFeature(s: Services) {
         val id = pathId("participantId")
         val req = body
         ensure(req.firstName.isNotBlank() && req.lastName.isNotBlank()) { "Ad ve soyad gerekli" }
+        val fee = FeeLedger.requestedPlan(context, req.monthlyFeeKurus, req.feeDueDay)
         dbQuery {
             val current = Access.requireParticipant(context, id)
             val groupId = parseUuid(req.groupId, "groupId")
@@ -348,6 +352,7 @@ fun ApiRegistry.authFeature(s: Services) {
                 if (health || req.notes != null) it[notes] = req.notes?.trim()?.ifBlank { null }
                 it[active] = req.active
             }
+            fee?.let { (amount, day) -> FeeLedger.savePlan(s, context, Participants.selectAll().where { Participants.id eq id }.single(), amount, day) }
             participantDtos(Participants.selectAll().where { Participants.id eq id }.toList(), s.storage, context).single()
         }
     }

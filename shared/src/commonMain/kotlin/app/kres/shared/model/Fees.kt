@@ -7,8 +7,8 @@ import kotlinx.serialization.Serializable
 /*
  * Aidat TAKİBİ (tahsilat entegrasyonu yok: para uygulama dışında alınır, burada kaydedilir).
  *
- *  - Plan: her çocuk için aylık tutar ve ayın ödeme günü (1-28).
- *  - Aylık kayıt: ay "oluşturulunca" planı süren her çocuğa o ayın borcu yazılır ([FeeChargeDto], month dolu).
+ *  - Plan: her çocuk için aylık tutar ve ayın ödeme günü (1-31; ayda o gün yoksa ayın son günü). Çocuk kaydında girilir.
+ *  - Aylık kayıt: sunucu her ay, aidatı olan her aktif çocuğa o ayın borcunu kendisi yazar ([FeeChargeDto], month dolu).
  *  - Ödeme: tarih, yöntem (nakit / havale / kart), not; kısmi ödeme olur, durum ödemelerden hesaplanır.
  *  - Gecikenlere "Hatırlat" (uygulama bildirimi), muhasebe için aylık özet.
  *
@@ -54,7 +54,7 @@ data class FeePlanDto(
     val groupName: String,
     /** Plan yoksa boş. */
     val amountKurus: Long? = null,
-    /** Ayın kaçında ödenir (1-28). */
+    /** Ayın kaçında ödenir (1-31; ayda o gün yoksa ayın son günü). */
     val dueDay: Int? = null,
     /** Plan hangi aydan başlar (YYYY-AA). */
     val startMonth: String? = null,
@@ -68,6 +68,27 @@ data class SaveFeePlanRequest(
     /** YYYY-AA; verilmezse içinde bulunulan ay. */
     val startMonth: String? = null,
     val note: String? = null,
+)
+
+/**
+ * Çocuğun aidat özeti (personel, aidat izniyle): aylık tutar, ödeme günü ve borç durumu.
+ * [unpaidMonths]: tamamı ödenmemiş aylık aidat sayısı; [outstandingKurus]: bütün borçlarda kalan toplam.
+ */
+@Serializable
+data class ChildFeeDto(
+    val monthlyFeeKurus: Long? = null,
+    val dueDay: Int? = null,
+    val unpaidMonths: Int = 0,
+    val overdueCount: Int = 0,
+    val outstandingKurus: Long = 0,
+)
+
+/** "Hepsine hatırlat" sonucu: kaç veliye mesaj gitti, kaç borç kapsandı, kaçı yakın zamanda hatırlatıldığı için atlandı. */
+@Serializable
+data class RemindUnpaidResponse(
+    val messages: Int,
+    val charges: Int,
+    val skippedRecent: Int = 0,
 )
 
 /** Bir ayın muhasebe özeti. */

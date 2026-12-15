@@ -100,6 +100,8 @@ data class GuardianChildDto(
     val relation: String,
     val photoUrl: String? = null,
     val active: Boolean = true,
+    /** Aidat özeti: yalnızca veli ayrıntısında, aidat izni olan personele dolu. */
+    val fee: ChildFeeDto? = null,
 )
 
 @Serializable
@@ -129,6 +131,8 @@ data class ParticipantDetailDto(
     val emergencyContacts: List<EmergencyContactDto> = emptyList(),
     /** Çocuktan ayrılmış veliler (yalnızca müdüre); yeniden bağlanabilir. */
     val endedGuardians: List<EndedGuardianLinkDto> = emptyList(),
+    /** Aidat özeti: yalnızca aidat izni olan personele (ve aidat modülü açıksa) dolu. */
+    val fee: ChildFeeDto? = null,
 )
 
 /** Çocuktan ayrılmış veli bağlantısı: kim, ne zaman, neden ayırdı. */
@@ -384,6 +388,9 @@ data class CreateParticipantRequest(
     val notes: String? = null,
     /** Kayıtla birlikte eklenen veliler: her birine davet açılır, link SMS ile kendiliğinden gider. */
     val guardians: List<NewGuardianRequest> = emptyList(),
+    /** Aylık aidat (kuruş) ve ödeme günü (1-31); ikisi birlikte verilir, aidat izni gerekir. */
+    val monthlyFeeKurus: Long? = null,
+    val feeDueDay: Int? = null,
 )
 
 // ---------- Yoklama ----------
@@ -938,6 +945,8 @@ data class FeeChargeDto(
     val payments: List<FeePaymentDto> = emptyList(),
     /** Aylık plandan üretildiyse ay (YYYY-AA); tek seferlik dönemde boş. */
     val month: String? = null,
+    /** Ödenmemişse son ödeme gününden bu yana geçen gün (kurumun saat dilimiyle); değilse 0. */
+    val overdueDays: Int = 0,
 )
 
 /** Eski "ödendi / ödenmedi" işareti: ödendi kalan tutarı tek ödeme olarak yazar, ödenmedi ödemeleri siler. */

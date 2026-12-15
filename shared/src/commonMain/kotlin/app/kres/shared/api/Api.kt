@@ -410,7 +410,11 @@ object Api {
     val createFeePeriod = send<CreateFeePeriodRequest, FeePeriodDto>(HttpVerb.POST, "/api/fees/periods", "Aidat", "Dönem aç; tüm aktif çocuklara borç yazılır", permission = Permission.FEES, feature = FEES)
     val feeCharges = get<List<FeeChargeDto>>(
         "/api/fees/charges", "Aidat", "Borçlar", permission = Permission.FEES, feature = FEES,
-        query = listOf(QueryParam("periodId"), QueryParam("status", description = "PAID, UNPAID veya OVERDUE")),
+        query = listOf(
+            QueryParam("periodId"), QueryParam("status", description = "PAID, UNPAID veya OVERDUE"),
+            QueryParam("month", description = "YYYY-AA: o ayın aylık aidatları ve son ödeme günü o aya düşen tek seferlik borçlar"),
+            QueryParam("participantId", description = "Bir çocuğun bütün borçları (aidat geçmişi)"),
+        ),
     )
     val setPayment = send<SetPaymentRequest, FeeChargeDto>(
         HttpVerb.POST, "/api/fees/charges/{chargeId}/payment", "Aidat", "Eski: ödendi / ödenmedi işaretle (yerine ödeme kaydı kullanın)",
@@ -421,8 +425,12 @@ object Api {
     val feePlans = get<List<FeePlanDto>>("/api/fees/plans", "Aidat", "Aktif çocukların aylık planları", permission = Permission.FEES, feature = FEES)
     val saveFeePlan = send<SaveFeePlanRequest, FeePlanDto>(HttpVerb.PUT, "/api/participants/{participantId}/fee-plan", "Aidat", "Aylık plan: tutar ve ödeme günü", permission = Permission.FEES, feature = FEES)
     val endFeePlan = delete("/api/participants/{participantId}/fee-plan", "Aidat", "Planı kaldır (yazılmış borçlar kalır)", permission = Permission.FEES, feature = FEES)
-    val feeMonth = get<FeeMonthSummaryDto>("/api/fees/months/{month}", "Aidat", "Ayın muhasebe özeti (YYYY-AA)", permission = Permission.FEES, feature = FEES)
-    val generateFeeMonth = send<OkResponse, FeeMonthSummaryDto>(HttpVerb.POST, "/api/fees/months/{month}/generate", "Aidat", "Ayı oluştur: planı süren her çocuğa o ayın borcunu yaz (tekrar çağrılabilir)", permission = Permission.FEES, feature = FEES)
+    val feeMonth = get<FeeMonthSummaryDto>("/api/fees/months/{month}", "Aidat", "Ayın muhasebe özeti (YYYY-AA); aylık borçları sunucu kendisi yazar", permission = Permission.FEES, feature = FEES)
+    val remindUnpaid = send<OkResponse, RemindUnpaidResponse>(
+        HttpVerb.POST, "/api/fees/months/{month}/reminders", "Aidat",
+        "Hepsine hatırlat: ayın ödenmemiş borçları için her veliye kişisel tek mesaj (aynı borç 24 saatte bir kez)",
+        permission = Permission.FEES, feature = FEES, rateLimit = RateLimit.BULK,
+    )
     val feeTemplates = get<List<MessageTemplateDto>>("/api/fees/templates", "Aidat", "Hazır hatırlatma şablonları", permission = Permission.FEES, feature = FEES)
     val sendFeeReminder = send<SendFeeReminderRequest, SendFeeReminderResponse>(HttpVerb.POST, "/api/fees/reminders", "Aidat", "Toplu ya da kişiye özel hatırlatma", permission = Permission.FEES, feature = FEES, rateLimit = RateLimit.BULK)
     val participantFees = get<List<FeeChargeDto>>("/api/participants/{participantId}/fees", "Aidat", "Velinin kendi çocuğunun aidat durumu", setOf(GUARDIAN), feature = FEES)
@@ -473,7 +481,7 @@ object Api {
         polls, createPoll, deletePoll, vote, pollVoters,
         threads, openThread, threadMessages, sendMessage,
         feePeriods, createFeePeriod, feeCharges, setPayment, feeTemplates, sendFeeReminder, participantFees,
-        recordPayment, cancelPayment, feePlans, saveFeePlan, endFeePlan, feeMonth, generateFeeMonth,
+        recordPayment, cancelPayment, feePlans, saveFeePlan, endFeePlan, feeMonth, remindUnpaid,
         participantDevelopment, saveDevelopment, deleteDevelopment,
         attendanceReport, feeReport, developmentReport,
         notifications, markNotificationsRead, notificationSummary, deleteNotification, clearNotifications,

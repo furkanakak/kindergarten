@@ -80,6 +80,12 @@ data class UpdateParticipantRequest(
     val allergies: String? = null,
     val notes: String? = null,
     val active: Boolean = true,
+    /**
+     * Aylık aidat (kuruş) ve ödeme günü (1-31): ikisi birlikte verilir, aidat izni gerekir. Verilmezse aidat değişmez;
+     * kaldırmak için `DELETE /api/participants/{id}/fee-plan`.
+     */
+    val monthlyFeeKurus: Long? = null,
+    val feeDueDay: Int? = null,
 )
 
 // ---------- Personel ve izin yönetimi (Kurum Paneli, yalnızca yönetici) ----------

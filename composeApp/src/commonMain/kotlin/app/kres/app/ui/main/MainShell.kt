@@ -96,7 +96,7 @@ import app.kres.app.ui.today.ChildReportScreen
 import app.kres.app.ui.today.StaffTodayScreen
 import app.kres.app.ui.consent.ConsentScreen
 import app.kres.app.ui.feed.FeedScreen
-import app.kres.app.ui.fees.FeeChargesScreen
+import app.kres.app.ui.fees.ChildFeesScreen
 import app.kres.app.ui.fees.FeesAdminScreen
 import app.kres.app.ui.fees.OwnFeesScreen
 import app.kres.app.ui.health.ChildMedicationsScreen
@@ -195,9 +195,7 @@ fun MainShell(container: AppContainer, access: Access) {
             composable<ChildAttendanceRoute> { ChildAttendanceScreen(container, access, onBack = back) }
             composable<ChildReportRoute> { ChildReportScreen(container, access, onBack = back, onOpenMealList = { navController.navigate(MealListRoute) }) }
             composable<ChildPickupRoute> { ChildPickupScreen(container, access, onBack = back) }
-            composable<FeesAdminRoute> {
-                FeesAdminScreen(container, onBack = back, onOpenPeriod = { navController.navigate(FeeChargesRoute(it.id, it.name)) })
-            }
+            composable<FeesAdminRoute> { FeesAdminScreen(container, onBack = back, today = access.today()) }
             composable<FeedRoute> { FeedScreen(container, access, onOpenMedia = openMedia) }
             composable<AnnouncementsRoute> { AnnouncementsScreen(container, access, onBack = back) }
             composable<EventsRoute> { entry -> CalendarScreen(container, access, entry.toRoute<EventsRoute>().eventId, onBack = back) }
@@ -267,9 +265,9 @@ fun MainShell(container: AppContainer, access: Access) {
             }
             composable<MealListRoute> { MealListScreen(container, access, onBack = back) }
             composable<MediaViewerRoute> { entry -> MediaViewerScreen(entry.toRoute(), onBack = back) }
-            composable<FeeChargesRoute> { entry ->
-                val route = entry.toRoute<FeeChargesRoute>()
-                FeeChargesScreen(container, route.periodId, route.periodName, onBack = back)
+            composable<ChildFeesRoute> { entry ->
+                val route = entry.toRoute<ChildFeesRoute>()
+                ChildFeesScreen(container, route.participantId, route.name, onBack = back)
             }
         }
     }

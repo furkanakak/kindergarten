@@ -278,6 +278,34 @@ object AppText {
     val feesVeliyeHatirlatmaGonderildi = TextKey("fees.veliye_hatirlatma_gonderildi", "{0} veliye hatırlatma gönderildi")
     val feesYeniAidatDonemi = TextKey("fees.yeni_aidat_donemi", "Yeni aidat dönemi")
     val feesYerTutucularVeliCocukDonem = TextKey("fees.yer_tutucular_veli_cocuk_donem_tutar", "Yer tutucular: {veli} {cocuk} {donem} {tutar} {sonOdeme}")
+    val feesOncekiAy = TextKey("fees.onceki_ay", "Önceki ay")
+    val feesSonrakiAy = TextKey("fees.sonraki_ay", "Sonraki ay")
+    val feesHepsineHatirlat = TextKey("fees.hepsine_hatirlat", "Hepsine hatırlat")
+    val feesHatirlatmaSonucu = TextKey("fees.hatirlatma_sonucu", "{0} veliye hatırlatma gönderildi ({1} borç)")
+    val feesHatirlatmaAtlandi = TextKey("fees.hatirlatma_atlandi", "{0} borç son 24 saatte hatırlatıldığı için atlandı")
+    val feesHatirlatilacakYok = TextKey("fees.hatirlatilacak_yok", "Hatırlatılacak ödenmemiş aidat yok")
+    val feesGunGecikti = TextKey("fees.gun_gecikti", "{0} gün gecikti")
+    val feesBekliyor = TextKey("fees.bekliyor", "Bekliyor")
+    val feesBeklenen = TextKey("fees.beklenen", "Beklenen")
+    val feesTahsilEdilen = TextKey("fees.tahsil_edilen", "Tahsil edilen")
+    val feesKalan = TextKey("fees.kalan", "Kalan")
+    val feesBuAyAidatYok = TextKey("fees.bu_ay_aidat_yok", "Bu ay için aidat kaydı yok")
+    val feesTekSeferlikBorc = TextKey("fees.tek_seferlik_borc", "Tek seferlik borç")
+    val feesTekSeferlikAciklama = TextKey("fees.tek_seferlik_aciklama", "Tek seferlik borç (ör. kayıt ücreti) bütün aktif çocuklara bu tutarda yazılır. Aylık aidatları sunucu her ay kendisi yazar.")
+    val feesTekSeferlikYazildi = TextKey("fees.tek_seferlik_yazildi", "Tek seferlik borç yazıldı")
+    val feesAidatGecmisi = TextKey("fees.aidat_gecmisi", "Aidat geçmişi")
+    val feesAylikAidat = TextKey("fees.aylik_aidat", "Aylık aidat")
+    val feesOdemeGunu = TextKey("fees.odeme_gunu", "Ödeme günü")
+    val feesHerAyinGunu = TextKey("fees.her_ayin_gunu", "Her ayın {0}. günü")
+    val feesOdenmemisAy = TextKey("fees.odenmemis_ay", "Ödenmemiş ay")
+    val feesToplamBorc = TextKey("fees.toplam_borc", "Toplam borç")
+    val feesAidatGirilmemis = TextKey("fees.aidat_girilmemis", "Aylık aidat girilmemiş")
+    val feesAidatiDuzenle = TextKey("fees.aidati_duzenle", "Aidatı düzenle")
+    val feesOdemeGunuAciklama = TextKey("fees.odeme_gunu_aciklama", "Ödeme günü 1-31 arasıdır; ayda o gün yoksa ayın son günü geçerlidir. Değişiklik gelecek aylara ve bu ayın henüz ödeme almamış aidatına uygulanır.")
+    val feesAidatKaydedildi = TextKey("fees.aidat_kaydedildi", "Aidat kaydedildi")
+    val feesBorcOzeti = TextKey("fees.borc_ozeti", "{0} ay ödenmedi · {1}")
+    val feesBorcuYok = TextKey("fees.borcu_yok", "Borcu yok")
+    val feesGecersizGun = TextKey("fees.gecersiz_gun", "1-31 arasında bir gün yazın")
 
     // ---- health ----
     val healthAciklamaIstegeBagli = TextKey("health.aciklama_istege_bagli", "Açıklama (isteğe bağlı)")
@@ -750,6 +778,34 @@ object AppText {
             authPersonelGirisAciklama,
             feesGecmis,
             feesOdemelerOkuldaYapilir,
+            feesOncekiAy,
+            feesSonrakiAy,
+            feesHepsineHatirlat,
+            feesHatirlatmaSonucu,
+            feesHatirlatmaAtlandi,
+            feesHatirlatilacakYok,
+            feesGunGecikti,
+            feesBekliyor,
+            feesBeklenen,
+            feesTahsilEdilen,
+            feesKalan,
+            feesBuAyAidatYok,
+            feesTekSeferlikBorc,
+            feesTekSeferlikAciklama,
+            feesTekSeferlikYazildi,
+            feesAidatGecmisi,
+            feesAylikAidat,
+            feesOdemeGunu,
+            feesHerAyinGunu,
+            feesOdenmemisAy,
+            feesToplamBorc,
+            feesAidatGirilmemis,
+            feesAidatiDuzenle,
+            feesOdemeGunuAciklama,
+            feesAidatKaydedildi,
+            feesBorcOzeti,
+            feesBorcuYok,
+            feesGecersizGun,
             designGecersizDeger,
             calendarGunKisaltmalari,
             calendarTarih,

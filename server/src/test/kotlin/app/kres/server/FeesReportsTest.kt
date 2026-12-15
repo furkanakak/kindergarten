@@ -1,5 +1,6 @@
 package app.kres.server
 
+import app.kres.server.features.FeeMonth
 import kotlinx.datetime.*
 import kotlinx.serialization.json.*
 import kotlin.test.*
@@ -17,33 +18,30 @@ class FeesReportsTest {
     private fun month(date: LocalDate) = "${date.year}-${date.monthNumber.toString().padStart(2, '0')}"
 
     @Test
-    fun `plan, ay olusturma, kismi odeme ve aylik ozet`() = TestServer.run {
+    fun `aidat degisikligi bu ayin odenmemis borcuna uygulanir, kismi odeme ve aylik ozet`() = TestServer.run {
         val muhasebe = login("muhasebe@papatya.test")
-        // Diğer testlerin eklediği çocukların planı olmayabilir; yalnızca planlılar sayılır.
-        val plans = json(get("/api/fees/plans", muhasebe)).arr.filter { it.optStr("amountKurus") != null }
-        assertTrue(plans.isNotEmpty())
-        val child = plans.first().str("participantId")
+        val thisMonth = month(today)
+        // Bu ayın hiç ödeme almamış bir borcu olan çocuk (borçları sunucu kendisi yazdı; "ayı oluştur" yok).
+        val current = json(get("/api/fees/charges?month=$thisMonth", muhasebe)).arr
+            .first { it.optStr("month") == thisMonth && it.long("paidKurus") == 0L && it.jsonObject.getValue("payments").arr.isEmpty() }
+        val child = current.str("participantId")
+        assertEquals(404, send("POST", "/api/fees/months/$thisMonth/generate", muhasebe, "{}").status.value)
 
-        assertEquals(400, send("PUT", "/api/participants/$child/fee-plan", muhasebe, """{"amountKurus":1000000,"dueDay":31}""").status.value)
-        val plan = json(send("PUT", "/api/participants/$child/fee-plan", muhasebe, """{"amountKurus":1000000,"dueDay":7,"note":"Kardeş indirimi"}"""))
-        assertEquals("7", plan.str("dueDay"))
+        assertEquals(400, send("PUT", "/api/participants/$child/fee-plan", muhasebe, """{"amountKurus":1000000,"dueDay":32}""").status.value)
+        assertEquals(400, send("PUT", "/api/participants/$child/fee-plan", muhasebe, """{"amountKurus":0,"dueDay":5}""").status.value)
+        // 31: ayda o gün yoksa ayın son günü.
+        val plan = json(send("PUT", "/api/participants/$child/fee-plan", muhasebe, """{"amountKurus":1000000,"dueDay":31,"note":"Kardeş indirimi"}"""))
+        assertEquals("31", plan.str("dueDay"))
+        val lastDay = FeeMonth.of(today).plus(DatePeriod(months = 1)).minus(DatePeriod(days = 1))
 
-        // Gelecek ay: önce oluşturulmamış, sonra her plana bir borç; ikinci çağrı yeni borç yazmaz.
-        val next = month(today.plus(DatePeriod(months = 1)))
-        val before = json(get("/api/fees/months/$next", muhasebe))
-        assertEquals("false", before.str("generated"))
-        assertEquals(plans.size, before.int("missingCharges"))
-        val generated = json(send("POST", "/api/fees/months/$next/generate", muhasebe, "{}"))
-        assertEquals(plans.size, generated.int("chargeCount"))
-        assertEquals(0, generated.int("missingCharges"))
-        assertEquals(plans.size, json(send("POST", "/api/fees/months/$next/generate", muhasebe, "{}")).int("chargeCount"))
-        assertEquals(400, send("POST", "/api/fees/months/${month(today.plus(DatePeriod(months = 6)))}/generate", muhasebe, "{}").status.value)
-        assertEquals(400, get("/api/fees/months/2027-13", muhasebe).status.value)
-
-        val charge = json(get("/api/fees/charges?periodId=${generated.str("periodId")}", muhasebe)).arr.first { it.str("participantId") == child }
+        // Ödeme almamış bu ayın borcu yeni tutar ve güne çekilir (değişiklik ileriki aylara ve bu aya uygulanır).
+        val charge = json(get("/api/fees/charges?month=$thisMonth&participantId=$child", muhasebe)).arr.single { it.optStr("month") == thisMonth }
+        assertEquals(current.str("id"), charge.str("id"))
         assertEquals(1_000_000, charge.long("amountKurus"))
-        assertEquals("${next}-07", charge.str("dueDate"))
+        assertEquals(lastDay.toString(), charge.str("dueDate"))
         assertEquals("UNPAID", charge.str("status"))
+        assertEquals(0, charge.int("overdueDays"))
+        assertEquals(400, get("/api/fees/months/2027-13", muhasebe).status.value)
 
         // Kısmi ödeme: durum değişmez, kalan düşer; fazlası reddedilir; kalan ödenince "ödendi".
         val partial = json(send("POST", "/api/fees/charges/${charge.str("id")}/payments", muhasebe,
@@ -78,7 +76,7 @@ class FeesReportsTest {
         val audit = json(get("/api/audit?entity=FEE_PAYMENT", admin)).arr
         assertTrue(audit.any { it.str("entityId") == cash && it.str("action") == "CANCELLED" && it.str("detail").endsWith(": Yanlış tutar girildi") })
         assertEquals(403, get("/api/audit", muhasebe).status.value)
-        val after = json(get("/api/fees/charges?periodId=${generated.str("periodId")}", muhasebe)).arr.first { it.str("id") == charge.str("id") }
+        val after = json(get("/api/fees/charges?participantId=$child", muhasebe)).arr.first { it.str("id") == charge.str("id") }
         assertEquals(400_000, after.long("remainingKurus"))
 
         // Eski uç nokta: "ödendi" kalanı tek ödeme yazar, "ödenmedi" ödemeleri iptal eder.
@@ -86,10 +84,19 @@ class FeesReportsTest {
         val unpaid = json(send("POST", "/api/fees/charges/${charge.str("id")}/payment", muhasebe, """{"paid":false}"""))
         assertEquals(0, unpaid.long("paidKurus"))
 
+        // Ödeme almış borç, aidat değişince eski tutarında kalır (değişiklik geriye işlemez).
+        assertEquals("PAID", json(send("POST", "/api/fees/charges/${charge.str("id")}/payment", muhasebe, """{"paid":true}""")).str("status"))
+        json(send("PUT", "/api/participants/$child/fee-plan", muhasebe, """{"amountKurus":1100000,"dueDay":3}"""))
+        val kept = json(get("/api/fees/charges?participantId=$child", muhasebe)).arr.single { it.str("id") == charge.str("id") }
+        assertEquals(1_000_000, kept.long("amountKurus"))
+        assertEquals(lastDay.toString(), kept.str("dueDate"))
+        val admin2 = login("mudur@papatya.test")
+        assertTrue(json(get("/api/audit?entity=FEE_PLAN&participantId=$child", admin2)).arr.any { it.str("action") == "UPDATED" })
+
         // Plan kaldırılır; yazılmış borç kalır.
         assertEquals(200, send("DELETE", "/api/participants/$child/fee-plan", muhasebe, "").status.value)
         assertNull(json(get("/api/fees/plans", muhasebe)).arr.first { it.str("participantId") == child }.optStr("amountKurus"))
-        assertTrue(json(get("/api/fees/charges?periodId=${generated.str("periodId")}", muhasebe)).arr.any { it.str("id") == charge.str("id") })
+        assertTrue(json(get("/api/fees/charges?participantId=$child", muhasebe)).arr.any { it.str("id") == charge.str("id") })
     }
 
     @Test
