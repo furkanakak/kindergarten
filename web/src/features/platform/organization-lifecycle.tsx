@@ -32,7 +32,7 @@ export function OrganizationLifecycleCard({ organization: o }: { organization: P
             <Detail label="Kapatıldı">{o.closedAt ? formatDateTime(o.closedAt, PLATFORM_TIME_ZONE) : "—"}</Detail>
             <Detail label="Neden">{o.closedReason ?? "—"}</Detail>
             <Detail label="Kalıcı silinecek">
-              {o.deletionDueAt ? <span className="text-[var(--danger)]">{formatDateTime(o.deletionDueAt, PLATFORM_TIME_ZONE)}</span> : "—"}
+              {o.deletionDueAt ? <span className="text-[var(--danger-ink)]">{formatDateTime(o.deletionDueAt, PLATFORM_TIME_ZONE)}</span> : "—"}
             </Detail>
           </dl>
         ) : (
@@ -129,7 +129,7 @@ function DeleteNow({ organization: o }: { organization: PlatformOrganizationDto 
         remove.mutate();
       }}
     >
-      <p style={{ color: "var(--danger)" }}>
+      <p style={{ color: "var(--danger-ink)" }}>
         Bu işlem <strong>geri alınamaz</strong>. Kurumun bütün kayıtları, fotoğrafları ve videoları silinir; faturalar yasal saklama için kalır. Onaylamak için kurumun adını
         aynen yazın: <strong>{o.name}</strong>
       </p>

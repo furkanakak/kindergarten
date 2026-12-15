@@ -14,7 +14,8 @@ import { platformRoleLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { ErrorNotice, Loading } from "@/components/ui/feedback";
 import { Icon, type IconName } from "@/components/ui/icon";
-import { SekerBulutRoot } from "@/components/ui/root";
+import { ThemeControl } from "@/features/landing/theme-control";
+import { PlatformRoot } from "./platform-root";
 
 /** Platform ekibinin tarihleri (deneme bitişi, fatura vadesi) bu saat diliminde gösterilir; sunucu da aynısını kullanır. */
 export const PLATFORM_TIME_ZONE = "Europe/Istanbul";
@@ -58,17 +59,17 @@ export function PlatformShell({ children }: { children: ReactNode }) {
 
   if (me.isPending)
     return (
-      <SekerBulutRoot>
+      <PlatformRoot>
         <Loading label="Platform Yönetimi açılıyor…" />
-      </SekerBulutRoot>
+      </PlatformRoot>
     );
   if (me.isError) {
     return (
-      <SekerBulutRoot>
+      <PlatformRoot>
         <main className="sb-main nonav">
           <ErrorNotice error={me.error} onRetry={() => me.refetch()} />
         </main>
-      </SekerBulutRoot>
+      </PlatformRoot>
     );
   }
   const user = me.data;
@@ -78,7 +79,7 @@ export function PlatformShell({ children }: { children: ReactNode }) {
 
   return (
     <PlatformSessionContext.Provider value={session}>
-      <SekerBulutRoot>
+      <PlatformRoot>
         <div className="sb-shell">
           {/* Geniş ekran: soldaki cam ray (uygulamadaki .sb-rail ile aynı). */}
           <nav aria-label="Platform menüsü" className="sb-rail">
@@ -118,12 +119,12 @@ export function PlatformShell({ children }: { children: ReactNode }) {
             {children}
           </main>
         </div>
-      </SekerBulutRoot>
+      </PlatformRoot>
     </PlatformSessionContext.Provider>
   );
 }
 
-/** Oturumdaki platform çalışanı ve çıkış. */
+/** Oturumdaki platform çalışanı, tema seçimi (Sistem / Açık / Koyu; tanıtım sitesiyle ortak tercih) ve çıkış. */
 function UserCard({ user, fill }: { user: PlatformUserDto; fill?: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -143,6 +144,7 @@ function UserCard({ user, fill }: { user: PlatformUserDto; fill?: boolean }) {
         <b>{user.displayName}</b>
         <small>{platformRoleLabel[user.role]}</small>
       </span>
+      <ThemeControl base="sb-theme" className={fill ? "" : "sb-theme-c"} />
       <Button variant="neutral" size={fill ? "md" : "sm"} fill={fill} icon="out" busy={busy} onClick={signOut}>
         Çıkış
       </Button>

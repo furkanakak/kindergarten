@@ -34,10 +34,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: tanıtım sitesinin tema betiği <html>'e data-lp-theme yazar (React çizmeden önce).
+    // suppressHydrationWarning: sitenin tema betiği <html>'e data-lp-theme yazar (React çizmeden önce).
     <html lang="tr" className={`${sans.variable} ${heading.variable}`} suppressHydrationWarning>
       <head>
-        {/* Tanıtım sitesinin teması boyamadan önce uygulanır (koyu temada parlama olmaz). Yalnızca landing.css okur. */}
+        {/* Tema boyamadan önce uygulanır (koyu temada parlama olmaz). Tanıtım sitesi ve Platform Yönetimi okur. */}
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
       <body className="min-h-screen font-sans">

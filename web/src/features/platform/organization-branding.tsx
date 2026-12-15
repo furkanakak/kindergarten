@@ -122,7 +122,7 @@ function BrandingEditor(props: { organizationId: string; branding: BrandingDto; 
               )}
             </div>
           )}
-          {logoError && <p className="text-[var(--danger)]" style={{ fontWeight: 700 }}>{logoError}</p>}
+          {logoError && <p className="text-[var(--danger-ink)]" style={{ fontWeight: 700 }}>{logoError}</p>}
           {logo.error && <ErrorNotice error={logo.error} />}
         </div>
       </div>

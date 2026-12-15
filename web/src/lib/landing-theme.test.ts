@@ -1,6 +1,16 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { THEME_ATTRIBUTE, THEME_STORAGE_KEY, parseChoice, readChoice, resolveTheme, setChoice, themeScript } from "./landing-theme";
+import {
+  THEME_ATTRIBUTE,
+  THEME_STORAGE_KEY,
+  parseChoice,
+  readChoice,
+  readResolved,
+  resolveTheme,
+  setChoice,
+  subscribeResolved,
+  themeScript,
+} from "./landing-theme";
 
 /** Sistem temasını taklit eder; `change` dinleyicileri elle tetiklenir. */
 function fakeSystem(dark: boolean) {
@@ -8,6 +18,7 @@ function fakeSystem(dark: boolean) {
   const mql = {
     matches: dark,
     addEventListener: (_: string, fn: () => void) => listeners.push(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.splice(listeners.indexOf(fn), 1),
   };
   vi.stubGlobal("matchMedia", vi.fn(() => mql));
   window.matchMedia = globalThis.matchMedia;
@@ -52,6 +63,30 @@ describe("tema seçimi", () => {
     setChoice("system");
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBeNull();
     expect(current()).toBe("light");
+  });
+});
+
+describe("geçerli tema (Platform Yönetimi paneli)", () => {
+  it("seçim ve sistem temasından hesaplanır", () => {
+    const system = fakeSystem(false);
+    expect(readResolved()).toBe("light");
+    system.set(true);
+    expect(readResolved()).toBe("dark");
+    setChoice("light");
+    expect(readResolved()).toBe("light");
+  });
+
+  it("seçim ve sistem teması değişince haber verir; abonelik bırakılınca vermez", () => {
+    const system = fakeSystem(false);
+    const onChange = vi.fn();
+    const unsubscribe = subscribeResolved(onChange);
+    setChoice("dark");
+    system.set(true);
+    expect(onChange).toHaveBeenCalledTimes(2);
+    unsubscribe();
+    setChoice("light");
+    system.set(false);
+    expect(onChange).toHaveBeenCalledTimes(2);
   });
 });
 

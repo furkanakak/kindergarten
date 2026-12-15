@@ -7,7 +7,7 @@
 #sb-app{
   --bg:#FFF4F8;--surface:#FFFFFF;--surface2:#FFE9F1;--ink:#3B2D52;--muted:#76688C;--line:#F2D9E4;
   --c1:#4FCFAE;--c2:#FFC54D;--c3:#A68BFF;--c4:#5DBBFF;--c5:#FF8A65;--danger:#E0434D;--ok:#1FA67A;
-  --on-brand:var(--brand-contrast,#fff);--ease:cubic-bezier(.34,1.56,.64,1);
+  --on-brand:var(--brand-contrast,#fff);--danger-ink:var(--danger);--ease:cubic-bezier(.34,1.56,.64,1);
   --fh:var(--font-heading-family),'Baloo 2',Nunito,sans-serif;--fb:var(--font-sans-family),Nunito,system-ui,sans-serif;
 }
 /* ============ APP BASE ============ */
@@ -100,9 +100,9 @@ svg{flex:none}
 .fld input:focus,.fld textarea:focus,.fld select:focus{border-color:color-mix(in srgb,var(--brand) 70%,var(--surface));background:var(--surface);box-shadow:none}
 .fld .fi{position:absolute;right:12px;top:16px;color:var(--muted)}
 .fld .fi svg{width:24px;height:24px}
-.fld .err{display:none;align-items:center;gap:6px;color:var(--danger);font-size:13px;font-weight:700;margin-top:6px}
+.fld .err{display:none;align-items:center;gap:6px;color:var(--danger-ink);font-size:13px;font-weight:700;margin-top:6px}
 .fld.bad input,.fld.bad textarea{border-color:var(--danger);background:color-mix(in srgb,var(--danger) 7%,var(--surface))}
-.fld.bad label{color:var(--danger)}
+.fld.bad label{color:var(--danger-ink)}
 .fld.bad .err{display:flex}
 .shake{animation:shake .45s}
 @keyframes shake{20%{transform:translateX(-8px)}40%{transform:translateX(7px)}60%{transform:translateX(-5px)}80%{transform:translateX(3px)}}
@@ -694,3 +694,40 @@ a.mod,a.qbt,a.tile{color:inherit;text-decoration:none}
   background:radial-gradient(circle at 34% 28%,color-mix(in srgb,var(--brand) 25%,#fff) 0,color-mix(in srgb,var(--brand) 75%,#fff) 20%,var(--brand) 55%,color-mix(in srgb,var(--brand) 62%,#000) 100%);
   box-shadow:0 10px 22px -8px var(--brand),inset 0 -5px 9px rgba(0,0,0,.2)}
 .t-a .fab::after{content:"";position:absolute;left:11px;top:7px;width:16px;height:9px;border-radius:50%;background:rgba(255,255,255,.6);filter:blur(1px);transform:rotate(-24deg);pointer-events:none}
+
+/* ============ Platform Yönetimi: koyu tema ============ */
+/* Kök `#sb-app.t-a.pf` (PlatformRoot). Renkler Compose `SekerBulut.forBrand(brand, dark = true)` ile aynı hesaptır
+   (bkz. src/lib/seker-bulut-tokens.ts `themeTokens(true)`): zemin #17151F, kart #23202C, soluk yazı #B4B0C2 marka
+   rengiyle karıştırılır. Değişkenler `<html data-lp-theme="dark">` ile (head betiği boyamadan önce yazar) ve tarayıcıda
+   eklenen `.dark` sınıfıyla açılır; uygulama ekranlarının kökü (`.pf` olmayan) açık kalır. Yazı karşıtlığı WCAG AA:
+   ink 13.7, muted 6.1, brand-ink 6.9, danger-ink 7.0 (yüzey üzerinde; platform-theme.test.ts denetler). */
+:root[data-lp-theme=dark] #sb-app.t-a.pf,#sb-app.t-a.pf.dark{
+  color-scheme:dark;
+  --bg:color-mix(in srgb,var(--brand) 6%,#17151F);--surface:color-mix(in srgb,var(--brand) 5%,#23202C);
+  --surface2:color-mix(in srgb,var(--brand) 12%,#23202C);--line:color-mix(in srgb,var(--brand) 20%,#23202C);
+  --ink:#F7F0FF;--muted:color-mix(in srgb,var(--brand) 20%,#B4B0C2);
+  --brand-ink:color-mix(in srgb,var(--brand) 55%,#fff);--danger-ink:color-mix(in srgb,var(--danger) 55%,#fff);
+  --brand-soft:color-mix(in srgb,var(--brand) 15%,var(--surface));
+  --cloud:color-mix(in srgb,var(--surface) 82%,var(--brand));
+  --sh:0 12px 26px -16px rgba(0,0,0,.7);
+  --hdbg:color-mix(in srgb,var(--brand) 16%,var(--bg));--fbg:var(--surface2)
+}
+:root[data-lp-theme=dark] body:has(#sb-app.pf){background:#181B24}
+/* cam ray: beyaz kenar ve parıltı yerine ince açık çizgi, koyu gölge */
+:root[data-lp-theme=dark] .pf .sb-rail,.pf.dark .sb-rail{border-color:rgba(255,255,255,.1);box-shadow:inset 0 1px 0 rgba(255,255,255,.08),0 14px 30px -14px rgba(0,0,0,.7)}
+:root[data-lp-theme=dark] .pf .sb-ri.on,.pf.dark .sb-ri.on{background:radial-gradient(circle at 18% 26%,rgba(255,255,255,.16) 0,rgba(255,255,255,.04) 30%,transparent 58%),color-mix(in srgb,var(--brand) 22%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--brand) 55%,rgba(255,255,255,.15))}
+:root[data-lp-theme=dark] .pf .fld select,.pf.dark .fld select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5' fill='none' stroke='%2399A6B1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
+/* durum rozetleri: koyuda kırmızı yazı açık tonla (AA) */
+:root[data-lp-theme=dark] .pf .badge.bad,.pf.dark .badge.bad{color:var(--danger-ink)}
+/* tema seçici (Sistem / Açık / Koyu): hap biçimli tek seçimli grup; seçili olan marka renginde */
+.sb-theme{display:flex;gap:2px;padding:3px;border-radius:99px;background:var(--surface2);box-shadow:inset 0 0 0 1.5px var(--line)}
+.sb-theme button{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:36px;padding:0 10px;border:0;border-radius:99px;background:none;color:var(--muted);font:800 13.5px/1 var(--fh);cursor:pointer;transition:background .2s,color .2s}
+.sb-theme button:hover{color:var(--ink)}
+.sb-theme button[aria-checked=true]{background:var(--brand);color:var(--on-brand)}
+.sb-theme svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+/* soldaki rayda yer dar: ikon yazının üstünde */
+.sb-rail .sb-theme{border-radius:20px}
+.sb-rail .sb-theme button{min-width:0;flex-direction:column;gap:2px;min-height:50px;padding:4px 2px;border-radius:17px;font-size:12.5px}
+.sb-theme-c button{min-height:40px;padding:0 9px}
+.sb-theme-c .sb-theme-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sb-theme-auth{justify-self:center;width:min(100%,320px)}

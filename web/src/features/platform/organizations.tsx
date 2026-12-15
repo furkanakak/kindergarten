@@ -131,9 +131,9 @@ function OrganizationTable({ organizations }: { organizations: PlatformOrganizat
                 <Badge tone={statusTone[o.status]}>{organizationStatusLabel[o.status]}</Badge>
                 {o.status === "TRIAL" && o.trialEndsAt && <p className="note">bitiş {formatDate(o.trialEndsAt)}</p>}
                 {o.status === "CANCELLED" && o.deletionDueAt && (
-                  <p className="note text-[var(--danger)]">silinecek {formatDate(dateIn(o.deletionDueAt, PLATFORM_TIME_ZONE))}</p>
+                  <p className="note text-[var(--danger-ink)]">silinecek {formatDate(dateIn(o.deletionDueAt, PLATFORM_TIME_ZONE))}</p>
                 )}
-                {(o.overdueInvoices ?? 0) > 0 && <p className="note text-[var(--danger)]">{o.overdueInvoices} geciken fatura</p>}
+                {(o.overdueInvoices ?? 0) > 0 && <p className="note text-[var(--danger-ink)]">{o.overdueInvoices} geciken fatura</p>}
               </td>
               <td className="px-4 py-2.5">{o.planName ?? <span className="muted">Paketsiz</span>}</td>
               <td className="px-4 py-2.5 text-right tabular-nums">{o.usage.participants}</td>
