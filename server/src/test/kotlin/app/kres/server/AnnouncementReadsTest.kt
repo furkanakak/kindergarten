@@ -53,11 +53,26 @@ class AnnouncementReadsTest {
 
     private fun papatyaOrg(): UUID = runBlocking { dbQuery { Organizations.selectAll().where { Organizations.slug eq DemoData.ORG_SLUG }.single()[Organizations.id] } }
 
-    /** Testin kendi sınıfı: sayılar demo verisinden etkilenmesin. */
-    private fun newGroup(name: String): String = runBlocking {
+    /**
+     * Testin kendi kurumu: sayılar demo verisinden etkilenmesin ve demo kurumlara sınıf, çocuk ya da veli eklenmesin
+     * (bütün testler aynı veritabanını paylaşır; ör. servisin bütün sınıfları gezdiği test). Yönetici token'ı döner.
+     */
+    private suspend fun ApiClient.newOrganization(): Pair<UUID, String> {
+        val tag = System.nanoTime()
+        val email = "okundu.$tag@kurum.test"
+        val created = json(send("POST", "/api/platform/organizations", platformLogin("platform@kres.test"),
+            """{"name":"Okundu Kreşi $tag","adminName":"Okundu Müdür","adminEmail":"$email","trialDays":14}""")).jsonObject
+        val token = created.getValue("adminPasswordLink").str("link").substringAfterLast("/sifre/")
+        assertEquals(200, send("POST", "/api/auth/password-tokens/complete", "", """{"token":"$token","password":"GizliSifre1"}""").status.value)
+        val admin = loginWith(email, "GizliSifre1")
+        acceptConsents(admin)
+        return UUID.fromString(created.getValue("organization").str("id")) to admin
+    }
+
+    private fun newGroup(orgId: UUID, name: String): String = runBlocking {
         dbQuery {
             val id = UUID.randomUUID()
-            Groups.insert { it[Groups.id] = id; it[orgId] = papatyaOrg(); it[Groups.name] = name; it[createdAt] = Clock.System.now() }
+            Groups.insert { it[Groups.id] = id; it[Groups.orgId] = orgId; it[Groups.name] = name; it[createdAt] = Clock.System.now() }
             id.toString()
         }
     }
@@ -67,8 +82,8 @@ class AnnouncementReadsTest {
 
     @Test
     fun `sinif duyurusu - gordu kaydi tek ve ilk an, sayilar ve listeler dogru`() = TestServer.run {
-        val admin = login("mudur@papatya.test")
-        val group = newGroup("Okuma ${System.nanoTime()}")
+        val (org, admin) = newOrganization()
+        val group = newGroup(org, "Okuma")
         val a = child(admin, group, "Ada")
         val b = child(admin, group, "Bora")
         val c = child(admin, group, "Can")
@@ -151,32 +166,30 @@ class AnnouncementReadsTest {
 
     @Test
     fun `kitle disindaki veli, baska kurum ve veli raporu reddedilir`() = TestServer.run {
-        val admin = login("mudur@papatya.test")
+        val (org, admin) = newOrganization()
         val veli = login("veli@papatya.test")
-        val group = newGroup("Yabancı ${System.nanoTime()}")
-        val stranger = child(admin, group, "Deniz")
-        val id = announce(admin, "Başka sınıf duyurusu", group)
+        val own = newGroup(org, "Kendi sınıfı")
+        val other = newGroup(org, "Başka sınıf")
+        val neighbour = newGuardian(admin, child(admin, own, "Ege"), "Ege Veli")
+        val stranger = child(admin, other, "Deniz")
+        val id = announce(admin, "Başka sınıf duyurusu", other)
 
-        // Demo velinin çocukları bu sınıfta değil: 403, kayıt yazılmaz.
-        assertEquals(403, seen(veli, id))
+        // Aynı kurumdaki veli, çocuğu bu sınıfta değil: 403, kayıt yazılmaz.
+        assertEquals(403, seen(neighbour, id))
         assertEquals(0, json(get("/api/announcements/$id/reads", admin)).int("seenCount"))
         // Veli raporu okuyamaz.
-        assertEquals(403, get("/api/announcements/$id/reads", veli).status.value)
+        assertEquals(403, get("/api/announcements/$id/reads", neighbour).status.value)
         // Kitledeki veli de raporu okuyamaz.
-        val own = newGuardian(admin, stranger, "Deniz Veli")
-        assertEquals(200, seen(own, id))
-        assertEquals(403, get("/api/announcements/$id/reads", own).status.value)
+        val inAudience = newGuardian(admin, stranger, "Deniz Veli")
+        assertEquals(200, seen(inAudience, id))
+        assertEquals(403, get("/api/announcements/$id/reads", inAudience).status.value)
         // Personel "gördü" gönderemez.
         assertEquals(403, seen(admin, id))
+        assertEquals(1, json(get("/api/announcements/$id/reads", admin)).int("seenCount"))
 
-        // Başka kurum: duyuru yokmuş gibi (404).
-        val lale = login("mudur@lale.test")
-        assertEquals(404, get("/api/announcements/$id/reads", lale).status.value)
-        // Ortak demo velisinin bağlamı değiştirilmez (sonraki girişler son bağlamla açılır); Lale'de yeni veli açılır.
-        val laleGroup = json(get("/api/groups", lale)).arr.first().str("id")
-        val laleChild = json(send("POST", "/api/participants", lale, """{"groupId":"$laleGroup","firstName":"Lale","lastName":"Okur"}""")).str("id")
-        val laleToken = newGuardian(lale, laleChild, "Lale Veli")
-        assertEquals(404, seen(laleToken, id))
+        // Başka kurum (demo Papatya): duyuru yokmuş gibi (404).
+        assertEquals(404, get("/api/announcements/$id/reads", login("mudur@papatya.test")).status.value)
+        assertEquals(404, seen(veli, id))
         assertEquals(404, seen(veli, UUID.randomUUID().toString()))
     }
 
