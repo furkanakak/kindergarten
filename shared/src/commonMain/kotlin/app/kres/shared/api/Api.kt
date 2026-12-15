@@ -435,6 +435,25 @@ object Api {
     val sendFeeReminder = send<SendFeeReminderRequest, SendFeeReminderResponse>(HttpVerb.POST, "/api/fees/reminders", "Aidat", "Toplu ya da kişiye özel hatırlatma", permission = Permission.FEES, feature = FEES, rateLimit = RateLimit.BULK)
     val participantFees = get<List<FeeChargeDto>>("/api/participants/{participantId}/fees", "Aidat", "Velinin kendi çocuğunun aidat durumu", setOf(GUARDIAN), feature = FEES)
 
+    // ---- Görüşme defteri (notlar ve kararlar yalnız sınıf öğretmeni ve müdürde; veli yalnız kendi randevusunu ve paylaşılan özeti görür) ----
+    val meetings = get<List<MeetingDto>>(
+        "/api/meetings", "Görüşme", "Görüşmeler, yeniden eskiye (personel: yetkili sınıfları; veli: kendi randevuları)", feature = MEETINGS,
+        query = listOf(QueryParam("participantId"), QueryParam("mine", ParamType.BOOLEAN, description = "true: yalnız üstlendiğim görüşmeler (personel)")),
+    )
+    val meeting = get<MeetingDto>("/api/meetings/{meetingId}", "Görüşme", "Görüşme ayrıntısı; personele önceki görüşmelerden açık takip maddeleri de gelir", feature = MEETINGS)
+    val meetingPendingCount = get<MeetingPendingCountDto>("/api/meetings/pending-count", "Görüşme", "Yanıt bekleyen görüşme istekleri (Menü rozeti)", CLASSROOM, feature = MEETINGS)
+    val requestMeeting = send<RequestMeetingRequest, MeetingDto>(HttpVerb.POST, "/api/participants/{participantId}/meetings", "Görüşme", "Veli görüşme ister: konu ve uygun aralıklar", setOf(GUARDIAN), feature = MEETINGS)
+    val createMeeting = send<CreateMeetingRequest, MeetingDto>(HttpVerb.POST, "/api/meetings", "Görüşme", "Personel istek olmadan görüşme planlar; velilere bildirim gider", CLASSROOM, feature = MEETINGS)
+    val approveMeeting = send<ApproveMeetingRequest, MeetingDto>(HttpVerb.POST, "/api/meetings/{meetingId}/approve", "Görüşme", "İstekteki bir aralığı onayla", CLASSROOM, feature = MEETINGS)
+    val proposeMeeting = send<ProposeMeetingRequest, MeetingDto>(HttpVerb.POST, "/api/meetings/{meetingId}/propose", "Görüşme", "Başka saat öner ya da saati değiştir (veli kabul eder)", CLASSROOM, feature = MEETINGS)
+    val rejectMeeting = send<CloseMeetingRequest, MeetingDto>(HttpVerb.POST, "/api/meetings/{meetingId}/reject", "Görüşme", "İsteği reddet (gerekçe isteğe bağlı)", CLASSROOM, feature = MEETINGS)
+    val acceptMeeting = send<OkResponse, MeetingDto>(HttpVerb.POST, "/api/meetings/{meetingId}/accept", "Görüşme", "Veli önerilen saati kabul eder", setOf(GUARDIAN), feature = MEETINGS)
+    val cancelMeeting = send<CloseMeetingRequest, MeetingDto>(HttpVerb.POST, "/api/meetings/{meetingId}/cancel", "Görüşme", "Görüşmeyi iptal et (veli kendi randevusunu, personel yetkili olduğunu)", feature = MEETINGS)
+    val markMeetingHeld = send<OkResponse, MeetingDto>(HttpVerb.POST, "/api/meetings/{meetingId}/held", "Görüşme", "Görüştüm: saati geçmiş planlı görüşmeyi yapıldı işaretle", CLASSROOM, feature = MEETINGS)
+    val saveMeetingRecord = send<SaveMeetingRecordRequest, MeetingDto>(HttpVerb.PUT, "/api/meetings/{meetingId}/record", "Görüşme", "Görüşme kaydı: katılımcılar, notlar, kararlar, takip maddeleri, özet", CLASSROOM, feature = MEETINGS)
+    val shareMeetingSummary = send<OkResponse, MeetingDto>(HttpVerb.POST, "/api/meetings/{meetingId}/share-summary", "Görüşme", "Özeti veliyle paylaş; veliye bildirim gider", CLASSROOM, feature = MEETINGS)
+    val setFollowUpDone = send<SetFollowUpDoneRequest, MeetingFollowUpDto>(HttpVerb.POST, "/api/meeting-follow-ups/{followUpId}/done", "Görüşme", "Takip maddesini yapıldı / yapılmadı işaretle", CLASSROOM, feature = MEETINGS)
+
     // ---- Bildirim ----
     // Bildirim tek yönlüdür: kurum gönderir, veli alır. Kurum tarafının (personel) bildirim alanı yok; uçlar yalnızca velinin.
     val notifications = get<List<NotificationDto>>(
@@ -490,6 +509,8 @@ object Api {
         documents, createDocument, completeDocument, documentDownload, deleteDocument,
         approvals, createApproval, deleteApproval, approvalResponses, respondApproval,
         messageTemplates, createMessageTemplate, updateMessageTemplate, deleteMessageTemplate, composeOptions, composePreview, composeSend,
+        meetings, meeting, meetingPendingCount, requestMeeting, createMeeting, approveMeeting, proposeMeeting, rejectMeeting, acceptMeeting,
+        cancelMeeting, markMeetingHeld, saveMeetingRecord, shareMeetingSummary, setFollowUpDone,
     ) + HomeworkApi.all
 
     /** Sözleşmedeki bütün uç noktalar: kurum + Platform Yönetimi. */

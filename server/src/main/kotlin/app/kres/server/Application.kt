@@ -231,6 +231,7 @@ fun Application.kresModule(s: Services) {
         platformFeature(s)
         contactRequestsFeature(s)
         homeworkFeature(s)
+        meetingsFeature(s)
         lifecycleFeature(s)
         verifyComplete()
     }

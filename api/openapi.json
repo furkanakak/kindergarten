@@ -10808,6 +10808,862 @@
                 }
             }
         },
+        "/api/meetings": {
+            "get": {
+                "operationId": "getMeetings",
+                "x-realm": "organization",
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Görüşmeler, yeniden eskiye (personel: yetkili sınıfları; veli: kendi randevuları)",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "query",
+                        "required": false,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "mine",
+                        "in": "query",
+                        "required": false,
+                        "description": "true: yalnız üstlendiğim görüşmeler (personel)",
+                        "schema": {
+                            "type": "boolean"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "array",
+                                    "items": {
+                                        "$ref": "#/components/schemas/MeetingDto"
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "post": {
+                "operationId": "postMeetings",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Personel istek olmadan görüşme planlar; velilere bildirim gider",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateMeetingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}": {
+            "get": {
+                "operationId": "getMeetingsMeetingId",
+                "x-realm": "organization",
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Görüşme ayrıntısı; personele önceki görüşmelerden açık takip maddeleri de gelir",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/pending-count": {
+            "get": {
+                "operationId": "getMeetingsPendingCount",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Yanıt bekleyen görüşme istekleri (Menü rozeti)",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingPendingCountDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/participants/{participantId}/meetings": {
+            "post": {
+                "operationId": "postParticipantsParticipantIdMeetings",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli görüşme ister: konu ve uygun aralıklar",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: GUARDIAN · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "participantId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RequestMeetingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/approve": {
+            "post": {
+                "operationId": "postMeetingsMeetingIdApprove",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "İstekteki bir aralığı onayla",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ApproveMeetingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/propose": {
+            "post": {
+                "operationId": "postMeetingsMeetingIdPropose",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Başka saat öner ya da saati değiştir (veli kabul eder)",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ProposeMeetingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/reject": {
+            "post": {
+                "operationId": "postMeetingsMeetingIdReject",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "İsteği reddet (gerekçe isteğe bağlı)",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CloseMeetingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/accept": {
+            "post": {
+                "operationId": "postMeetingsMeetingIdAccept",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "GUARDIAN"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Veli önerilen saati kabul eder",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: GUARDIAN · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/cancel": {
+            "post": {
+                "operationId": "postMeetingsMeetingIdCancel",
+                "x-realm": "organization",
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Görüşmeyi iptal et (veli kendi randevusunu, personel yetkili olduğunu)",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CloseMeetingRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/held": {
+            "post": {
+                "operationId": "postMeetingsMeetingIdHeld",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Görüştüm: saati geçmiş planlı görüşmeyi yapıldı işaretle",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/record": {
+            "put": {
+                "operationId": "putMeetingsMeetingIdRecord",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Görüşme kaydı: katılımcılar, notlar, kararlar, takip maddeleri, özet",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SaveMeetingRecordRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meetings/{meetingId}/share-summary": {
+            "post": {
+                "operationId": "postMeetingsMeetingIdShareSummary",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Özeti veliyle paylaş; veliye bildirim gider",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "meetingId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/OkResponse"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/api/meeting-follow-ups/{followUpId}/done": {
+            "post": {
+                "operationId": "postMeetingFollowUpsFollowUpIdDone",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN",
+                    "TEACHER"
+                ],
+                "x-kres-feature": "MEETINGS",
+                "x-kres-module": "MEETINGS",
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Takip maddesini yapıldı / yapılmadı işaretle",
+                "tags": [
+                    "Görüşme"
+                ],
+                "description": "Roller: ADMIN, TEACHER · Modül: MEETINGS",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "followUpId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/SetFollowUpDoneRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/MeetingFollowUpDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/homework": {
             "get": {
                 "operationId": "getHomework",
@@ -14141,6 +14997,27 @@
                     "participantName"
                 ]
             },
+            "ApproveMeetingRequest": {
+                "type": "object",
+                "properties": {
+                    "slotId": {
+                        "type": "string"
+                    },
+                    "location": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "slotId"
+                ]
+            },
             "ApprovePreRegistrationRequest": {
                 "type": "object",
                 "properties": {
@@ -14412,7 +15289,14 @@
                     "UNLINKED",
                     "RELINKED",
                     "DEACTIVATED",
-                    "REACTIVATED"
+                    "REACTIVATED",
+                    "REQUESTED",
+                    "APPROVED",
+                    "PROPOSED",
+                    "ACCEPTED",
+                    "REJECTED",
+                    "HELD",
+                    "SHARED"
                 ],
                 "x-enum-labels": {
                     "CREATED": "Oluşturuldu",
@@ -14423,7 +15307,14 @@
                     "UNLINKED": "Çocuktan ayrıldı",
                     "RELINKED": "Yeniden bağlandı",
                     "DEACTIVATED": "Pasife alındı",
-                    "REACTIVATED": "Yeniden açıldı"
+                    "REACTIVATED": "Yeniden açıldı",
+                    "REQUESTED": "İstendi",
+                    "APPROVED": "Onaylandı",
+                    "PROPOSED": "Yeni saat önerildi",
+                    "ACCEPTED": "Kabul edildi",
+                    "REJECTED": "Reddedildi",
+                    "HELD": "Görüşüldü",
+                    "SHARED": "Veliyle paylaşıldı"
                 }
             },
             "AuditEntity": {
@@ -14436,7 +15327,8 @@
                     "MEDICATION_DOSE",
                     "PARTICIPANT",
                     "GUARDIANSHIP",
-                    "GUARDIAN_ACCOUNT"
+                    "GUARDIAN_ACCOUNT",
+                    "MEETING"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -14446,7 +15338,8 @@
                     "MEDICATION_DOSE": "İlaç dozu",
                     "PARTICIPANT": "Çocuk kaydı",
                     "GUARDIANSHIP": "Veli bağlantısı",
-                    "GUARDIAN_ACCOUNT": "Veli hesabı"
+                    "GUARDIAN_ACCOUNT": "Veli hesabı",
+                    "MEETING": "Görüşme"
                 }
             },
             "AuditEntryDto": {
@@ -14842,6 +15735,21 @@
                 "required": [
                     "name"
                 ]
+            },
+            "CloseMeetingRequest": {
+                "type": "object",
+                "properties": {
+                    "reason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
             },
             "CloseOrganizationRequest": {
                 "type": "object",
@@ -15734,6 +16642,41 @@
                     "timeOfDay",
                     "startDate",
                     "endDate"
+                ]
+            },
+            "CreateMeetingRequest": {
+                "type": "object",
+                "properties": {
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "topic": {
+                        "type": "string"
+                    },
+                    "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "location": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "participantId",
+                    "topic",
+                    "startsAt",
+                    "endsAt"
                 ]
             },
             "CreateOrganizationRequest": {
@@ -16787,7 +17730,8 @@
                     "BULLETIN",
                     "DOCUMENTS",
                     "APPROVALS",
-                    "HOMEWORK"
+                    "HOMEWORK",
+                    "MEETINGS"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -16809,7 +17753,8 @@
                     "BULLETIN": "Bülten",
                     "DOCUMENTS": "Döküman paylaşımı",
                     "APPROVALS": "Veli onayları",
-                    "HOMEWORK": "Ödev takibi"
+                    "HOMEWORK": "Ödev takibi",
+                    "MEETINGS": "Görüşme defteri"
                 }
             },
             "FeatureOverrideDto": {
@@ -18620,6 +19565,396 @@
                     "endDate",
                     "createdByName"
                 ]
+            },
+            "MeetingDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "participantId": {
+                        "type": "string"
+                    },
+                    "participantName": {
+                        "type": "string"
+                    },
+                    "groupId": {
+                        "type": "string"
+                    },
+                    "groupName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "status": {
+                        "$ref": "#/components/schemas/MeetingStatus"
+                    },
+                    "topic": {
+                        "type": "string"
+                    },
+                    "requestNote": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "slots": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MeetingSlotDto"
+                        }
+                    },
+                    "startsAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "endsAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "location": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "closedReason": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "requestedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "requestedByMe": {
+                        "type": "boolean"
+                    },
+                    "handledByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "handledByMe": {
+                        "type": "boolean"
+                    },
+                    "createdAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "updatedAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "summary": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "summarySharedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "record": {
+                        "anyOf": [
+                            {
+                                "$ref": "#/components/schemas/MeetingRecordDto"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "participantId",
+                    "participantName",
+                    "groupId",
+                    "status",
+                    "topic",
+                    "createdAt",
+                    "updatedAt"
+                ]
+            },
+            "MeetingFollowUpDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "meetingId": {
+                        "type": "string"
+                    },
+                    "text": {
+                        "type": "string"
+                    },
+                    "done": {
+                        "type": "boolean"
+                    },
+                    "doneAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "doneByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "meetingAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "id",
+                    "meetingId",
+                    "text",
+                    "done"
+                ]
+            },
+            "MeetingFollowUpInput": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "text": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "text"
+                ]
+            },
+            "MeetingPendingCountDto": {
+                "type": "object",
+                "properties": {
+                    "count": {
+                        "type": "integer",
+                        "format": "int32"
+                    }
+                },
+                "required": [
+                    "count"
+                ]
+            },
+            "MeetingRecordDto": {
+                "type": "object",
+                "properties": {
+                    "heldAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "attendees": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "decisions": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "followUps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MeetingFollowUpDto"
+                        }
+                    },
+                    "carriedFollowUps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MeetingFollowUpDto"
+                        }
+                    },
+                    "recordedByName": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "recordedAt": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "format": "date-time"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                }
+            },
+            "MeetingSlotDto": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "startsAt",
+                    "endsAt"
+                ]
+            },
+            "MeetingSlotInput": {
+                "type": "object",
+                "properties": {
+                    "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "startsAt",
+                    "endsAt"
+                ]
+            },
+            "MeetingStatus": {
+                "type": "string",
+                "enum": [
+                    "REQUESTED",
+                    "PROPOSED",
+                    "SCHEDULED",
+                    "HELD",
+                    "REJECTED",
+                    "CANCELLED"
+                ],
+                "x-enum-labels": {
+                    "REQUESTED": "Onay bekliyor",
+                    "PROPOSED": "Yeni saat önerildi",
+                    "SCHEDULED": "Planlandı",
+                    "HELD": "Görüşüldü",
+                    "REJECTED": "Reddedildi",
+                    "CANCELLED": "İptal edildi"
+                }
             },
             "MenuDayDto": {
                 "type": "object",
@@ -20543,6 +21878,33 @@
                     "REJECTED": "Reddedildi"
                 }
             },
+            "ProposeMeetingRequest": {
+                "type": "object",
+                "properties": {
+                    "startsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "endsAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "location": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "startsAt",
+                    "endsAt"
+                ]
+            },
             "PublishLegalDocumentRequest": {
                 "type": "object",
                 "properties": {
@@ -20836,6 +22198,34 @@
                 },
                 "required": [
                     "date"
+                ]
+            },
+            "RequestMeetingRequest": {
+                "type": "object",
+                "properties": {
+                    "topic": {
+                        "type": "string"
+                    },
+                    "slots": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MeetingSlotInput"
+                        }
+                    },
+                    "note": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "topic",
+                    "slots"
                 ]
             },
             "ResendInviteRequest": {
@@ -21202,6 +22592,68 @@
                     "teacherOwnClassOnly"
                 ]
             },
+            "SaveMeetingRecordRequest": {
+                "type": "object",
+                "properties": {
+                    "heldAt": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "topic": {
+                        "type": "string"
+                    },
+                    "attendees": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "notes": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "decisions": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "followUps": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/MeetingFollowUpInput"
+                        }
+                    },
+                    "summary": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "heldAt",
+                    "topic"
+                ]
+            },
             "SaveMessageTemplateRequest": {
                 "type": "object",
                 "properties": {
@@ -21469,6 +22921,27 @@
                 },
                 "required": [
                     "preset"
+                ]
+            },
+            "SetFollowUpDoneRequest": {
+                "type": "object",
+                "properties": {
+                    "done": {
+                        "type": "boolean"
+                    },
+                    "meetingId": {
+                        "anyOf": [
+                            {
+                                "type": "string"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "done"
                 ]
             },
             "SetInvoicePaymentRequest": {
@@ -21834,7 +23307,8 @@
                     "FEES",
                     "REPORTS",
                     "PRE_REGISTRATION",
-                    "HOMEWORK"
+                    "HOMEWORK",
+                    "MEETINGS"
                 ],
                 "x-enum-labels": {
                     "ATTENDANCE": "Yoklama",
@@ -21852,7 +23326,8 @@
                     "FEES": "Aidat takibi ve muhasebe özeti",
                     "REPORTS": "Raporlar",
                     "PRE_REGISTRATION": "Ön kayıt",
-                    "HOMEWORK": "Ödev takibi"
+                    "HOMEWORK": "Ödev takibi",
+                    "MEETINGS": "Görüşme defteri"
                 }
             },
             "StaffStatusChangeDto": {

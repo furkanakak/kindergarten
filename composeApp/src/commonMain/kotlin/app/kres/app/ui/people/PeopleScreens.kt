@@ -241,6 +241,7 @@ fun ChildDetailScreen(container: AppContainer, access: Access, participantId: St
                             )
                         }
                     }
+                    app.kres.app.ui.meetings.ChildMeetingsSection(container, access, participantId)
                 }
             }
         }

@@ -269,6 +269,7 @@ fun TodayScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Un
                                 }
                             }
                         }
+                        item(key = "meetings-${child.id}") { app.kres.app.ui.meetings.GuardianChildMeetingsSection(container, access, child.id) }
                     }
                 }
             }

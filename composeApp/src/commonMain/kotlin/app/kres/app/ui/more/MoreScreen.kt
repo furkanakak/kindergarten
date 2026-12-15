@@ -43,6 +43,7 @@ fun MoreScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Uni
     var editingPhoto by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     val groups = menuGroupsFor(access)
+    val pendingMeetings = app.kres.app.ui.meetings.rememberPendingMeetingCount(container, access)
 
     Page(
         title = AppText.moreMenu(),
@@ -76,7 +77,8 @@ fun MoreScreen(container: AppContainer, access: Access, onNavigate: (Any) -> Uni
                         group.items.chunked(3).forEach { row ->
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 row.forEach { item ->
-                                    ModuleTile(item.icon(), item.label(), { onNavigate(item.route()) }, Modifier.weight(1f))
+                                    val badge = if (item == MenuItem.MEETINGS) pendingMeetings else 0
+                                    ModuleTile(item.icon(), item.label(), { onNavigate(item.route()) }, Modifier.weight(1f), badge = badge)
                                 }
                                 repeat(3 - row.size) { Box(Modifier.weight(1f)) }
                             }

@@ -29,6 +29,8 @@ enum class StaffModule(val title: String) {
     REPORTS("Raporlar"),
     PRE_REGISTRATION("Ön kayıt"),
     HOMEWORK("Ödev takibi"),
+    /** Veli görüşmeleri: notlar ve kararlar yalnız sınıf öğretmeni ve müdürde (paketlere açılmaz). */
+    MEETINGS("Görüşme defteri"),
 }
 
 object StaffModules {
@@ -78,6 +80,7 @@ val Feature.staffModule: StaffModule
         Feature.FEES -> StaffModule.FEES
         Feature.PRE_REGISTRATION -> StaffModule.PRE_REGISTRATION
         Feature.HOMEWORK -> StaffModule.HOMEWORK
+        Feature.MEETINGS -> StaffModule.MEETINGS
     }
 
 /** Müdürün bir kişide gizli modülleri açması: istenen tam küme (rol ve paketten gelenler ayrıca yazılmaz). */
@@ -119,6 +122,7 @@ enum class AuditEntity(val title: String) {
     PARTICIPANT("Çocuk kaydı"),
     GUARDIANSHIP("Veli bağlantısı"),
     GUARDIAN_ACCOUNT("Veli hesabı"),
+    MEETING("Görüşme"),
 }
 
 enum class AuditAction(val title: String) {
@@ -131,6 +135,13 @@ enum class AuditAction(val title: String) {
     RELINKED("Yeniden bağlandı"),
     DEACTIVATED("Pasife alındı"),
     REACTIVATED("Yeniden açıldı"),
+    REQUESTED("İstendi"),
+    APPROVED("Onaylandı"),
+    PROPOSED("Yeni saat önerildi"),
+    ACCEPTED("Kabul edildi"),
+    REJECTED("Reddedildi"),
+    HELD("Görüşüldü"),
+    SHARED("Veliyle paylaşıldı"),
 }
 
 /** Kim, neyi, ne zaman değiştirdi. [participantName] kaydın ait olduğu çocuk (varsa). */

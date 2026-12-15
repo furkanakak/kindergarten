@@ -22,7 +22,7 @@ class MenuGroupsTest {
         assertEquals(listOf(AppText.akisIletisim(), AppText.akisPlanlama(), access.selectedChild!!.firstName, AppText.akisHesap()), groups.map { it.title })
         assertEquals(listOf(MenuItem.ANNOUNCEMENTS, MenuItem.MESSAGES, MenuItem.POLLS), groups[0].items)
         assertEquals(listOf(MenuItem.EVENTS), groups[1].items)
-        assertEquals(listOf(MenuItem.HOMEWORK, MenuItem.VACCINATIONS, MenuItem.OWN_FEES), groups[2].items)
+        assertEquals(listOf(MenuItem.HOMEWORK, MenuItem.VACCINATIONS, MenuItem.OWN_FEES, MenuItem.MEETINGS), groups[2].items)
         assertEquals(listOf(MenuItem.MY_CHILDREN, MenuItem.PROFILE, MenuItem.SETTINGS), groups[3].items)
     }
 
@@ -83,5 +83,15 @@ class MenuGroupsTest {
         assertFalse(MenuItem.HOMEWORK in items(Access(Fixtures.me(Role.ADMIN, features = Feature.entries - Feature.HOMEWORK))))
         assertFalse(MenuItem.HOMEWORK in items(Access(Fixtures.me(Role.GUARDIAN, features = Feature.entries - Feature.HOMEWORK))))
         assertFalse(MenuItem.HOMEWORK in items(Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES)))))
+    }
+
+    @Test
+    fun meetingsFollowTheModuleAndRole() {
+        assertTrue(MenuItem.MEETINGS in items(Access(Fixtures.me(Role.TEACHER))))
+        assertTrue(MenuItem.MEETINGS in items(Access(Fixtures.me(Role.ADMIN))))
+        // Muhasebe/destek personeli görüşme defterini görmez; modül kapalıysa kimse görmez.
+        assertFalse(MenuItem.MEETINGS in items(Access(Fixtures.me(Role.STAFF, permissions = listOf(Permission.FEES)))))
+        assertFalse(MenuItem.MEETINGS in items(Access(Fixtures.me(Role.ADMIN, features = Feature.entries - Feature.MEETINGS))))
+        assertFalse(MenuItem.MEETINGS in items(Access(Fixtures.me(Role.GUARDIAN, features = Feature.entries - Feature.MEETINGS))))
     }
 }
