@@ -9,7 +9,8 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "api:generate": "node scripts/generate-api.mjs"
+    "api:generate": "node scripts/generate-api.mjs",
+    "tokens:generate": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/generate-landing-tokens.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.108.7",

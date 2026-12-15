@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import { LegalPage } from "@/features/landing/legal-page";
-import { siteConfig } from "@/lib/site-config";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: { absolute: `Yasal metinler · ${siteConfig.brandName}` },
+export const metadata = pageMetadata({
+  path: "/yasal",
+  title: "Yasal metinler",
   description: "KVKK aydınlatma metni, gizlilik politikası, kullanım koşulları ve çerez politikası.",
-};
+});
 
 export default function Page() {
   return <LegalPage />;

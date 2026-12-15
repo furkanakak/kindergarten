@@ -4,7 +4,8 @@ import { PLATFORM_SESSION_COOKIE, SESSION_COOKIE } from "@/lib/session-cookie";
 /**
  * Yalnızca yönlendirme: oturum çerezi yoksa girişe, varsa giriş ekranından ana sayfaya.
  *
- * Tanıtım sitesi ("/" ve "/yasal") herkese açıktır ve hiç yönlendirilmez; iletişim formu /bff üzerinden gider
+ * Tanıtım sitesi ("/" ve LANDING_PATHS: menüdeki sayfalar, blog, yasal metinler, site haritası) herkese açıktır ve hiç
+ * yönlendirilmez; iletişim formu /bff üzerinden gider
  * (aşağıdaki eşleştirici /bff'yi zaten dışarıda bırakır).
  * Çerezin geçerliliğini burada denetlemeyiz; geçersizse API 401 döner ve istemci girişe gider.
  *
@@ -13,8 +14,11 @@ import { PLATFORM_SESSION_COOKIE, SESSION_COOKIE } from "@/lib/session-cookie";
  */
 const PUBLIC_PATHS = ["/giris", "/davet", "/sifre", "/platform/giris"];
 
-/** Tanıtım sitesi: oturumla ilgisi yok, çerez olsa da olmasa da olduğu gibi açılır. */
-const LANDING_PATHS = ["/yasal"];
+/**
+ * Tanıtım sitesi: oturumla ilgisi yok, çerez olsa da olmasa da olduğu gibi açılır. Alt adresler de dahildir
+ * (/blog/<yazı>, /ekranlar/<görüntü>.webp). Yeni bir tanıtım sayfası eklenince buraya da yazılır.
+ */
+export const LANDING_PATHS = ["/ozellikler", "/ekranlar", "/blog", "/sss", "/iletisim", "/yasal", "/sitemap.xml", "/robots.txt"];
 
 function matches(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
@@ -41,5 +45,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!bff|session|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|ico)$).*)"],
+  matcher: ["/((?!bff|session|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|webp|avif|ico)$).*)"],
 };
