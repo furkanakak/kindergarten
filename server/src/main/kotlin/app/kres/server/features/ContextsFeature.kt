@@ -209,7 +209,11 @@ object Invitations {
         // Aynı hesabın eşzamanlı iki kabulü aynı kurumda iki üyelik açmasın: hesap satırı kilitlenir.
         Accounts.selectAll().where { Accounts.id eq accountId }.forUpdate().single()
         val existing = AccountStore.guardianMembership(accountId, orgId)
-        if (existing != null && !existing[Users.active]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
+        if (existing != null && !existing[Users.active]) {
+            // Müdür bu kapalı üyeliğe veli profilinden yeni davet gönderdiyse aynı hesapla kabul üyeliği yeniden açar.
+            if (invite[Invites.guardianUserId] != existing[Users.id]) forbidden("Hesabınız kurum tarafından kapatıldı; kurumla görüşün")
+            Users.update({ Users.id eq existing[Users.id] }) { it[active] = true }
+        }
         // Müdürün ayırdığı bağlantıyı yalnızca müdür yeniden kurar (davet kodu bunu aşamaz): o çocuklar atlanır.
         val ended = existing?.let { e ->
             EndedGuardianships.select(EndedGuardianships.participantId).where { EndedGuardianships.userId eq e[Users.id] }

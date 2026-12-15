@@ -144,6 +144,7 @@ enum class AuditAction(val title: String) {
     REJECTED("Reddedildi"),
     HELD("Görüşüldü"),
     SHARED("Veliyle paylaşıldı"),
+    INVITED("Davet linki gönderildi"),
 }
 
 /** Kim, neyi, ne zaman değiştirdi. [participantName] kaydın ait olduğu çocuk (varsa). */

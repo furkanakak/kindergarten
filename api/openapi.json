@@ -2880,6 +2880,68 @@
                 }
             }
         },
+        "/api/guardians/{userId}/invite": {
+            "post": {
+                "operationId": "postGuardiansUserIdInvite",
+                "x-realm": "organization",
+                "x-kres-roles": [
+                    "ADMIN"
+                ],
+                "x-kres-rate-limit": "STANDARD",
+                "summary": "Hesabı kapalı (sistemden çıkarılmış) veliye yeni, tek kullanımlık davet linki: velinin kayıtlı çocuklarını kapsar, önceki kullanılmamış linki geçersiz olur. Hesabı açık veliye şifre sıfırlama linki gönderilir (yalnızca müdür)",
+                "tags": [
+                    "Kurum"
+                ],
+                "description": "Roller: ADMIN",
+                "security": [
+                    {
+                        "bearer": []
+                    }
+                ],
+                "parameters": [
+                    {
+                        "name": "userId",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ResendInviteRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "Başarılı",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/InviteDto"
+                                }
+                            }
+                        }
+                    },
+                    "default": {
+                        "description": "Hata (400 doğrulama, 401 oturum, 403 yetki / kapalı modül / KVKK, 404, 409, 429 istek sınırı: Retry-After başlığına bakın)",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ErrorResponse"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/api/participants/{participantId}/invites": {
             "get": {
                 "operationId": "getParticipantsParticipantIdInvites",
@@ -15791,7 +15853,8 @@
                     "ACCEPTED",
                     "REJECTED",
                     "HELD",
-                    "SHARED"
+                    "SHARED",
+                    "INVITED"
                 ],
                 "x-enum-labels": {
                     "CREATED": "Oluşturuldu",
@@ -15809,7 +15872,8 @@
                     "ACCEPTED": "Kabul edildi",
                     "REJECTED": "Reddedildi",
                     "HELD": "Görüşüldü",
-                    "SHARED": "Veliyle paylaşıldı"
+                    "SHARED": "Veliyle paylaşıldı",
+                    "INVITED": "Davet linki gönderildi"
                 }
             },
             "AuditEntity": {

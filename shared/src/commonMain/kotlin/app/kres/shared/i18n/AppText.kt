@@ -1291,6 +1291,6 @@ object AppText {
             calendarVelininYanitiBekleniyor,
             calendarEtkinlikteCocukYok,
             calendarIzinListesiKurali,
-        ) + HomeworkText.all + MeetingTexts.all
+        ) + HomeworkText.all + MeetingTexts.all + GuardianInviteTexts.all
     }
 }

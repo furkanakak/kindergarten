@@ -210,6 +210,7 @@ fun ParentDetailScreen(
                             onMessage = if (canMessage(access, g.active, g.children)) ({ contacts.messageGuardian(g.userId, g.displayName, g.children) }) else null,
                             busy = contacts.opening,
                         )
+                        GuardianInviteAction(container.peopleRepository, access, g)
                     }
                     Section(AppText.v2peopleCocuklari()) {
                         g.children.forEach { c ->

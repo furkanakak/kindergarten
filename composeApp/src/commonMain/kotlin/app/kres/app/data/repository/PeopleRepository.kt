@@ -3,6 +3,8 @@ package app.kres.app.data.repository
 import app.kres.app.data.network.ApiClient
 import app.kres.shared.api.Api
 import app.kres.shared.model.GuardianSummaryDto
+import app.kres.shared.model.InviteDto
+import app.kres.shared.model.ResendInviteRequest
 import app.kres.shared.model.ParticipantDetailDto
 import app.kres.shared.model.PickupPersonDto
 import app.kres.shared.model.PickupPlanDto
@@ -17,6 +19,10 @@ class PeopleRepository(private val api: ApiClient) {
     suspend fun guardians(): List<GuardianSummaryDto> = api.get(Api.guardians)
 
     suspend fun guardian(userId: String): GuardianSummaryDto = api.get(Api.guardian, path = mapOf("userId" to userId))
+
+    /** Hesabı kapatılmış veliye yeni, tek kullanımlık davet linki (yalnızca müdür); önceki link geçersiz olur. */
+    suspend fun inviteGuardian(userId: String, sendSms: Boolean = false): InviteDto =
+        api.send(Api.guardianInvite, ResendInviteRequest(sendSms = sendSms), path = mapOf("userId" to userId))
 
     suspend fun child(participantId: String): ParticipantDetailDto = api.get(Api.participant, path = mapOf("participantId" to participantId))
 

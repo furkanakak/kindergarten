@@ -169,6 +169,8 @@ object Invites : Table("invites") {
     val guardianName = text("guardian_name").nullable()
     val canceledAt = timestamp("canceled_at").nullable()
     val targetUserId = uuid("target_user_id").nullable()
+    /** Veli profilinden yeniden davet: hesabı kapatılmış veli üyeliği (aynı hesapla kabulde üyelik yeniden açılır). */
+    val guardianUserId = uuid("guardian_user_id").nullable()
     override val primaryKey = PrimaryKey(code)
 }
 
